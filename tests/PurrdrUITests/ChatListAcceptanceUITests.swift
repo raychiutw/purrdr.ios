@@ -81,12 +81,22 @@ final class ChatListAcceptanceUITests: XCTestCase {
             let end = origin.withOffset(CGVector(dx: x, dy: listFrame.minY + listFrame.height * 0.65))
             start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
         }
-        // 一路往上讀,直到途中的工具步驟接上(列數增加),再拖一段:量的是「接上之後手指仍跟得住」。
+        // 一路往上讀:工具步驟接上(列數增加)之前至少拖過一次,接上之後至少再拖 3 次,總共至少 12 次
+        // (約 3 個列表高,經過大量還沒量過高度的列)。
         let rowsBefore = Self.debugValue("rows", of: list).flatMap(Int.init) ?? 0
-        XCTAssertTrue(
-            app.scrollUntil(in: list, maxDrags: 30, drag: dragReadingUpward, done: { (Self.debugValue("rows", of: list).flatMap(Int.init) ?? 0) > rowsBefore }),
-            "往上讀到底了工具步驟還沒接上(列數一直是 \(rowsBefore))")
-        dragReadingUpward()
+        var drags = 0
+        var dragsBeforeBurst = 0
+        let covered = app.scrollUntil(
+            in: list, maxDrags: 40,
+            drag: {
+                let burstArrived = (Self.debugValue("rows", of: list).flatMap(Int.init) ?? 0) > rowsBefore
+                if !burstArrived { dragsBeforeBurst += 1 }
+                dragReadingUpward()
+                drags += 1
+            },
+            done: { drags >= 12 && drags - dragsBeforeBurst >= 3 })
+        XCTAssertTrue(covered, "拖動沒有涵蓋到工具步驟接上前後(共 \(drags) 次,接上前 \(dragsBeforeBurst) 次)")
+        XCTAssertGreaterThan(dragsBeforeBurst, 0, "第一次拖動前工具步驟就接上了,沒有量到接上當下")
         XCTAssertTrue(app.element("conversation.jumpToLatest").waitUntilExists(timeout: 5), "拖完還在底部(拖曳沒有捲動列表)")
         let jumpsText = Self.debugValue("jumps", of: list)
         let jumps = jumpsText.flatMap(Int.init)
@@ -115,7 +125,7 @@ final class ChatListAcceptanceUITests: XCTestCase {
         // 鉤子每移動 150pt 觸發一次、共 6 次:拖到全部觸發完。
         app.scrollUntil(in: list, maxDrags: 15, drag: dragReadingUpward, done: { (Self.debugValue("fires", of: list).flatMap(Int.init) ?? 0) >= 6 })
         let fires = Self.debugValue("fires", of: list).flatMap(Int.init)
-        XCTAssertGreaterThan(fires ?? 0, 0, "鉤子沒有讓畫面外的列變高(fires=\(fires ?? -1)),前提不成立")
+        XCTAssertEqual(fires, 6, "鉤子沒有讓畫面外的列變高 6 次(fires=\(fires ?? -1)),前提不成立")
         let jumps = Self.debugValue("jumps", of: list).flatMap(Int.init)
         XCTAssertEqual(jumps, 0, "畫面外的列在拖動中變高,讀者看的列被推動了 \(jumps ?? -1) 次")
     }

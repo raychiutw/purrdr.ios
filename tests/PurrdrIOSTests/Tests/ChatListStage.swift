@@ -165,6 +165,7 @@ private final class FrameTick: NSObject {
         let link = CADisplayLink(target: self, selector: #selector(fire))
         link.add(to: .main, forMode: .common)
         self.link = link
+        // fixedWait: 等畫面更新的上限;正常由 CADisplayLink 先到,畫面不更新時才走到。
         DispatchQueue.main.asyncAfter(deadline: .now() + .seconds(Int(limit.components.seconds))) { [weak self] in self?.finish(false) }
     }
 

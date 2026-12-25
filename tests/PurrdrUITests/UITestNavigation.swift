@@ -17,6 +17,13 @@ enum UITestWait {
     /// app 無回應的時間最多補償這麼久(再久就是真的卡死,讓等待逾時失敗)。
     static let maxUnresponsiveCredit: TimeInterval = 90
 
+    /// 輪詢迴圈兩次取樣之間的間隔;只有這個檔的輪詢能用(`fileprivate`),不能拿來等固定秒數。
+    @MainActor
+    fileprivate static func pause(_ interval: TimeInterval) {
+        // fixedWait: 所有條件輪詢的唯一一處間隔;用 run loop 睡,讓主執行緒仍處理 XCTest 的事件。
+        RunLoop.current.run(until: Date().addingTimeInterval(interval))
+    }
+
     /// 先立刻檢查一次，不成立才每隔 `pollInterval` 再查，到 `timeout` 為止。回傳條件最後是否成立。
     ///
     /// `timeout` 算的是 app **有回應**的時間:Debug 版在剛開機的模擬器上第一次畫出某一頁時,主執行緒會被
@@ -31,8 +38,7 @@ enum UITestWait {
         var credit: TimeInterval = 0
         var interval = pollInterval
         while Date() < deadline {
-            // 用 run loop 睡，讓主執行緒仍處理 XCTest 的事件。
-            RunLoop.current.run(until: Date().addingTimeInterval(interval))
+            pause(interval)
             let started = Date()
             if condition() { return true }
             let took = Date().timeIntervalSince(started)
@@ -88,7 +94,7 @@ extension XCUIElement {
         let deadline = Date().addingTimeInterval(1)
         var previous = frame
         while Date() < deadline {
-            RunLoop.current.run(until: Date().addingTimeInterval(0.08))
+            UITestWait.pause(0.08)
             let current = frame
             if current == previous { return }
             previous = current
@@ -231,8 +237,9 @@ extension XCUIApplication {
             if done() { return true }
             drag()
             let current = scroller.layoutSignature
-            // 取不到畫面樹(轉場中)不算到底。
-            if current != nil, current == previous { break }
+            // 取不到畫面樹(轉場中)不算到底。畫面沒變時,內容可能還在非同步更新:再等它變一次才算到底。
+            // fixedWait: 「已經到底」沒有任何完成訊號,只能以一段時間內畫面不變判定。
+            if current != nil, current == previous, !UITestWait.until(timeout: 3, { done() || scroller.layoutSignature != previous }) { break }
             previous = current
         }
         return done()
@@ -242,11 +249,11 @@ extension XCUIApplication {
     @MainActor
     func popBack(to target: XCUIElement, maxLevels: Int = 8) {
         for _ in 0..<maxLevels {
-            if UITestWait.until(timeout: 1, { target.existsWithoutIdle && target.isHittable }) { return }
+            if target.exists && target.isHittable { return }
             let bar = navigationBars.firstMatch
             let before = bar.layoutSignature
             bar.buttons.element(boundBy: 0).tap()
-            _ = UITestWait.until(timeout: 5) { bar.layoutSignature != before }
+            _ = UITestWait.until(timeout: 5) { bar.layoutSignature != before || (target.existsWithoutIdle && target.isHittable) }
         }
     }
 
@@ -463,7 +470,7 @@ extension XCUIApplication {
         let deadline = Date().addingTimeInterval(timeout)
         var previous = elements.map(\.frame)
         while Date() < deadline {
-            RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+            UITestWait.pause(0.2)
             let current = elements.map(\.frame)
             if current == previous { return true }
             previous = current
@@ -481,7 +488,7 @@ extension XCUIApplication {
         // 以 snapshot 一次取得位置(鍵盤收起中時 `frame` 會因找不到鍵盤而讓測試失敗);找不到就當這次取樣沒有鍵盤。
         var previous = (try? keyboard.snapshot())?.frame
         while Date() < deadline {
-            RunLoop.current.run(until: Date().addingTimeInterval(0.15))
+            UITestWait.pause(0.15)
             let current = (try? keyboard.snapshot())?.frame
             if current != nil, current == previous { return true }
             previous = current
@@ -610,7 +617,7 @@ extension XCUIApplication {
         let deadline = Date().addingTimeInterval(timeout)
         var previous = screenshot().pngRepresentation
         while Date() < deadline {
-            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+            UITestWait.pause(0.1)
             let current = screenshot().pngRepresentation
             if current == previous { return true }
             previous = current

@@ -754,7 +754,7 @@ final class DailySmokeUITests: XCTestCase {
             app.goBackOnePage()
             app.openUsagePage()
             XCTAssertTrue(app.scrollIntoView(app.element("usage.card.claudeCode.fiveHour"), search: .up, limit: 12, timeout: 10), "Claude 用量被一起關掉了")
-            XCTAssertFalse(app.element("usage.card.codex.fiveHour").exists, "關掉 Codex 後用量頁還列著它")
+            XCTAssertFalse(app.scrollIntoView(app.element("usage.card.codex.fiveHour"), search: .up, limit: 12), "關掉 Codex 後用量頁還列著它")
             app.goBackOnePage()
             app.openHostDetail("Studio Mac")
         }
@@ -1017,11 +1017,9 @@ extension XCUIApplication {
     func cancelSearchIfActive() {
         guard !chatListReady.isHittable else { return }
         let cancel = navigationBars.buttons.matching(NSPredicate(format: "label IN {'Cancel', 'Close', 'Dismiss'}")).firstMatch
-        if cancel.waitUntilExists(timeout: 5) {
-            cancel.tap()
-        } else {
-            print("SEARCH-CANCEL-MISSING", navigationBars.firstMatch.debugDescription)
-        }
+        // 搜尋啟用中才會走到這裡,取消鈕一定要在(或頂列已經回來)。
+        XCTAssertTrue(UITestWait.until(timeout: 5) { cancel.existsWithoutIdle || chatListReady.isHittable }, "搜尋啟用中卻沒有取消鈕")
+        if cancel.exists { cancel.tap() }
         _ = chatListReady.waitUntilExists(timeout: 5)
     }
 }

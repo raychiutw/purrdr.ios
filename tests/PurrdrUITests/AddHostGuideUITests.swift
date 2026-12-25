@@ -384,8 +384,8 @@ final class AddHostGuideUITests: XCTestCase {
         address.tap()
         address.typeEnglish("my-mac")
 
-        openLinkInBackground(app, link)
         let alert = app.alerts["Discard the Host You’re Adding?"]
+        openLinkInBackground(app, link, expecting: alert)
         XCTAssertTrue(alert.waitUntilExists(timeout: 10), "引導進行中收到連結沒有先問\n\(app.debugDescription)")
         XCTAssertTrue(alert.staticTexts.matching(NSPredicate(format: "label CONTAINS 'won’t be kept'")).firstMatch.exists, "沒有說明連結不會保留")
         alert.buttons["Keep Adding"].tap()
@@ -393,7 +393,7 @@ final class AddHostGuideUITests: XCTestCase {
         XCTAssertEqual(app.textFields["guide.field.address"].value as? String, "my-mac", "選繼續新增後已填內容不見了")
         XCTAssertFalse(app.staticTexts["guide.target"].exists, "選繼續新增卻換成了匯入頁")
 
-        openLinkInBackground(app, link)
+        openLinkInBackground(app, link, expecting: alert)
         XCTAssertTrue(alert.waitUntilExists(timeout: 10), "第二次收到連結沒有再問")
         alert.buttons["Discard and Add That Host"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["guide.target"].waitUntilExists(timeout: 10), "選放棄後沒有進入匯入頁\n\(app.debugDescription)")
@@ -402,11 +402,13 @@ final class AddHostGuideUITests: XCTestCase {
 
     /// 以系統開連結(不重新啟動 app,畫面狀態保留);`XCUIApplication.open` 會重啟 app、丟掉進行中的引導。
     @MainActor
-    private func openLinkInBackground(_ app: XCUIApplication, _ url: URL) {
+    private func openLinkInBackground(_ app: XCUIApplication, _ url: URL, expecting expected: XCUIElement) {
         XCUIDevice.shared.system.open(url)
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let confirm = springboard.alerts.buttons["Open"]
-        if confirm.waitForExistence(timeout: 5) { confirm.tap() }
+        // 系統的「Open」確認不一定出現:等它或 app 收到連結後的畫面其中一個。
+        _ = UITestWait.until(timeout: 10) { confirm.existsWithoutIdle || expected.existsWithoutIdle }
+        if confirm.exists { confirm.tap() }
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10), "app 沒有回到前景")
     }
 

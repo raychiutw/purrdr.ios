@@ -92,11 +92,12 @@ extension XCUIApplication {
         // iPad 兩欄時第一個 collection view 是左邊的 Agent 列表(對話欄在它後面)。
         let list = collectionViews.firstMatch
         guard list.waitUntilExists(timeout: timeout) else { return false }
-        // 列表載入中：先等一下;畫面上的列都建好之後還是沒有，才往下捲。
-        if !row.waitUntilExists(timeout: min(timeout, 4)) {
+        // 列表載入中：等列出現或清單有了任何一格;畫面上沒有那一列才往下捲。
+        _ = UITestWait.until(timeout: timeout) { row.existsWithoutIdle || list.cells.firstMatch.existsWithoutIdle }
+        if !row.exists {
             // AX 字級時每列很高,列表比預設字級長好幾倍。
             scrollUntil(in: list, drag: { drag(list) }, done: { row.exists })
-            guard row.waitUntilExists(timeout: max(timeout - 4, 1)) else { return false }
+            guard row.waitUntilExists(timeout: timeout) else { return false }
         }
         let limit = windows.firstMatch.frame.maxY - 150
         // 列的位置以一次 snapshot 取得(`frame` 與 `exists` 各是一次跨行程查詢,#720);取不到就不再拖。
@@ -211,10 +212,10 @@ extension XCUIApplication {
     func openTab(_ tab: AppTab, file: StaticString = #filePath, line: UInt = #line) {
         // iPad 寬視窗的 tab bar 在上方(浮動工具列),不一定在 `tabBars` 底下:找不到再找一般按鈕。
         let labels = NSPredicate(format: "label BEGINSWITH %@ OR label BEGINSWITH %@", tab.rawValue, tab.traditionalChinese)
-        var button = tabBars.buttons.matching(labels).firstMatch
-        if !button.waitUntilExists(timeout: 3) {
-            button = buttons.matching(labels).firstMatch
-        }
+        let inTabBar = tabBars.buttons.matching(labels).firstMatch
+        let anywhere = buttons.matching(labels).firstMatch
+        _ = UITestWait.until(timeout: 10) { inTabBar.existsWithoutIdle || anywhere.existsWithoutIdle }
+        let button = inTabBar.exists ? inTabBar : anywhere
         XCTAssertTrue(button.waitUntilExists(timeout: 10), "tab bar 沒有 \(tab.rawValue)", file: file, line: line)
         if !button.isSelected { button.tap() }
     }
@@ -455,7 +456,10 @@ extension XCUIApplication {
         windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.5)).tap()
         let more = buttons["conversation.more"].firstMatch
         let overflow = buttons["OverflowBarButtonItem"].firstMatch
-        XCTAssertTrue(UITestWait.until(timeout: 10) { (more.exists && more.isHittable) || (overflow.exists && overflow.isHittable) },
+        let menuItem = buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Usage & Context,")).firstMatch
+        XCTAssertTrue(UITestWait.until(timeout: 10) {
+            !menuItem.exists && ((more.exists && more.isHittable) || (overflow.exists && overflow.isHittable))
+        },
                       "「更多」選單沒有收起", file: file, line: line)
     }
 
@@ -485,8 +489,8 @@ extension XCUIApplication {
     /// 按鈕已經在畫面上就不動;捲不回來不在這裡失敗(後面的斷言會說明找不到什麼)。
     @MainActor
     func scrollToTopBar(containing identifier: String) {
-        guard !buttons[identifier].firstMatch.waitUntilExists(timeout: 1),
-              !buttons["OverflowBarButtonItem"].firstMatch.exists else { return }
+        _ = navigationBars.firstMatch.waitUntilExists(timeout: 10)
+        guard !buttons[identifier].firstMatch.exists, !buttons["OverflowBarButtonItem"].firstMatch.exists else { return }
         scrollUntil(maxDrags: 10, drag: {
             windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
                 .press(forDuration: 0.05, thenDragTo: windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)))

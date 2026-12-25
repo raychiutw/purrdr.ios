@@ -25,7 +25,7 @@ final class ConnectionAdditionUITests: XCTestCase {
         app.buttons["hostEditor.close"].tapWhenReady()
         let discard = app.buttons["Discard Changes"]
         // 放棄確認只在有輸入時出現:等確認或「新增中」其中一個。
-        _ = UITestWait.until(timeout: 10) { discard.existsWithoutIdle || app.buttons["connections.adding"].existsWithoutIdle }
+        _ = UITestWait.until(timeout: 10) { discard.existsWithoutIdle || !app.buttons["hostEditor.close"].existsWithoutIdle }
         if discard.exists { discard.tap() }
 
         let adding = app.buttons["connections.adding"]
@@ -106,7 +106,7 @@ final class ConnectionAdditionUITests: XCTestCase {
         app.buttons["hostEditor.close"].tapWhenReady()
         let discard = app.buttons["Discard Changes"]
         // 放棄確認只在有輸入時出現:等確認或「新增中」其中一個。
-        _ = UITestWait.until(timeout: 10) { discard.existsWithoutIdle || app.buttons["connections.adding"].existsWithoutIdle }
+        _ = UITestWait.until(timeout: 10) { discard.existsWithoutIdle || !app.buttons["hostEditor.close"].existsWithoutIdle }
         if discard.exists { discard.tap() }
 
         let adding = app.buttons["connections.adding"]

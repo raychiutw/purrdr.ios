@@ -39,17 +39,17 @@ final class NoTitlesUITests: XCTestCase {
         XCTAssertTrue(app.reveal(row), "沒有看到 w1:p1")
         row.tap()
         var seenTitle: [String] = []
-        // 邊等轉場完成邊取樣:聊天畫面的用量環出現且位置連續兩次相同才停。
-        var previousRing: CGRect?
+        // 邊等轉場完成邊取樣。轉場完成的訊號:列表那一列離開畫面樹(UIKit 在轉場結束時才移除前一頁),
+        // 而且聊天的內容與用量環都已經出現(標題若由資料帶出,這時也到了)。
         let settled = UITestWait.until(timeout: 15) {
             let ring = app.buttons["conversation.usage"].firstMatch
-            guard ring.existsWithoutIdle, let frame = try? ring.snapshot().frame else { return false }
+            guard ring.existsWithoutIdle else { return false }
             // 列表頁自己的「Chats」標題在轉場中仍可能短暫存在;只在聊天畫面的用量環出現後才算。
             seenTitle += navigationTexts(app).filter { $0 != "Chats" }
-            defer { previousRing = frame }
-            return frame == previousRing
+            return !row.existsWithoutIdle && app.element("conversation.agent").existsWithoutIdle
         }
         XCTAssertTrue(settled, "沒有開出聊天畫面")
+        XCTAssertEqual(navigationTexts(app), [], "轉場結束後頂端還有標題")
         XCTAssertEqual(seenTitle, [], "推入聊天時頂端閃出標題")
     }
 

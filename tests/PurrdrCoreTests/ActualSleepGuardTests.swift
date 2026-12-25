@@ -6,7 +6,9 @@ import Testing
 /// 新測試要等時間,改用注入的 `RecordingSleeper`／`SteppingSleeper`／手動閘門,或等明確的訊號(`waitUntil`、`mainActorSentinel`、哨兵事件、
 /// `suspendUntilCancelled`)。時間與並行的完整規則見 `NoWallClockTimeLimitGuardTests` 檔頭。
 /// 單元測試(Core、Features、TestSupport)逐檔登記留下的每一處與原因;移除了就同時刪掉登記。
-/// UI 測試與 iOS 專用測試只設總數上限(只准調低;#1676 iOS 測試的固定等待全部改等可觀察的狀態)。歷史:#703 由 215 降到 119;#1682 單元測試剩下面這些。
+/// UI 測試與 iOS 專用測試(#1683):固定等待只在沒有任何可觀察的完成訊號時留下,每一處要在前面的註解寫 `// fixedWait: 原因`,
+/// 總數只准調低。固定等待除了睡覺,還包括 `RunLoop.run`、`XCTWaiter`、`waitForExistence`,以及拿等待逾時當「不會出現」的證明
+/// (否定斷言、`if`／`while` 條件、`!` 開頭的等待)。歷史:#703 由 215 降到 119;#1682 單元測試剩下面這些。
 @Suite("測試實際等待守門")
 struct ActualSleepGuardTests {
     /// 路徑(相對於 tests/)→(出現次數, 留下的原因)。
@@ -20,8 +22,9 @@ struct ActualSleepGuardTests {
         "PurrdrTestSupport/AsyncWait.swift": (1, "共用輪詢的唯一一處"),
     ]
 
-    /// PurrdrUITests 與 PurrdrIOSTests 的總數上限。
-    static let uiAndIOSCeiling = 5
+    /// PurrdrUITests 與 PurrdrIOSTests 留下的固定等待總數:檔案卡片讀根目錄、「需要你」橫幅不自動消失、
+    /// 輪詢間隔(唯一一處)、捲到底的判定、iOS 刻意卡住主執行緒、iOS 畫面更新的上限。
+    static let uiAndIOSCeiling = 6
 
     private static let unitFolders = ["PurrdrCoreTests/", "PurrdrFeaturesTests/", "PurrdrTestSupport/"]
     private static let selfName = "ActualSleepGuardTests.swift"
@@ -101,18 +104,84 @@ struct ActualSleepGuardTests {
         return codeOnly(text).matches(of: sleepPattern).count
     }
 
-    @Test("固定秒數等待只有登記過的那幾處;UI 與 iOS 測試不增加")
+    /// UI 與 iOS 專用測試多擋的寫法(只看去掉註解與字串的程式碼),回傳有固定等待的行號(0 起)。
+    static func uiWaitLines(in text: String) -> [Int] {
+        // 快篩:沒有任何相關字樣的檔不做去註解。
+        let tokens: [String] = ["sleep", "asyncAfter", "RunLoop", "XCTWaiter", "waitForExistence", "waitUntilExists", "UITestWait.until"]
+        guard tokens.contains(where: text.contains) else { return [] }
+        let code = codeOnly(text)
+        var hits = Set<String.Index>()
+        for match in code.matches(of: sleepPattern) { hits.insert(match.range.lowerBound) }
+        for match in code.matches(of: otherWaitPattern) { hits.insert(match.range.lowerBound) }
+        // 否定斷言:整組括號(可能跨行)裡有等待。
+        for match in code.matches(of: /XCTAssertFalse\(/) {
+            if span(of: code, from: match.range.upperBound, until: ")").contains(waitPattern) { hits.insert(match.range.lowerBound) }
+        }
+        // `if`／`while` 的條件(到 `{` 為止,可能跨行):沒等到就走另一條路,等於拿逾時當「不會出現」。
+        for match in code.matches(of: /\b(if|while)\b/) {
+            if span(of: code, from: match.range.upperBound, until: "{").contains(waitPattern) { hits.insert(match.range.lowerBound) }
+        }
+        // 同一行被兩條規則抓到只算一處。
+        return Set(hits.map { code[..<$0].count { $0 == "\n" } }).sorted()
+    }
+
+    private nonisolated(unsafe) static let waitPattern = /waitUntilExists\(|waitForExistence\(|UITestWait\.until\(/
+    private nonisolated(unsafe) static let otherWaitPattern =
+        /RunLoop\.\w+\.run\(|XCTWaiter|waitForExistence\(|![\w.\[\]()]*\.waitUntilExists\(|!UITestWait\.until\(/
+
+    /// 從 `start` 到括號深度 0 的第一個 `end` 之間的程式碼。
+    private static func span(of code: String, from start: String.Index, until end: Character) -> Substring {
+        var depth = 0
+        var index = start
+        while index < code.endIndex {
+            let character = code[index]
+            if depth == 0, character == end { break }
+            if character == "(" || character == "[" { depth += 1 }
+            if character == ")" || character == "]" { depth -= 1 }
+            index = code.index(after: index)
+        }
+        return code[start..<index]
+    }
+
+    @Test("掃描規則:UI 與 iOS 測試的固定等待(含逾時當作不會出現)")
+    func uiRule() {
+        let counted: [String] = [
+            "RunLoop.current.run(until: x)", "XCTWaiter().wait(for: [x], timeout: 1)", "_ = a.waitForExistence(timeout: 1)",
+            "XCTAssertFalse(a.waitUntilExists(timeout: 1))", "XCTAssertFalse(\n    a.waitUntilExists(timeout: 1),\n    \"說明\")",
+            "if a.waitUntilExists(timeout: 1) { a.tap() }", "if flag,\n   a.waitUntilExists(timeout: 1) {",
+            "guard !a.waitUntilExists(timeout: 1) else { return }", "XCTAssertFalse(UITestWait.until(timeout: 8) { gone })",
+        ]
+        for text in counted { #expect(Self.uiWaitLines(in: text).count == 1, "應算一次:\(text)") }
+        let ignored: [String] = [
+            "XCTAssertTrue(a.waitUntilExists(timeout: 1))", "guard a.waitUntilExists(timeout: 1) else { return false }",
+            "_ = a.waitUntilExists(timeout: 1)", "if a.exists { a.tap() }", "// if a.waitUntilExists(timeout: 1) {",
+        ]
+        for text in ignored { #expect(Self.uiWaitLines(in: text).isEmpty, "不該算:\(text)") }
+    }
+
+    @Test("固定秒數等待只有登記過的那幾處;UI 與 iOS 測試每一處寫原因且不增加")
     func sleepCountDoesNotGrow() throws {
         var unit: [String: Int] = [:]
         var others = 0
+        var unexplained: [String] = []
         for (path, text) in try Self.sources() {
-            let count = Self.count(in: text)
-            guard count > 0 else { continue }
-            if Self.isUnit(path) { unit[path] = count } else { others += count }
+            if Self.isUnit(path) {
+                let count = Self.count(in: text)
+                if count > 0 { unit[path] = count }
+                continue
+            }
+            let lines = text.split(separator: "\n", omittingEmptySubsequences: false)
+            for line in Self.uiWaitLines(in: text) {
+                others += 1
+                // 原因寫在上方連續的註解裡。
+                let comments = lines[..<line].reversed().prefix { $0.drop(while: \.isWhitespace).hasPrefix("//") }
+                if !comments.contains(where: { $0.contains("// fixedWait:") }) { unexplained.append("\(path):\(line + 1)") }
+            }
         }
         let expected = Self.allowed.mapValues(\.count)
         #expect(unit == expected, "固定秒數等待與登記不同:改用注入時鐘或明確訊號;移除時同時更新 allowed")
-        #expect(others <= Self.uiAndIOSCeiling, "UI／iOS 測試的固定等待變多了(\(others) > \(Self.uiAndIOSCeiling))")
+        #expect(unexplained.isEmpty, "固定等待要改成等可觀察的狀態;做不到才在上方寫 // fixedWait: 原因。\(unexplained)")
+        #expect(others == Self.uiAndIOSCeiling, "UI／iOS 測試的固定等待有 \(others) 處,上限 \(Self.uiAndIOSCeiling):不准增加;減少時調低")
     }
 
     @Test("單元測試不用 Task.yield 湊時間")

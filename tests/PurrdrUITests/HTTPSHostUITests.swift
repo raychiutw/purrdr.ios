@@ -258,7 +258,10 @@ final class HTTPSHostUITests: XCTestCase {
     @MainActor
     private func openPairStep(_ app: XCUIApplication) {
         // 已在主機清單(例如取消上一段引導後)就直接用「＋」。
-        _ = UITestWait.until(timeout: 10) { app.buttons["hosts.add"].existsWithoutIdle || app.navigationBars.firstMatch.existsWithoutIdle }
+        // 上一段引導的 sheet 收掉後,停在主機清單(有「＋」)或別的 tab(有 tab bar)。
+        _ = UITestWait.until(timeout: 10) {
+            !app.buttons["guide.next"].existsWithoutIdle && (app.buttons["hosts.add"].existsWithoutIdle || app.tabBars.firstMatch.existsWithoutIdle)
+        }
         if !app.buttons["hosts.add"].exists {
             app.openSettingsTab()
         }
