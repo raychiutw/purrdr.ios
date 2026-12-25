@@ -45,12 +45,12 @@
       <li><strong>主機祕密</strong>(OpenSSH 密碼，或你匯入的私鑰與 passphrase):另存一份 Keychain 項目，同樣「僅此裝置」,永不上傳(包括主機同步)。</li>
       <li><strong>裝置 SSH 金鑰</strong>:Purrdr 在裝置的 Secure Enclave 產生一把 P-256 金鑰，私鑰無法離開 Secure Enclave;Keychain 只存它的加密參照(僅此裝置)。公鑰附註解 <code>purrdr@iPhone</code>／<code>purrdr@iPad</code>,由你自己加到主機的 <code>authorized_keys</code>。</li>
       <li><strong>會員登入權杖</strong>:登入後的更新權杖存在 Keychain(第一次解鎖後可讀、僅此裝置)。</li>
-      <li><strong>App 偏好與狀態</strong>(存在 App 的 UserDefaults):選取中的主機、列表檢視模式、聊天偏好、Return 鍵與觸覺回饋設定、是否看過歡迎頁、評分提示的計數、主機寫入的同意紀錄、推播配對紀錄(隨機裝置代號、配對密鑰的 SHA-256 雜湊、上次的 APNs device token)與主機同步的版本紀錄。</li>
+      <li><strong>App 偏好與狀態</strong>(存在 App 的 UserDefaults):選取中的主機、列表檢視模式、聊天偏好、終端機配色、是否看過歡迎頁、評分提示的計數、主機寫入的同意紀錄、推播配對紀錄(隨機裝置代號、配對密鑰的 SHA-256 雜湊、上次的 APNs device token)與主機同步的版本紀錄。</li>
       <li><strong>主機裝置權杖</strong>(透過 Purrdr 主機服務以 HTTPS 連線的主機):配對後的權杖存在 Keychain(解鎖時、僅此裝置),永不上傳、也不會被主機同步帶到其他裝置。</li>
       <li><strong>App 鎖</strong>:開啟後用系統的 Face ID、Touch ID 或裝置密碼解鎖;Purrdr 只知道成功或失敗,拿不到生物特徵。</li>
       <li><strong>流量計量</strong>:「Traffic」分頁的資料用量(各主機、Wi-Fi 或行動網路、上傳或下載的位元組,保留 30 天)只存在這支裝置。</li>
       <li><strong>通知用的主機名稱對應表</strong>:為了在通知上顯示電腦名稱,App 把「配對雜湊 → 主機顯示名稱」存在 App Group(與 App 內的通知擴充功能共用),不含金鑰、權杖或位址。</li>
-      <li><strong>小工具與即時動態</strong>:App 把 Agent 的種類、狀態(執行中、需要你、完成)與主機名稱存在 App Group,給桌面小工具與鎖定畫面顯示;不含 session 標題或對話內容。</li>
+      <li><strong>小工具與即時動態</strong>:App 把 Agent 的種類、狀態(執行中、需要你、完成)、主機名稱，以及你自己取的 workspace 與 Tab 名稱存在 App Group,給桌面小工具與鎖定畫面顯示;不含 session 標題或對話內容。</li>
       <li><strong>診斷記錄</strong>:閃退、系統提供的當機與卡頓報告(MetricKit)、聊天捲動卡頓,以及「操作記錄」開啟時顯示給你的錯誤與連線事件,只記種類、代碼、機型、版本與耗時,不含主機名稱、位址、帳號名稱或對話內容(主機只以匿名序號表示);存在這支裝置的本機檔案、不備份、不上傳,上限約 1 MB。你可以在「設定 → Support → Diagnostic Log」自己選擇要不要分享給我們,也能整份清除。</li>
       <li><strong>對話快取</strong>:你看過的對話內容會快取在這支裝置的本機資料庫，讓你下次打開聊天時立刻看到，離線時也能閱讀與搜尋這份快取(畫面會標示最後更新時間)。快取只含你看過的部分，不保證完整，也沒有主機端的完整副本;離線時排隊等送出的訊息同樣只存在本機。快取不會備份、不會上傳，在 App 裡刪除主機會一併清掉那台主機的快取，刪除 App 也會移除。</li>
     </ul>
@@ -61,7 +61,7 @@
       <li>Agent 的對話紀錄、你送出的 prompt、slash 指令、提問的答案。</li>
       <li>終端機的輸入與輸出。</li>
       <li>你用相機拍攝或從相簿選取、要傳給 Agent 的圖片：上傳到主機的 <code>~/.purrdr/uploads/</code>。相簿使用系統的選取器，App 不需要也不會取得整個相簿的權限;相機只在你按下拍照或掃描主機配對 QR code 時使用,掃描的內容只在裝置上處理。</li>
-      <li>你同意後才寫到主機上的檔案(例如推播外掛、主題參考檔、Claude 用量設定),都可以在 App 裡還原。</li>
+      <li>你同意後才寫到主機上的檔案(例如推播外掛、Agent 需要的設定),都可以在 App 裡還原。</li>
     </ul>
     <p>這兩種連線方式的內容都<strong>不經過我們的伺服器</strong>。登入 Shell 與主機服務的安裝仍直接走 SSH。</p>
 
@@ -90,7 +90,7 @@
     <ul>
       <li><strong>裝在哪</strong>:Claude Code 的設定檔(你的使用者資料夾底下 <code>.claude/settings.json</code>)。只新增與移除 Purrdr 自己的項目，不動你原有的 hook;設定檔被鎖定或不是合法格式時不安裝。</li>
       <li><strong>做什麼</strong>:Claude Code 要你核准工具、或問你問題時，hook 把那次請求交給電腦上的主機服務(hook 程式就是主機服務的執行檔，不另外連網),讓你在手機上允許一次、拒絕或回答，電腦與手機先答先贏;沒有人回答時<strong>不會自動放行</strong>。它也讓回覆分批顯示。只對在 herdr Pane 裡跑的 Claude Code 生效，其他 session 不受影響。hook 出錯時立刻放手，Claude Code 照常運作。這些內容只在你的電腦與你的裝置之間傳輸，不經過我們的伺服器。</li>
-      <li><strong>怎麼關</strong>:在「設定 → 那台主機 → Agent → Claude Code」可單獨關閉「Claude Code Hook」(會先確認，唯讀裝置不能改);也可以解除安裝主機服務一併移除。關閉後 Claude Code 的核准與提問回到電腦上，手機改為看畫面。</li>
+      <li><strong>怎麼關</strong>:在「設定 → 那台主機 → Agent」關掉 Claude Code 的開關(唯讀裝置不能改);沒有其他已配對的裝置在使用時，主機服務就會移除這個 hook。也可以解除安裝主機服務一併移除。</li>
     </ul>
 
     <h3>聊天裡的 HTML 預覽(連網的 CDN)</h3>
@@ -209,12 +209,12 @@
       <li><strong>Host secrets</strong> (OpenSSH password, or a private key you import and its passphrase): a separate Keychain item, also this-device-only, never uploaded — including by host sync.</li>
       <li><strong>Device SSH key</strong>: Purrdr creates a P-256 key in the device’s Secure Enclave; the private key can’t leave the Secure Enclave, and the Keychain only holds its encrypted reference (this device only). The public key, with the comment <code>purrdr@iPhone</code> or <code>purrdr@iPad</code>, is what you add to your host’s <code>authorized_keys</code>.</li>
       <li><strong>Member sign-in token</strong>: after you sign in, the refresh token is kept in the Keychain (after first unlock, this device only).</li>
-      <li><strong>App preferences and state</strong> (the app’s UserDefaults): selected host, list view mode, chat preferences, Return key and haptics settings, whether you’ve seen the welcome screen, review prompt counts, your consent to host writes, push pairing records (a random device code, SHA-256 hashes of pairing keys, the last APNs device token), and host sync bookkeeping.</li>
+      <li><strong>App preferences and state</strong> (the app’s UserDefaults): selected host, list view mode, chat preferences, terminal colors, whether you’ve seen the welcome screen, review prompt counts, your consent to host writes, push pairing records (a random device code, SHA-256 hashes of pairing keys, the last APNs device token), and host sync bookkeeping.</li>
       <li><strong>Host device token</strong> (hosts connected over HTTPS through the Purrdr host service): the token from pairing is kept in the Keychain (when unlocked, this device only) and is never uploaded or carried to other devices by host sync.</li>
       <li><strong>App Lock</strong>: when on, unlocking uses the system’s Face ID, Touch ID, or device passcode; Purrdr only learns success or failure and never receives biometric data.</li>
       <li><strong>Traffic counters</strong>: the data usage shown in the Traffic tab (bytes per host, per Wi-Fi or cellular, up or down, kept for 30 days) stays only on this device.</li>
       <li><strong>Host-name map for notifications</strong>: so notifications can show the computer’s name, the app keeps a “pairing hash → host display name” map in an App Group shared with the app’s notification extension. It holds no keys, tokens, or addresses.</li>
-      <li><strong>Widget and Live Activity</strong>: the app stores each agent’s kind, status (running, needs you, done), and host name in an App Group for the Home Screen widget and the Lock Screen. It holds no session titles or conversation content.</li>
+      <li><strong>Widget and Live Activity</strong>: the app stores each agent’s kind, status (running, needs you, done), host name, and the workspace and Tab names you chose in an App Group for the Home Screen widget and the Lock Screen. It holds no session titles or conversation content.</li>
       <li><strong>Diagnostic log</strong>: crashes, system crash and hang reports (MetricKit), chat scrolling hitches, and — when “Operation Log” is on — errors shown to you and connection events. It records only kinds, codes, device model, versions, and timings — never host names, addresses, account names, or conversation content (hosts appear only as anonymous numbers). It is a local file on this device, not backed up, not uploaded, about 1 MB at most. In Settings → Support → Diagnostic Log you decide whether to share it with us, and you can clear it all.</li>
       <li><strong>Conversation cache</strong>: content you have viewed is cached in a local database on this device so a chat appears instantly the next time you open it. Offline you can read and search this cache (the screen shows when it was last updated). It holds only what you viewed, is not guaranteed to be complete, and there is no full copy on the host. Messages queued to send while offline also stay only on this device. The cache is not backed up or uploaded; removing a host in the app clears that host’s cache, and deleting the app removes it.</li>
     </ul>
@@ -225,7 +225,7 @@
       <li>Agent conversations, the prompts and slash commands you send, and your answers to agent questions.</li>
       <li>Terminal input and output.</li>
       <li>Photos you take or pick to send to an agent, uploaded to <code>~/.purrdr/uploads/</code> on the host. Picking uses the system photo picker, so the app never needs access to your whole library; the camera is used only when you take a photo or scan a host pairing QR code, and scanned content is processed only on the device.</li>
-      <li>Files the app writes to your host only after you agree (such as the notification plugin, a theme reference file, or Claude usage settings), each of which you can undo in the app.</li>
+      <li>Files the app writes to your host only after you agree (such as the notification plugin or the settings an agent needs), each of which you can undo in the app.</li>
     </ul>
     <p>With these two connection methods the content <strong>never passes through our servers</strong>. The login shell and installing the host service still go straight over SSH.</p>
 
@@ -254,7 +254,7 @@
     <ul>
       <li><strong>Where it lives</strong>: Claude Code’s settings file (<code>.claude/settings.json</code> in your user folder). It adds and removes only Purrdr’s own entries and leaves your hooks alone; if the file is locked or not valid, it is not installed.</li>
       <li><strong>What it does</strong>: when Claude Code asks you to approve a tool or asks a question, the hook hands that request to the host service on the computer (the hook program is the host service’s own executable and makes no network connections of its own) so you can allow once, deny, or answer on your phone; whichever of the computer or phone answers first wins. If nobody answers, it <strong>never approves automatically</strong>. It also lets replies appear in pieces. It only applies to Claude Code running inside a herdr pane; other sessions are unaffected. If the hook errors, it steps aside immediately and Claude Code carries on as usual. This content travels only between your computer and your device, never through our servers.</li>
-      <li><strong>How to turn it off</strong>: use “Claude Code Hook” under Settings → the host → Agents → Claude Code (it asks first; read-only devices can’t change it), or uninstall the host service to remove it too. Once off, approvals and questions go back to the computer and the phone just shows the screen.</li>
+      <li><strong>How to turn it off</strong>: turn off Claude Code under Settings → the host → Agents (read-only devices can’t change it). The host service removes the hook once no other paired device is using it. Uninstalling the host service removes it too.</li>
     </ul>
 
     <h3>HTML previews in chat (CDNs)</h3>
