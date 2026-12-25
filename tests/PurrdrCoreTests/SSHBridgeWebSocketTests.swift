@@ -1,7 +1,8 @@
 import Crypto
 import Foundation
 import PurrdrCore
-import PurrdrHTTPS
+@testable import PurrdrHTTPS
+import PurrdrTestSupport
 import Testing
 
 /// 橋接上的 WebSocket(RFC 6455):以記憶體裡的 exec 扮演主機服務，逐位元組檢查框架。
@@ -252,7 +253,8 @@ struct SSHBridgeWebSocketTests {
         let (socket, _) = try await Self.open(peer)
 
         let waiting = Task { try await socket.receive() }
-        await Task.yield()
+        let bridged = try #require(socket as? BridgedWebSocket)
+        try await waitUntil { await bridged.waitingReceiverCount == 1 }
         waiting.cancel()
         let outcome = await waiting.result
         peer.send(opcode: 0x1, Data("after".utf8))

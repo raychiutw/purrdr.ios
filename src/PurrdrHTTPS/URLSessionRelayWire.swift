@@ -134,6 +134,9 @@ package final class RelayPongWaiters: Sendable {
 
     package init() {}
 
+    /// 正在等 pong 的呼叫數(測試用:確認等待已登記)。
+    package var waitingCount: Int { state.withLock { $0.waiting.count } }
+
     /// 登記一次 ping(在送出之前);回傳這次要等的號碼。
     package func expect() -> Int {
         state.withLock { state in

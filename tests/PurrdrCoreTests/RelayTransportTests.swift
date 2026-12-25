@@ -153,8 +153,8 @@ struct RelayTransportTests {
         relay.enqueue(.hostAbsent)
         let opening = Task { try await transport(relay).open(bearerToken: "t") }
         try await waitUntil { relay.log.connections == 1 }
-        // 給握手機會(錯誤地)送出 hello;peer down 期間一則都不該送。
-        for _ in 0..<200 { await Task.yield() }
+        // 第 2 次 receive 代表 peer down 已處理完、正在等下一則;期間一則都不該送。
+        try await waitUntil { try relay.wires.element(at: 0).receiveCount == 2 }
         #expect(try relay.wires.element(at: 0).sentCount == 0)
 
         relay.hostComesOnline()
