@@ -135,10 +135,10 @@ struct PromptDeliveryTests {
         #expect(outcome == .delivered)
         let requests = await host.executions.map(\.stdinText)
         #expect(requests.count == 5)
-        #expect(requests[1] == #"{"id":"purrdr:agent.wait","method":"agent.wait","params":{"target":"w1:p6","timeout_ms":3500,"until":["working","blocked"]}}"# + "\n")
-        #expect(requests[2].contains(#""method":"session.snapshot""#))
-        #expect(requests[3] == #"{"id":"purrdr:pane.send_keys","method":"pane.send_keys","params":{"keys":["enter"],"pane_id":"w1:p6"}}"# + "\n")
-        #expect(requests[4].contains(#""timeout_ms":2500"#))
+        #expect(try requests.element(at: 1) == #"{"id":"purrdr:agent.wait","method":"agent.wait","params":{"target":"w1:p6","timeout_ms":3500,"until":["working","blocked"]}}"# + "\n")
+        #expect(try requests.element(at: 2).contains(#""method":"session.snapshot""#))
+        #expect(try requests.element(at: 3) == #"{"id":"purrdr:pane.send_keys","method":"pane.send_keys","params":{"keys":["enter"],"pane_id":"w1:p6"}}"# + "\n")
+        #expect(try requests.element(at: 4).contains(#""timeout_ms":2500"#))
     }
 
     /// R-P03:補 Enter 進 blocked 的權限選單曾批准一個沒人看過的工具呼叫(#76)。

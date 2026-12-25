@@ -72,10 +72,10 @@ struct FakeHostConnectionTypedStubTests {
 
         let requests = await connection.requests
         #expect(requests.count == 2)
-        #expect(requests[0].contains(#""method":"pane.send_keys""#))
-        #expect(requests[0].contains(#""expected_session":"s1""#))
-        #expect(requests[0].contains(#""pane_id":"w1:p1""#))
-        #expect(!requests[1].contains("expected_session"))
+        #expect(try requests.element(at: 0).contains(#""method":"pane.send_keys""#))
+        #expect(try requests.element(at: 0).contains(#""expected_session":"s1""#))
+        #expect(try requests.element(at: 0).contains(#""pane_id":"w1:p1""#))
+        #expect(try !requests.element(at: 1).contains("expected_session"))
         #expect(await connection.typedCalls == ["sendKeys w1:p1 down,enter", "sendText w1:p1 hi"])
     }
 

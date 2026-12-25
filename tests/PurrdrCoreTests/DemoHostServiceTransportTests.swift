@@ -722,7 +722,7 @@ struct DemoHostServiceSlashListTests {
         #expect(catalog.isComplete)
         #expect(catalog.sections.map(\.source) == [.builtIn, .user, .plugin("demo-kit")])
         #expect(catalog.sections.last?.commands.map(\.name) == ["demo-kit:changelog", "demo-kit:check-diff"])
-        #expect(catalog.sections[1].commands.map(\.name) == ["standup", "weekly-summary"])
+        #expect(try catalog.sections.element(at: 1).commands.map(\.name) == ["standup", "weekly-summary"])
         let result = try await connection.slashList()
         #expect(result.disabledPlugins == ["old-kit"])
     }
@@ -735,7 +735,7 @@ struct DemoHostServiceSlashListTests {
         let catalog = await connection.catalog(cwd: "/Users/demo/ledger", transcriptPath: nil, paneID: "w1:p1")
 
         #expect(catalog.sections.map(\.source) == [.builtIn, .project, .user, .plugin("demo-kit"), .session])
-        #expect(catalog.sections[1].commands.map(\.name) == ["ship-checklist"])
-        #expect(catalog.sections[4].commands.map(\.name) == ["fewer-permission-prompts"])
+        #expect(try catalog.sections.element(at: 1).commands.map(\.name) == ["ship-checklist"])
+        #expect(try catalog.sections.element(at: 4).commands.map(\.name) == ["fewer-permission-prompts"])
     }
 }

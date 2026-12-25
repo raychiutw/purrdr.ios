@@ -46,7 +46,7 @@ struct SSHDiagnosticEventsTests {
 
         let records = sink.records
         #expect(records.map(\.code) == ["connected", "dropped"])
-        #expect(records[1].reason == "keepalive_timeout")
+        #expect(try records.element(at: 1).reason == "keepalive_timeout")
         #expect(records.allSatisfy { $0.host == 1 && $0.category == "ssh" })
         for line in sink.lines { #expect(!line.contains(server.endpoint.host), "診斷檔含主機位址:\(line)") }
         await channel.disconnect()

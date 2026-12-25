@@ -37,7 +37,7 @@ struct ScreenRequestsTests {
     }
 
     @Test("hook 來源的核准:選項照舊全部列出(Claude 的建議),沒有 label 時退回建議內容的標題")
-    func hookPermissionKeepsEveryOption() {
+    func hookPermissionKeepsEveryOption() throws {
         let options = [
             HostServiceProtocol.PermissionOption(index: 0, suggestionJson: #"{"type":"setMode","mode":"acceptEdits"}"#),
             HostServiceProtocol.PermissionOption(index: 1, suggestionJson: "{}"),
@@ -46,7 +46,7 @@ struct ScreenRequestsTests {
 
         #expect(content.extraOptions(source: nil).map(\.index) == [0, 1])
         #expect(content.extraOptions(source: .hook).map(\.index) == [0, 1])
-        #expect(ApprovalText.optionTitle(options[0]) == "Switch to acceptEdits mode")
+        #expect(try ApprovalText.optionTitle(options.element(at: 0)) == "Switch to acceptEdits mode")
     }
 
     @Test("共用案例:每個案例的選項,app 列出的就是主機標的語意之外的那幾個", arguments: SharedScreenCase.all)

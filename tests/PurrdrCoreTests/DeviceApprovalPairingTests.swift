@@ -14,17 +14,17 @@ struct DeviceApprovalPairingTests {
         private let state: Mutex<(replies: [HostServiceHTTPResponse], requests: [Request])>
         init(_ replies: [HostServiceHTTPResponse]) { state = Mutex((replies, [])) }
         var requests: [Request] { state.withLock { $0.requests } }
-        private func next(_ request: Request) -> HostServiceHTTPResponse {
-            state.withLock { s in
+        private func next(_ request: Request) throws -> HostServiceHTTPResponse {
+            try state.withLock { s in
                 s.requests.append(request)
-                return s.replies.count > 1 ? s.replies.removeFirst() : s.replies[0]
+                return try s.replies.count > 1 ? s.replies.removeFirst() : s.replies.element(at: 0)
             }
         }
         func post(_ url: URL, bearerToken: String?, body: Data?) async throws -> HostServiceHTTPResponse {
-            next(Request(method: "POST", url: url, token: bearerToken, body: body))
+            try next(Request(method: "POST", url: url, token: bearerToken, body: body))
         }
         func get(_ url: URL, bearerToken: String?) async throws -> HostServiceHTTPResponse {
-            next(Request(method: "GET", url: url, token: bearerToken, body: nil))
+            try next(Request(method: "GET", url: url, token: bearerToken, body: nil))
         }
     }
 
@@ -51,12 +51,12 @@ struct DeviceApprovalPairingTests {
 
         #expect(http.requests.map(\.url.path) == ["/v1/pair", "/v1/pair/reveal"])
         #expect(http.requests.map(\.token) == [nil, "tok"])
-        let body = try #require(http.requests[0].body)
+        let body = try #require(try http.requests.element(at: 0).body)
         let sent = try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any])
         #expect(sent["device_approval"] as? Bool == true)
         let host = PairingHostSide()
-        host.begin(url: http.requests[0].url, body: http.requests[0].body)
-        #expect(host.reveal(body: http.requests[1].body))
+        try host.begin(url: http.requests.element(at: 0).url, body: http.requests.element(at: 0).body)
+        #expect(try host.reveal(body: http.requests.element(at: 1).body))
         #expect(device.approval == .pending(code: host.verificationCode, expiresAt: "2026-12-06T10:10:00Z", approvalID: "9f2c41d07ab3e655"))
     }
 

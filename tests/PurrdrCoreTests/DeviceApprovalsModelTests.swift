@@ -121,7 +121,7 @@ struct DeviceApprovalsModelTests {
         #expect(await model.approve(id: "a", code: "482913") == .approved)
 
         let sent = host.answers.withLock { $0 }
-        #expect(sent.count == 1 && sent[0].id == "a" && sent[0].approve && sent[0].code == "482913")
+        #expect(try sent.count == 1 && sent.element(at: 0).id == "a" && sent.element(at: 0).approve && sent.element(at: 0).code == "482913")
         #expect(model.pending.isEmpty)
     }
 

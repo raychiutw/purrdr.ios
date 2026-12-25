@@ -99,12 +99,12 @@ struct RelayWireRobustnessTests {
     func escaping() throws {
         let weirdID = "a\"b\\c\n"
         let encoded = try RelayFrameCodec.encode(.resumeRequest(RelayResumeRequest(sessionID: weirdID, lastReceivedSeq: 3)))
-        let object = try JSONSerialization.jsonObject(with: Data(encoded[0].dropFirst())) as? [String: Any]
+        let object = try JSONSerialization.jsonObject(with: Data(encoded.element(at: 0).dropFirst())) as? [String: Any]
         #expect(object?["session_id"] as? String == weirdID)
 
         let weirdCode = "x\"y\\z\u{1}"
         let reply = try RelayFrameCodec.encode(.resumeReply(.rejected(code: weirdCode)))
-        let replyObject = try JSONSerialization.jsonObject(with: Data(reply[0].dropFirst())) as? [String: Any]
+        let replyObject = try JSONSerialization.jsonObject(with: Data(reply.element(at: 0).dropFirst())) as? [String: Any]
         let error = replyObject?["error"] as? [String: Any]
         #expect(error?["code"] as? String == weirdCode)
     }

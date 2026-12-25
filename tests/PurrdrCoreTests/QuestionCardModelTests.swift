@@ -37,7 +37,7 @@ struct QuestionCardModelTests {
         try await pollWhile { host.subscriptions.withLock({ $0 }) == 0 }
         host.push(.snapshot(pending))
         try await pollWhile { !model.isLive }
-        let card = model.questionCardModel(forRequest: pending[0].agentRequestId)!
+        let card = try model.questionCardModel(forRequest: pending.element(at: 0).agentRequestId)!
         return (model, card, observing)
     }
 
@@ -49,7 +49,7 @@ struct QuestionCardModelTests {
         await card.tapOption(1)
 
         #expect(host.questionAnswers.withLock { $0.map(\.answers) } == [[.init(selected: ["乙"])]])
-        #expect(model.board.cards[0].resolution == .answered)
+        #expect(try model.board.cards.element(at: 0).resolution == .answered)
         observing.cancel()
     }
 

@@ -22,9 +22,9 @@ struct PairingRevealRetryTests {
             guard url.path() == "/v1/pair/reveal" else {
                 return try #require(host.respond(to: url, body: body, deviceToken: "tok"))
             }
-            let answer = state.withLock { state in
+            let answer = try state.withLock { state in
                 state.bodies.append(body)
-                return state.answers.count > 1 ? state.answers.removeFirst() : state.answers[0]
+                return try state.answers.count > 1 ? state.answers.removeFirst() : state.answers.element(at: 0)
             }
             switch answer {
             case .unreachable: throw HostServiceError.unreachable

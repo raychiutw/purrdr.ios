@@ -30,10 +30,10 @@ struct AgentFileCardTests {
     }
 
     @Test("Edit 的快照是修改摘要:hunk 原樣保留、增刪行數不含檔尾換行註記")
-    func editSnapshotIsTheChangeSummary() {
+    func editSnapshotIsTheChangeSummary() throws {
         let files = Self.fileReferences(Fixtures.transcriptLines(Self.fixture))
-        guard files.count == 3, case .edit(let change) = files[1].snapshot else { Issue.record("沒有修改摘要"); return }
-        let edit = files[1]
+        guard files.count == 3, case .edit(let change) = try files.element(at: 1).snapshot else { Issue.record("沒有修改摘要"); return }
+        let edit = try files.element(at: 1)
 
         #expect(change.hunks == [AgentFileHunk(oldStart: 1, oldLines: 3, newStart: 1, newLines: 3,
                                                lines: [" alpha", "-beta", "+delta", " gamma", #"\ No newline at end of file"#])])
@@ -72,7 +72,7 @@ struct AgentFileCardTests {
     }
 
     @Test("檔案卡片排在同一個工具串之後，工具串不因卡片斷開;每張卡片的 id 每次讀都一樣")
-    func cardsFollowTheirToolRun() {
+    func cardsFollowTheirToolRun() throws {
         let lines = Array(Fixtures.transcriptLines(Self.fixture).prefix(12))
         let items = Conversation.items(from: lines.flatMap(HostSideClaudeTranscript.messages(in:)))
 
@@ -89,7 +89,7 @@ struct AgentFileCardTests {
         #expect(kinds == ["user", "tools(5)", "file(created)", "file(edited)", "file(readImage)", "file(readImage)", "file(toolImage)", "agent"])
         let again = Conversation.items(from: lines.flatMap(HostSideClaudeTranscript.messages(in:)))
         #expect(items.map(\.id) == again.map(\.id))
-        if case .agentFile(let card) = items[2] {
+        if case .agentFile(let card) = try items.element(at: 2) {
             #expect(card.date == (try? Date("2026-11-19T02:07:38.675Z", strategy: .iso8601)))
         }
     }

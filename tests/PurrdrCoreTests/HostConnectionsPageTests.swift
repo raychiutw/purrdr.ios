@@ -25,7 +25,7 @@ struct HostConnectionsPageTests {
     @Test("舊版相容:目前使用不是舊式組時,舊欄位仍描述舊式那組(舊版 app 讀的權杖鍵就是它)")
     func legacyFieldsStayOnLegacyEntryWhenCurrentMoves() throws {
         var host = Self.host().addingConnection(Self.https)
-        host = host.selectingConnection(host.connections[1].id)
+        host = try host.selectingConnection(host.connections.element(at: 1).id)
         #expect(host.connection == Self.https)
         #expect(try Self.flatMethod(host) == "openSSH")
         #expect(try Self.nestedMethod(host) == "openSSH")
@@ -38,7 +38,7 @@ struct HostConnectionsPageTests {
     @Test("舊式那組被刪掉後,舊欄位描述目前使用那組(舊式權杖鍵已清空,舊版 app 只會看到未配對)")
     func legacyFieldsFollowCurrentAfterLegacyRemoved() throws {
         var host = Self.host().addingConnection(Self.https)
-        host = host.selectingConnection(host.connections[1].id)
+        host = try host.selectingConnection(host.connections.element(at: 1).id)
         host = try #require(host.removingConnection(ConnectionID.legacy(for: host.id)))
         #expect(try Self.flatMethod(host) == "https")
     }
@@ -46,12 +46,12 @@ struct HostConnectionsPageTests {
     @Test("取代某一組的設定:識別、順序與其他組都不變")
     func replacingKeepsIdentityAndOthers() throws {
         let host = Self.host().addingConnection(Self.https)
-        let second = host.connections[1].id
+        let second = try host.connections.element(at: 1).id
         let other = HostConfiguration.Connection.https(HostServiceAddress("other.example")!)
         let replaced = host.replacingConnection(second, with: other)
         #expect(replaced.connections.map(\.id) == host.connections.map(\.id))
-        #expect(replaced.connections[1].connection == other)
-        #expect(replaced.connections[0].connection == Self.ssh)
+        #expect(try replaced.connections.element(at: 1).connection == other)
+        #expect(try replaced.connections.element(at: 0).connection == Self.ssh)
         #expect(host.replacingConnection(ConnectionID(UUID()), with: other) == host)
     }
 

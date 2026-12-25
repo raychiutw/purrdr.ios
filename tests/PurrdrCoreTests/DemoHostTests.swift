@@ -163,7 +163,7 @@ struct DemoHostTests {
 
         #expect(outcome == .submittedCommand)
         let items = Conversation.items(from: Array(try await demo.messages(path: path).dropFirst(before.count)))
-        guard items.count == 1, case .shell(let run) = items[0], case .recorded(let output) = run.output else {
+        guard items.count == 1, case .shell(let run) = try items.element(at: 0), case .recorded(let output) = run.output else {
             Issue.record("應該只有一個有輸出的 shell 區塊：\(items)")
             return
         }

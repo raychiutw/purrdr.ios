@@ -49,7 +49,7 @@ struct WindowsHostRecordingTests {
         #expect(frames.dropFirst().allSatisfy { !$0.full })
         #expect(frames.allSatisfy { $0.columns == 40 && $0.rows == 12 })
         // PowerShell 的 prompt 與 `Write-Output ('hello-' + 'world')` 的輸出。
-        #expect(String(decoding: frames[0].bytes, as: UTF8.self).contains(#"PS C:\Windows\Temp>"#))
+        #expect(try String(decoding: frames.element(at: 0).bytes, as: UTF8.self).contains(#"PS C:\Windows\Temp>"#))
         #expect(frames.contains { String(decoding: $0.bytes, as: UTF8.self).contains("hello-world") })
         #expect(events.last == .closed(.detached))
     }

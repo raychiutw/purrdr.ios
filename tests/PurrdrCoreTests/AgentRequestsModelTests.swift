@@ -734,7 +734,7 @@ struct AgentRequestsModelTests {
         let host = FakeAgentRequestHost()
         let model = AgentRequestsModel(host: host, draftStore: store)
         let observing = try await Self.startObserving(model, host: host, pending: [Self.question("a")])
-        let card = model.board.cards[0]
+        let card = try model.board.cards.element(at: 0)
         var session = model.draft(for: card)!
         session.tapOption(1)
         model.saveDraft(session, forRequest: "a")
@@ -746,7 +746,7 @@ struct AgentRequestsModelTests {
         #expect(model.draft(for: AgentRequestCard(request: changed, resolution: nil))?.answerItems() == [.init()])
 
         host.push(.closed(id: "a", outcome: .answeredOnTerminal))
-        try await pollWhile { model.board.cards[0].isAwaiting }
+        try await pollWhile { try model.board.cards.element(at: 0).isAwaiting }
         model.saveDraft(session, forRequest: "a")
         #expect(store.drafts.withLock { $0.isEmpty })
         observing.cancel()

@@ -48,7 +48,7 @@ struct HTTPSSlashListTests {
         let catalog = await Self.discovery(service).catalog(cwd: nil, transcriptPath: nil)
 
         #expect(catalog.sections.map(\.source) == [.builtIn])
-        #expect(catalog.sections[0].commands.filter { $0.name == builtIn }.count == 1)
+        #expect(try catalog.sections.element(at: 0).commands.filter { $0.name == builtIn }.count == 1)
     }
 
     @Test("不認得的 source:略過該項目,不歸到使用者層;user 照常列出")
@@ -109,8 +109,8 @@ struct HTTPSSlashListTests {
 
         #expect(service.messages(ofType: "slash.list").first?["pane_id"] as? String == "w1:p1")
         #expect(catalog.sections.map(\.source) == [.builtIn, .project, .user, .plugin("mattpocock-skills"), .session])
-        #expect(catalog.sections[1].commands == [SlashCommand(name: "ship", argumentHint: "<branch>", summary: "Ship the project")])
-        #expect(catalog.sections[4].commands.map(\.name) == ["update-config"])
+        #expect(try catalog.sections.element(at: 1).commands == [SlashCommand(name: "ship", argumentHint: "<branch>", summary: "Ship the project")])
+        #expect(try catalog.sections.element(at: 4).commands.map(\.name) == ["update-config"])
     }
 
     @Test("沒有 slash_list_context:不帶 pane_id")
@@ -144,7 +144,7 @@ struct HTTPSSlashListTests {
         let catalog = await Self.discovery(service).catalog(cwd: nil, transcriptPath: nil, paneID: "w1:p1")
 
         #expect(catalog.sections.map(\.source) == [.builtIn, .project])
-        #expect(catalog.sections[1].commands == [SlashCommand(name: "deploy", summary: "Deploy the app")])
+        #expect(try catalog.sections.element(at: 1).commands == [SlashCommand(name: "deploy", summary: "Deploy the app")])
     }
 }
 
@@ -173,7 +173,7 @@ struct HTTPSSlashListPerAgentTests {
         #expect(list.agent == "codex")
         #expect(skills.isComplete)
         #expect(skills.sections.map(\.source) == [.project, .user])
-        #expect(skills.sections[1].commands == [SlashCommand(name: "imagegen", summary: "Generate images.", prefix: "$")])
+        #expect(try skills.sections.element(at: 1).commands == [SlashCommand(name: "imagegen", summary: "Generate images.", prefix: "$")])
     }
 
     @Test("主機沒宣告 slash_list_agents:不送出、回 nil(維持內建清單)")

@@ -146,13 +146,13 @@ struct HostServiceYouShouldKnowTests {
         #expect(try await host.perform(.dismiss, on: Self.note, expectedVersion: Self.version) == Self.nextVersion)
         #expect(try await host.perform(.learnMore, on: Self.note, expectedVersion: Self.version) == Self.nextVersion)
 
-        guard case .youShouldKnowDismiss(let dismiss) = service.requests[1] else { Issue.record("沒送 dismiss"); return }
+        guard case .youShouldKnowDismiss(let dismiss) = try service.requests.element(at: 1) else { Issue.record("沒送 dismiss"); return }
         #expect(dismiss.sessionId == Self.note.sessionID)
         #expect(dismiss.kind == "offer")
         #expect(dismiss.line == "Tests run in parallel")
         #expect(dismiss.shownAt == 1_763_290_000_000)
         #expect(dismiss.expectedVersion == Self.version)
-        guard case .youShouldKnowLearnMore(let learn) = service.requests[2] else { Issue.record("沒送 learn_more"); return }
+        guard case .youShouldKnowLearnMore(let learn) = try service.requests.element(at: 2) else { Issue.record("沒送 learn_more"); return }
         #expect(learn.expectedVersion == Self.version)
         #expect(learn.line == "Tests run in parallel")
     }

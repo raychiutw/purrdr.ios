@@ -204,7 +204,7 @@ struct DialEventTests {
         let rig = try await Self.makeRig(.relay, service: service)
         let relay = try #require(rig.relay)
         _ = try await rig.connection.hostServiceInfo()
-        relay.wires[0].deliver(.closed(code: 1006))
+        try relay.wires.element(at: 0).deliver(.closed(code: 1006))
         try await waitUntil { relay.log.connections == 2 }
         _ = try await rig.connection.hostServiceInfo()
         #expect(rig.events.all == [.connected])

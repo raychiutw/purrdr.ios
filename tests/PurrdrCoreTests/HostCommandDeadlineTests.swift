@@ -64,7 +64,7 @@ struct HostCommandDeadlineTests {
     @Test("外層取消：卡住等輸出的指令立刻返回並關閉通道")
     func cancellationReturnsWhileWaitingForOutput() async throws {
         let host = FakeHost()
-        let stuck = Self.stuckCommands[0]
+        let stuck = try Self.stuckCommands.element(at: 0)
         await host.expect(stuck.command, reply: FakeReply(keepsOpen: true))
         let sleeper = RecordingSleeper()
         let task = Task { try await stuck.run(host, sleeper.sleep) }
@@ -82,7 +82,7 @@ struct HostCommandDeadlineTests {
     @Test("外層取消：開通道卡住也立刻返回，晚到的通道一到就關閉")
     func cancellationReturnsWhileOpeningChannel() async throws {
         let host = FakeHost()
-        let stuck = Self.stuckCommands[0]
+        let stuck = try Self.stuckCommands.element(at: 0)
         await host.expect(stuck.command, reply: FakeReply(keepsOpen: true))
         let channel = GatedChannel(base: host)
         let sleeper = RecordingSleeper()

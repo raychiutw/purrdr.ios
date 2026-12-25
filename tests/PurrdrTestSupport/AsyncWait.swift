@@ -177,3 +177,14 @@ extension Collection where Index == Int {
         return self[index]
     }
 }
+
+extension MutableCollection where Index == Int {
+    /// 改寫第 `index` 筆(取代 `陣列[0].x = …`);缺這一筆就記一筆失敗、不當掉。
+    public mutating func update(at index: Int, sourceLocation: SourceLocation = #_sourceLocation, _ change: (inout Element) -> Void) {
+        guard indices.contains(index) else {
+            Issue.record("只有 \(count) 筆,改不到第 \(index) 筆(從 0 起算)", sourceLocation: sourceLocation)
+            return
+        }
+        change(&self[index])
+    }
+}

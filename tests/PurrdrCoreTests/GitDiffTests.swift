@@ -38,10 +38,10 @@ struct GitDiffTests {
     func composesReviewMessage() throws {
         let readme = GitDiffLines.parse(Self.example)
         let swift = GitDiffLines.parse("@@ -40,2 +40,2 @@\n func field() {\n-  return v\n+  guard ok else { return v }\n")
-        let comments = [
-            GitReviewComment(path: "Sources/CSVExport.swift", line: swift[3], body: "換行 \\r 也要算進去"),
-            GitReviewComment(path: "README.md", line: readme[4], body: "  改成一天三次  \n"),
-            GitReviewComment(path: "README.md", line: readme[3], body: "這行為什麼刪掉？"),
+        let comments = try [
+            GitReviewComment(path: "Sources/CSVExport.swift", line: swift.element(at: 3), body: "換行 \\r 也要算進去"),
+            GitReviewComment(path: "README.md", line: readme.element(at: 4), body: "  改成一天三次  \n"),
+            GitReviewComment(path: "README.md", line: readme.element(at: 3), body: "這行為什麼刪掉？"),
         ]
 
         let message = GitReviewMessage.compose(comments, fileOrder: ["README.md", "Sources/CSVExport.swift"])
@@ -62,8 +62,8 @@ struct GitDiffTests {
     }
 
     @Test("空白評論不組進訊息")
-    func blankCommentsAreSkipped() {
-        let line = GitDiffLines.parse(Self.example)[4]
+    func blankCommentsAreSkipped() throws {
+        let line = try GitDiffLines.parse(Self.example).element(at: 4)
         #expect(GitReviewMessage.compose([GitReviewComment(path: "README.md", line: line, body: " \n ")], fileOrder: ["README.md"]).isEmpty)
     }
 }
