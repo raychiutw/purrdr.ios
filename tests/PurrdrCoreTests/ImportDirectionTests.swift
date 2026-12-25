@@ -21,6 +21,8 @@ struct ImportDirectionTests {
         #expect(!targets.isEmpty, "Package.swift 沒讀到任何 target")
         var violations: [ImportDirection.Violation] = []
         for target in targets {
+            let links = try ImportDirection.symlinkedDirectories(under: Self.root.appending(path: target.path))
+            #expect(links.isEmpty, "\(target.path) 底下有掃不到的符號連結資料夾:\(links)")
             let sources = try SourceTree.swiftSources(under: Self.root.appending(path: target.path))
             #expect(!sources.isEmpty, "\(target.path) 沒有掃到任何原始碼,路徑可能錯了")
             for source in sources {
@@ -111,6 +113,48 @@ struct ImportDirectionTests {
     ])
     func unterminatedCommentOrStringThrows(_ source: String) {
         #expect(throws: ImportDirection.Unsupported.self) { try ImportDirection.imports(in: source) }
+    }
+
+    @Test("import 和 module 名分行寫時丟錯,不默默放行", arguments: [
+        "import\nDemo", "@testable import\n    Demo", "import struct\nDemo.Host", "import // 說明\nDemo",
+        "import /* 說明 */\nDemo",
+    ])
+    func importSplitAcrossLinesThrows(_ source: String) {
+        #expect(throws: ImportDirection.Unsupported.self) { try ImportDirection.imports(in: source) }
+    }
+
+    @Test("Package(…) 之後又改 targets 時丟錯,不只讀字面值那份", arguments: [
+        #"package.targets.append(.target(name: "B", path: "b"))"#,
+        #"package.targets += [.target(name: "B", path: "b")]"#,
+        #"package.targets[0].dependencies.append("B")"#,
+        #"for target in package.targets { target.dependencies += ["B"] }"#,
+    ])
+    func laterTargetMutationThrows(_ statement: String) {
+        let manifest = "let package = Package(name: \"S\", targets: [.target(name: \"A\", path: \"a\")])\n\(statement)"
+        let error = #expect(throws: ImportDirection.Unsupported.self) { try ImportDirection.targets(inManifest: manifest) }
+        #expect(error?.description.contains("又存取 .targets") == true, "要指出原因,不能只是剛好看不懂")
+    }
+
+    @Test("掃描不到的符號連結資料夾要回報;符號連結的檔案照常掃", arguments: [
+        ("Nested/Linked", true, ["Nested/Linked"]),
+        ("Linked.swift", false, [String]()),
+    ])
+    func reportsSymlinkedDirectories(_ link: String, _ linksDirectory: Bool, _ expected: [String]) throws {
+        let manager = FileManager.default
+        let base = manager.temporaryDirectory.appending(path: "import-direction-\(UUID().uuidString)")
+        defer { try? manager.removeItem(at: base) }
+        let target = base.appending(path: "target")
+        let outside = base.appending(path: "outside")
+        try manager.createDirectory(at: target.appending(path: "Nested"), withIntermediateDirectories: true)
+        try manager.createDirectory(at: outside, withIntermediateDirectories: true)
+        try "import Demo".write(to: outside.appending(path: "A.swift"), atomically: true, encoding: .utf8)
+        let destination = linksDirectory ? outside : outside.appending(path: "A.swift")
+        try manager.createSymbolicLink(at: target.appending(path: link), withDestinationURL: destination)
+
+        #expect(try ImportDirection.symlinkedDirectories(under: target) == expected)
+        if !linksDirectory {
+            #expect(try SourceTree.swiftSources(under: target).map(\.text) == ["import Demo"])
+        }
     }
 
     @Test("只放行自己、直接依賴與系統 module;訊息寫明檔案、target 與缺少的依賴")

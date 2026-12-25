@@ -38,13 +38,33 @@ enum ImportDirection {
     ]
 
     static func violations(of target: Target, file: String, source: String) throws -> [Violation] {
-        try imports(in: source).compactMap { found in
+        let found: [(module: String, line: Int)]
+        do {
+            found = try imports(in: source)
+        } catch let error as Unsupported {
+            throw Unsupported("\(file): \(error.description)")
+        }
+        return found.compactMap { found in
             let module = found.module
             guard module != target.name, !target.dependencies.contains(module), !systemModules.contains(module) else {
                 return nil
             }
             return Violation(file: file, line: found.line, target: target.name, module: module)
         }
+    }
+
+    /// `directory` 本身或底下指向資料夾的符號連結(相對路徑)。掃描不會走進去,裡面的 import 檢查不到。
+    static func symlinkedDirectories(under directory: URL) throws -> [String] {
+        let manager = FileManager.default
+        func isLinkedDirectory(_ path: String) -> Bool {
+            var isDirectory: ObjCBool = false
+            return (try? manager.destinationOfSymbolicLink(atPath: path)) != nil
+                && manager.fileExists(atPath: path, isDirectory: &isDirectory) && isDirectory.boolValue
+        }
+        if isLinkedDirectory(directory.path) { return ["."] }
+        return try manager.subpathsOfDirectory(atPath: directory.path)
+            .filter { isLinkedDirectory(directory.appending(path: $0).path) }
+            .sorted()
     }
 
     // MARK: - import 宣告
@@ -56,7 +76,7 @@ enum ImportDirection {
         var found: [(module: String, line: Int)] = []
         for (index, line) in code.byteLines.enumerated() where line.containsBytes("import") {
             for statement in line.split(separator: ";") {
-                if let module = importedModule(statement: statement) { found.append((module, index + 1)) }
+                if let module = try importedModule(statement: statement, line: index + 1) { found.append((module, index + 1)) }
             }
         }
         return found
@@ -67,7 +87,7 @@ enum ImportDirection {
         "struct", "class", "enum", "protocol", "typealias", "func", "var", "let", "actor", "macro",
     ]
 
-    private static func importedModule(statement: Substring) -> String? {
+    private static func importedModule(statement: Substring, line: Int) throws -> String? {
         var rest = statement.drop(while: \.isWhitespace)
         // 前置的屬性(含 `@_spi(Name)` 這類帶括號的)與存取層級。
         while true {
@@ -82,10 +102,14 @@ enum ImportDirection {
             rest = rest.drop(while: \.isWhitespace)
         }
         var words = rest.split(whereSeparator: \.isWhitespace)
-        guard words.first == "import", words.count >= 2 else { return nil }
+        guard words.first == "import" else { return nil }
         words.removeFirst()
-        if words.count >= 2, kinds.contains(words[0]) { words.removeFirst() }
-        let module = words[0].drop { $0 == "`" }.prefix { $0.isLetter || $0.isNumber || $0 == "_" }
+        if let first = words.first, kinds.contains(first) { words.removeFirst() }
+        // module 名寫在下一行是合法的 Swift,這裡只看單行:讀不到名稱就丟錯,不默默放行。
+        guard let name = words.first, !name.hasPrefix("//"), !name.hasPrefix("/*") else {
+            throw Unsupported("第 \(line) 行的 import 後面沒有 module 名稱,請寫在同一行")
+        }
+        let module = name.drop { $0 == "`" }.prefix { $0.isLetter || $0.isNumber || $0 == "_" }
         return module.isEmpty ? nil : String(module)
     }
 
@@ -192,6 +216,10 @@ enum ImportDirection {
 
     static func targets(inManifest manifest: String) throws -> [Target] {
         var parser = ManifestParser(tokens: tokens(of: manifest))
+        // 只讀 `Package(…)` 裡的字面值;之後用 `package.targets` 追加或修改的依賴讀不到。
+        if zip(parser.tokens, parser.tokens.dropFirst()).contains(where: { $0 == (.symbol("."), .word("targets")) }) {
+            throw Unsupported("Package.swift 在 Package(…) 之外又存取 .targets,請把 target 與依賴直接寫在 Package(…) 裡")
+        }
         guard let start = parser.tokens.indices.dropLast().first(where: {
             parser.tokens[$0] == .word("Package") && parser.tokens[$0 + 1] == .symbol("(")
         }) else { throw Unsupported("找不到 Package(…)") }
