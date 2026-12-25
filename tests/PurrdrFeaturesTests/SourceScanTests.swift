@@ -100,15 +100,15 @@ struct SourceScanTests {
     }
 
     @Test("大括號區塊:`.swipeActions(...) { }` 取到區塊,不吃到後面的區塊")
-    func blocksAfterPattern() {
+    func blocksAfterPattern() throws {
         let source = file("""
         Row().swipeActions(edge: .trailing, allowsFullSwipe: false) { Button("X", role: .destructive) { go() } }
         Other().contextMenu { Button("Y", role: .destructive) { go() } }
         """)
         let blocks = source.all.blocks(after: ".swipeActions")
         #expect(blocks.count == 1)
-        #expect(blocks[0].contains("role: .destructive"))
-        #expect(blocks[0].count("Button") == 1)
+        #expect(try blocks.element(at: 0).contains("role: .destructive"))
+        #expect(try blocks.element(at: 0).count("Button") == 1)
     }
 
     @Test("修飾鏈:取呼叫後接著的 .modifier,不含下一個語句")

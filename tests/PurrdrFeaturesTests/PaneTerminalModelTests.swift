@@ -101,7 +101,7 @@ struct PaneTerminalModelTests {
         let model = makeModel(host, debounce: debounce, sleep: sleep)
         model.viewDidResize(columns: 40, rows: 12)
         _ = try await host.waitForExecutions(1, timeout: Self.timeout)
-        await host.send(.stdout(Fixtures.sessionControlLines("01-handshake-echo-release.stdout.ndjson")[0] + [0x0A]), toExecution: 0)
+        try await host.send(.stdout(Fixtures.sessionControlLines("01-handshake-echo-release.stdout.ndjson").element(at: 0) + [0x0A]), toExecution: 0)
         try await waitUntil { model.status == .connected }
         return model
     }
@@ -127,8 +127,8 @@ struct PaneTerminalModelTests {
 
         #expect(model.status == .connected)
         #expect(model.statusText == "Connected")
-        #expect(screen.lines[0] == #"$ echo hello-""world"#)
-        #expect(screen.lines[1] == "hello-world")
+        #expect(try screen.lines.element(at: 0) == #"$ echo hello-""world"#)
+        #expect(try screen.lines.element(at: 1) == "hello-world")
     }
 
     @Test("唯讀裝置(HTTPS 以 observe 接上):畫面照常更新，但按鍵、貼上、捲動、resize 都不送，並說明只能看")
@@ -168,12 +168,12 @@ struct PaneTerminalModelTests {
         _ = try await host.waitForExecutions(1, timeout: Self.timeout)
         await Self.replay("07-unicode-colors.stdout.ndjson", on: host, finish: false)
         // 「中文輸入」在第 6 個 frame、`echo pasted` 在第 8 個:等到後者，否則高負載時會比 frame 早檢查。
-        try await waitUntil { screen.lines[9] == "$ echo pasted" }
+        try await waitUntil { try screen.lines.element(at: 9) == "$ echo pasted" }
 
         // 寬字元各佔兩格、組合字元與基底同一格，後面的字沒有被擠歪。
-        #expect(screen.lines[6] == "中文 🐱 é x")
-        #expect(screen.lines[8] == "中文輸入")
-        #expect(screen.lines[9] == "$ echo pasted")
+        #expect(try screen.lines.element(at: 6) == "中文 🐱 é x")
+        #expect(try screen.lines.element(at: 8) == "中文輸入")
+        #expect(try screen.lines.element(at: 9) == "$ echo pasted")
     }
 
     @Test("模擬器還沒接上前到達的 frame 先暫存，接上時依序補畫")
@@ -191,7 +191,7 @@ struct PaneTerminalModelTests {
         let screen = Screen()
         model.attach { screen.feed($0) }
 
-        #expect(screen.lines[1] == "hello-world")
+        #expect(try screen.lines.element(at: 1) == "hello-world")
     }
 
     // MARK: - 結束、被拒、接管、重新連線
@@ -528,7 +528,7 @@ struct PaneTerminalModelTests {
                                       resizeDebounce: .milliseconds(30), sleep: RecordingSleeper().sleep, now: { clock.now })
         model.viewDidResize(columns: 40, rows: 12)
         _ = try await host.waitForExecutions(1, timeout: Self.timeout)
-        await host.send(.stdout(Fixtures.sessionControlLines("01-handshake-echo-release.stdout.ndjson")[0] + [0x0A]), toExecution: 0)
+        try await host.send(.stdout(Fixtures.sessionControlLines("01-handshake-echo-release.stdout.ndjson").element(at: 0) + [0x0A]), toExecution: 0)
         try await waitUntil { model.status == .connected }
         return model
     }

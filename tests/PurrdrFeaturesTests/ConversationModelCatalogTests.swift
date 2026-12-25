@@ -36,7 +36,7 @@ struct ConversationModelCatalogTests {
 
         func catalog() async -> ResolvedModelCatalog {
             reads += 1
-            return pending.count > 1 ? pending.removeFirst() : pending[0]
+            return pending.count > 1 ? pending.removeFirst() : pending[0]  // index:exempt 腳本至少一筆,removeFirst 只在多於一筆時
         }
     }
 

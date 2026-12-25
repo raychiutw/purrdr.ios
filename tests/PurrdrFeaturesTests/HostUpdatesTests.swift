@@ -315,7 +315,7 @@ struct HostUpdatesTests {
 
         try await waitUntil { await connection.requests.count == 7 }
         #expect(await Self.methods(connection).suffix(4) == ["events.subscribe", "session.snapshot", "events.subscribe", "session.snapshot"])
-        #expect(!(await connection.requests[5]).contains(#""pane_id":"w1:pB""#))
+        #expect(try !(await connection.requests.element(at: 5)).contains(#""pane_id":"w1:pB""#))
         #expect(await sleeper.requested == [.seconds(1)])
     }
 
@@ -348,7 +348,7 @@ struct HostUpdatesTests {
         try await waitUntil { await connection.requests.count == 5 }
 
         #expect(await connection.subscriptionsClosed == [true, false])
-        let resubscribe = await connection.requests[3]
+        let resubscribe = try await connection.requests.element(at: 3)
         #expect(resubscribe.contains(#""pane_id":"w1:pA""#))
         #expect(!resubscribe.contains(#""pane_id":"w1:pB""#))
     }

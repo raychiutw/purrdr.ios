@@ -59,11 +59,11 @@ struct AgentListLiveUpdateTests {
         try await waitUntil { await host.executions.last?.closed == true }
 
         let executions = await host.executions
-        #expect(executions[0].stdinText.contains(#""method":"session.snapshot""#))
-        #expect(executions[1].stdinText == Self.subscribeRequest(panes: ["w1:p6", "w1:pA", "w1:pB"]))
-        #expect(executions[1].closedStdin == false)
-        #expect(executions[1].closed == false)
-        #expect(executions[2].stdinText.contains(#""method":"session.snapshot""#))
+        #expect(try executions.element(at: 0).stdinText.contains(#""method":"session.snapshot""#))
+        #expect(try executions.element(at: 1).stdinText == Self.subscribeRequest(panes: ["w1:p6", "w1:pA", "w1:pB"]))
+        #expect(try executions.element(at: 1).closedStdin == false)
+        #expect(try executions.element(at: 1).closed == false)
+        #expect(try executions.element(at: 2).stdinText.contains(#""method":"session.snapshot""#))
         #expect(model.phase == .loaded)
     }
 
@@ -77,7 +77,7 @@ struct AgentListLiveUpdateTests {
         defer { task.cancel() }
 
         try await waitUntil { await host.consumedAll(executions: 3) }
-        #expect(await host.executions[1].stdinText == Self.subscribeRequest(panes: ["w1:p6", "w1:pA", "w1:pB"], layout: true))
+        #expect(try await host.executions.element(at: 1).stdinText == Self.subscribeRequest(panes: ["w1:p6", "w1:pA", "w1:pB"], layout: true))
     }
 
     @Test("Agents 檢視切到 Spaces 檢視：關掉舊訂閱，立刻帶版面事件重新訂閱;切回 Agents 再拿掉")
@@ -92,21 +92,21 @@ struct AgentListLiveUpdateTests {
         let (model, task) = Self.start(host, sleeper: sleeper)
         defer { task.cancel() }
         try await waitUntil { await host.executions.count == 3 }
-        try await waitUntil { await host.executions[2].closed }
-        #expect(await host.executions[1].stdinText == Self.subscribeRequest(panes: ["w1:p6", "w1:pA", "w1:pB"]))
+        try await waitUntil { try await host.executions.element(at: 2).closed }
+        #expect(try await host.executions.element(at: 1).stdinText == Self.subscribeRequest(panes: ["w1:p6", "w1:pA", "w1:pB"]))
 
         model.subscribesToLayout = true
 
         try await waitUntil { await host.executions.count == 5 }
-        #expect(await host.executions[1].closed)
-        #expect(await host.executions[3].stdinText == Self.subscribeRequest(panes: ["w1:p6", "w1:pA", "w1:pB"], layout: true))
-        try await waitUntil { await host.executions[4].closed }
+        #expect(try await host.executions.element(at: 1).closed)
+        #expect(try await host.executions.element(at: 3).stdinText == Self.subscribeRequest(panes: ["w1:p6", "w1:pA", "w1:pB"], layout: true))
+        try await waitUntil { try await host.executions.element(at: 4).closed }
 
         model.subscribesToLayout = false
 
         try await waitUntil { await host.consumedAll(executions: 7) }
-        #expect(await host.executions[3].closed)
-        #expect(await host.executions[5].stdinText == Self.subscribeRequest(panes: ["w1:p6", "w1:pA", "w1:pB"]))
+        #expect(try await host.executions.element(at: 3).closed)
+        #expect(try await host.executions.element(at: 5).stdinText == Self.subscribeRequest(panes: ["w1:p6", "w1:pA", "w1:pB"]))
         #expect(await sleeper.durations.isEmpty, "換檢視不算失敗，不退避")
     }
 
@@ -122,7 +122,7 @@ struct AgentListLiveUpdateTests {
         let (model, task) = Self.start(host, sleeper: Sleeper())
         defer { task.cancel() }
         try await waitUntil { await host.executions.count == 3 }
-        try await waitUntil { await host.executions[2].closed }
+        try await waitUntil { try await host.executions.element(at: 2).closed }
 
         await host.send(stdout: Self.statusChanged, toExecution: 1)
 
@@ -149,9 +149,9 @@ struct AgentListLiveUpdateTests {
         }, toExecution: 1)
 
         try await waitUntil { await host.consumedAll(executions: 5) }
-        #expect(await host.executions[1].closed)
-        #expect(await host.executions[3].stdinText.contains("events.subscribe"))
-        #expect(await host.executions[4].stdinText.contains("session.snapshot"))
+        #expect(try await host.executions.element(at: 1).closed)
+        #expect(try await host.executions.element(at: 3).stdinText.contains("events.subscribe"))
+        #expect(try await host.executions.element(at: 4).stdinText.contains("session.snapshot"))
         #expect(await sleeper.durations.isEmpty)
     }
 
@@ -168,9 +168,9 @@ struct AgentListLiveUpdateTests {
 
         try await waitUntil { await host.consumedAll(executions: 5) }
 
-        #expect(await host.executions[1].closed)
-        #expect(await host.executions[3].stdinText == Self.subscribeRequest(panes: ["w1:p6", "w1:pA"]))
-        #expect(await host.executions[3].closed == false)
+        #expect(try await host.executions.element(at: 1).closed)
+        #expect(try await host.executions.element(at: 3).stdinText == Self.subscribeRequest(panes: ["w1:p6", "w1:pA"]))
+        #expect(try await host.executions.element(at: 3).closed == false)
         try await waitUntil { await MainActor.run { model.sections.flatMap(\.rows).count == 2 } }
     }
 
@@ -191,15 +191,15 @@ struct AgentListLiveUpdateTests {
         defer { task.cancel() }
 
         try await waitUntil { await host.executions.count >= 3 }
-        try await waitUntil { await host.executions[2].closed }
+        try await waitUntil { try await host.executions.element(at: 2).closed }
         // 不用固定等待：在原訂閱上再送一個事件當哨兵。事件依序處理，它觸發的重讀(第 4 次執行)出現時，
         // 順序不同的那次重讀一定已經比對完 pane 集合;若誤判成改變，第 4 次執行會是重新訂閱。
         await host.send(stdout: Self.statusChanged, toExecution: 1)
         try await waitUntil { await host.executions.count >= 4 }
 
         #expect(await host.executions.count == 4)
-        #expect(await host.executions[3].stdinText.contains(#""method":"session.snapshot""#), "pane 只是順序不同卻重新訂閱")
-        #expect(await host.executions[1].closed == false)
+        #expect(try await host.executions.element(at: 3).stdinText.contains(#""method":"session.snapshot""#), "pane 只是順序不同卻重新訂閱")
+        #expect(try await host.executions.element(at: 1).closed == false)
     }
 
     @Test("訂閱在開始前就結束算失敗：退避 1 秒起倍增、上限 30 秒")
@@ -230,7 +230,7 @@ struct AgentListLiveUpdateTests {
         let (_, task) = Self.start(host, sleeper: sleeper)
         defer { task.cancel() }
         try await waitUntil { await host.executions.count == 4 }
-        try await waitUntil { await host.executions[3].closed }
+        try await waitUntil { try await host.executions.element(at: 3).closed }
 
         await host.finish(execution: 2)
 
@@ -252,7 +252,7 @@ struct AgentListLiveUpdateTests {
 
         #expect(model.phase == .failed("invalid request: key must be a string at line 1 column 56"))
         #expect(model.sections.flatMap(\.rows).count == 3)
-        #expect(await host.executions[1].closed)
+        #expect(try await host.executions.element(at: 1).closed)
     }
 
     @Test("取消 Tailscale 重新驗證後不自動重試(不會一直跳出驗證);按「再試一次」才重新連線並恢復即時更新")
@@ -277,7 +277,7 @@ struct AgentListLiveUpdateTests {
 
         try await waitUntil { await host.consumedAll(executions: 3) }
         #expect(model.phase == .loaded)
-        #expect(await host.executions[1].closed == false, "恢復後沒有回到即時更新")
+        #expect(try await host.executions.element(at: 1).closed == false, "恢復後沒有回到即時更新")
         #expect(await host.tailscaleCheckRetries == 1, "按「再試一次」沒有放行通道重新驗證(#831)")
     }
 
@@ -313,7 +313,7 @@ struct AgentListLiveUpdateTests {
         task.cancel()
         await task.value
 
-        try await waitUntil { await host.executions[1].closed }
+        try await waitUntil { try await host.executions.element(at: 1).closed }
         #expect(await host.executions.count == 3)
     }
 }

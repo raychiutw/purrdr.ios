@@ -251,7 +251,7 @@ struct SlashMenuModelTests {
         init(_ replies: [SlashCatalog?]) { self.replies = replies }
         func next() -> SlashCatalog? {
             calls += 1
-            return replies.count > 1 ? replies.removeFirst() : replies[0]
+            return replies.count > 1 ? replies.removeFirst() : replies[0]  // index:exempt 腳本的回覆至少一筆,removeFirst 只在多於一筆時
         }
         func advance(_ seconds: TimeInterval) { clock += seconds }
         func now() -> Date { clock }

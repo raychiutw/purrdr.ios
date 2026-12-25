@@ -36,19 +36,19 @@ struct HostServiceInstallGuideTests {
     func steps(_ expected: Case) throws {
         let steps = HostServiceInstallGuide.steps(for: expected.system, connection: expected.connection)
         try #require(steps.count == 5)
-        #expect(steps[0].text.contains(expected.opens))
-        #expect(steps[0].command == nil)
-        #expect(steps[1].command == expected.command)
-        #expect(steps[1].text.contains(expected.key))
-        #expect(steps[2].text.contains(expected.key))
+        #expect(try steps.element(at: 0).text.contains(expected.opens))
+        #expect(try steps.element(at: 0).command == nil)
+        #expect(try steps.element(at: 1).command == expected.command)
+        #expect(try steps.element(at: 1).text.contains(expected.key))
+        #expect(try steps.element(at: 2).text.contains(expected.key))
         switch expected.connection {
         case .relay, .https:
-            #expect(steps[3].text.contains("new one"), "purrdr 指令要新開的視窗才能用")
+            #expect(try steps.element(at: 3).text.contains("new one"), "purrdr 指令要新開的視窗才能用")
         case .tailscaleSSH, .openSSH:
-            #expect(steps[3].text.contains("Try Again"), "SSH 由 app 代裝,手動裝好回來再試一次")
+            #expect(try steps.element(at: 3).text.contains("Try Again"), "SSH 由 app 代裝,手動裝好回來再試一次")
         }
         #expect(steps.dropLast().allSatisfy { $0.details.isEmpty })
-        #expect(!steps[4].details.isEmpty)
+        #expect(try !steps.element(at: 4).details.isEmpty)
         #expect(steps.compactMap(\.command) == [expected.command])
     }
 

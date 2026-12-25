@@ -65,65 +65,65 @@ struct UsageSectionModelTests {
     }
 
     @Test("切換已用／剩餘同時套用到 5 小時、7 天與 context")
-    func displayAppliesToEveryNumber() async {
+    func displayAppliesToEveryNumber() async throws {
         let setting = UsageDisplaySetting()
         let model = model(display: setting, sources: [.claude: Self.source(Self.usage())])
         model.appeared()
         await model.untilIdle()
-        #expect(model.entries[0].rows.map(\.percent) == [38, 74])
+        #expect(try model.entries.element(at: 0).rows.map(\.percent) == [38, 74])
         #expect(setting.shownPercent(forUsed: 18) == 18)
         setting.display = .remaining
-        #expect(model.entries[0].rows.map(\.percent) == [62, 26])
+        #expect(try model.entries.element(at: 0).rows.map(\.percent) == [62, 26])
         #expect(setting.shownPercent(forUsed: 18) == 82)
         model.disappeared()
     }
 
     @Test("過了重設時間的視窗不顯示;全部過期時當作沒有資料")
-    func expiredWindowsAreHidden() async {
+    func expiredWindowsAreHidden() async throws {
         let model = model(sources: [.claude: Self.source(Self.usage(fiveHourResets: -1))])
         model.appeared()
         await model.untilIdle()
-        #expect(model.entries[0].rows.map(\.period) == [.week])
+        #expect(try model.entries.element(at: 0).rows.map(\.period) == [.week])
         model.disappeared()
 
         let allExpired = self.model(sources: [.claude: Self.source(Self.usage(fiveHourResets: -1, weekResets: -5))])
         allExpired.appeared()
         await allExpired.untilIdle()
-        #expect(allExpired.entries[0].state == .noData)
+        #expect(try allExpired.entries.element(at: 0).state == .noData)
         allExpired.disappeared()
     }
 
     @Test("資料超過 10 分鐘標「N 分鐘前」,10 分鐘內不標")
-    func staleMinutes() async {
+    func staleMinutes() async throws {
         let fresh = model(sources: [.claude: Self.source(Self.usage(capturedAgo: 600))])
         fresh.appeared()
         await fresh.untilIdle()
-        #expect(fresh.entries[0].staleMinutes == nil)
+        #expect(try fresh.entries.element(at: 0).staleMinutes == nil)
         fresh.disappeared()
 
         let stale = model(sources: [.claude: Self.source(Self.usage(capturedAgo: 12 * 60 + 20))])
         stale.appeared()
         await stale.untilIdle()
-        #expect(stale.entries[0].staleMinutes == 12)
+        #expect(try stale.entries.element(at: 0).staleMinutes == 12)
         stale.disappeared()
     }
 
     @Test("主機尚未同意包裝腳本時顯示「啟用用量顯示」,不讀取")
-    func needsEnableWhenNotGranted() async {
+    func needsEnableWhenNotGranted() async throws {
         let model = model(sources: [.claude: Self.source(Self.usage(), granted: false)])
         model.appeared()
         await model.untilIdle()
-        #expect(model.entries[0].state == .needsEnable)
-        #expect(model.entries[0].rows.isEmpty)
+        #expect(try model.entries.element(at: 0).state == .needsEnable)
+        #expect(try model.entries.element(at: 0).rows.isEmpty)
         model.disappeared()
     }
 
     @Test("同意後顯示用量")
-    func grantedShowsRows() async {
+    func grantedShowsRows() async throws {
         let model = model(sources: [.claude: Self.source(Self.usage(), granted: true)])
         model.appeared()
         await model.untilIdle()
-        #expect(model.entries[0].rows.count == 2)
+        #expect(try model.entries.element(at: 0).rows.count == 2)
         model.disappeared()
     }
 
@@ -169,7 +169,7 @@ struct UsageSectionModelTests {
     }
 
     @Test("Antigravity 兩個模型群組:只列目前模型的群組,聊天的模型優先,切換後立即換(#448)")
-    func antigravityShowsCurrentModelGroupOnly() async {
+    func antigravityShowsCurrentModelGroupOnly() async throws {
         func period(_ kind: PlanUsage.Period.Kind, _ group: PlanUsage.Group, used: Double) -> PlanUsage.Period {
             .init(kind: kind, group: group, usedPercentage: used, resetsAt: Self.now.addingTimeInterval(3_600))
         }
@@ -179,10 +179,10 @@ struct UsageSectionModelTests {
         let model = model(agents: [.agy], sources: [.agy: Self.source(usage)])
         model.appeared()
         await model.untilIdle()
-        #expect(model.entries[0].rows.map(\.group) == [.gemini, .gemini])
+        #expect(try model.entries.element(at: 0).rows.map(\.group) == [.gemini, .gemini])
 
         model.activeGroup = .thirdParty
-        #expect(model.entries[0].rows.map(\.percent) == [70, 60], "剩餘比例,第三方群組")
+        #expect(try model.entries.element(at: 0).rows.map(\.percent) == [70, 60], "剩餘比例,第三方群組")
         model.disappeared()
     }
 
@@ -197,7 +197,7 @@ struct UsageSectionModelTests {
     }
 
     @Test("先讀到、之後讀不到(主機離線):保留最後讀到的資料,並標示是最後的資料(#392)")
-    func keepsLastDataWhenHostGoesOffline() async {
+    func keepsLastDataWhenHostGoesOffline() async throws {
         struct Offline: Error {}
         let calls = CallCounter()
         let usage = Self.usage()
@@ -208,25 +208,25 @@ struct UsageSectionModelTests {
         let model = model(sources: [.claude: flaky])
         model.appeared()
         await model.untilIdle()
-        #expect(model.entries[0].state == .rows)
+        #expect(try model.entries.element(at: 0).state == .rows)
         #expect(!model.isShowingLastKnownData)
 
         await model.refresh()
 
-        #expect(model.entries[0].state == .rows)
-        #expect(model.entries[0].rows.map(\.percent) == [62, 26])
+        #expect(try model.entries.element(at: 0).state == .rows)
+        #expect(try model.entries.element(at: 0).rows.map(\.percent) == [62, 26])
         #expect(model.isShowingLastKnownData)
         #expect(model.lastCapturedAt == usage.capturedAt)
         model.disappeared()
     }
 
     @Test("從來沒讀到過就讀不到:仍是失敗,不是最後的資料")
-    func failureWithoutEarlierDataIsAFailure() async {
+    func failureWithoutEarlierDataIsAFailure() async throws {
         struct Offline: Error {}
         let model = model(sources: [.claude: PlanUsageSource(cost: .free) { throw Offline() }])
         model.appeared()
         await model.untilIdle()
-        guard case .failed = model.entries[0].state else {
+        guard case .failed = try model.entries.element(at: 0).state else {
             Issue.record("應該是失敗")
             return
         }
@@ -235,27 +235,27 @@ struct UsageSectionModelTests {
     }
 
     @Test("主機 tab 同時列 Claude 與 Codex,各自的狀態互不影響")
-    func twoAgentsAreIndependent() async {
+    func twoAgentsAreIndependent() async throws {
         let model = model(
             agents: [.claude, .codex],
             sources: [.claude: Self.source(Self.usage(), granted: false), .codex: Self.source(Self.usage(fiveHourUsed: 12, weekUsed: 90))])
         model.appeared()
         await model.untilIdle()
         #expect(model.entries.map(\.agent) == [.claude, .codex])
-        #expect(model.entries[0].state == .needsEnable)
-        #expect(model.entries[1].rows.map(\.percent) == [88, 10])
+        #expect(try model.entries.element(at: 0).state == .needsEnable)
+        #expect(try model.entries.element(at: 1).rows.map(\.percent) == [88, 10])
         model.disappeared()
     }
 
     @Test("讀取失敗時只有那個 Agent 顯示失敗")
-    func failureIsPerAgent() async {
+    func failureIsPerAgent() async throws {
         struct Boom: Error {}
         let failing = PlanUsageSource(cost: .free) { throw Boom() }
         let model = model(agents: [.claude, .codex], sources: [.claude: Self.source(Self.usage()), .codex: failing])
         model.appeared()
         await model.untilIdle()
-        #expect(model.entries[0].rows.count == 2)
-        guard case .failed = model.entries[1].state else {
+        #expect(try model.entries.element(at: 0).rows.count == 2)
+        guard case .failed = try model.entries.element(at: 1).state else {
             Issue.record("Codex 應該是失敗")
             return
         }
@@ -267,26 +267,26 @@ struct UsageSectionModelTests {
 struct UsageLevelTests {
     static let now = Date(timeIntervalSince1970: 1_738_400_000)
 
-    func row(used: Double) -> PlanUsageRow {
+    func row(used: Double) throws -> PlanUsageRow {
         let usage = PlanUsage(periods: [.init(kind: .fiveHour, usedPercentage: used, resetsAt: nil)], capturedAt: Self.now)
-        return PlanUsagePresentation.rows(for: usage, showing: .used, now: Self.now)[0]
+        return try PlanUsagePresentation.rows(for: usage, showing: .used, now: Self.now).element(at: 0)
     }
 
     @Test("已用 70% 起偏高、85% 起將用完,其餘正常;與顯示已用或剩餘無關")
-    func levelFollowsUsed() {
-        #expect(row(used: 69).level == .ample)
-        #expect(row(used: 70).level == .low)
-        #expect(row(used: 84).level == .low)
-        #expect(row(used: 85).level == .depleted)
+    func levelFollowsUsed() throws {
+        #expect(try row(used: 69).level == .ample)
+        #expect(try row(used: 70).level == .low)
+        #expect(try row(used: 84).level == .low)
+        #expect(try row(used: 85).level == .depleted)
         let usage = PlanUsage(periods: [.init(kind: .week, usedPercentage: 74, resetsAt: nil)], capturedAt: Self.now)
-        #expect(PlanUsagePresentation.rows(for: usage, showing: .remaining, now: Self.now)[0].level == .low)
+        #expect(try PlanUsagePresentation.rows(for: usage, showing: .remaining, now: Self.now).element(at: 0).level == .low)
     }
 
     @Test("到門檻加警示三角,不只靠顏色")
-    func warningFromThreshold() {
-        #expect(!row(used: 69).showsWarning)
-        #expect(row(used: 70).showsWarning)
-        #expect(row(used: 100).showsWarning)
+    func warningFromThreshold() throws {
+        #expect(try !row(used: 69).showsWarning)
+        #expect(try row(used: 70).showsWarning)
+        #expect(try row(used: 100).showsWarning)
     }
 }
 

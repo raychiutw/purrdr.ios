@@ -220,15 +220,15 @@ struct ConnectionAdditionsTests {
             return stub
         }
         let failed = try #require(additions.begin(.relay, on: host))
-        stubs.made[0].phase = .failed(.relay(.denied))
-
+        stubs.made.update(at: 0) { $0.phase = .failed(.relay(.denied))
+ }
         #expect(additions.begin(.relay, on: host) === failed)
         let https = try #require(additions.begin(.https, on: host))
 
         #expect(https !== failed)
         #expect(https.method == .https)
         #expect(failed.phase == .cancelled)
-        #expect(stubs.made[0].ended)
+        #expect(try stubs.made.element(at: 0).ended)
         #expect(additions.inProgress(for: host.id) === https)
     }
 }

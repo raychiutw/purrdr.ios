@@ -272,11 +272,11 @@ struct ComposerAttachmentsTests {
 
         if result.sentNothing {
             #expect(setup.attachments.items == uploaded, "附件與已上傳的路徑都留著,重送不重傳")
-            #expect(setup.store.url(of: sent[0].fileName.value) != nil)
+            #expect(try setup.store.url(of: sent.element(at: 0).fileName.value) != nil)
             #expect(setup.drafts.attachments(chatKey: "pane-1") == uploaded)
         } else {
             #expect(setup.attachments.items.isEmpty)
-            #expect(setup.store.url(of: sent[0].fileName.value) == nil)
+            #expect(try setup.store.url(of: sent.element(at: 0).fileName.value) == nil)
             #expect(setup.drafts.attachments(chatKey: "pane-1").isEmpty)
         }
     }

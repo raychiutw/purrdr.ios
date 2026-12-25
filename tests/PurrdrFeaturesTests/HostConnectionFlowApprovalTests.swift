@@ -106,7 +106,7 @@ final class ApprovalHTTP: HostServiceHTTPSending, @unchecked Sendable {
     func get(_ url: URL, bearerToken: String?) async throws -> HostServiceHTTPResponse {
         let next: String = lock.withLock {
             statusPolls += 1
-            return statuses.count > 1 ? statuses.removeFirst() : statuses[0]
+            return statuses.count > 1 ? statuses.removeFirst() : statuses[0]  // index:exempt 狀態腳本至少一筆,removeFirst 只在多於一筆時
         }
         await arrive(url)
         if next == "throw" { throw HostServiceError.unreachable }

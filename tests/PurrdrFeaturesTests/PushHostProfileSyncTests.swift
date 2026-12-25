@@ -112,8 +112,8 @@ struct PushHostProfileSyncTests {
 
         let patches = backend.requests(to: Self.patchPath)
         #expect(patches.count == 2)
-        #expect(patches[0].json?["icon"] as? [String: String] == ["symbol": "laptopcomputer", "color": BrandHex.light])
-        #expect(patches[1].json?["icon"] is NSNull)
+        #expect(try patches.element(at: 0).json?["icon"] as? [String: String] == ["symbol": "laptopcomputer", "color": BrandHex.light])
+        #expect(try patches.element(at: 1).json?["icon"] is NSNull)
     }
 
     @Test("離線:同步失敗不丟錯、不擋;網路恢復或下次啟動重送,送到後不再重送")

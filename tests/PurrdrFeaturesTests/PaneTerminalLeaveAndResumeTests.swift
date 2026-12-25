@@ -156,7 +156,7 @@ struct PaneTerminalLeaveAndResumeTests {
         await model.released()
 
         #expect(await Base.sentLines(host).last == ["type": "terminal.release"])
-        #expect(await host.executions[0].closedStdin)
+        #expect(try await host.executions.element(at: 0).closedStdin)
     }
 
     @Test("唯讀裝置離開再回來也不送 resize(本來就不改尺寸)")

@@ -196,7 +196,7 @@ struct ConversationBranchTests {
         await chat.model.send()
         #expect(chat.model.echoes.count == 1)
 
-        let line = ConversationModelTests.fixtureLines[6]
+        let line = try ConversationModelTests.fixtureLines.element(at: 6)
             .replacingOccurrences(of: "00000000-0000-4000-8000-000000000008", with: "00000000-0000-4000-8000-0000000000f8")
             .replacingOccurrences(of: "幫我把 CSV 匯出整理一下 🧾", with: "分支後繼續")
         try await Self.branch(chat, extra: line)
@@ -211,7 +211,7 @@ struct ConversationBranchTests {
         #expect(EventSubscription.hostWide.contains(.init(.paneAgentDetected)))
         let shell = try LocalShellHost.temporary()
         try shell.write(ConversationModelTests.fixture, to: ConversationModelTests.transcriptPath)
-        let line = ConversationModelTests.fixtureLines[6]
+        let line = try ConversationModelTests.fixtureLines.element(at: 6)
             .replacingOccurrences(of: "00000000-0000-4000-8000-000000000008", with: "00000000-0000-4000-8000-0000000000f8")
             .replacingOccurrences(of: "幫我把 CSV 匯出整理一下 🧾", with: "分支後的新訊息")
         var branched = ConversationModelTests.fixture

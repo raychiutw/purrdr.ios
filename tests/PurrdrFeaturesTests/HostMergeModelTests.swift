@@ -143,8 +143,8 @@ struct HostMergeModelTests {
             store: store, demoChannel: InertHostChannel(), credentials: HostCredentials(secrets: secrets),
             hostService: HostServiceAccess.ungated(tokens: flaky, pairing: HostServicePairing.untimed(http: http)), makeChannel: ChannelFactory().make)
         model.load()
-        try model.learnHostServiceID(Self.sharedHostID, for: hosts[0].id)
-        try model.learnHostServiceID(Self.sharedHostID, for: hosts[1].id)
+        try model.learnHostServiceID(Self.sharedHostID, for: hosts.element(at: 0).id)
+        try model.learnHostServiceID(Self.sharedHostID, for: hosts.element(at: 1).id)
         return model
     }
 
@@ -172,16 +172,16 @@ struct HostMergeModelTests {
         let flaky = FlakyHostTokenStore()
         let twoGroups = https.addingConnection(
             .tailscaleSSH(.init(endpoint: SSHEndpoint(host: "studio-ts", username: "ray"))))
-        try flaky.inner.setDeviceToken("a", for: twoGroups.id, connection: twoGroups.connections[0].id)
-        try flaky.inner.setDeviceToken("b", for: twoGroups.id, connection: twoGroups.connections[1].id)
+        try flaky.inner.setDeviceToken("a", for: twoGroups.id, connection: twoGroups.connections.element(at: 0).id)
+        try flaky.inner.setDeviceToken("b", for: twoGroups.id, connection: twoGroups.connections.element(at: 1).id)
         let model = try flakyModel(flaky, hosts: [ssh, twoGroups])
         flaky.failSetsAfter = 1
 
         await #expect(throws: (any Error).self) { try await model.confirmPendingMerge() }
 
         #expect(flaky.inner.storedConnections(for: ssh.id).isEmpty, "已複製到留下主機的新鍵必須清掉")
-        #expect(try flaky.inner.deviceToken(for: twoGroups.id, connection: twoGroups.connections[0].id) == "a")
-        #expect(try flaky.inner.deviceToken(for: twoGroups.id, connection: twoGroups.connections[1].id) == "b")
+        #expect(try flaky.inner.deviceToken(for: twoGroups.id, connection: twoGroups.connections.element(at: 0).id) == "a")
+        #expect(try flaky.inner.deviceToken(for: twoGroups.id, connection: twoGroups.connections.element(at: 1).id) == "b")
         #expect(model.hosts.count == 2)
     }
 
@@ -239,8 +239,8 @@ struct HostMergeModelTests {
 
         try await model.confirmPendingMerge()
         let merged = try #require(model.hosts.first)
-        #expect(merged.identityPin(of: merged.connections[0].id) == a)
-        #expect(merged.identityPin(of: merged.connections[1].id) == b)
+        #expect(try merged.identityPin(of: merged.connections.element(at: 0).id) == a)
+        #expect(try merged.identityPin(of: merged.connections.element(at: 1).id) == b)
     }
 
     @Test("確認加為連線方式後祕密、裝置權杖、推播配對與圖示都歸到留下的主機，不遺失")

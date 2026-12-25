@@ -71,8 +71,8 @@ struct SSHConnectionAdditionTests {
         phases.append(addition.phase)
 
         #expect(saved.connections.count == 2)
-        #expect(saved.connections[0] == host.connections[0])
-        #expect(saved.connections[1].connection.method == .tailscaleSSH)
+        #expect(try saved.connections.element(at: 0) == host.connections.element(at: 0))
+        #expect(try saved.connections.element(at: 1).connection.method == .tailscaleSSH)
         #expect(saved.currentConnectionID == host.currentConnectionID)
         #expect(store.hosts == [saved])
         #expect(model.hosts.first { $0.id == host.id } == saved)

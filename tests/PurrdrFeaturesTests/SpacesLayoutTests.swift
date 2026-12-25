@@ -60,8 +60,8 @@ struct SpacesLayoutTests {
         let snapshot = try await Self.snapshot { response in
             Self.editLayouts(&response) { layouts in
                 // w1:tA 改成 60 欄 × 40 列 → 0.75,夾到 0.9;w1:tB 改成 100 欄 × 25 列 → 2.0。
-                layouts[1]["panes"] = [["pane_id": "w1:pA", "focused": true, "rect": Self.rect(0, 0, 60, 40)]]
-                layouts[2]["panes"] = [["pane_id": "w1:pB", "focused": true, "rect": Self.rect(0, 0, 100, 25)]]
+                layouts.update(at: 1) { $0["panes"] = [["pane_id": "w1:pA", "focused": true, "rect": Self.rect(0, 0, 60, 40)]] }
+                layouts.update(at: 2) { $0["panes"] = [["pane_id": "w1:pB", "focused": true, "rect": Self.rect(0, 0, 100, 25)]] }
             }
         }
         let layout = try #require(SpacesLayout(snapshot: snapshot, workspaceID: "w1"))
@@ -75,11 +75,11 @@ struct SpacesLayoutTests {
         let snapshot = try await Self.snapshot { response in
             Self.editLayouts(&response) { layouts in
                 // w2:t1 往右切一半;x 從 26 起(herdr 側欄)。w2:pZ 只出現在版面。
-                layouts[3]["panes"] = [
+                layouts.update(at: 3) { $0["panes"] = [
                     ["pane_id": "w2:p1", "focused": false, "rect": Self.rect(26, 0, 82, 32)],
                     ["pane_id": "w2:pZ", "focused": true, "rect": Self.rect(108, 0, 82, 32)],
-                ]
-                layouts[3]["focused_pane_id"] = "w2:pZ"
+                ] }
+                layouts.update(at: 3) { $0["focused_pane_id"] = "w2:pZ" }
             }
         }
         let tab = try #require(SpacesLayout(snapshot: snapshot, workspaceID: "w2")?.tabs.first)
@@ -108,12 +108,12 @@ struct SpacesLayoutTests {
     func zoomedTabShowsFocusedPaneOnly() async throws {
         let snapshot = try await Self.snapshot { response in
             Self.editLayouts(&response) { layouts in
-                layouts[3]["zoomed"] = true
-                layouts[3]["focused_pane_id"] = "w2:p1"
-                layouts[3]["panes"] = [
+                layouts.update(at: 3) { $0["zoomed"] = true }
+                layouts.update(at: 3) { $0["focused_pane_id"] = "w2:p1" }
+                layouts.update(at: 3) { $0["panes"] = [
                     ["pane_id": "w2:pZ", "focused": false, "rect": Self.rect(0, 0, 82, 32)],
                     ["pane_id": "w2:p1", "focused": true, "rect": Self.rect(82, 0, 82, 32)],
-                ]
+                ] }
             }
         }
         let tab = try #require(SpacesLayout(snapshot: snapshot, workspaceID: "w2")?.tabs.first)
@@ -128,7 +128,7 @@ struct SpacesLayoutTests {
     func layoutOnlyTabUsesIDSuffix() async throws {
         let snapshot = try await Self.snapshot { response in
             Self.editLayouts(&response) { layouts in
-                var extra = layouts[3]
+                var extra = layouts.dropFirst(3).first ?? [:]
                 extra["tab_id"] = "w2:tC"
                 extra["panes"] = [["pane_id": "w2:pC", "focused": true, "rect": Self.rect(0, 0, 164, 32)]]
                 layouts.append(extra)

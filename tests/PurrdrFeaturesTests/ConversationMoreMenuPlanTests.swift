@@ -41,13 +41,13 @@ struct ConversationMoreMenuPlanTests {
     }
 
     @Test("沒有待辦與背景子 Agent 時第二段整段不列")
-    func emptySecondGroupDropped() {
+    func emptySecondGroupDropped() throws {
         var input = Self.full()
         input.todoTotal = 0
         input.hasBackgroundAgents = false
         #expect(Self.items(input) == [[.usage, .permissionMode, .model], [.gitChanges]])
         input.todoTotal = 2
-        #expect(Self.items(input)[1] == [.todos])
+        #expect(try Self.items(input).element(at: 1) == [.todos])
     }
 
     @Test("沒有權限模式、模型時各自不列;用量與 Git 一律在")

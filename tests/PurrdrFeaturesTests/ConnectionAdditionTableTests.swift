@@ -246,7 +246,7 @@ struct ConnectionAdditionTableTests {
         #expect(rig.store.hosts.count == 1)
         #expect(saved.currentConnectionID == rig.host.currentConnectionID)
         #expect(saved.connections.count == 2)
-        #expect(saved.connections.first { $0.id == rig.host.currentConnectionID } == rig.host.connections[0])
+        #expect(try saved.connections.first { $0.id == rig.host.currentConnectionID } == rig.host.connections.element(at: 0))
         #expect(saved.connections.last?.connection.method == adding)
         #expect(rig.model.connectionProbes[rig.host.id] == nil)
 
@@ -309,7 +309,7 @@ struct ConnectionAdditionTableTests {
         rig.markSaving()
         let saved = try #require(addition.save())
         #expect(approvals.actionable.map(\.id) == ["ipad"])
-        #expect(try rig.tokens.base.deviceToken(for: rig.host.id, connection: saved.connections[1].id) == "token-new")
+        #expect(try rig.tokens.base.deviceToken(for: rig.host.id, connection: saved.connections.element(at: 1).id) == "token-new")
     }
 
     func runSSH(

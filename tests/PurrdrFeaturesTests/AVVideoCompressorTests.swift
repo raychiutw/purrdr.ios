@@ -25,7 +25,7 @@ struct AVVideoCompressorTests {
             let asset = AVURLAsset(url: output)
             let tracks = try await asset.loadTracks(withMediaType: .video)
             #expect(!tracks.isEmpty, "\(quality) 沒有影像軌")
-            let size = try await tracks[0].load(.naturalSize)
+            let size = try await tracks.element(at: 0).load(.naturalSize)
             #expect(max(size.width, size.height) <= 1280, "\(quality) 輸出尺寸 \(size)")
             let duration = try await asset.load(.duration).seconds
             #expect(abs(duration - sourceDuration) < 0.3)

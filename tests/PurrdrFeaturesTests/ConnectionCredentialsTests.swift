@@ -389,7 +389,7 @@ struct ConnectionCredentialsTests {
         await executor.runAll()
 
         try #require(retirements.count == 3, "每一組都要有一個把手")
-        #expect(retirements[0] === retirements[2])
+        #expect(try retirements.element(at: 0) === retirements.element(at: 2))
         #expect(retirements.allSatisfy { $0.settledOutcome == .revoked })
         #expect(https.revocations.map(\.token) == ["same"])
         #expect(relay.revocations.map(\.token) == ["relay-token"])

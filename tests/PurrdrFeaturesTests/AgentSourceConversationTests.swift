@@ -201,9 +201,9 @@ struct AgentSourceConversationTests {
         defer { setup.task.cancel() }
 
         let requests = await setup.fake.subscribeRequests
-        #expect(requests[0].compactMap(\.paneID) == ["w1:p1"])
-        #expect(!requests[0].contains { $0.type == .agentSourcesChanged })
-        #expect(requests[1] == [EventSubscription(.agentSourcesChanged)])
+        #expect(try requests.element(at: 0).compactMap(\.paneID) == ["w1:p1"])
+        #expect(try !requests.element(at: 0).contains { $0.type == .agentSourcesChanged })
+        #expect(try requests.element(at: 1) == [EventSubscription(.agentSourcesChanged)])
 
         try await waitUntil { setup.updates.isSubscribed }
         let reads = await setup.fake.typedCalls.filter { $0 == "readSnapshot" }.count

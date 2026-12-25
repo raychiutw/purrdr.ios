@@ -650,15 +650,15 @@ struct PlanUsagePresentationTests {
     }
 
     @Test("showsReset:已過重置時間的週期照列、標已重置、比例歸零")
-    func marksPeriodsPastReset() {
+    func marksPeriodsPastReset() throws {
         let usage = Self.usage(fiveHourUsed: 80, fiveHourResets: 1_738_399_000)
 
         let rows = PlanUsagePresentation.rows(for: usage, showing: .used, now: Self.now, showsReset: true)
 
         #expect(rows.map(\.period) == [.fiveHour, .week])
-        #expect(rows[0].hasReset)
-        #expect(rows[0].percent == 0)
-        #expect(!rows[1].hasReset)
+        #expect(try rows.element(at: 0).hasReset)
+        #expect(try rows.element(at: 0).percent == 0)
+        #expect(try !rows.element(at: 1).hasReset)
     }
 
     @Test("擷取超過 10 分鐘才註明「截至」")

@@ -406,7 +406,7 @@ struct HerdrVersionRereadTests {
         let model = HostOverviewTests.httpsModel(connection: host.service.connection())
         await model.agentList.list(for: .host(HostOverviewTests.buildBox.id))?.updates.load()
         #expect(model.overview(for: .host(HostOverviewTests.buildBox.id))?.status == .herdrTooOld(version: "0.9.3"))
-        let editor = model.screens.makeEditor(editing: model.hosts[0])
+        let editor = try model.screens.makeEditor(editing: model.hosts.element(at: 0))
 
         host.listed.withLock { $0 = "0.9.5" }
         editor.herdrUpdated()

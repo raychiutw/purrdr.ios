@@ -111,7 +111,7 @@ struct DataUsageModelTests {
     }
 
     @Test("分類：加總是一段;Wi-Fi 與行動網路分兩段(行動在下);送出與收到分兩段")
-    func categories() {
+    func categories() throws {
         let meter = meter()
         let mac = Self.hostID(Self.mac)
         meter.record(hostID: mac, direction: .received, bytes: 800)
@@ -122,35 +122,35 @@ struct DataUsageModelTests {
         model.period = .today
 
         #expect(model.category == .total)
-        #expect(model.bars[0].segments == [.init(kind: .total, bytes: 1_050)])
+        #expect(try model.bars.element(at: 0).segments == [.init(kind: .total, bytes: 1_050)])
 
         model.category = .network
-        #expect(model.bars[0].segments == [.init(kind: .cellular, bytes: 50), .init(kind: .wifi, bytes: 1_000)])
+        #expect(try model.bars.element(at: 0).segments == [.init(kind: .cellular, bytes: 50), .init(kind: .wifi, bytes: 1_000)])
 
         model.category = .direction
-        #expect(model.bars[0].segments == [.init(kind: .received, bytes: 850), .init(kind: .sent, bytes: 200)])
+        #expect(try model.bars.element(at: 0).segments == [.init(kind: .received, bytes: 850), .init(kind: .sent, bytes: 200)])
     }
 
     @Test("其他網路(有線、VPN)有量時才多一段，沒有就不出現")
-    func otherNetworkSegmentOnlyWhenPresent() {
+    func otherNetworkSegmentOnlyWhenPresent() throws {
         let meter = meter()
         meter.setNetwork(.other)
         meter.record(hostID: Self.hostID(Self.mac), direction: .received, bytes: 10)
         let model = model(meter)
         model.period = .today
         model.category = .network
-        #expect(model.bars[0].segments == [.init(kind: .other, bytes: 10)])
+        #expect(try model.bars.element(at: 0).segments == [.init(kind: .other, bytes: 10)])
     }
 
     @Test("長條圖依主機過濾")
-    func barsFollowHostFilter() {
+    func barsFollowHostFilter() throws {
         let meter = meter()
         meter.record(hostID: Self.hostID(Self.mac), direction: .received, bytes: 300)
         meter.record(hostID: Self.hostID(Self.linux), direction: .received, bytes: 70)
         let model = model(meter)
         model.period = .today
         model.selectHost(Self.linux)
-        #expect(model.bars[0].total == 70)
+        #expect(try model.bars.element(at: 0).total == 70)
     }
 
     @Test("點選一根長條取得那天;換期間、分類或主機後取消選取")
