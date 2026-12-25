@@ -1,4 +1,5 @@
 #if os(iOS)
+import PurrdrDesign
 import Testing
 import UIKit
 @testable import PurrdrFeatures
@@ -50,6 +51,41 @@ struct ComposerSlashHighlightTests {
         view.highlightSlashToken()
         #expect(coloredRanges(in: view) == ["/grill"])
         #expect(view.typingAttributes[.foregroundColor] as? UIColor == .label)
+    }
+
+    @Test("送出指令、輸入框清空後,接著組字與打的字都是一般色", arguments: ["/tdd", "/tdd 看看"])
+    func textAfterClearingCommandIsPlain(sent: String) {
+        let view = makeView(sent, known: [])
+        view.selectedRange = NSRange(location: (view.text as NSString).length, length: 0)
+        view.replaceText(with: "")
+        #expect(view.typingAttributes[.foregroundColor] as? UIColor == .label)
+        view.setMarkedText("那還是", selectedRange: NSRange(location: 3, length: 0))
+        view.contentDidChange()
+        #expect(coloredRanges(in: view) == [])
+        view.unmarkText()
+        view.contentDidChange()
+        view.insertText("依序問完")
+        view.contentDidChange()
+        #expect(coloredRanges(in: view) == [])
+    }
+
+    @Test("使用者自己把指令刪光再打字:也是一般色")
+    func textAfterDeletingCommandIsPlain() {
+        let view = makeView("/tdd", known: [])
+        view.selectedRange = NSRange(location: 4, length: 0)
+        for _ in 0..<4 { view.deleteBackward(); view.contentDidChange() }
+        view.setMarkedText("那", selectedRange: NSRange(location: 1, length: 0))
+        view.contentDidChange()
+        #expect(coloredRanges(in: view) == [])
+    }
+
+    @Test("不是指令的字帶著別種顏色(輸入法留下的綠色):改回一般色", arguments: ["先 /grill 再說", "完全沒有指令"])
+    func foreignColorIsReset(text: String) {
+        let view = makeView(text, known: ["/grill"])
+        let length = (text as NSString).length
+        view.textStorage.addAttribute(.foregroundColor, value: PaletteColor.accentText.uiColor, range: NSRange(location: length - 2, length: 2))
+        view.contentDidChange()
+        #expect(coloredRanges(in: view) == (text.contains("/grill") ? ["/grill"] : []))
     }
 
     @Test("組字中不動屬性")

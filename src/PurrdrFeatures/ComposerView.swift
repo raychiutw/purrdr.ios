@@ -1100,35 +1100,33 @@ final class KeyHandlingTextView: UITextView {
         guard markedTextRange == nil else { return }
         let storage = textStorage
         let whole = NSRange(location: 0, length: storage.length)
+        let ink = PaletteColor.ink.uiColor
+        // 接著打的字照一般顏色:指令送出或刪光後,UIKit 會把它的綠色留給下一個字,所以每次都設,不只在重畫時。
+        defer { typingAttributes[.foregroundColor] = ink }
         let tokens = SlashToken.ranges(in: text, known: inlineSlashNames).map { NSRange($0, in: text) }
-        var current: [NSRange] = []
-        storage.enumerateAttribute(.foregroundColor, in: whole) { value, range, _ in
-            if let color = value as? UIColor, color == commandTint { current.append(range) }
-        }
-        guard force || Self.merged(current) != Self.merged(tokens) else { return }
+        guard force || !isPainted(tokens: tokens, ink: ink) else { return }
         storage.beginEditing()
-        storage.addAttribute(.foregroundColor, value: PaletteColor.ink.uiColor, range: whole)
-        for token in tokens { storage.addAttribute(.foregroundColor, value: commandTint, range: token) }
+        storage.addAttribute(.foregroundColor, value: ink, range: whole)
+        for token in tokens { storage.addAttribute(.foregroundColor, value: Self.commandTint, range: token) }
         storage.endEditing()
-        // 接著打的字照一般顏色，不延續指令的綠色。
-        typingAttributes[.foregroundColor] = PaletteColor.ink.uiColor
     }
 
-    /// 相鄰的範圍併成一段(屬性的連續區段會合併，比較前先對齊)。
-    private static func merged(_ ranges: [NSRange]) -> [NSRange] {
-        var result: [NSRange] = []
-        for range in ranges.sorted(by: { $0.location < $1.location }) {
-            if let last = result.last, last.location + last.length >= range.location {
-                result[result.count - 1] = NSRange(location: last.location, length: max(last.length, range.location + range.length - last.location))
-            } else {
-                result.append(range)
-            }
+    /// 每個字的顏色都已經對了:指令是 `commandTint`,其餘是一般色(任何別的顏色都不算)。
+    private func isPainted(tokens: [NSRange], ink: UIColor) -> Bool {
+        var isRight = true
+        textStorage.enumerateAttribute(.foregroundColor, in: NSRange(location: 0, length: textStorage.length)) { value, range, stop in
+            let color = value as? UIColor
+            let inTokens = tokens.reduce(0) { $0 + NSIntersectionRange($1, range).length }
+            // 整段都是一般字,或整段都在指令裡;跨兩邊的同色區段一定有一邊不對。
+            isRight = (inTokens == 0 && color == ink) || (inTokens == range.length && color == Self.commandTint)
+            if !isRight { stop.pointee = true }
         }
-        return result
+        return isRight
     }
 
     /// 指令著色:綠色文字 `accent-text`。
-    private var commandTint: UIColor { PaletteColor.accentText.uiColor }
+    /// 只建一份:動態色每次建立都是不同物件、彼此不相等,`isPainted` 要拿同一份比。
+    private static let commandTint = PaletteColor.accentText.uiColor
 
     /// 輸入元件的 tint 是選取色(App 主色綠,#1366):輸入法指示膠囊(聽寫、「國」)、游標與選取反白都跟著,深色白底深字、淺色黑底淺字。
     /// 指令著色仍用繼承來的主色(`commandTint`)。
