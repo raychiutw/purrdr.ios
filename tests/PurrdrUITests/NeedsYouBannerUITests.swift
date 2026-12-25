@@ -51,7 +51,10 @@ final class NeedsYouBannerUITests: XCTestCase {
         XCTAssertTrue(status.waitUntilExists(timeout: 20), "沒有對話狀態橫幅,無法驗證並存")
         XCTAssertLessThanOrEqual(status.frame.maxY, banner.frame.minY + 1, "「需要你」橫幅蓋住了狀態橫幅(狀態橫幅應在上)")
 
+        // 上滑收起不是點開:還在原本的聊天(點了橫幅換聊天,橫幅一樣會消失)。
+        let chat = app.navigationBars.firstMatch.identifier
         banner.swipeUp()
         XCTAssertTrue(banner.waitUntilGone(timeout: 5), "上滑後橫幅沒有收起")
+        XCTAssertEqual(app.navigationBars.firstMatch.identifier, chat, "上滑後換到別的聊天,不是收起橫幅")
     }
 }
