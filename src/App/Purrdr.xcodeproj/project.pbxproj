@@ -547,7 +547,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.61.3;
+				MARKETING_VERSION = 0.61.4;
 				PURRDR_APP_GROUP = group.com.raychiu.purrdr;
 				PURRDR_URL_SCHEME = purrdr;
 				PRODUCT_BUNDLE_IDENTIFIER = com.raychiu.purrdr;
@@ -592,7 +592,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.61.3;
+				MARKETING_VERSION = 0.61.4;
 				PURRDR_APP_GROUP = group.com.raychiu.purrdr;
 				PURRDR_URL_SCHEME = purrdr;
 				PRODUCT_BUNDLE_IDENTIFIER = com.raychiu.purrdr;
@@ -637,7 +637,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.61.3;
+				MARKETING_VERSION = 0.61.4;
 				PURRDR_APP_GROUP = group.com.raychiu.purrdr.beta;
 				PURRDR_URL_SCHEME = "purrdr-beta";
 				PRODUCT_BUNDLE_IDENTIFIER = com.raychiu.purrdr.beta;
@@ -657,7 +657,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 0.61.3;
+				MARKETING_VERSION = 0.61.4;
 				PRODUCT_BUNDLE_IDENTIFIER = com.raychiu.purrdr.uitests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -674,7 +674,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 0.61.3;
+				MARKETING_VERSION = 0.61.4;
 				PRODUCT_BUNDLE_IDENTIFIER = com.raychiu.purrdr.uitests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -691,7 +691,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 0.61.3;
+				MARKETING_VERSION = 0.61.4;
 				PRODUCT_BUNDLE_IDENTIFIER = com.raychiu.purrdr.uitests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -716,7 +716,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 0.61.3;
+				MARKETING_VERSION = 0.61.4;
 				PURRDR_APP_GROUP = group.com.raychiu.purrdr;
 				PRODUCT_BUNDLE_IDENTIFIER = com.raychiu.purrdr.notification-service;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -743,7 +743,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 0.61.3;
+				MARKETING_VERSION = 0.61.4;
 				PURRDR_APP_GROUP = group.com.raychiu.purrdr;
 				PRODUCT_BUNDLE_IDENTIFIER = com.raychiu.purrdr.notification-service;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -770,7 +770,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 0.61.3;
+				MARKETING_VERSION = 0.61.4;
 				PURRDR_APP_GROUP = group.com.raychiu.purrdr.beta;
 				PRODUCT_BUNDLE_IDENTIFIER = com.raychiu.purrdr.beta.notification-service;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -797,7 +797,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 0.61.3;
+				MARKETING_VERSION = 0.61.4;
 				PURRDR_APP_GROUP = group.com.raychiu.purrdr;
 				PRODUCT_BUNDLE_IDENTIFIER = com.raychiu.purrdr.widgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -825,7 +825,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 0.61.3;
+				MARKETING_VERSION = 0.61.4;
 				PURRDR_APP_GROUP = group.com.raychiu.purrdr;
 				PRODUCT_BUNDLE_IDENTIFIER = com.raychiu.purrdr.widgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -853,7 +853,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 0.61.3;
+				MARKETING_VERSION = 0.61.4;
 				PURRDR_APP_GROUP = group.com.raychiu.purrdr.beta;
 				PRODUCT_BUNDLE_IDENTIFIER = com.raychiu.purrdr.beta.widgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
