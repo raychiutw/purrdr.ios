@@ -83,6 +83,7 @@ jobs:
       # (遠端 package 的 warning 已被壓掉，數到的都是我們自己的)。
       # -skipPackagePluginValidation:SwiftTerm(1.19 起)帶 build-tool plugin(SwiftTermBuildInfoPlugin),
       # 命令列建置沒辦法像 Xcode 介面那樣按「信任」,不跳過驗證會直接失敗。
+      # ARCHS=arm64:generic 目的地預設連 Intel 模擬器版也編,沒有人用(#1673)。
       # 畫面字串(編譯器抽出)都在 String Catalog 且有繁體中文(#32),用同一份 derivedData 檢查。
       - name: Package iOS 編譯、零 warning、String Catalog
         id: package-ios
@@ -94,7 +95,8 @@ jobs:
             -derivedDataPath .derivedData/package \
             -resultBundlePath .derivedData/package/Package.xcresult \
             -skipPackagePluginValidation \
-            SWIFT_EMIT_LOC_STRINGS=YES
+            SWIFT_EMIT_LOC_STRINGS=YES \
+            ARCHS=arm64
           xcrun xcresulttool get build-results --path .derivedData/package/Package.xcresult > package-results.json
           warnings="$(jq '.warningCount' package-results.json)"
           echo "warningCount=$warnings"
@@ -168,7 +170,8 @@ jobs:
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath .derivedData/app \
             -resultBundlePath .derivedData/app/Purrdr.xcresult \
-            -skipPackagePluginValidation
+            -skipPackagePluginValidation \
+            ARCHS=arm64
           xcrun xcresulttool get build-results --path .derivedData/app/Purrdr.xcresult > build-results.json
           warnings="$(jq '.warningCount' build-results.json)"
           echo "warningCount=$warnings"
