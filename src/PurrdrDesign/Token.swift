@@ -59,6 +59,7 @@ enum Token: String, CaseIterable, Sendable {
 
     // MARK: 色票收尾(#1564)
     case switchOn = "switch-on"
+    case tabSelected = "tab-selected"
     case dataUsageWifi = "data-usage-wifi"
     case dataUsageCellular = "data-usage-cellular"
     case dataUsageOther = "data-usage-other"

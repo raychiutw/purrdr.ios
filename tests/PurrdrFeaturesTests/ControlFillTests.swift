@@ -102,9 +102,17 @@ struct ControlFillTests {
         }
     }
 
-    @Test("開關、分頁列與淡綠底的填色 tint:一般是 App 綠,增加對比是 accent-text(不跟著系統 tint 變深)")
-    func fillTintKeepsAppGreen() {
+    @Test("左滑按鈕的填色 tint:一般是綠底 accent,增加對比是 accent-text")
+    func fillTint() {
         #expect(AccentFillStyle.token(highContrast: false) == .accent)
         #expect(AccentFillStyle.token(highContrast: true) == .accentText)
+    }
+
+    @Test("分頁列選取色:淺色與深色都是 App 綠(深色不跟著綠底加深),增加對比同 accent-text")
+    func tabSelectionKeepsAppGreen() {
+        let tab = Token.tabSelected.values, appGreen = Token.accent.values.light
+        #expect(tab.light == appGreen && tab.dark == appGreen)
+        #expect(tab.lightHighContrast == Token.accentText.values.lightHighContrast)
+        #expect(tab.darkHighContrast == Token.accentText.values.darkHighContrast)
     }
 }

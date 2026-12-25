@@ -4,7 +4,7 @@ import SwiftUI
 import UIKit
 #endif
 
-/// 聊天泡泡(#1559):使用者訊息是 App 綠泡泡;Agent 只有連續文字段是灰泡泡(哪些段由核心的 `Markdown.segments` 決定)。
+/// 聊天泡泡(#1559):使用者訊息是綠色泡泡(`bubble-user`);Agent 只有連續文字段是灰泡泡(哪些段由核心的 `Markdown.segments` 決定)。
 /// 泡泡是內容自己的背景,不改列表的列結構(ADR-0014);內距是一般版面內距,量測高度本來就包含它。
 enum ChatBubbleKind {
     case user, agent
