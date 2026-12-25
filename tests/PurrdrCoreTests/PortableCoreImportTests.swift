@@ -25,7 +25,7 @@ struct PortableCoreImportTests {
                 .compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" } ?? []
             for file in files {
                 scanned += 1
-                guard let modules = Self.importedModules(inSource: try String(contentsOf: file, encoding: .utf8)) else {
+                guard let modules = try Self.importedModules(inSource: try String(contentsOf: file, encoding: .utf8)) else {
                     violations.append("\(target)/\(file.lastPathComponent): 多行字串的分隔符號不成對，無法確認 import")
                     continue
                 }
@@ -39,7 +39,7 @@ struct PortableCoreImportTests {
     }
 
     @Test("多行字串裡的 import 文字不是 import 宣告;字串結束後的 import 照樣檢查")
-    func importTextInsideMultilineStringIsNotADeclaration() {
+    func importTextInsideMultilineStringIsNotADeclaration() throws {
         let source = """
         import Foundation
         static let sample = \"\"\"
@@ -48,25 +48,25 @@ struct PortableCoreImportTests {
             \"\"\"
         import SwiftUI
         """
-        #expect(Self.importedModules(inSource: source) == ["Foundation", "SwiftUI"])
+        #expect(try Self.importedModules(inSource: source) == ["Foundation", "SwiftUI"])
     }
 
     @Test("多行字串沒有結束時回報無法確認，不默默略過後面的程式碼")
-    func unbalancedMultilineStringIsReported() {
+    func unbalancedMultilineStringIsReported() throws {
         let source = """
         let script = \"\"\"
         import SwiftUI
         """
-        #expect(Self.importedModules(inSource: source) == nil)
+        #expect(try Self.importedModules(inSource: source) == nil)
     }
 
     /// 原始碼的 import 宣告(頂層 module 名稱),略過多行字串(`"""` 之間)的內容;`"""` 不成對時回 `nil`。
-    static func importedModules(inSource source: String) -> [String]? {
+    static func importedModules(inSource source: String) throws -> [String]? {
         var modules: [String] = []
         var isInsideMultilineString = false
         for line in source.split(separator: "\n", omittingEmptySubsequences: false) {
             let delimiterCount = line.components(separatedBy: "\"\"\"").count - 1
-            if !isInsideMultilineString, delimiterCount == 0, let module = importedModule(in: String(line)) {
+            if !isInsideMultilineString, delimiterCount == 0, let module = try importedModule(in: String(line)) {
                 modules.append(module)
             }
             if delimiterCount % 2 == 1 { isInsideMultilineString.toggle() }
@@ -75,12 +75,12 @@ struct PortableCoreImportTests {
     }
 
     /// `import X`、`@preconcurrency import X`、`import struct X.Y` 都取出頂層 module 名稱 `X`。
-    static func importedModule(in line: String) -> String? {
+    static func importedModule(in line: String) throws -> String? {
         var words = line.split(whereSeparator: \.isWhitespace).map(String.init)
         while let first = words.first, first.hasPrefix("@") { words.removeFirst() }
         guard words.first == "import", words.count >= 2 else { return nil }
         let kinds: Set<String> = ["struct", "class", "enum", "protocol", "typealias", "func", "var", "let"]
-        let path = kinds.contains(words[1]) && words.count >= 3 ? words[2] : words[1]
+        let path = try kinds.contains(words.element(at: 1)) && words.count >= 3 ? words.element(at: 2) : words.element(at: 1)
         return path.split(separator: ".").first.map(String.init)
     }
 }

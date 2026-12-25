@@ -261,7 +261,7 @@ struct PushModelTests {
             closed.withLock { $0 += 1 }
         }
 
-        await pollWhile { closed.withLock { $0 } == 0 }
+        try await pollWhile { closed.withLock { $0 } == 0 }
         #expect(closed.withLock { $0 } == 1, "刪配對另開的連線沒有關閉")
         #expect(!host.pluginInstalled)
     }
@@ -587,7 +587,7 @@ struct PushModelTests {
 
         #expect(model.state == .off)
         #expect(store.keyHash(forHost: "studio") == nil)
-        await pollWhile { backend.requests(to: "/v1/members/me/push-pairings/\(hash)").isEmpty }
+        try await pollWhile { backend.requests(to: "/v1/members/me/push-pairings/\(hash)").isEmpty }
         #expect(backend.requests(to: "/v1/members/me/push-pairings/\(hash)").count == 1)
         #expect(pluginHost.calls.filter { $0.hasPrefix("install") }.count == 1)
     }
@@ -1163,7 +1163,7 @@ struct PushRouteTests {
     }
 
     @Test("測試通知失敗:各種原因有各自的說明,需要 Plus 時說明要 Plus")
-    func testNotificationFailuresAreExplainedSeparately() {
+    func testNotificationFailuresAreExplainedSeparately() throws {
         let errors: [PushTestNotificationError] = [
             .notPaired, .subscriptionRequired, .rateLimited, .apnsFailed, .curlMissing,
             .backendUnreachable("curl: (7)"), .backendRejected(statusCode: 500), .failed("x"), .dailyLimitReached,
@@ -1172,9 +1172,9 @@ struct PushRouteTests {
 
         #expect(messages.allSatisfy { !$0.isEmpty && !$0.contains("curl: (7)") })
         #expect(Set(messages.prefix(5)).count == 5, "前五種各有專屬說明")
-        #expect(messages[1].contains("Plus"))
-        #expect(messages[8].contains("used up") && messages[8].contains("including test notifications"), "每日上限(#675)說明今天的通知次數已用完,含測試通知")
-        #expect(messages[8] != messages[2], "每日上限與每分鐘上限說明不同")
+        #expect(try messages.element(at: 1).contains("Plus"))
+        #expect(try messages.element(at: 8).contains("used up") && messages.element(at: 8).contains("including test notifications"), "每日上限(#675)說明今天的通知次數已用完,含測試通知")
+        #expect(try messages.element(at: 8) != messages.element(at: 2), "每日上限與每分鐘上限說明不同")
     }
 
     @Test("Agent 通知仍回傳開了哪個聊天")

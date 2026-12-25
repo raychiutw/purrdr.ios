@@ -91,7 +91,7 @@ struct NewChatExistingWorkspaceModelTests {
     }
 
     @Test("開始:tab.create(帶 Tab 名稱、不帶 Workspace 名稱與 cwd)後在新 Tab 啟動 agent、送第一則訊息")
-    func startsInExistingWorkspace() async {
+    func startsInExistingWorkspace() async throws {
         let host = FakeHost()
         let model = await Self.loaded(host)
         await host.expect(Self.bridge, reply: Self.reply(Self.tabCreated))
@@ -107,9 +107,9 @@ struct NewChatExistingWorkspaceModelTests {
         #expect(created == CreatedWorkspace(workspaceID: "w1", rootPaneID: "w1:p12"))
         let sent = await host.executions.map(\.stdinText)
         #expect(sent.count == 4)
-        #expect(sent[1] == #"{"id":"purrdr:tab.create","method":"tab.create","params":{"focus":false,"label":"Draft","workspace_id":"w1"}}"# + "\n")
-        #expect(sent[2].contains(#""pane_id":"w1:p12""#))
-        #expect(sent[3].contains(#""target":"w1:p12""#))
+        #expect(try sent.element(at: 1) == #"{"id":"purrdr:tab.create","method":"tab.create","params":{"focus":false,"label":"Draft","workspace_id":"w1"}}"# + "\n")
+        #expect(try sent.element(at: 2).contains(#""pane_id":"w1:p12""#))
+        #expect(try sent.element(at: 3).contains(#""target":"w1:p12""#))
         #expect(!sent.contains { $0.contains("Ignored") })
     }
 

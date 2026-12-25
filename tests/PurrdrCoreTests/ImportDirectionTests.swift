@@ -128,7 +128,7 @@ struct ImportDirectionTests {
     @Test("Package(…) 之後又改 targets 時丟錯,不只讀字面值那份", arguments: [
         #"package.targets.append(.target(name: "B", path: "b"))"#,
         #"package.targets += [.target(name: "B", path: "b")]"#,
-        #"package.targets[0].dependencies.append("B")"#,
+        #"package.targets[0].dependencies.append("B")"#,  // index:exempt 測試資料裡的 manifest 原始碼
         #"for target in package.targets { target.dependencies += ["B"] }"#,
     ])
     func laterTargetMutationThrows(_ statement: String) {

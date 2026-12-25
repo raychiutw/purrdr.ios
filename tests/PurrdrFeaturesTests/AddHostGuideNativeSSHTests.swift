@@ -144,7 +144,7 @@ struct AddHostGuideNativeSSHTests {
         let key = try #require(model.devicePublicKey)
         let commands = model.keyInstructions.compactMap(\.command)
         #expect(commands.count == 1)
-        #expect(commands[0].contains(key.openSSH) && commands[0].contains("authorized_keys"))
+        #expect(try commands.element(at: 0).contains(key.openSSH) && commands.element(at: 0).contains("authorized_keys"))
 
         let windows = Self.model()
         Self.atLogin(windows, system: .windows)
@@ -152,7 +152,7 @@ struct AddHostGuideNativeSSHTests {
         await windows.loadDeviceKey()
         let windowsCommands = windows.keyInstructions.compactMap(\.command)
         #expect(windowsCommands.count == 2)
-        #expect(windowsCommands[1].contains("administrators_authorized_keys"))
+        #expect(try windowsCommands.element(at: 1).contains("administrators_authorized_keys"))
     }
 
     private struct BrokenDeviceKey: DeviceKey {

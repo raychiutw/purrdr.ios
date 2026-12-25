@@ -46,13 +46,13 @@ struct SourceTerminalTests {
     static func connected(
         _ sizing: TerminalSizing = .sourceOwned, readOnly: Bool = false, replay: FakeHostConnection.PaneTerminalReplayStub? = nil,
         ending: PaneTerminalEvent? = nil, agent: Agent = agent(), later: [Agent?] = []
-    ) async -> (FakeHostConnection, PaneTerminalModel, Recorder) {
+    ) async throws -> (FakeHostConnection, PaneTerminalModel, Recorder) {
         let connection = FakeHostConnection()
         for next in [agent] + later { await stubAgent(next, on: connection) }
         await connection.expectPaneTerminal(replaying: fixture, readOnly: readOnly, replay: replay, ending: ending)
         let (model, recorder) = model(connection, sizing: sizing)
         model.viewDidResize(columns: 30, rows: 50)
-        await PaneTerminalModelTests.eventually { recorder.items.contains(.output) && (ending == nil || model.status != .connected) }
+        try await waitUntil { recorder.items.contains(.output) && (ending == nil || model.status != .connected) }
         return (connection, model, recorder)
     }
 
@@ -67,51 +67,51 @@ struct SourceTerminalTests {
 
     @Test("格數以主機的畫面為準,且在那批輸出之前交給畫面")
     func gridComesFirst() async throws {
-        let (_, _, recorder) = await Self.connected()
+        let (_, _, recorder) = try await Self.connected()
 
         #expect(recorder.items.first == .grid(try Self.sourceGrid))
         #expect(recorder.items.filter { $0 != .output }.count == 1)
     }
 
     @Test("手機持有尺寸(herdr)不回報主機的格數")
-    func deviceOwnedHasNoSourceGrid() async {
-        let (_, _, recorder) = await Self.connected(.deviceOwned)
+    func deviceOwnedHasNoSourceGrid() async throws {
+        let (_, _, recorder) = try await Self.connected(.deviceOwned)
 
         #expect(!recorder.items.contains { $0 != .output })
     }
 
     @Test("看與輸入都不要求改尺寸、不送捲動;按鍵照送")
-    func neverResizesOrScrolls() async {
-        let (connection, model, _) = await Self.connected()
+    func neverResizesOrScrolls() async throws {
+        let (connection, model, _) = try await Self.connected()
 
         model.viewDidResize(columns: 60, rows: 20)
         #expect(!model.hasScheduledResize)
         model.scroll(.up, rows: 3, column: 0, row: 0)
         model.jumpToLatest()
         model.press(.escape)
-        await PaneTerminalModelTests.eventually { await !connection.paneTerminalInputs.isEmpty }
+        try await waitUntil { await !connection.paneTerminalInputs.isEmpty }
 
         #expect(await connection.paneTerminalInputs == [.bytes(Data([0x1B]))])
         #expect(!model.usesRemoteScroll)
     }
 
     @Test("alternate screen 的實體 Page 鍵:送按鍵,不送捲動訊息")
-    func pageKeyOnAlternateScreen() async {
-        let (connection, model, _) = await Self.connected()
+    func pageKeyOnAlternateScreen() async throws {
+        let (connection, model, _) = try await Self.connected()
         #expect(model.scrollsPagesLocally)
         model.setProgramHandlesScroll(true)
 
         #expect(!model.scrollsPagesLocally)
         model.scrollPage(.up, rows: 20)
         model.scrollPage(.down, rows: 20)
-        await PaneTerminalModelTests.eventually { await connection.paneTerminalInputs.count == 2 }
+        try await waitUntil { await connection.paneTerminalInputs.count == 2 }
 
         #expect(await connection.paneTerminalInputs == [.bytes(Data("\u{1B}[5~".utf8)), .bytes(Data("\u{1B}[6~".utf8))])
     }
 
     @Test("唯讀裝置只能看")
-    func readOnly() async {
-        let (connection, model, _) = await Self.connected(readOnly: true)
+    func readOnly() async throws {
+        let (connection, model, _) = try await Self.connected(readOnly: true)
 
         model.press(.enter)
         model.type(Data("x".utf8))
@@ -127,23 +127,23 @@ struct SourceTerminalTests {
     @Test("重播以它自己的格數排版:先交格數,再交內容")
     func replayKeepsSourceGrid() async throws {
         let replay = TerminalReplay(columns: 160, rows: 45, bytes: Data("history".utf8))
-        let (_, _, recorder) = await Self.connected(replay: .content(replay))
+        let (_, _, recorder) = try await Self.connected(replay: .content(replay))
 
-        await PaneTerminalModelTests.eventually { recorder.items.filter { $0 == .output }.count >= 2 }
+        try await waitUntil { recorder.items.filter { $0 == .output }.count >= 2 }
         #expect(recorder.items.first == .grid(TerminalGrid(columns: 160, rows: 45)))
         #expect(recorder.items.contains(.grid(try Self.sourceGrid)))
     }
 
     @Test("沒有主機的 pane.read 可問:選取文字用本機緩衝")
-    func selectTextUsesLocalBuffer() async {
-        let (_, model, _) = await Self.connected()
+    func selectTextUsesLocalBuffer() async throws {
+        let (_, model, _) = try await Self.connected()
 
         #expect(model.textSource == .localBuffer)
     }
 
     @Test("沒有重播時不宣稱「已到最早的記錄」")
-    func noEarliestClaimWithoutReplay() async {
-        let (_, model, _) = await Self.connected()
+    func noEarliestClaimWithoutReplay() async throws {
+        let (_, model, _) = try await Self.connected()
 
         model.setReachedEarliestHistory(true)
 
@@ -155,8 +155,8 @@ struct SourceTerminalTests {
         (.exited, "This agent’s terminal has closed."),
         (.unknown, "The connection ended and the reason isn’t known. What you typed last may not have arrived, so check the screen after reconnecting."),
     ])
-    func plainBanners(reason: TerminalCloseReason, banner: String) async {
-        let (connection, model, _) = await Self.connected(ending: .closed(reason))
+    func plainBanners(reason: TerminalCloseReason, banner: String) async throws {
+        let (connection, model, _) = try await Self.connected(ending: .closed(reason))
 
         #expect(model.bannerText == banner)
         #expect(await connection.paneTerminalInputs.isEmpty)
@@ -164,14 +164,14 @@ struct SourceTerminalTests {
     }
 
     @Test("斷線後重新連線:接回同一個識別,仍不改尺寸")
-    func reconnectsTheSameAgent() async {
-        let (connection, model, _) = await Self.connected(ending: .disconnected)
+    func reconnectsTheSameAgent() async throws {
+        let (connection, model, _) = try await Self.connected(ending: .disconnected)
         #expect(model.bannerText == "The connection dropped. Reconnect when the app on your host is running again.")
         await connection.expectPaneTerminal(replaying: Self.fixture)
         await Self.stubAgent(Self.agent(), on: connection)
 
         model.reconnect()
-        await PaneTerminalModelTests.eventually { model.status == .connected }
+        try await waitUntil { model.status == .connected }
 
         #expect(await connection.paneTerminalOpenings.map(\.target) == ["nimbus:1", "nimbus:1"])
         #expect(await connection.paneTerminalInputs.isEmpty)
@@ -248,8 +248,8 @@ struct SourceTerminalIdentityTests {
         Sequence_(testDescription: "出現 session 但資料夾也換了:換了", first: Base.agent(session: nil),
                   steps: [Base.agent(cwd: "/beans")], interactive: false, banner: replaced),
     ])
-    func sequence(_ row: Sequence_) async {
-        let (connection, model, _) = await Base.connected(agent: row.first)
+    func sequence(_ row: Sequence_) async throws {
+        let (connection, model, _) = try await Base.connected(agent: row.first)
 
         for step in row.steps {
             if step != row.first { await Base.stubAgent(step, on: connection) }
@@ -262,13 +262,13 @@ struct SourceTerminalIdentityTests {
     }
 
     @Test("重新連線時 session 暫時不見:先不接,仍可再試")
-    func reconnectWaitsForTheSession() async {
-        let (connection, model, _) = await Base.connected(ending: .disconnected)
+    func reconnectWaitsForTheSession() async throws {
+        let (connection, model, _) = try await Base.connected(ending: .disconnected)
         await connection.expectPaneTerminal(replaying: Base.fixture)
         await Base.stubAgent(Base.agent(session: nil), on: connection)
 
         model.reconnect()
-        await PaneTerminalModelTests.eventually { model.status == .disconnected }
+        try await waitUntil { model.status == .disconnected }
 
         #expect(model.canReconnect)
         #expect(await connection.paneTerminalOpenings.count == 1)
@@ -278,13 +278,13 @@ struct SourceTerminalIdentityTests {
         ("別的對話", Optional(Base.agent(session: "s2")), replaced),
         ("不在了", nil, gone),
     ])
-    func reconnectRefusesOthers(_ name: String, current: Agent?, banner: String) async {
-        let (connection, model, _) = await Base.connected(ending: .disconnected)
+    func reconnectRefusesOthers(_ name: String, current: Agent?, banner: String) async throws {
+        let (connection, model, _) = try await Base.connected(ending: .disconnected)
         await connection.expectPaneTerminal(replaying: Base.fixture)
         await Base.stubAgent(current, on: connection)
 
         model.reconnect()
-        await PaneTerminalModelTests.eventually { model.bannerText == banner }
+        try await waitUntil { model.bannerText == banner }
 
         #expect(model.bannerText == banner)
         #expect(!model.canReconnect)
@@ -292,8 +292,8 @@ struct SourceTerminalIdentityTests {
     }
 
     @Test("連著時快照顯示換了對話:停止輸入並放開")
-    func replacedWhileConnected() async {
-        let (connection, model, _) = await Base.connected()
+    func replacedWhileConnected() async throws {
+        let (connection, model, _) = try await Base.connected()
 
         await Base.stubAgent(Base.agent(session: "s2"), on: connection)
 
@@ -313,8 +313,8 @@ struct SourceTerminalIdentityTests {
         (Base.agent(), Base.agent(session: nil, capabilities: [])),
         (Base.agent(session: nil), Base.agent()),
     ])
-    func keepsConnected(first: Agent, later: Agent) async {
-        let (connection, model, _) = await Base.connected(agent: first)
+    func keepsConnected(first: Agent, later: Agent) async throws {
+        let (connection, model, _) = try await Base.connected(agent: first)
         await Base.stubAgent(later, on: connection)
 
         await model.agentDidChange(later)
@@ -329,17 +329,17 @@ struct SourceTerminalIdentityTests {
         (.notFound, nil, false),
         (.notFound, Base.agent(capabilities: []), false),
     ])
-    func reconnectAfterTheSourceRestarted(reason: TerminalCloseReason, current: Agent?, offered: Bool) async {
-        let (_, model, _) = await Base.connected(ending: .closed(reason), later: [current])
+    func reconnectAfterTheSourceRestarted(reason: TerminalCloseReason, current: Agent?, offered: Bool) async throws {
+        let (_, model, _) = try await Base.connected(ending: .closed(reason), later: [current])
 
-        await PaneTerminalModelTests.eventually { model.canReconnect == offered && model.status != .connecting }
+        try await waitUntil { model.canReconnect == offered && model.status != .connecting }
 
         #expect(model.canReconnect == offered)
     }
 
     @Test("清單是舊的、最新快照仍是同一個:不動手")
-    func staleListValueIsConfirmed() async {
-        let (connection, model, _) = await Base.connected()
+    func staleListValueIsConfirmed() async throws {
+        let (connection, model, _) = try await Base.connected()
         await Base.stubAgent(Base.agent(), on: connection)
 
         await model.agentDidChange(Base.agent(session: nil))
@@ -349,8 +349,8 @@ struct SourceTerminalIdentityTests {
     }
 
     @Test("斷線期間才出現的 session 沒看著:接回時不認")
-    func sessionAppearingWhileDisconnectedIsNotAdopted() async {
-        let (connection, model, _) = await Base.connected(ending: .disconnected, agent: Base.agent(session: nil))
+    func sessionAppearingWhileDisconnectedIsNotAdopted() async throws {
+        let (connection, model, _) = try await Base.connected(ending: .disconnected, agent: Base.agent(session: nil))
         await Base.stubAgent(Base.agent(), on: connection)
 
         await model.agentDidChange(Base.agent())
@@ -360,9 +360,9 @@ struct SourceTerminalIdentityTests {
     }
 
     @Test("畫面晚接上或重建:接上時補送目前的來源格數")
-    func lateRendererGetsTheGrid() async {
-        let (_, model, recorder) = await Base.connected()
-        await PaneTerminalModelTests.eventually { recorder.items.count >= 2 }
+    func lateRendererGetsTheGrid() async throws {
+        let (_, model, recorder) = try await Base.connected()
+        try await waitUntil { recorder.items.count >= 2 }
         let first = recorder.items.first
         let late = Base.Recorder()
 
@@ -372,8 +372,8 @@ struct SourceTerminalIdentityTests {
     }
 
     @Test("herdr 的 Pane 不讀快照比對")
-    func deviceOwnedSkipsTheCheck() async {
-        let (connection, model, _) = await Base.connected(.deviceOwned)
+    func deviceOwnedSkipsTheCheck() async throws {
+        let (connection, model, _) = try await Base.connected(.deviceOwned)
 
         await model.agentDidChange(nil)
 

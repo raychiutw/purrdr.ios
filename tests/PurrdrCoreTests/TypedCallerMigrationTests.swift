@@ -47,7 +47,7 @@ struct TypedCallerMigrationTests {
         try await client.sendText(paneID: "w1:p1", text: "hi")
 
         try #require(service.requests.count == 2)
-        guard case .paneSendKeys(let keys) = service.requests[0], case .paneSendText(let text) = service.requests[1] else {
+        guard case .paneSendKeys(let keys) = try service.requests.element(at: 0), case .paneSendText(let text) = try service.requests.element(at: 1) else {
             Issue.record("預期依序送出 pane.send_keys、pane.send_text,實際是 \(service.requests)")
             return
         }

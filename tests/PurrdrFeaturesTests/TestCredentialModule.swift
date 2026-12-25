@@ -158,9 +158,11 @@ extension HostEditorModel {
         icon: HostIcon = .default, saveIcon: @escaping @MainActor (HostIcon, UUID) -> Void = { _, _ in },
         renameHost: @escaping @MainActor (UUID, String) throws -> Void = { _, _ in },
         connectionTarget: HostConnectionTarget? = nil,
+        retirementExecutor: (any RetirementExecuting)? = nil,
         makeChannel: @escaping @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel
     ) {
-        let wired = TestCredentialModule.wire(hostService: hostService, makeChannel: makeChannel, credentials: credentials)
+        let wired = TestCredentialModule.wire(
+            hostService: hostService, makeChannel: makeChannel, credentials: credentials, executor: retirementExecutor)
         self.init(
             store: store, editing: editing, dependencies: wired, icon: icon, saveIcon: saveIcon, renameHost: renameHost,
             connectionTarget: connectionTarget)

@@ -234,7 +234,7 @@ struct FolderBrowserFilesTests {
         #expect(!model.canPreview(folder))
 
         model.startPreview(FolderEntry(name: "notes.txt", kind: .file, size: 1000))
-        try await waitUntil { await model.previewFile != nil }
+        try await waitUntil { model.previewFile != nil }
 
         let url = try #require(model.previewFile)
         #expect(url.lastPathComponent == "notes.txt")
@@ -251,7 +251,7 @@ struct FolderBrowserFilesTests {
         await model.load()
 
         model.startPreview(FolderEntry(name: "notes.txt", kind: .file, size: 1))
-        try await waitUntil { await model.notice != nil }
+        try await waitUntil { model.notice != nil }
 
         #expect(model.notice?.text == "This file is too large to preview.")
         #expect(model.previewFile == nil)

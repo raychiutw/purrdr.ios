@@ -233,7 +233,7 @@ struct NeedsYouNotificationsTests {
         let task = Task { await notifications.run(observing: merged) }
         defer { task.cancel() }
 
-        await pollWhile(interval: .milliseconds(20)) { notifications.others.isEmpty }
+        try await pollWhile(interval: .milliseconds(20)) { notifications.others.isEmpty }
 
         #expect(notifications.others.map(\.route.paneID) == ["w1:pB"])
         #expect(notifications.banner == nil, "run 開始前就已經需要你的不觸發")

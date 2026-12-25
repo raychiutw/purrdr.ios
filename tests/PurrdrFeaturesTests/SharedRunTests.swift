@@ -2,6 +2,7 @@ import Foundation
 import PurrdrAgentFeatures
 import PurrdrFeatures
 import PurrdrTestSupport
+import Synchronization
 import Testing
 
 /// 多個視窗看同一份 Agent 列表時，即時更新只跑一份(#31):最後一個看的視窗離開才停。
@@ -13,19 +14,18 @@ struct SharedRunTests {
     final class Work {
         var started = 0
         var cancelled = 0
+        /// 取消送到工作的當下就設(不必等工作醒來),「還沒取消」因此可直接斷言。
+        let cancelRequested = Mutex(false)
 
         func run() async {
             started += 1
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .milliseconds(5))
+            await withTaskCancellationHandler {
+                try? await suspendUntilCancelled()
+            } onCancel: {
+                cancelRequested.withLock { $0 = true }
             }
             cancelled += 1
         }
-    }
-
-    private func waitUntil(_ condition: @MainActor () -> Bool) async throws {
-        await pollWhile { !condition() }
-        #expect(condition())
     }
 
     @Test("一個視窗離開，另一個還在看：工作繼續;最後一個離開才取消")
@@ -38,8 +38,7 @@ struct SharedRunTests {
 
         first.cancel()
         try await waitUntil { shared.viewers == 1 }
-        try await Task.sleep(for: .milliseconds(30))
-        #expect(work.cancelled == 0)
+        #expect(!work.cancelRequested.withLock { $0 })
 
         second.cancel()
         try await waitUntil { work.cancelled == 1 }

@@ -30,7 +30,7 @@ extension InMemoryHostService {
         otherwise: @escaping Handler = InMemoryHostService.rejectsUnhandled, hostIdentity: (@Sendable (String?) -> HostServiceProtocol.HostIdentity?)? = nil
     ) -> InMemoryHostService {
         let remaining = SnapshotQueue(snapshots)
-        return InMemoryHostService(herdrVersion: snapshots[0].version, readOnly: readOnly, handler: { message in
+        return InMemoryHostService(herdrVersion: snapshots[0].version, readOnly: readOnly, handler: { message in  // index:exempt 呼叫端至少給一份快照
             guard case .agentsList(let request) = message else { return otherwise(message) }
             let snapshot = remaining.next()
             return [.agentsListResult(.init(requestId: request.requestId, snapshot: snapshot))]
@@ -114,7 +114,7 @@ private final class SnapshotQueue: Sendable {
     }
 
     func next() -> HostSnapshot {
-        state.withLock { queue in queue.count > 1 ? queue.removeFirst() : queue[0] }
+        state.withLock { queue in queue.count > 1 ? queue.removeFirst() : queue[0] }  // index:exempt 佇列至少一筆,removeFirst 只在多於一筆時
     }
 }
 

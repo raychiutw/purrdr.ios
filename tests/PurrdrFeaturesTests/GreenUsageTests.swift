@@ -93,7 +93,7 @@ struct GreenUsageTests {
 
     /// 綠色為主:g 比 r 高 20 以上、比 b 高 8 以上。
     static func isGreenish(_ rgb: [Int]) -> Bool {
-        rgb.count == 3 && rgb[1] > rgb[0] + 20 && rgb[1] > rgb[2] + 8
+        rgb.count == 3 && rgb[1] > rgb[0] + 20 && rgb[1] > rgb[2] + 8  // index:exempt 同一行先檢查 count == 3
     }
 
     /// 前面不是識別字或 `.` 的隱含成員寫法(`.green`、三元式 `? .green : .red`、型別標註 `: Color = .green`)。

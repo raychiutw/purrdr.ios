@@ -18,7 +18,7 @@ struct HostAgentActivationModelTests {
         var failure: (any Error)?
         private func next() throws -> [AgentActivation] {
             if let failure { throw failure }
-            return replies.isEmpty ? [] : (replies.count > 1 ? replies.removeFirst() : replies[0])
+            return replies.isEmpty ? [] : (replies.count > 1 ? replies.removeFirst() : replies[0])  // index:exempt 腳本的回覆至少一筆,removeFirst 只在多於一筆時
         }
         func agentActivations() async throws -> [AgentActivation] { calls.append(.status); return try next() }
         func enableAgent(_ agent: AgentID) async throws -> [AgentActivation] { calls.append(.enable(agent)); return try next() }

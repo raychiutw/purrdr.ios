@@ -1,7 +1,8 @@
 import Crypto
 import Foundation
 import PurrdrCore
-import PurrdrHTTPS
+@testable import PurrdrHTTPS
+import PurrdrTestSupport
 import Testing
 
 /// 橋接上的 WebSocket(RFC 6455):以記憶體裡的 exec 扮演主機服務，逐位元組檢查框架。
@@ -38,16 +39,16 @@ struct SSHBridgeWebSocketTests {
         /// 回 101 與正確的 `Sec-WebSocket-Accept`。
         func acceptUpgrade(acceptOverride: String? = nil) async throws -> String {
             let request = try await readRequestHead()
-            let key = try #require(Self.header("Sec-WebSocket-Key", in: request))
+            let key = try #require(try Self.header("Sec-WebSocket-Key", in: request))
             let accept = acceptOverride ?? Self.accept(for: key)
             exec.sendStdout(Data("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: \(accept)\r\n\r\n".utf8))
             return request
         }
 
-        static func header(_ name: String, in request: String) -> String? {
+        static func header(_ name: String, in request: String) throws -> String? {
             for line in request.split(separator: "\r\n") {
                 let parts = line.split(separator: ":", maxSplits: 1)
-                if parts.count == 2, parts[0].lowercased() == name.lowercased() { return parts[1].trimmingCharacters(in: .whitespaces) }
+                if parts.count == 2, try parts.element(at: 0).lowercased() == name.lowercased() { return try parts.element(at: 1).trimmingCharacters(in: .whitespaces) }
             }
             return nil
         }
@@ -59,13 +60,13 @@ struct SSHBridgeWebSocketTests {
         /// 讀一個 app 送來的框架(一定有遮罩)並解開。
         func readFrame() async throws -> (fin: Bool, opcode: UInt8, masked: Bool, payload: Data) {
             let head = try await read(2)
-            let fin = head[0] & 0x80 != 0
-            let opcode = head[0] & 0x0F
-            let masked = head[1] & 0x80 != 0
-            var length = Int(head[1] & 0x7F)
+            let fin = try head.element(at: 0) & 0x80 != 0
+            let opcode = try head.element(at: 0) & 0x0F
+            let masked = try head.element(at: 1) & 0x80 != 0
+            var length = try Int(head.element(at: 1) & 0x7F)
             if length == 126 {
                 let extended = try await read(2)
-                length = Int(extended[0]) << 8 | Int(extended[1])
+                length = try Int(extended.element(at: 0)) << 8 | Int(extended.element(at: 1))
             } else if length == 127 {
                 let extended = try await read(8)
                 length = extended.reduce(0) { $0 << 8 | Int($1) }
@@ -112,10 +113,10 @@ struct SSHBridgeWebSocketTests {
         await socket.close()
 
         #expect(request.hasPrefix("GET /v1/ws HTTP/1.1\r\n"))
-        #expect(Peer.header("Authorization", in: request) == "Bearer abc123")
-        #expect(Peer.header("Upgrade", in: request)?.lowercased() == "websocket")
-        #expect(Peer.header("Sec-WebSocket-Version", in: request) == "13")
-        #expect(Peer.header("Sec-WebSocket-Extensions", in: request) == nil)
+        #expect(try Peer.header("Authorization", in: request) == "Bearer abc123")
+        #expect(try Peer.header("Upgrade", in: request)?.lowercased() == "websocket")
+        #expect(try Peer.header("Sec-WebSocket-Version", in: request) == "13")
+        #expect(try Peer.header("Sec-WebSocket-Extensions", in: request) == nil)
     }
 
     @Test("Sec-WebSocket-Accept 不對：不是主機服務")
@@ -195,7 +196,7 @@ struct SSHBridgeWebSocketTests {
         let transport = SSHBridgeHostServiceTransport(execute: { _ in peer.exec })
         async let opened = transport.open(bearerToken: "token-ok")
         let request = try await peer.readRequestHead()
-        let key = try #require(Peer.header("Sec-WebSocket-Key", in: request))
+        let key = try #require(try Peer.header("Sec-WebSocket-Key", in: request))
         peer.exec.sendStdout(
             Data("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: \(Peer.accept(for: key))\r\n\r\n".utf8)
                 + Peer.frame(opcode: 0x1, payload: Data("early".utf8)))
@@ -252,7 +253,8 @@ struct SSHBridgeWebSocketTests {
         let (socket, _) = try await Self.open(peer)
 
         let waiting = Task { try await socket.receive() }
-        await Task.yield()
+        let bridged = try #require(socket as? BridgedWebSocket)
+        try await waitUntil { await bridged.waitingReceiverCount == 1 }
         waiting.cancel()
         let outcome = await waiting.result
         peer.send(opcode: 0x1, Data("after".utf8))

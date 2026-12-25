@@ -27,7 +27,7 @@ struct QuestionAnswerSessionTests {
     }
 
     @Test("allow_other 為 false:不顯示自行輸入,輸入的文字也不算答案;省略或 true 照舊可自訂")
-    func allowOtherFalseHidesCustomEntry() {
+    func allowOtherFalseHidesCustomEntry() throws {
         let closed: HostServiceProtocol.Question = .init(
             question: "Q1", options: [.init(label: "甲")], multiSelect: false, allowOther: false)
         let open: HostServiceProtocol.Question = .init(
@@ -41,7 +41,7 @@ struct QuestionAnswerSessionTests {
         session.setCustomText("自己的答案", of: 0)
         #expect(session.customText(of: 0).isEmpty)
         #expect(!session.isAnswered(0))
-        #expect(session.answerItems()[0] == .init(selected: nil, text: nil))
+        #expect(try session.answerItems().element(at: 0) == .init(selected: nil, text: nil))
 
         session.setCustomText("可以", of: 1)
         #expect(session.isAnswered(1))

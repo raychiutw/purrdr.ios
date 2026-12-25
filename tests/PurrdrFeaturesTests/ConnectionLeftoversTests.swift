@@ -94,7 +94,7 @@ struct ConnectionLeftoversTests {
     @Test("A4:HTTPS 組改成 SSH:舊權杖經 ConnectionCredentials 退役(不是只在流程內撤銷)")
     func httpsToSSHRetiresThroughHook() async throws {
         let host = HostConfiguration(name: "Studio", connection: Base.sshConnection).addingConnection(.https(Base.address))
-        let httpsID = host.connections[1].id
+        let httpsID = try host.connections.element(at: 1).id
         try reviews.tokens.setDeviceToken("token-https", for: host.id, connection: httpsID)
         reviews.store.hosts = [host]
         let log = RetireLog()
@@ -132,7 +132,7 @@ struct ConnectionLeftoversTests {
     func deletingHostWithFailedRevocationRaisesNotice() async throws {
         let host = HostConfiguration(name: "Studio", connection: .https(Base.address))
             .addingConnection(.https(Base.otherAddress))
-        try reviews.tokens.setDeviceToken("token-2", for: host.id, connection: host.connections[1].id)
+        try reviews.tokens.setDeviceToken("token-2", for: host.id, connection: host.connections.element(at: 1).id)
         let model = reviews.makeModel(host)
         reviews.revoked.result = false
 
@@ -148,7 +148,7 @@ struct ConnectionLeftoversTests {
     func deletingHostWithSuccessfulRevocationRaisesNothing() async throws {
         let host = HostConfiguration(name: "Studio", connection: .https(Base.address))
             .addingConnection(.https(Base.otherAddress))
-        try reviews.tokens.setDeviceToken("token-2", for: host.id, connection: host.connections[1].id)
+        try reviews.tokens.setDeviceToken("token-2", for: host.id, connection: host.connections.element(at: 1).id)
         let model = reviews.makeModel(host)
         reviews.revoked.result = true
 

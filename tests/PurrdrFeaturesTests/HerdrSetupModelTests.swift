@@ -180,13 +180,13 @@ struct HerdrSetupModelTests {
     }
 
     @Test("按下之前發出、之後才回來的狀態丟掉,不把進行中改回按鈕")
-    func staleReadIsDropped() async {
+    func staleReadIsDropped() async throws {
         let host = FakeHerdrSetupHost()
         let model = model(host)
         await model.refresh()
         await host.hold(.status)
         let stale = Task { await model.refresh() }
-        await pollWhile { await !host.isHolding }
+        try await pollWhile { await !host.isHolding }
 
         await model.setUp()
         await host.releaseHeld()
@@ -196,13 +196,13 @@ struct HerdrSetupModelTests {
     }
 
     @Test("送出中讀到的閒置狀態也丟掉")
-    func readWhileRequestingIsDropped() async {
+    func readWhileRequestingIsDropped() async throws {
         let host = FakeHerdrSetupHost()
         let model = model(host)
         await model.refresh()
         await host.hold(.start)
         let pressed = Task { await model.setUp() }
-        await pollWhile { await !host.isHolding }
+        try await pollWhile { await !host.isHolding }
 
         await model.refresh()
 

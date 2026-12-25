@@ -23,7 +23,7 @@ struct DiagnosticEventsTests {
     }
 
     @Test("中斷事件寫進診斷檔:類別、代碼、撥號序號與壽命,主機只有匿名序號")
-    func droppedEventIsRecordedWithAnonymousHost() async {
+    func droppedEventIsRecordedWithAnonymousHost() async throws {
         let sink = RecordingDiagnosticSink()
         let events = Self.make(sink: sink)
         events.record(.dropped(host: "secret.example.ts.net", dial: 3, reason: .keepaliveTimeout, lifetimeSeconds: 912, detail: nil))
@@ -32,7 +32,7 @@ struct DiagnosticEventsTests {
         #expect(Self.records(sink) == [
             DiagnosticEventRecord(at: Self.now, category: "ssh", code: "dropped", reason: "keepalive_timeout", host: 1, dial: 3, value: 912)
         ])
-        let line = DiagnosticLogEncoder.line(.event(Self.records(sink)[0]))
+        let line = try DiagnosticLogEncoder.line(.event(Self.records(sink).element(at: 0)))
         #expect(!line.contains("secret.example.ts.net"))
         #expect(line.contains("\"host\":1"))
         #expect(line.contains("\"kind\":\"event\""))
@@ -50,7 +50,7 @@ struct DiagnosticEventsTests {
     }
 
     @Test("撥號失敗只記錯誤種類,不記含指紋的內容;網路切換、回前景決策不帶主機")
-    func otherEvents() async {
+    func otherEvents() async throws {
         let sink = RecordingDiagnosticSink()
         let events = Self.make(sink: sink)
         events.record(.dialFailed(host: "h", dial: 2, error: "hostKeyUnverified", detail: "SHA256:abcdef"))
@@ -59,9 +59,9 @@ struct DiagnosticEventsTests {
         await events.flush()
         let records = Self.records(sink)
         #expect(records.map(\.code) == ["dial_failed", "network_changed", "foreground"])
-        #expect(records[0].reason == "hostKeyUnverified")
-        #expect(records[1].host == nil && records[1].value == 2)
-        #expect(records[2].reason == "redial" && records[2].value == 40)
+        #expect(try records.element(at: 0).reason == "hostKeyUnverified")
+        #expect(try records.element(at: 1).host == nil && records.element(at: 1).value == 2)
+        #expect(try records.element(at: 2).reason == "redial" && records.element(at: 2).value == 40)
         for record in records {
             let line = DiagnosticLogEncoder.line(.event(record))
             #expect(!line.contains("abcdef") && !line.contains("wifi"))

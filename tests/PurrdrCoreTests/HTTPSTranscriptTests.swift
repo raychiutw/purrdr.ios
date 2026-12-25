@@ -22,15 +22,8 @@ struct HTTPSTranscriptTests {
 
     /// 等到條件成立(推送與不等待的請求是非同步到達的)。
     private static func eventually(_ condition: () async throws -> Bool) async throws -> Bool {
-        var failure: (any Error)?
-        let met = await pollUntil {
-            do { return try await condition() } catch {
-                failure = error
-                return true
-            }
-        }
-        if let failure { throw failure }
-        return met
+        try await waitUntil(condition)
+        return true
     }
 
     @Test("定位：只送 herdr 回報的 session,不送路徑;回傳主機服務找到的檔案與大小")

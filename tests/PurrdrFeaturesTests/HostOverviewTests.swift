@@ -387,17 +387,17 @@ struct HerdrVersionRereadTests {
         let host = Host(listed: "0.9.4")
         let updates = HostUpdates(
             client: HerdrClient(connection: host.service.connection()), sleep: { _ in },
-            resyncSleep: { _ in try await Task.sleep(for: .seconds(3600)) })
+            resyncSleep: { _ in try await suspendUntilCancelled() })
         let task = Task { await updates.run() }
         defer { task.cancel() }
-        #expect(await pollUntil { updates.isSubscribed })
+        try await waitUntil { updates.isSubscribed }
         #expect(updates.snapshot?.version == "0.9.4")
         let stream = try #require(host.streams.withLock { $0.last })
 
         host.listed.withLock { $0 = "0.9.5" }
         host.service.push(.eventsEnded(.init(streamId: stream, code: code, message: code == nil ? nil : "herdr restarting")))
 
-        #expect(await pollUntil { updates.snapshot?.version == "0.9.5" })
+        try await waitUntil { updates.snapshot?.version == "0.9.5" }
     }
 
     @Test("Purrdr 更新完 herdr(主機頁或連線編輯)立刻重讀清單")
@@ -406,12 +406,12 @@ struct HerdrVersionRereadTests {
         let model = HostOverviewTests.httpsModel(connection: host.service.connection())
         await model.agentList.list(for: .host(HostOverviewTests.buildBox.id))?.updates.load()
         #expect(model.overview(for: .host(HostOverviewTests.buildBox.id))?.status == .herdrTooOld(version: "0.9.3"))
-        let editor = model.screens.makeEditor(editing: model.hosts[0])
+        let editor = try model.screens.makeEditor(editing: model.hosts.element(at: 0))
 
         host.listed.withLock { $0 = "0.9.5" }
         editor.herdrUpdated()
 
-        #expect(await pollUntil { model.agentList.list(for: .host(HostOverviewTests.buildBox.id))?.updates.snapshot?.version == "0.9.5" })
+        try await waitUntil { model.agentList.list(for: .host(HostOverviewTests.buildBox.id))?.updates.snapshot?.version == "0.9.5" }
     }
 
     @Test("herdr 太舊時下拉主機頁會重讀清單(使用者照畫面在主機上更新之後)")

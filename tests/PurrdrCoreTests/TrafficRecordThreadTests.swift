@@ -41,6 +41,7 @@ struct TrafficRecordThreadTests {
             let thread = Thread {
                 callerThread.withLock { $0 = Self.currentThreadID() }
                 for day in 0..<5 {
+                    // 次數本身是要守的規則(#470):呼叫鏈曾隨 record 次數增長,要夠多次小 stack 才會爆。
                     for _ in 0..<1000 {
                         sink.record(.received, 10)
                         sink.record(.sent, 1)

@@ -271,10 +271,10 @@ struct RelayPairingClientTests {
             for try await _ in stream {}
         }
         // 等到主機收到配對請求,再取消。
-        await pollWhile { relay.log.plaintexts.isEmpty }
+        try await pollWhile { relay.log.plaintexts.isEmpty }
         reader.cancel()
         _ = try? await reader.value
-        await pollWhile { relay.log.closedByApp == 0 }
+        try await pollWhile { relay.log.closedByApp == 0 }
 
         #expect(relay.log.closedByApp == 1)
         #expect(relay.log.connections == 1)

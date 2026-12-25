@@ -73,7 +73,7 @@ struct ColorHexGuardTests {
             guard let first = line.first, !first.isWhitespace, !"}])/*#".contains(first), !line.hasPrefix("import ") else { continue }
             let tokens = line.split(whereSeparator: { " :{(<=".contains($0) }).map(String.init)
                 .filter { !$0.hasPrefix("@") && !modifiers.contains($0) }
-            if let keyword = tokens.first, keywords.contains(keyword), tokens.count > 1 { result.append("\(keyword) \(tokens[1])") }
+            if let keyword = tokens.first, keywords.contains(keyword), tokens.count > 1 { result.append("\(keyword) \(tokens[1])") }  // index:exempt 同一行先檢查 tokens.count > 1
             else { result.append(String(line)) }
         }
         return result
@@ -125,7 +125,7 @@ struct ColorHexGuardTests {
     }
 
     static func isGreenish(_ rgb: [Int]) -> Bool {
-        rgb.count == 3 && rgb[1] > rgb[0] + 20 && rgb[1] > rgb[2] + 8
+        rgb.count == 3 && rgb[1] > rgb[0] + 20 && rgb[1] > rgb[2] + 8  // index:exempt 同一行先檢查 count == 3
     }
 
     struct Hit {
@@ -229,7 +229,7 @@ struct ColorHexGuardTests {
         // 標籤三元組:十進位整數 `red: 33, green: 122, blue: 92`、分數 `red: 0.13`、除法 `red: 33 / 255`。
         for match in markers.labelled ? code.matches(of: Self.labelledPattern) : [] {
             let parts = (1 ... 6).map { match.output[$0].substring.map(String.init) }
-            let pairs = [(parts[0], parts[1]), (parts[2], parts[3]), (parts[4], parts[5])]
+            let pairs = [(parts[0], parts[1]), (parts[2], parts[3]), (parts[4], parts[5])]  // index:exempt 前面已檢查 parts 有 6 段
             let raws = pairs.compactMap { $0.0.flatMap(Double.init) }
             guard raws.count == 3 else { continue }
             let divided = pairs.map { $0.1.flatMap(Double.init) }

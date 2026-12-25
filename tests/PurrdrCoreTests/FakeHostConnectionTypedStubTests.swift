@@ -72,10 +72,10 @@ struct FakeHostConnectionTypedStubTests {
 
         let requests = await connection.requests
         #expect(requests.count == 2)
-        #expect(requests[0].contains(#""method":"pane.send_keys""#))
-        #expect(requests[0].contains(#""expected_session":"s1""#))
-        #expect(requests[0].contains(#""pane_id":"w1:p1""#))
-        #expect(!requests[1].contains("expected_session"))
+        #expect(try requests.element(at: 0).contains(#""method":"pane.send_keys""#))
+        #expect(try requests.element(at: 0).contains(#""expected_session":"s1""#))
+        #expect(try requests.element(at: 0).contains(#""pane_id":"w1:p1""#))
+        #expect(try !requests.element(at: 1).contains("expected_session"))
         #expect(await connection.typedCalls == ["sendKeys w1:p1 down,enter", "sendText w1:p1 hi"])
     }
 
@@ -106,7 +106,7 @@ struct FakeHostConnectionTypedStubTests {
         await connection.hold("pane.read")
 
         let read = Task { try await connection.readPaneScreen(paneID: "w1:p1", lines: 40, format: .text) }
-        await pollWhile(interval: .milliseconds(5)) { await connection.heldCount == 0 }
+        try await pollWhile(interval: .milliseconds(5)) { await connection.heldCount == 0 }
         await connection.releaseHeld()
 
         #expect(try await read.value == "screen")
@@ -121,10 +121,10 @@ struct FakeHostConnectionTypedStubTests {
         var iterator = events.makeAsyncIterator()
         #expect(try await iterator.next() == .subscriptionStarted)
 
-        await connection.send(.event(name: "workspace_updated", paneID: nil), toSubscription: 0)
+        try await connection.send(.event(name: "workspace_updated", paneID: nil), toSubscription: 0)
         #expect(try await iterator.next() == .event(name: "workspace_updated", paneID: nil))
 
-        await connection.finish(subscription: 0, throwing: HerdrError.herdr(code: "events_lost", message: "lost"))
+        try await connection.finish(subscription: 0, throwing: HerdrError.herdr(code: "events_lost", message: "lost"))
         await #expect(throws: HerdrError.herdr(code: "events_lost", message: "lost")) { _ = try await iterator.next() }
 
         #expect(await connection.subscribeRequests.count == 1)

@@ -79,7 +79,7 @@ struct SystemSurfaceUsageTests {
     }
 
     @Test("偵測器本身:跨行的 .background 與 .fill 抓得到自訂色")
-    func modifierScannerFindsMultilineLiterals() {
+    func modifierScannerFindsMultilineLiterals() throws {
         let file = SourceFile(name: "S.swift", text: """
         view
             .background {
@@ -93,7 +93,7 @@ struct SystemSurfaceUsageTests {
         let bodies = Self.modifierBodies(in: file)
         #expect(bodies.count == 5)
         #expect(bodies.filter(Self.containsLiteralColor).count == 4)
-        #expect(!Self.containsLiteralColor(bodies[1]))
+        #expect(try !Self.containsLiteralColor(bodies.element(at: 1)))
     }
 
     @Test("AppSurface 沒有自己的深色分支,tab 選取沒有自訂色")

@@ -1,3 +1,4 @@
+import PurrdrTestSupport
 import Foundation
 import PurrdrCore
 import PurrdrHTTPS
@@ -108,14 +109,6 @@ struct RelayPairingModelTests {
                 saved.hosts.append((host, token, appKey))
             },
             now: { clock.now }, sleep: sleep ?? { _ in })
-    }
-
-    /// 讓出執行緒直到條件成立(有上限,不卡死)。
-    static func waitUntil(_ condition: @MainActor () -> Bool) async {
-        for _ in 0..<2000 {
-            if condition() { return }
-            await Task.yield()
-        }
     }
 
     @Test("待核准再核准:顯示驗證碼,核准後存下裝置權杖與中繼主機(身分釘選用握手拿到的主機公鑰)")
@@ -348,7 +341,7 @@ struct RelayPairingModelTests {
         let model = Self.model(pairing, clock: clock)
 
         model.begin(try Self.invitation())
-        await Self.waitUntil { model.isWaitingForApproval }
+        try await waitUntil { model.isWaitingForApproval }
 
         #expect(model.phase == .pending(verificationCode: "123456", expiresAt: clock.base.addingTimeInterval(600)))
         #expect(model.remainingSeconds == 600)
@@ -359,7 +352,7 @@ struct RelayPairingModelTests {
         unreadable.statuses = [.pending(verificationCode: "654321", expiresAt: "not a date")]
         let other = Self.model(unreadable)
         other.begin(try Self.invitation())
-        await Self.waitUntil { other.isWaitingForApproval }
+        try await waitUntil { other.isWaitingForApproval }
         #expect(other.phase == .pending(verificationCode: "654321", expiresAt: nil))
         #expect(other.remainingSeconds == nil)
         other.cancel()
@@ -372,7 +365,7 @@ struct RelayPairingModelTests {
         pairing.statuses = [.pending(verificationCode: "123456", expiresAt: "2099-01-01T00:00:00Z", approvalID: "9f2c41d07ab3e655")]
         let model = Self.model(pairing)
         model.begin(try Self.invitation())
-        await Self.waitUntil { model.isWaitingForApproval }
+        try await waitUntil { model.isWaitingForApproval }
         #expect(model.approvalID == "9f2c41d07ab3e655")
 
         model.cancel()
@@ -385,7 +378,7 @@ struct RelayPairingModelTests {
         legacy.statuses = [.pending(verificationCode: "654321", expiresAt: "2099-01-01T00:00:00Z")]
         let old = Self.model(legacy)
         old.begin(try Self.invitation())
-        await Self.waitUntil { old.isWaitingForApproval }
+        try await waitUntil { old.isWaitingForApproval }
         #expect(old.approvalID == nil)
         old.cancel()
     }
@@ -399,7 +392,7 @@ struct RelayPairingModelTests {
         let model = Self.model(pairing, saved: saved)
 
         model.begin(try Self.invitation())
-        await Self.waitUntil { model.isWaitingForApproval }
+        try await waitUntil { model.isWaitingForApproval }
         pairing.send(.approved(deviceToken: "tok", appKey: Self.appKey))
         await model.settled()
 
@@ -417,7 +410,7 @@ struct RelayPairingModelTests {
         let model = Self.model(pairing, clock: clock, sleep: clock.sleep(cancellingAt: 5))
 
         model.begin(try Self.invitation())
-        await Self.waitUntil { model.isWaitingForApproval }
+        try await waitUntil { model.isWaitingForApproval }
         await model.runCountdown()
 
         // 第 1~3 輪剩 3、2、1 秒;第 4 輪(已過期)是 0;第 5 次等待被取消。

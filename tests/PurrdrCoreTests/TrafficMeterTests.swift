@@ -49,7 +49,7 @@ struct TrafficMeterTests {
     }
 
     @Test("跨過本地午夜就記到新的一天，舊的一天保留")
-    func rollsOverAtLocalMidnight() {
+    func rollsOverAtLocalMidnight() throws {
         let clock = Clock("2026-11-21T23:59:00+08:00")
         let meter = meter(clock)
         meter.record(hostID: "a", direction: .received, bytes: 10)
@@ -58,8 +58,8 @@ struct TrafficMeterTests {
 
         let days = meter.days()
         #expect(days.map(\.day) == ["2026-11-21", "2026-11-22"])
-        #expect(days[0].hosts["a"]?[.wifi]?.received == 10)
-        #expect(days[1].hosts["a"]?[.wifi]?.received == 20)
+        #expect(try days.element(at: 0).hosts["a"]?[.wifi]?.received == 10)
+        #expect(try days.element(at: 1).hosts["a"]?[.wifi]?.received == 20)
         #expect(meter.today()["a"]?[.wifi]?.received == 20)
         #expect(meter.sinceLaunch()["a"]?[.wifi]?.received == 30)
     }

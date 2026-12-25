@@ -78,7 +78,7 @@ struct RelayResumeVectorTests {
 
         #expect(plaintexts.count == parts.count)
         for (plaintext, part) in zip(plaintexts, parts) {
-            #expect(Int(plaintext[0]) == part["kind"] as? Int)
+            #expect(try Int(plaintext.element(at: 0)) == part["kind"] as? Int)
             #expect(plaintext.dropFirst().prefix(8).reduce(0) { $0 << 8 | Int($1) } == part["seq"] as? Int)
             #expect(plaintext.count - 9 == part["content_bytes"] as? Int)
         }
@@ -140,7 +140,7 @@ struct RelayResumeVectorTests {
                 if want is NSNull {
                     #expect(got == nil, Comment(rawValue: "\(name) peer=\(peer)"))
                 } else {
-                    let pairs = (want as? [[Any]] ?? []).map { "\($0[0]):\($0[1])" }
+                    let pairs = try (want as? [[Any]] ?? []).map { try "\($0.element(at: 0)):\($0.element(at: 1))" }
                     #expect(got?.map { "\($0.seq):\($0.text)" } == pairs, Comment(rawValue: "\(name) peer=\(peer)"))
                 }
             }

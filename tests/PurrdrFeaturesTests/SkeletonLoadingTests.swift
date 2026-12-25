@@ -72,7 +72,7 @@ struct SkeletonLoadingTests {
     }
 
     @Test("slash 選單:讀指令清單的第一次(還沒有任何指令)顯示骨架;讀完或背景重讀(已有指令)不顯示")
-    func slashMenuSkeleton() async {
+    func slashMenuSkeleton() async throws {
         let gate = SkeletonGate()
         let catalog = SlashCatalog(sections: [SlashSection(source: .builtIn, commands: [SlashCommand(name: "clear", summary: "Clear")])], isComplete: true)
         let menu = SlashMenuModel(loader: {
@@ -82,7 +82,7 @@ struct SkeletonLoadingTests {
         #expect(!menu.showsSkeleton, "還沒觸發")
         menu.update(draft: "/")
         menu.refreshIfNeeded()
-        for _ in 0..<50 where !menu.isLoading { await Task.yield() }
+        try await waitUntil { menu.isLoading }
         #expect(menu.isLoading)
         #expect(menu.showsSkeleton)
         await gate.open()

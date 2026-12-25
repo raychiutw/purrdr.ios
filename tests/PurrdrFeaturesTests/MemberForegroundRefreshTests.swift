@@ -232,7 +232,7 @@ struct MemberForegroundRefreshTests {
         clock.date.addTimeInterval(61)
         await gate.arm()
         let refresh = Task { await model.refreshIfStale() }
-        while !(await gate.arrived) { await Task.yield() }
+        try await waitUntil { await gate.arrived }
 
         await model.signIn(with: SignInCredential(method: .apple, idToken: "t", nonce: "n", authorizationCode: "c"))
         #expect(model.phase == .signedIn(Replies.expectedGoogleMember))

@@ -124,8 +124,8 @@ struct RelayResumableSessionTests {
         // 重連請求帶同一個 session id 與最後收到的序號。
         let requests = rig.network.requests
         #expect(requests.count == 2)
-        #expect(requests[1].sessionID == requests[0].sessionID)
-        #expect(requests[1].lastReceivedSeq == 0)
+        #expect(try requests.element(at: 1).sessionID == requests.element(at: 0).sessionID)
+        #expect(try requests.element(at: 1).lastReceivedSeq == 0)
     }
 
     @Test("寫進已死的連線(沒報錯、資料丟失)的訊息,重連後也補回來")
@@ -381,14 +381,14 @@ struct RelayResumableSessionTests {
     func cancelledPingThrowsCancellation() async throws {
         let rig = try await makeRig(pongTimeout: .seconds(3600))
         defer { Task { await rig.stop() } }
-        rig.network.wires[0].stallPings()
+        try rig.network.wires.element(at: 0).stallPings()
 
         let ping = Task { try await rig.session.sendPing() }
-        try await waitUntil { rig.network.wires[0].pings == 1 }
+        try await waitUntil { try rig.network.wires.element(at: 0).pings == 1 }
         ping.cancel()
 
         await #expect(throws: CancellationError.self) { try await ping.value }
-        #expect(!rig.network.wires[0].closedByApp)
+        #expect(try !rig.network.wires.element(at: 0).closedByApp)
     }
 
     @Test("主動關閉:不再重連,收訊結束")

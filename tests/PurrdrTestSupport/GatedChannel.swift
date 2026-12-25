@@ -29,7 +29,8 @@ public actor GatedChannel: HostChannel {
     }
 
     /// 等到有開通道卡在閘門上。
-    public func waitUntilWaiting(timeout: Duration = asyncWaitLimit) async -> Bool {
-        await pollUntil(limit: timeout) { !waiting.isEmpty }
+    public func waitUntilWaiting(timeout: Duration = asyncWaitLimit) async throws -> Bool {
+        try await waitUntil(waitingFor: "有開通道卡在閘門上", limit: timeout) { !waiting.isEmpty }
+        return true
     }
 }

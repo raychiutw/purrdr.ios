@@ -10,7 +10,7 @@ struct SheetTaskGuardTests {
     static func findings(in file: SourceFile) -> [Finding] {
         let t = file.tokens
         let outlet = file.declaration("struct", "InterruptionOutlet")
-        let outletLines = outlet.flatMap { slice in slice.tokens.first.map { $0.line ... slice.tokens.last!.line } }
+        let outletLines = outlet.flatMap { slice in slice.tokens.first.flatMap { head in slice.tokens.last.map { head.line ... $0.line } } }
         var result: [Finding] = []
         for i in t.indices where t[i].kind == .identifier && presenters.contains(t[i].text) {
             guard i + 1 < t.count, t[i + 1].text == "(", let close = SourceScanner.closer(of: i + 1, in: t), close > i + 2 else { continue }
@@ -39,7 +39,7 @@ struct SheetTaskGuardTests {
             guard t[index].kind == .identifier, !presenters.contains(t[index].text) else { return false }
             let called = index + 1 < t.count && t[index + 1].text == "("
             let helper = called ? file.declaration("func", t[index].text) : file.declaration("var", t[index].text)
-            guard let helper, helper.tokens.count > 2, helper.tokens[2].text == (called ? "(" : ":") else { return false }
+            guard let helper, helper.tokens.count > 2, helper.tokens[2].text == (called ? "(" : ":") else { return false }  // index:exempt 同一行先檢查 tokens.count > 2
             return helper.contains(".interruptionTask(")
         }
     }

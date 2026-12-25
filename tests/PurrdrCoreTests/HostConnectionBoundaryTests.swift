@@ -39,7 +39,7 @@ struct HostConnectionBoundaryTests {
         var violations: [String] = []
         for file in files {
             for line in try String(contentsOf: file, encoding: .utf8).split(separator: "\n") {
-                guard let module = PortableCoreImportTests.importedModule(in: String(line)) else { continue }
+                guard let module = try PortableCoreImportTests.importedModule(in: String(line)) else { continue }
                 if Self.forbiddenModules.contains(module) || line.contains("@_exported") {
                     violations.append("\(file.lastPathComponent): \(line)")
                 }

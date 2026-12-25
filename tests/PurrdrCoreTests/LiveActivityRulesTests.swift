@@ -89,10 +89,10 @@ struct LiveActivityRulesTests {
          "hidden":0,"needsYou":1}
         """
         let content = try JSONDecoder().decode(LiveActivityContentState.self, from: Data(json.utf8))
-        #expect(content.rows[0].state == .waiting)
-        #expect(content.rows[0].approvalId == "ap9")
-        #expect(content.rows[0].host == nil)
-        #expect(content.rows[1].state == .unknown)
+        #expect(try content.rows.element(at: 0).state == .waiting)
+        #expect(try content.rows.element(at: 0).approvalId == "ap9")
+        #expect(try content.rows.element(at: 0).host == nil)
+        #expect(try content.rows.element(at: 1).state == .unknown)
     }
 
     @Test("點開的連結:帶主機配對與 Agent,需要你多帶核准卡;只能解析自己的格式")

@@ -41,10 +41,10 @@ struct ConnectionAdditionClaimsTests {
         let model: DeviceApprovalsModel
         let task: Task<Void, Never>
 
-        func push(_ update: DeviceApprovalUpdate) async {
+        func push(_ update: DeviceApprovalUpdate) async throws {
             let before = model.pending.count
             host.push(update)
-            await RelayPairingModelTests.waitUntil { model.pending.count != before }
+            try await waitUntil { model.pending.count != before }
         }
     }
 
@@ -62,13 +62,13 @@ struct ConnectionAdditionClaimsTests {
         }
     }
 
-    func watch(_ additions: ConnectionAdditions, host: HostConfiguration, pending: [DeviceApprovalRequest] = []) async -> Watched {
+    func watch(_ additions: ConnectionAdditions, host: HostConfiguration, pending: [DeviceApprovalRequest] = []) async throws -> Watched {
         let approvalHost = ApprovalHost()
         let model = DeviceApprovalsModel(host: approvalHost, claims: additions.approvalClaims(forHost: host.id))
         let task = Task { await model.observe() }
-        await pollWhile(interval: .milliseconds(10)) { approvalHost.subscriptions.withLock { $0 } == 0 }
+        try await pollWhile(interval: .milliseconds(10)) { approvalHost.subscriptions.withLock { $0 } == 0 }
         approvalHost.push(.snapshot(pending))
-        await RelayPairingModelTests.waitUntil { model.isLive }
+        try await waitUntil { model.isLive }
         return Watched(host: approvalHost, model: model, task: task)
     }
 
@@ -84,9 +84,9 @@ struct ConnectionAdditionClaimsTests {
     func waitForApproval(_ addition: ConnectionAddition, built: Built, approvalID: String? = nil) async throws {
         try scanQR(addition)
         let parts = try #require(built.parts[addition.hostID])
-        await RelayPairingModelTests.waitUntil { parts.pairing.invitations.count == 1 }
+        try await waitUntil { parts.pairing.invitations.count == 1 }
         try sendPending(addition, built: built, approvalID: approvalID)
-        await RelayPairingModelTests.waitUntil { addition.phase != .connecting }
+        try await waitUntil { addition.phase != .connecting }
     }
 
     func sendPending(_ addition: ConnectionAddition, built: Built, approvalID: String?) throws {
@@ -98,14 +98,14 @@ struct ConnectionAdditionClaimsTests {
     func heldWhileWaitingForApproval() async throws {
         let built = Built()
         let additions = makeAdditions(built: built)
-        let mine = await watch(additions, host: host)
-        let theirs = await watch(additions, host: other)
+        let mine = try await watch(additions, host: host)
+        let theirs = try await watch(additions, host: other)
         defer { mine.task.cancel(); theirs.task.cancel() }
         let addition = try #require(additions.begin(.relay, on: host))
         try await waitForApproval(addition, built: built)
 
-        await mine.push(.opened(Self.request("own")))
-        await theirs.push(.opened(Self.request("elsewhere")))
+        try await mine.push(.opened(Self.request("own")))
+        try await theirs.push(.opened(Self.request("elsewhere")))
 
         #expect(mine.model.pending.map(\.id) == ["own"])
         #expect(mine.model.actionable.isEmpty)
@@ -116,17 +116,17 @@ struct ConnectionAdditionClaimsTests {
     func heldRequestsWithoutIDAreReleasedAfterTheAdditionEnds() async throws {
         let built = Built()
         let additions = makeAdditions(built: built)
-        let mine = await watch(additions, host: host)
+        let mine = try await watch(additions, host: host)
         defer { mine.task.cancel() }
         let addition = try #require(additions.begin(.relay, on: host))
         try await waitForApproval(addition, built: built)
-        await mine.push(.opened(Self.request("own")))
+        try await mine.push(.opened(Self.request("own")))
         #expect(mine.model.actionable.isEmpty)
 
         addition.cancel()
 
         #expect(mine.model.actionable.map(\.id) == ["own"])
-        let rebuilt = await watch(additions, host: host, pending: [Self.request("own")])
+        let rebuilt = try await watch(additions, host: host, pending: [Self.request("own")])
         defer { rebuilt.task.cancel() }
         #expect(rebuilt.model.actionable.map(\.id) == ["own"])
     }
@@ -135,15 +135,15 @@ struct ConnectionAdditionClaimsTests {
     func heldRequestsAreReleasedWhenThePairingFails() async throws {
         let built = Built()
         let additions = makeAdditions(built: built)
-        let mine = await watch(additions, host: host)
+        let mine = try await watch(additions, host: host)
         defer { mine.task.cancel() }
         let addition = try #require(additions.begin(.relay, on: host))
         try await waitForApproval(addition, built: built)
-        await mine.push(.opened(Self.request("own")))
+        try await mine.push(.opened(Self.request("own")))
         #expect(mine.model.actionable.isEmpty)
 
         try #require(built.parts[host.id]).pairing.send(.denied)
-        await RelayPairingModelTests.waitUntil { addition.phase == .failed(.relay(.denied)) }
+        try await waitUntil { addition.phase == .failed(.relay(.denied)) }
 
         #expect(mine.model.actionable.map(\.id) == ["own"])
     }
@@ -152,7 +152,7 @@ struct ConnectionAdditionClaimsTests {
     func retryKeepsEveryOwnRequestHidden() async throws {
         let built = Built()
         let additions = makeAdditions(built: built)
-        let mine = await watch(additions, host: host)
+        let mine = try await watch(additions, host: host)
         defer { mine.task.cancel() }
         let addition = try #require(additions.begin(.relay, on: host))
         let setup = try #require(addition.relaySetup)
@@ -162,18 +162,18 @@ struct ConnectionAdditionClaimsTests {
         setup.beginScanning()
         #expect(setup.pairing.scan(RelaySetupModelTests.invitationLink(roomID: roomID)))
         let parts = try #require(built.parts[host.id])
-        await RelayPairingModelTests.waitUntil { parts.pairing.invitations.count == 1 }
+        try await waitUntil { parts.pairing.invitations.count == 1 }
         try sendPending(addition, built: built, approvalID: "first")
-        await RelayPairingModelTests.waitUntil { addition.approvalID == "first" }
-        await mine.push(.opened(Self.request("first")))
+        try await waitUntil { addition.approvalID == "first" }
+        try await mine.push(.opened(Self.request("first")))
 
         setup.pairing.reset()
         #expect(setup.pairing.scan(RelaySetupModelTests.invitationLink(roomID: roomID)))
-        await RelayPairingModelTests.waitUntil { parts.pairing.invitations.count == 2 }
+        try await waitUntil { parts.pairing.invitations.count == 2 }
         try sendPending(addition, built: built, approvalID: "second")
-        await RelayPairingModelTests.waitUntil { addition.approvalID == "second" }
-        await mine.push(.opened(Self.request("second")))
-        await mine.push(.opened(Self.request("ipad", name: "Ray 的 iPad")))
+        try await waitUntil { addition.approvalID == "second" }
+        try await mine.push(.opened(Self.request("second")))
+        try await mine.push(.opened(Self.request("ipad", name: "Ray 的 iPad")))
 
         #expect(mine.model.actionable.map(\.id) == ["ipad"])
     }
@@ -182,14 +182,14 @@ struct ConnectionAdditionClaimsTests {
     func requestsAfterTheAdditionEndsShow() async throws {
         let built = Built()
         let additions = makeAdditions(built: built)
-        let mine = await watch(additions, host: host)
+        let mine = try await watch(additions, host: host)
         defer { mine.task.cancel() }
         let addition = try #require(additions.begin(.relay, on: host))
         try await waitForApproval(addition, built: built)
-        await mine.push(.opened(Self.request("own")))
+        try await mine.push(.opened(Self.request("own")))
         addition.cancel()
 
-        await mine.push(.opened(Self.request("later", name: "Ray 的 iPad")))
+        try await mine.push(.opened(Self.request("later", name: "Ray 的 iPad")))
 
         #expect(mine.model.actionable.map(\.id) == ["own", "later"])
     }
@@ -198,13 +198,13 @@ struct ConnectionAdditionClaimsTests {
     func heldWhileConnecting() async throws {
         let built = Built()
         let additions = makeAdditions(built: built)
-        let mine = await watch(additions, host: host)
+        let mine = try await watch(additions, host: host)
         defer { mine.task.cancel() }
         let addition = try #require(additions.begin(.relay, on: host))
         try scanQR(addition)
         #expect(addition.phase == .connecting)
 
-        await mine.push(.opened(Self.request("own")))
+        try await mine.push(.opened(Self.request("own")))
 
         #expect(mine.model.actionable.isEmpty)
     }
@@ -213,12 +213,12 @@ struct ConnectionAdditionClaimsTests {
     func notHeldBeforeThePairingIsSent() async throws {
         let built = Built()
         let additions = makeAdditions(built: built)
-        let mine = await watch(additions, host: host, pending: [Self.request("before", name: "Ray 的 iPad")])
+        let mine = try await watch(additions, host: host, pending: [Self.request("before", name: "Ray 的 iPad")])
         defer { mine.task.cancel() }
         let addition = try #require(additions.begin(.relay, on: host))
         #expect(addition.phase == .settingUp)
 
-        await mine.push(.opened(Self.request("settingUp", name: "書房 Mac")))
+        try await mine.push(.opened(Self.request("settingUp", name: "書房 Mac")))
         try await waitForApproval(addition, built: built)
 
         #expect(mine.model.actionable.map(\.id) == ["before", "settingUp"])
@@ -228,13 +228,13 @@ struct ConnectionAdditionClaimsTests {
     func approvalIDExcludesOnlyTheOwnRequest() async throws {
         let built = Built()
         let additions = makeAdditions(built: built)
-        let mine = await watch(additions, host: host)
+        let mine = try await watch(additions, host: host)
         defer { mine.task.cancel() }
         let addition = try #require(additions.begin(.relay, on: host))
         try await waitForApproval(addition, built: built, approvalID: "own")
 
-        await mine.push(.opened(Self.request("own")))
-        await mine.push(.opened(Self.request("ipad", name: "Ray 的 iPad")))
+        try await mine.push(.opened(Self.request("own")))
+        try await mine.push(.opened(Self.request("ipad", name: "Ray 的 iPad")))
 
         #expect(addition.approvalID == "own")
         #expect(mine.model.actionable.map(\.id) == ["ipad"])
@@ -244,19 +244,19 @@ struct ConnectionAdditionClaimsTests {
     func requestsBeforePendingAreReleasedOnceTheIDArrives() async throws {
         let built = Built()
         let additions = makeAdditions(built: built)
-        let mine = await watch(additions, host: host)
+        let mine = try await watch(additions, host: host)
         defer { mine.task.cancel() }
         let addition = try #require(additions.begin(.relay, on: host))
         try scanQR(addition)
         let parts = try #require(built.parts[host.id])
-        await RelayPairingModelTests.waitUntil { parts.pairing.invitations.count == 1 }
+        try await waitUntil { parts.pairing.invitations.count == 1 }
 
-        await mine.push(.opened(Self.request("own")))
-        await mine.push(.opened(Self.request("ipad", name: "Ray 的 iPad")))
+        try await mine.push(.opened(Self.request("own")))
+        try await mine.push(.opened(Self.request("ipad", name: "Ray 的 iPad")))
         #expect(mine.model.actionable.isEmpty)
 
         try sendPending(addition, built: built, approvalID: "own")
-        await RelayPairingModelTests.waitUntil { addition.phase != .connecting }
+        try await waitUntil { addition.phase != .connecting }
 
         #expect(mine.model.actionable.map(\.id) == ["ipad"])
     }
@@ -265,13 +265,13 @@ struct ConnectionAdditionClaimsTests {
     func legacyHostHoldsEverythingThatArrivesWhileWaiting() async throws {
         let built = Built()
         let additions = makeAdditions(built: built)
-        let mine = await watch(additions, host: host)
+        let mine = try await watch(additions, host: host)
         defer { mine.task.cancel() }
         let addition = try #require(additions.begin(.relay, on: host))
         try await waitForApproval(addition, built: built)
 
-        await mine.push(.opened(Self.request("own")))
-        await mine.push(.opened(Self.request("ipad", name: "Ray 的 iPad")))
+        try await mine.push(.opened(Self.request("own")))
+        try await mine.push(.opened(Self.request("ipad", name: "Ray 的 iPad")))
         #expect(addition.approvalID == nil)
         #expect(mine.model.actionable.isEmpty)
 
@@ -283,14 +283,14 @@ struct ConnectionAdditionClaimsTests {
     func ownRequestStaysHiddenAfterTheAdditionEnds() async throws {
         let built = Built()
         let additions = makeAdditions(built: built)
-        let mine = await watch(additions, host: host)
+        let mine = try await watch(additions, host: host)
         defer { mine.task.cancel() }
         let addition = try #require(additions.begin(.relay, on: host))
         try await waitForApproval(addition, built: built, approvalID: "own")
 
         addition.cancel()
 
-        let rebuilt = await watch(additions, host: host, pending: [Self.request("own"), Self.request("ipad", name: "Ray 的 iPad")])
+        let rebuilt = try await watch(additions, host: host, pending: [Self.request("own"), Self.request("ipad", name: "Ray 的 iPad")])
         defer { rebuilt.task.cancel() }
         #expect(rebuilt.model.actionable.map(\.id) == ["ipad"])
     }
@@ -299,11 +299,11 @@ struct ConnectionAdditionClaimsTests {
     func removingTheHostForgetsItsClaims() async throws {
         let built = Built()
         let additions = makeAdditions(built: built)
-        let mine = await watch(additions, host: host)
+        let mine = try await watch(additions, host: host)
         defer { mine.task.cancel() }
         let addition = try #require(additions.begin(.relay, on: host))
         try await waitForApproval(addition, built: built)
-        await mine.push(.opened(Self.request("own")))
+        try await mine.push(.opened(Self.request("own")))
 
         additions.hostRemoved(host.id)
 

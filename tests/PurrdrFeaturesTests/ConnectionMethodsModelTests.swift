@@ -48,7 +48,7 @@ struct ConnectionMethodsModelTests {
     }
 
     @Test("連線方式列:順序、目前使用與位址")
-    func rows() {
+    func rows() throws {
         let host = threeConnections()
         let model = makeModel(host)
 
@@ -56,7 +56,7 @@ struct ConnectionMethodsModelTests {
 
         #expect(rows.map(\.method) == [.openSSH, .https, .relay])
         #expect(rows.map(\.isCurrent) == [true, false, false])
-        #expect(rows[1].detail.contains("studio.tail1234.ts.net"))
+        #expect(try rows.element(at: 1).detail.contains("studio.tail1234.ts.net"))
     }
 
     @Test("拖拉排序:新的順序存下來,目前使用不變")
@@ -65,10 +65,10 @@ struct ConnectionMethodsModelTests {
         let model = makeModel(host)
         let ids = host.connections.map(\.id)
 
-        try model.reorderConnections(of: host.id, to: [ids[2], ids[0], ids[1]])
+        try model.reorderConnections(of: host.id, to: [ids.element(at: 2), ids.element(at: 0), ids.element(at: 1)])
 
-        #expect(store.hosts[0].connections.map(\.id) == [ids[2], ids[0], ids[1]])
-        #expect(store.hosts[0].currentConnectionID == ids[0])
+        #expect(try store.hosts.element(at: 0).connections.map(\.id) == [ids.element(at: 2), ids.element(at: 0), ids.element(at: 1)])
+        #expect(try store.hosts.element(at: 0).currentConnectionID == ids.element(at: 0))
         #expect(model.connectionRows(of: host.id).map(\.method) == [.relay, .openSSH, .https])
     }
 
@@ -78,21 +78,21 @@ struct ConnectionMethodsModelTests {
         let model = makeModel(host)
         let ids = host.connections.map(\.id)
 
-        try model.reorderConnections(of: host.id, to: [ids[0], ids[1]])
+        try model.reorderConnections(of: host.id, to: [ids.element(at: 0), ids.element(at: 1)])
 
-        #expect(store.hosts[0].connections.map(\.id) == ids)
+        #expect(try store.hosts.element(at: 0).connections.map(\.id) == ids)
     }
 
     @Test("指定目前使用:存下來;其他組設定保留;重複選同一組不動")
     func selectCurrent() throws {
         let host = threeConnections()
         let model = makeModel(host)
-        let https = host.connections[1].id
+        let https = try host.connections.element(at: 1).id
 
         try model.selectConnection(https, of: host.id)
 
-        #expect(store.hosts[0].currentConnectionID == https)
-        #expect(store.hosts[0].connections == host.connections)
+        #expect(try store.hosts.element(at: 0).currentConnectionID == https)
+        #expect(try store.hosts.element(at: 0).connections == host.connections)
         #expect(model.connectionRows(of: host.id).map(\.isCurrent) == [false, true, false])
     }
 
@@ -101,11 +101,11 @@ struct ConnectionMethodsModelTests {
         let host = threeConnections()
         let model = makeModel(host)
         let ids = host.connections.map(\.id)
-        #expect(!model.canUseConnection(ids[0], of: host.id))
-        #expect(model.canUseConnection(ids[1], of: host.id))
-        try model.selectConnection(ids[1], of: host.id)
-        #expect(!model.canUseConnection(ids[1], of: host.id))
-        #expect(model.canUseConnection(ids[0], of: host.id))
+        #expect(try !model.canUseConnection(ids.element(at: 0), of: host.id))
+        #expect(try model.canUseConnection(ids.element(at: 1), of: host.id))
+        try model.selectConnection(ids.element(at: 1), of: host.id)
+        #expect(try !model.canUseConnection(ids.element(at: 1), of: host.id))
+        #expect(try model.canUseConnection(ids.element(at: 0), of: host.id))
         #expect(!model.canUseConnection(ConnectionID(UUID()), of: host.id))
     }
 
@@ -114,10 +114,10 @@ struct ConnectionMethodsModelTests {
         let host = threeConnections()
         let model = makeModel(host)
         let ids = host.connections.map(\.id)
-        #expect(try model.useConnection(ids[0], of: host.id) == false)
-        #expect(try model.useConnection(ids[2], of: host.id) == true)
+        #expect(try model.useConnection(ids.element(at: 0), of: host.id) == false)
+        #expect(try model.useConnection(ids.element(at: 2), of: host.id) == true)
         #expect(model.connectionRows(of: host.id).map(\.isCurrent) == [false, false, true])
-        #expect(try model.useConnection(ids[2], of: host.id) == false)
+        #expect(try model.useConnection(ids.element(at: 2), of: host.id) == false)
     }
 
     @Test("儲存編輯非目前使用那組:目前使用不變(#1498)")
@@ -125,10 +125,10 @@ struct ConnectionMethodsModelTests {
         let host = threeConnections()
         let model = makeModel(host)
         let ids = host.connections.map(\.id)
-        let edited = host.replacingConnection(ids[1], with: .https(Self.otherAddress))
+        let edited = try host.replacingConnection(ids.element(at: 1), with: .https(Self.otherAddress))
         try store.save(edited)  // 編輯器先存檔,再通知 model
         model.didSave(edited, selectingHost: false)
-        #expect(store.hosts[0].currentConnectionID == ids[0])
+        #expect(try store.hosts.element(at: 0).currentConnectionID == ids.element(at: 0))
         #expect(model.connectionRows(of: host.id).map(\.isCurrent) == [true, false, false])
     }
 
@@ -139,7 +139,7 @@ struct ConnectionMethodsModelTests {
         model.select(.host(host.id))
         let before = try #require(model.agentList.list(for: .host(host.id)))
 
-        try model.selectConnection(host.connections[1].id, of: host.id)
+        try model.selectConnection(host.connections.element(at: 1).id, of: host.id)
 
         let after = try #require(model.agentList.list(for: .host(host.id)))
         #expect(after !== before)
@@ -150,15 +150,15 @@ struct ConnectionMethodsModelTests {
         let single = HostConfiguration(name: "Studio", connection: Self.sshConnection)
         let model = makeModel(single)
         try model.setAutomaticFailover(true, of: single.id)
-        #expect(!store.hosts[0].automaticFailover)
+        #expect(try !store.hosts.element(at: 0).automaticFailover)
 
         let host = threeConnections()
         let multi = makeModel(host)
-        #expect(!store.hosts[0].automaticFailover)
+        #expect(try !store.hosts.element(at: 0).automaticFailover)
         try multi.setAutomaticFailover(true, of: host.id)
-        #expect(store.hosts[0].automaticFailover)
+        #expect(try store.hosts.element(at: 0).automaticFailover)
         try multi.setAutomaticFailover(false, of: host.id)
-        #expect(!store.hosts[0].automaticFailover)
+        #expect(try !store.hosts.element(at: 0).automaticFailover)
     }
 
     @Test("備援到中繼的同意:要有中繼那一組才能同意;刪掉中繼後同意清除")
@@ -166,32 +166,32 @@ struct ConnectionMethodsModelTests {
         let noRelay = HostConfiguration(name: "Studio", connection: Self.sshConnection).addingConnection(.https(Self.address))
         let model = makeModel(noRelay)
         try model.setRelayFailoverConsent(true, of: noRelay.id)
-        #expect(!store.hosts[0].allowsRelayFailover)
+        #expect(try !store.hosts.element(at: 0).allowsRelayFailover)
 
         let host = threeConnections()
         let multi = makeModel(host)
         try multi.setAutomaticFailover(true, of: host.id)
         try multi.setRelayFailoverConsent(true, of: host.id)
-        #expect(store.hosts[0].allowsRelayFailover)
-        let relayID = host.connections[2].id
+        #expect(try store.hosts.element(at: 0).allowsRelayFailover)
+        let relayID = try host.connections.element(at: 2).id
         try multi.removeConnection(relayID, of: host.id)
-        #expect(!store.hosts[0].allowsRelayFailover)
+        #expect(try !store.hosts.element(at: 0).allowsRelayFailover)
     }
 
     @Test("刪一組:設定與權杖清掉,並請主機撤銷那一組的權杖;其他組的權杖不動")
     func removeRevokesThatEntryOnly() throws {
         let host = threeConnections()
-        let https = host.connections[1].id
-        try tokens.setDeviceToken("token-ssh", for: host.id, connection: host.connections[0].id)
+        let https = try host.connections.element(at: 1).id
+        try tokens.setDeviceToken("token-ssh", for: host.id, connection: host.connections.element(at: 0).id)
         try tokens.setDeviceToken("token-https", for: host.id, connection: https)
         let model = makeModel(host)
 
         let removed = try model.removeConnection(https, of: host.id)
 
         #expect(removed)
-        #expect(store.hosts[0].connections.map(\.connection.method) == [.openSSH, .relay])
+        #expect(try store.hosts.element(at: 0).connections.map(\.connection.method) == [.openSSH, .relay])
         #expect(try tokens.deviceToken(for: host.id, connection: https) == nil)
-        #expect(try tokens.deviceToken(for: host.id, connection: host.connections[0].id) == "token-ssh")
+        #expect(try tokens.deviceToken(for: host.id, connection: host.connections.element(at: 0).id) == "token-ssh")
         #expect(revoked.calls.map(\.token) == ["token-https"])
         #expect(revoked.calls.first?.connection == .https(Self.address))
     }
@@ -200,8 +200,8 @@ struct ConnectionMethodsModelTests {
     func removeRevokesSSHAndRelayEntries() throws {
         let host = HostConfiguration(name: "Studio", connection: .https(Self.address))
             .addingConnection(Self.sshConnection).addingConnection(Self.relayConnection)
-        let sshID = host.connections[1].id
-        let relayID = host.connections[2].id
+        let sshID = try host.connections.element(at: 1).id
+        let relayID = try host.connections.element(at: 2).id
         try tokens.setDeviceToken("token-bridge", for: host.id, connection: sshID)
         try tokens.setDeviceToken("token-relay", for: host.id, connection: relayID)
         let model = makeModel(host)
@@ -210,8 +210,8 @@ struct ConnectionMethodsModelTests {
         try model.removeConnection(relayID, of: host.id)
 
         #expect(revoked.calls.map(\.token) == ["token-bridge", "token-relay"])
-        #expect(revoked.calls[0].connection == Self.sshConnection)
-        #expect(revoked.calls[1].connection == Self.relayConnection)
+        #expect(try revoked.calls.element(at: 0).connection == Self.sshConnection)
+        #expect(try revoked.calls.element(at: 1).connection == Self.relayConnection)
         #expect(try tokens.deviceToken(for: host.id, connection: sshID) == nil)
     }
 
@@ -219,14 +219,14 @@ struct ConnectionMethodsModelTests {
     func deletingHostRevokesEveryNonCurrentEntry() async throws {
         let host = HostConfiguration(name: "Studio", connection: .https(Self.address))
             .addingConnection(Self.sshConnection).addingConnection(Self.relayConnection)
-        try tokens.setDeviceToken("token-bridge", for: host.id, connection: host.connections[1].id)
-        try tokens.setDeviceToken("token-relay", for: host.id, connection: host.connections[2].id)
+        try tokens.setDeviceToken("token-bridge", for: host.id, connection: host.connections.element(at: 1).id)
+        try tokens.setDeviceToken("token-relay", for: host.id, connection: host.connections.element(at: 2).id)
         let model = makeModel(host)
 
         _ = try await model.delete(host.id)
 
         #expect(revoked.calls.map(\.token) == ["token-bridge", "token-relay"])
-        #expect(try tokens.deviceToken(for: host.id, connection: host.connections[1].id) == nil)
+        #expect(try tokens.deviceToken(for: host.id, connection: host.connections.element(at: 1).id) == nil)
     }
 
     @Test("沒有權杖的那組(例如純 SSH 登入)刪除時不撤銷任何東西")
@@ -234,7 +234,7 @@ struct ConnectionMethodsModelTests {
         let host = threeConnections()
         let model = makeModel(host)
 
-        try model.removeConnection(host.connections[1].id, of: host.id)
+        try model.removeConnection(host.connections.element(at: 1).id, of: host.id)
 
         #expect(revoked.calls.isEmpty)
     }
@@ -245,7 +245,7 @@ struct ConnectionMethodsModelTests {
         let model = makeModel(host)
 
         #expect(try !model.removeConnection(host.currentConnectionID, of: host.id))
-        #expect(store.hosts[0].connections.count == 1)
+        #expect(try store.hosts.element(at: 0).connections.count == 1)
     }
 
     @Test("編輯頁的刪除連線:有兩組以上才可刪,刪到只剩一組就不再顯示")
@@ -254,11 +254,11 @@ struct ConnectionMethodsModelTests {
         let model = makeModel(host)
         let ids = host.connections.map(\.id)
 
-        #expect(model.canRemoveConnection(ids[1], of: host.id))
+        #expect(try model.canRemoveConnection(ids.element(at: 1), of: host.id))
         #expect(!model.canRemoveConnection(ConnectionID(UUID()), of: host.id))
-        try model.removeConnection(ids[1], of: host.id)
-        try model.removeConnection(ids[2], of: host.id)
-        #expect(!model.canRemoveConnection(ids[0], of: host.id))
+        try model.removeConnection(ids.element(at: 1), of: host.id)
+        try model.removeConnection(ids.element(at: 2), of: host.id)
+        #expect(try !model.canRemoveConnection(ids.element(at: 0), of: host.id))
     }
 
     @Test("刪這一組會發生什麼(#1628):最後一組連主機一起移除,兩組以上只刪那一組", arguments: [
@@ -300,19 +300,19 @@ struct ConnectionMethodsModelTests {
         let host = HostConfiguration(name: "Studio", connection: Self.sshConnection).addingConnection(.https(Self.address))
         let model = makeModel(host)
         try model.setAutomaticFailover(true, of: host.id)
-        try model.selectConnection(host.connections[1].id, of: host.id)
+        try model.selectConnection(host.connections.element(at: 1).id, of: host.id)
 
-        try model.removeConnection(host.connections[1].id, of: host.id)
+        try model.removeConnection(host.connections.element(at: 1).id, of: host.id)
 
-        #expect(store.hosts[0].currentConnectionID == host.connections[0].id)
-        #expect(!store.hosts[0].automaticFailover)
+        #expect(try store.hosts.element(at: 0).currentConnectionID == host.connections.element(at: 0).id)
+        #expect(try !store.hosts.element(at: 0).automaticFailover)
     }
 
     @Test("刪掉中繼那組:這支裝置在這台主機的 app 金鑰經退役一併清掉;還有別組中繼時留著")
     func removingRelayEntryClearsTheAppKey() throws {
         let appKeys = InMemoryRelayAppKeyStore()
         let host = threeConnections()
-        let relayID = host.connections[2].id
+        let relayID = try host.connections.element(at: 2).id
         store.hosts = [host]
         let model = HostsModel(
             store: store, demoChannel: InertHostChannel(), hostIcons: InMemoryHostIconStore(),
@@ -406,9 +406,9 @@ struct ConnectionMethodsModelTests {
 
         #expect(saved.id == host.id)
         #expect(saved.connections.count == 2)
-        #expect(saved.connections[0] == host.connections[0])
-        #expect(saved.connections[1].id == newID)
-        #expect(saved.connections[1].connection.method == .tailscaleSSH)
+        #expect(try saved.connections.element(at: 0) == host.connections.element(at: 0))
+        #expect(try saved.connections.element(at: 1).id == newID)
+        #expect(try saved.connections.element(at: 1).connection.method == .tailscaleSSH)
         #expect(saved.currentConnectionID == host.currentConnectionID)
         #expect(store.hosts == [saved])
         #expect(try tokens.deviceToken(for: host.id) == "token-https")
@@ -417,7 +417,7 @@ struct ConnectionMethodsModelTests {
     @Test("編輯多組中的一組:只換那一組,其他組、順序與目前使用不變")
     func editingOneEntryKeepsOthers() async throws {
         let host = HostConfiguration(name: "Studio", connection: Self.sshConnection).addingConnection(.https(Self.address))
-        let httpsID = host.connections[1].id
+        let httpsID = try host.connections.element(at: 1).id
         store.hosts = [host]
         let editor = HostEditorModel(
             store: store, editing: host, hostService: HostServiceAccess.ungated(tokens: tokens), connectionTarget: .edit(httpsID),

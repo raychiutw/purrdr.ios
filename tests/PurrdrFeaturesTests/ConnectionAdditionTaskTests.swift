@@ -1,3 +1,4 @@
+import PurrdrTestSupport
 import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
@@ -49,7 +50,7 @@ struct ConnectionAdditionTaskTests {
         let addition = try #require(additions.begin(.relay, on: host))
 
         try suite.scanQR(addition)
-        await RelayPairingModelTests.waitUntil { addition.phase != .connecting }
+        try await waitUntil { addition.phase != .connecting }
 
         #expect(addition.phase == .failed(.relay(.denied)))
         #expect(additions.interruptionTasks.isEmpty)
@@ -64,7 +65,7 @@ struct ConnectionAdditionTaskTests {
         let addition = try #require(additions.begin(.relay, on: host))
 
         try suite.scanQR(addition)
-        await RelayPairingModelTests.waitUntil { addition.phase == .completed }
+        try await waitUntil { addition.phase == .completed }
 
         #expect(additions.interruptionTasks.isEmpty)
     }

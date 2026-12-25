@@ -106,7 +106,7 @@ final class ApprovalHTTP: HostServiceHTTPSending, @unchecked Sendable {
     func get(_ url: URL, bearerToken: String?) async throws -> HostServiceHTTPResponse {
         let next: String = lock.withLock {
             statusPolls += 1
-            return statuses.count > 1 ? statuses.removeFirst() : statuses[0]
+            return statuses.count > 1 ? statuses.removeFirst() : statuses[0]  // index:exempt 狀態腳本至少一筆,removeFirst 只在多於一筆時
         }
         await arrive(url)
         if next == "throw" { throw HostServiceError.unreachable }
@@ -151,7 +151,7 @@ struct HostConnectionFlowApprovalTests {
 
         let testing = Task { await flow.test(Self.draft) }
         // 第一次查詢之前(輪詢的等待被擋住時)畫面是等待核准,並顯示驗證碼。
-        await pollWhile(interval: .milliseconds(5)) { http.code == nil || flow.phase != .awaitingApproval(code: http.code) }
+        try await pollWhile(interval: .milliseconds(5)) { http.code == nil || flow.phase != .awaitingApproval(code: http.code) }
         #expect(flow.phase == .awaitingApproval(code: http.code))
         let shown = flow.phase
         await gate.open()
@@ -190,7 +190,7 @@ struct HostConnectionFlowApprovalTests {
         let old = try #require(http.code)
 
         let retry = Task { await flow.test(Self.draft) }
-        await pollWhile { if case .awaitingApproval = flow.phase { false } else { true } }
+        try await pollWhile { if case .awaitingApproval = flow.phase { false } else { true } }
 
         #expect(http.pairCount == 2)
         #expect(flow.phase == .awaitingApproval(code: http.code))
@@ -247,7 +247,7 @@ struct HostConnectionFlowApprovalTests {
         let flow = await flow(http, sleep: RecordingSleeper().sleep)
 
         let testing = Task { await flow.test(Self.draft) }
-        await pollWhile(interval: .milliseconds(5)) { http.code == nil || flow.phase != .awaitingApproval(code: http.code) }
+        try await pollWhile(interval: .milliseconds(5)) { http.code == nil || flow.phase != .awaitingApproval(code: http.code) }
         #expect(flow.phase == .awaitingApproval(code: http.code))
         flow.cancelTest()
         testing.cancel()
@@ -263,8 +263,8 @@ extension HostConnectionFlowApprovalTests {
 
     /// 撤銷是不等待結果的背景請求,「沒有(多的)撤銷」不能靠固定等待證明(慢於等待就恆真)。
     /// 改在離開之後再排一個哨兵撤銷、等它到達:同一個背景池先排先跑,哨兵到了之前排的撤銷(若有)也已經送出,再斷言。
-    private func expectRevoked(_ tokens: [String], _ http: ApprovalHTTP) async {
-        await pollWhile { http.revokeCount < tokens.count }
+    private func expectRevoked(_ tokens: [String], _ http: ApprovalHTTP) async throws {
+        try await pollWhile { http.revokeCount < tokens.count }
         let sentinel = Task {
             _ = try? await http.post(URL(string: "https://host.test/v1/revoke")!, bearerToken: Self.sentinelToken, body: nil)
         }
@@ -272,11 +272,11 @@ extension HostConnectionFlowApprovalTests {
         #expect(http.revokedTokens == tokens + [Self.sentinelToken])
     }
 
-    private func expectOnlySentinelRevoke(_ http: ApprovalHTTP) async { await expectRevoked([], http) }
+    private func expectOnlySentinelRevoke(_ http: ApprovalHTTP) async throws { try await expectRevoked([], http) }
 
-    private func startWaiting(_ flow: HostConnectionFlow, _ http: ApprovalHTTP) async -> Task<Void, Never> {
+    private func startWaiting(_ flow: HostConnectionFlow, _ http: ApprovalHTTP) async throws -> Task<Void, Never> {
         let testing = Task { await flow.test(Self.draft) }
-        await pollWhile(interval: .milliseconds(5)) { http.code == nil || flow.phase != .awaitingApproval(code: http.code) }
+        try await pollWhile(interval: .milliseconds(5)) { http.code == nil || flow.phase != .awaitingApproval(code: http.code) }
         #expect(flow.phase == .awaitingApproval(code: http.code))
         return testing
     }
@@ -285,14 +285,14 @@ extension HostConnectionFlowApprovalTests {
     func cancelWhilePendingRevokesOnce(revokeStatus: Int, sends: Int) async throws {
         let http = ApprovalHTTP(pairApproval: Self.pending, statuses: [Self.pending], revokeStatus: revokeStatus)
         let flow = await flow(http, sleep: RecordingSleeper().sleep)
-        let testing = await startWaiting(flow, http)
+        let testing = try await startWaiting(flow, http)
 
         flow.cancelTest()
         testing.cancel()
         await testing.value
         flow.discardUnsavedPairing()
 
-        await expectRevoked(Array(repeating: "token-new", count: sends), http)
+        try await expectRevoked(Array(repeating: "token-new", count: sends), http)
         #expect(flow.phase == .editing)
         #expect(http.pairCount == 1)
     }
@@ -303,14 +303,14 @@ extension HostConnectionFlowApprovalTests {
         let http = ApprovalHTTP(pairApproval: Self.pending, statuses: [Self.pending], gates: [path: gate])
         let flow = await flow(http, sleep: RecordingSleeper().sleep)
         let testing = Task { await flow.test(Self.draft) }
-        await pollWhile(interval: .milliseconds(5)) { !http.hasReceived(path) }
+        try await pollWhile(interval: .milliseconds(5)) { !http.hasReceived(path) }
 
         flow.cancelTest()
         flow.discardUnsavedPairing()
         await gate.open()
         await testing.value
 
-        await expectRevoked(["token-new"], http)
+        try await expectRevoked(["token-new"], http)
         #expect(flow.phase == .editing)
         #expect(http.statusPolls == 0)
         #expect(http.pairCount == 1)
@@ -322,14 +322,14 @@ extension HostConnectionFlowApprovalTests {
         let http = ApprovalHTTP(pairApproval: Self.pending, statuses: [#"{"status":"approved"}"#], gates: ["/v1/pair/status": gate])
         let flow = await flow(http, sleep: RecordingSleeper(fires: { $0 == Self.poll }).sleep)
         let testing = Task { await flow.test(Self.draft) }
-        await pollWhile(interval: .milliseconds(5)) { !http.hasReceived("/v1/pair/status") }
+        try await pollWhile(interval: .milliseconds(5)) { !http.hasReceived("/v1/pair/status") }
 
         flow.cancelTest()
         flow.discardUnsavedPairing()
         await gate.open()
         await testing.value
 
-        await expectRevoked(["token-new"], http)
+        try await expectRevoked(["token-new"], http)
         #expect(flow.phase == .editing)
         #expect(!flow.canSave(Self.draft))
     }
@@ -338,20 +338,20 @@ extension HostConnectionFlowApprovalTests {
     func pairingAnotherAddressRevokesThePendingToken() async throws {
         let http = ApprovalHTTP(pairApproval: Self.pending, statuses: [Self.pending])
         let flow = await flow(http, sleep: RecordingSleeper().sleep)
-        let first = await startWaiting(flow, http)
+        let first = try await startWaiting(flow, http)
         let other = HostConnectionDraft(
             name: "Box", connection: .https(HostServiceAddress("box.tail1234.ts.net")!, pairingCode: "K7QM-2XPB"))
 
         let second = Task { await flow.test(other) }
-        await pollWhile { http.pairCount < 2 }
+        try await pollWhile { http.pairCount < 2 }
 
-        await expectRevoked(["token-new"], http)
+        try await expectRevoked(["token-new"], http)
         flow.cancelTest()
         first.cancel()
         second.cancel()
         await first.value
         await second.value
-        await pollWhile { http.revokeCount < 3 }
+        try await pollWhile { http.revokeCount < 3 }
         #expect(http.revokedTokens.filter { $0 != Self.sentinelToken } == ["token-new", "token-new-2"])
     }
 
@@ -363,7 +363,7 @@ extension HostConnectionFlowApprovalTests {
         await flow.test(Self.draft)
         flow.discardUnsavedPairing()
 
-        await expectRevoked(["token-new"], http)
+        try await expectRevoked(["token-new"], http)
         #expect(failedText(flow) == HostErrorText.message(for: HostPairingError.stopped))
         #expect(flow.failureNeedsNewCode, "主機收過的碼不能給「再試一次」")
         #expect(http.pairCount == 1)
@@ -392,7 +392,7 @@ extension HostConnectionFlowApprovalTests {
         await flow.test(Self.draft)
         flow.discardUnsavedPairing()
 
-        await expectRevoked(["token-new"], http)
+        try await expectRevoked(["token-new"], http)
         #expect(failedText(flow) == HostErrorText.message(for: HostPairingError.hostServiceOutdated))
         #expect(http.pairCount == 1)
     }
@@ -403,13 +403,13 @@ extension HostConnectionFlowApprovalTests {
         let http = ApprovalHTTP(pairApproval: Self.pending, statuses: [Self.pending], gates: ["/v1/pair": gate])
         let flow = await flow(http, sleep: RecordingSleeper().sleep)
         let testing = Task { await flow.test(Self.draft) }
-        await pollWhile(interval: .milliseconds(5)) { !http.hasReceived("/v1/pair") }
+        try await pollWhile(interval: .milliseconds(5)) { !http.hasReceived("/v1/pair") }
 
         testing.cancel()
         await testing.value
         await gate.open()
 
-        await expectRevoked(["token-new"], http)
+        try await expectRevoked(["token-new"], http)
         #expect(http.pairCount == 1)
     }
 
@@ -420,7 +420,7 @@ extension HostConnectionFlowApprovalTests {
 
         await flow.test(Self.draft)
 
-        await expectRevoked(["token-new"], http)
+        try await expectRevoked(["token-new"], http)
         #expect(failedText(flow) == DeviceApprovalFlowError.expired.message)
     }
 
@@ -431,7 +431,7 @@ extension HostConnectionFlowApprovalTests {
         await flow.test(Self.draft)
 
         flow.discardUnsavedPairing()
-        await expectOnlySentinelRevoke(http)
+        try await expectOnlySentinelRevoke(http)
     }
 
     @Test("已核准但沒儲存就離開:照舊請主機撤銷這把權杖")
@@ -441,7 +441,7 @@ extension HostConnectionFlowApprovalTests {
         await flow.test(Self.draft)
 
         flow.discardUnsavedPairing()
-        await pollWhile { http.revokeCount < 1 }
+        try await pollWhile { http.revokeCount < 1 }
 
         #expect(http.revokeCount == 1)
         #expect(http.revokedTokens == ["token-new"])
