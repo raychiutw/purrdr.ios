@@ -663,6 +663,22 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
     private(set) var olderPageLoadsForTesting = 0
     var allowsAutomaticOlderPageForTesting: Bool { positioning.allowsAutomaticOlderPage }
 
+    /// 測試用:列表自己還排著、還沒做完的事(空陣列 = 控制器這邊沒有要做的了);iOS 專用測試用它判斷「停穩」(#1676),
+    /// 不必靠固定時間猜。往上補讀舊頁另看 `isOlderPageLoadingForTesting`(測試扣住讀取時它本來就停在讀取中)。
+    var pendingWorkForTesting: [String] {
+        var pending: [String] = []
+        if pendingContent != nil || applyTask != nil { pending.append("有待套用的內容") }
+        if positionTask != nil { pending.append("有排程中的定位") }
+        if remeasureTask != nil { pending.append("有排程中的列高重量") }
+        if reportsScheduled { pending.append("有排程中的狀態回報") }
+        if isScrollAnimating { pending.append("捲動動畫中") }
+        if isKeyboardAnimating { pending.append("鍵盤動畫中") }
+        return pending
+    }
+
+    /// 測試用:往上補讀的舊頁還在讀。
+    var isOlderPageLoadingForTesting: Bool { isOlderPageLoading }
+
     /// 測試用:目前釘住的閱讀錨。
     var pinnedAnchorForTesting: ChatListScrollAnchor? { anchorPin.anchor }
 

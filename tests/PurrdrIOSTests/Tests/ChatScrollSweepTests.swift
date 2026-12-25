@@ -19,7 +19,7 @@ struct ChatScrollSweepTests {
         var contentSizeChanges = 0
         var largestCorrection: CGFloat = 0
         var milliseconds = 0.0
-        /// 每一步(不含固定等待)的 layout 耗時,毫秒。
+        /// 每一步(不含讓出主佇列)的 layout 耗時,毫秒。
         var stepMilliseconds: [Double] = []
     }
 
@@ -38,7 +38,8 @@ struct ChatScrollSweepTests {
             scroll.contentOffset.y = y
             window.layoutIfNeeded()
             let mid = ContinuousClock.now
-            try await Task.sleep(for: .milliseconds(4))
+            // 讓排到主佇列的工作(列高重量、狀態回報)跑完,不必等固定時間。
+            await Settling.mainQueueTurn()
             let resume = ContinuousClock.now
             window.layoutIfNeeded()
             let after = ContinuousClock.now
@@ -70,10 +71,10 @@ struct ChatScrollSweepTests {
         let mounted = try await Self.layoutTests.open(window: lines)
         defer { mounted.chat.cancel() }
         try await Self.layoutTests.waitForFollow(mounted)
-        try await Task.sleep(for: .milliseconds(800))
+        let stage = try ChatSelfSizingTests().stage(mounted)
+        await stage.arrive("聊天內容") { !stage.rowIDs.isEmpty }
         let window = mounted.window
-        let scroll = try #require(ConversationLayoutTests.findCollectionView(window))
-        window.layoutIfNeeded()
+        let scroll = stage.scroll
 
         func liveBottom() -> CGFloat { scroll.contentSize.height - scroll.bounds.height + scroll.adjustedContentInset.bottom }
         let top = -scroll.adjustedContentInset.top

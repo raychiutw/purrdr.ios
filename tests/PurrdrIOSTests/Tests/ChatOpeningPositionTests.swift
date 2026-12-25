@@ -31,32 +31,19 @@ struct ChatOpeningPositionTests {
         let mounted = try await Self.layoutTests.open(
             window: all, contentSizeCategory: category, sceneActive: true, paged: true, cache: cache, holdsTranscripts: true)
         var scroll: UICollectionView?
-        let deadline = ContinuousClock.now + .seconds(10)
-        while ContinuousClock.now < deadline {
-            try await chatListPause(.milliseconds(5))
+        _ = await pollUntil(limit: ChatListStage.limit) {
             if scroll == nil { scroll = ConversationLayoutTests.findCollectionView(mounted.window) }
-            if let list = scroll, list.numberOfItems(inSection: 0) > 0 { break }
+            return (scroll?.numberOfItems(inSection: 0) ?? 0) > 0
         }
         let list = try #require(scroll, "列表一直沒有內容")
-        try await settle(list, mounted.window)
-        let afterCache = ChatSelfSizingTests.distanceFromBottom(list)
+        let stage = try ChatSelfSizingTests().stage(mounted)
+        await stage.settle()
+        let afterCache = stage.distanceFromBottom
+        let cachedIDs = stage.rowIDs
         await mounted.connection.releaseTranscripts()
-        try await chatListPause(.milliseconds(300))
-        try await settle(list, mounted.window)
+        try await Self.layoutTests.waitForFollow(mounted)
+        await stage.arrive("主機內容接上") { stage.rowIDs != cachedIDs }
         return (list, afterCache, mounted)
-    }
-
-    func settle(_ scroll: UICollectionView, _ window: UIWindow, maxSeconds: Double = 8) async throws {
-        var stable = 0
-        var last = (scroll.contentSize.height, scroll.contentOffset.y)
-        let deadline = ContinuousClock.now + .seconds(maxSeconds)
-        while stable < 12, ContinuousClock.now < deadline {
-            try await chatListPause(.milliseconds(50))
-            window.layoutIfNeeded()
-            let now = (scroll.contentSize.height, scroll.contentOffset.y)
-            stable = now == last ? stable + 1 : 0
-            last = now
-        }
     }
 
     @Test("開啟(XXXL):快取只有中段、主機內容後接上,沒有手勢,最終停在最底")

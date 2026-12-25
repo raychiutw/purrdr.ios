@@ -32,12 +32,7 @@ struct ChatListInPlaceGrowthTests {
         }
     }
 
-    struct Harness {
-        let window: UIWindow
-        let controller: ChatListViewController
-        let scroll: UICollectionView
-        let gate: GrowGate
-    }
+    typealias Harness = ChatListStage
 
     func makeHarness(category: UIContentSizeCategory) async throws -> Harness {
         let gate = GrowGate()
@@ -54,7 +49,7 @@ struct ChatListInPlaceGrowthTests {
         controller.loadViewIfNeeded()
         window.layoutIfNeeded()
         let scroll = try #require(ConversationLayoutTests.findCollectionView(window))
-        return Harness(window: window, controller: controller, scroll: scroll, gate: gate)
+        return Harness(window: window, scroll: scroll, controller: controller, gate: gate)
     }
 
     @ViewBuilder
@@ -136,40 +131,15 @@ struct ChatListInPlaceGrowthTests {
 
     // MARK: - 操作
 
-    func settle(_ harness: Harness, maxSeconds: Double = 6) async throws {
-        var stable = 0
-        var last = (harness.scroll.contentSize.height, harness.scroll.contentOffset.y)
-        let deadline = ContinuousClock.now + .seconds(maxSeconds)
-        while stable < 8, ContinuousClock.now < deadline {
-            try await chatListPause(.milliseconds(50))
-            harness.window.layoutIfNeeded()
-            let now = (harness.scroll.contentSize.height, harness.scroll.contentOffset.y)
-            stable = now == last ? stable + 1 : 0
-            last = now
-        }
-    }
-
-    func scrollAsReader(_ harness: Harness, toY y: CGFloat) async throws {
-        harness.controller.scrollViewWillBeginDragging(harness.scroll)
-        let delegate = harness.scroll.delegate
-        harness.scroll.delegate = nil
-        harness.scroll.setContentOffset(CGPoint(x: 0, y: y), animated: false)
-        harness.window.layoutIfNeeded()
-        harness.scroll.delegate = delegate
-        harness.controller.scrollViewDidEndDragging(harness.scroll, willDecelerate: false)
-        try await settle(harness)
-    }
-
     func open(_ content: ChatListContent, category: UIContentSizeCategory) async throws -> Harness {
         let harness = try await makeHarness(category: category)
         harness.controller.update(content: content)
-        try await settle(harness)
+        await harness.settle()
         return harness
     }
 
     func expectNoOverlap(_ harness: Harness, _ name: String) async throws {
-        try await settle(harness)
-        try await chatListPause(.seconds(1))
+        await harness.settle()
         let second = ChatListOverlapTests.layoutProblems(window: harness.window, scroll: harness.scroll)
         #expect(second.isEmpty, "\(name):落定後仍有 \(second.count) 項版面違規:\(second.prefix(6).joined(separator: "; "))")
     }
@@ -184,7 +154,7 @@ struct ChatListInPlaceGrowthTests {
         defer { harness.window.isHidden = true }
         for lines in 2...Self.totalLines {
             harness.controller.update(content: Self.content(turns: 12, streamLines: lines))
-            try await chatListPause(.milliseconds(120))
+            await harness.settle()
         }
         try await expectNoOverlap(harness, "followingStreaming")
     }
@@ -196,7 +166,7 @@ struct ChatListInPlaceGrowthTests {
         for lines in 2...Self.totalLines {
             let extra = lines > Self.totalLines / 2 ? (lines - Self.totalLines / 2) / 3 : 0
             harness.controller.update(content: Self.content(turns: 12, streamLines: lines, extra: extra))
-            try await chatListPause(.milliseconds(120))
+            await harness.settle()
         }
         try await expectNoOverlap(harness, "followingStreamingAppends")
     }
@@ -207,7 +177,7 @@ struct ChatListInPlaceGrowthTests {
         defer { harness.window.isHidden = true }
         for lines in 2...Self.totalLines {
             harness.controller.update(content: Self.content(turns: 12, streamLines: lines))
-            try await chatListPause(.milliseconds(120))
+            await harness.settle()
         }
         try await expectNoOverlap(harness, "followingStreamingDefault")
     }
@@ -216,10 +186,10 @@ struct ChatListInPlaceGrowthTests {
     func readingStreamingGrowth() async throws {
         let harness = try await open(Self.content(turns: 12, streamLines: 1), category: Self.xxxl)
         defer { harness.window.isHidden = true }
-        try await scrollAsReader(harness, toY: harness.scroll.contentOffset.y - 500)
+        await harness.scrollAsReader(toY: harness.scroll.contentOffset.y - 500)
         for lines in 2...Self.totalLines {
             harness.controller.update(content: Self.content(turns: 12, streamLines: lines))
-            try await chatListPause(.milliseconds(120))
+            await harness.settle()
         }
         try await expectNoOverlap(harness, "readingStreaming")
     }
@@ -230,7 +200,7 @@ struct ChatListInPlaceGrowthTests {
         defer { harness.window.isHidden = true }
         for lines in stride(from: 6, through: Self.totalLines, by: 3) {
             harness.controller.update(content: Self.content(turns: 12, streamLines: 3, editedMiddleLines: lines))
-            try await chatListPause(.milliseconds(150))
+            await harness.settle()
         }
         try await expectNoOverlap(harness, "earlierRowGrowsFollowing")
     }
@@ -239,10 +209,10 @@ struct ChatListInPlaceGrowthTests {
     func earlierRowGrowsWhileReading() async throws {
         let harness = try await open(Self.content(turns: 12, streamLines: 3, editedMiddleLines: 3), category: Self.xxxl)
         defer { harness.window.isHidden = true }
-        try await scrollAsReader(harness, toY: harness.scroll.contentOffset.y - 2500)
+        await harness.scrollAsReader(toY: harness.scroll.contentOffset.y - 2500)
         for lines in stride(from: 6, through: Self.totalLines, by: 3) {
             harness.controller.update(content: Self.content(turns: 12, streamLines: 3, editedMiddleLines: lines))
-            try await chatListPause(.milliseconds(150))
+            await harness.settle()
         }
         try await expectNoOverlap(harness, "earlierRowGrowsReading")
     }
@@ -275,12 +245,12 @@ struct ChatListInPlaceGrowthTests {
         defer { harness.window.isHidden = true }
         let reading = try #require(timeline.rowID(forMessageID: "h-5"))
         let y = try #require(harness.controller.screenY(ofRow: reading))
-        try await scrollAsReader(harness, toY: harness.scroll.contentOffset.y + CGFloat(y) - 200)
+        await harness.scrollAsReader(toY: harness.scroll.contentOffset.y + CGFloat(y) - 200)
         let before = try #require(harness.controller.screenY(ofRow: reading))
 
         _ = timeline.reset(Self.branchMessages(["new-1"]))
         harness.controller.update(content: Self.content(rows: timeline.rows))
-        try await settle(harness)
+        await harness.settle()
 
         #expect(timeline.rowID(forMessageID: "old-1") == nil, "前提:舊分支的列真的拿掉了")
         let after = try #require(harness.controller.screenY(ofRow: reading))
@@ -293,7 +263,9 @@ struct ChatListInPlaceGrowthTests {
     func hostedViewGrowsWhileFollowing() async throws {
         let harness = try await open(Self.content(turns: 6, streamLines: nil, growAfterTurn: 5), category: Self.xxxl)
         defer { harness.window.isHidden = true }
+        let height = harness.scroll.contentSize.height
         harness.gate.isGrown = true
+        await harness.arrive("列變高") { harness.scroll.contentSize.height > height + 100 }
         try await expectNoOverlap(harness, "hostedGrowsFollowing")
     }
 
@@ -303,8 +275,10 @@ struct ChatListInPlaceGrowthTests {
         defer { harness.window.isHidden = true }
         let id = "grow-3"
         let target = try #require(harness.controller.screenY(ofRow: id))
-        try await scrollAsReader(harness, toY: harness.scroll.contentOffset.y + CGFloat(target) - 200)
+        await harness.scrollAsReader(toY: harness.scroll.contentOffset.y + CGFloat(target) - 200)
+        let height = harness.scroll.contentSize.height
         harness.gate.isGrown = true
+        await harness.arrive("列變高") { harness.scroll.contentSize.height > height + 100 }
         try await expectNoOverlap(harness, "hostedGrowsReading")
     }
 
@@ -318,7 +292,7 @@ struct ChatListInPlaceGrowthTests {
         let growY = try #require(harness.controller.screenY(ofRow: "grow-3"))
         let top = Double(harness.scroll.adjustedContentInset.top)
         // 讓變高的列頂緣在可見頂端上方 20pt;它的 cell 仍在畫面上(列本身比 20pt 高)。
-        try await scrollAsReader(harness, toY: harness.scroll.contentOffset.y + CGFloat(growY - top + 20))
+        await harness.scrollAsReader(toY: harness.scroll.contentOffset.y + CGFloat(growY - top + 20))
         let readerBefore = try #require(harness.controller.screenY(ofRow: "agent-4"))
         let growBefore = try #require(harness.controller.screenY(ofRow: "grow-3"))
         #expect(growBefore < top, "前提:變高的列頂緣要在可見頂端上方(\(growBefore) vs \(top))")
@@ -327,7 +301,7 @@ struct ChatListInPlaceGrowthTests {
         harness.gate.isGrown = true
         let grew = await pollUntil { harness.scroll.contentSize.height > before.1 + 100 }
         #expect(grew, "前提:變高後內容高度要增加")
-        try await settle(harness)
+        await harness.settle()
         let readerAfter = try #require(harness.controller.screenY(ofRow: "agent-4"))
         let after = (harness.scroll.contentOffset.y, harness.scroll.contentSize.height)
         #expect(abs(readerAfter - readerBefore) < 1, "讀者看的列從 \(readerBefore) 動到 \(readerAfter);offset/content \(before) -> \(after)")
@@ -342,7 +316,7 @@ struct ChatListInPlaceGrowthTests {
         defer { harness.window.isHidden = true }
         let growY = try #require(harness.controller.screenY(ofRow: "grow-3"))
         let top = Double(harness.scroll.adjustedContentInset.top)
-        try await scrollAsReader(harness, toY: harness.scroll.contentOffset.y + CGFloat(growY - top + 20))
+        await harness.scrollAsReader(toY: harness.scroll.contentOffset.y + CGFloat(growY - top + 20))
         let before = harness.scroll.contentSize.height
         harness.controller.sizingProbe.reset()
         harness.controller.userDrivenForTesting = true
@@ -350,7 +324,7 @@ struct ChatListInPlaceGrowthTests {
         let grew = await pollUntil { harness.scroll.contentSize.height > before + 100 }
         #expect(grew, "前提:變高後內容高度要增加")
         harness.controller.userDrivenForTesting = false
-        try await settle(harness)
+        await harness.settle()
         let counts = harness.controller.sizingProbe.counts
         #expect(counts.directOffsetSets == 0, "拖動中 layout 直接設了 contentOffset \(counts.directOffsetSets) 次")
         #expect(counts.programmaticOffsets == 0, "拖動中控制器改了 contentOffset \(counts.programmaticOffsets) 次")
@@ -369,7 +343,7 @@ struct ChatListInPlaceGrowthTests {
         harness.gate.isGrown = true
         let grew = await pollUntil { harness.scroll.contentSize.height > heightBefore + 100 }
         #expect(grew, "前提:變高後內容高度要增加")
-        try await settle(harness)
+        await harness.settle()
         let inset = harness.scroll.adjustedContentInset
         let gap = harness.scroll.contentSize.height + inset.bottom - (harness.scroll.contentOffset.y + harness.scroll.bounds.height)
         #expect(abs(gap) < 1, "變高後離底 \(gap)pt")
@@ -384,7 +358,7 @@ struct ChatListInPlaceGrowthTests {
         for lines in 2...Self.totalLines {
             harness.controller.update(content: Self.content(turns: 6, streamLines: lines, growAfterTurn: 5))
             if lines == Self.totalLines / 2 { harness.gate.isGrown = true }
-            try await chatListPause(.milliseconds(120))
+            await harness.settle()
         }
         try await expectNoOverlap(harness, "hostedGrowsStreaming")
     }
