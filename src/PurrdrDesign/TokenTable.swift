@@ -78,10 +78,10 @@ extension Token {
                 on: [.page, .surfaceChat, .surfaceCard, .surfaceField, .surfaceList, .surfaceSelected, .surfaceRaised, .disabledFill],
                 usage: "次要文字(副標、時間、狀態);停用按鈕的字")
         case .accent:
-            // 增加對比:淺色不變深(上面是黑字),深色用較深的綠(上面是白字)。
+            // 淺色是 App 綠配黑字(增加對比也不變深);深色配白字,所以用同色系較深的綠,增加對比再更深。
             TokenSpec(
-                source: .fixed(Shade(BrandColor.light, BrandColor.dark, BrandColor.light, BrandColor.lightHighContrast)),
-                role: .surface, usage: "App 綠:所有綠底填色;不承載小字")
+                source: .fixed(Shade(BrandColor.light, BrandColor.darkFill, BrandColor.light, BrandColor.lightHighContrast)),
+                role: .surface, usage: "所有綠底填色:淺色是 App 綠,深色是同色系較深的綠")
         case .onAccent:
             TokenSpec(
                 source: .fixed(Shade(0x000000, 0xFFFFFF, 0x000000, 0xFFFFFF)),

@@ -93,9 +93,9 @@ struct AppIconGeometryTests {
         #expect(assets.sorted() == ["1-paw.svg"], "資產 = \(assets)")
     }
 
-    @Test("貓掌淺色與深色外觀都是表格的 accent(#1376):SVG 填同一個綠,深色外觀也指定它")
+    @Test("貓掌淺色與深色外觀都是 App 綠(表格 accent 的淺色值,#1376):SVG 填同一個綠,深色外觀也指定它")
     func pawUsesBrandDarkGreen() throws {
-        let green = Token.accent.shade.dark
+        let green = Token.accent.shade.light
         let fill = try #require(try Self.svg("1-paw.svg").firstMatch(of: /<g fill="(#[0-9A-Fa-f]{6})"/)).1
         #expect(ThemeColor(hex: String(fill)) == ThemeColor(red: green.red, green: green.green, blue: green.blue), "SVG 填色 = \(fill)")
         let data = try Data(contentsOf: Self.iconFolder.appending(path: "icon.json"))

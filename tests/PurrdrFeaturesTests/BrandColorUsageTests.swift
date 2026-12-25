@@ -18,11 +18,10 @@ struct BrandColorUsageTests {
         #expect(asset.darkHighContrast == ThemeColor(table.darkHighContrast), "深色增加對比 \(asset.darkHighContrast)")
     }
 
-    @Test("app 圖示貓掌(SVG 填色,含 Beta)與 icon.json 的深色外觀指定都等於表格的 accent")
+    @Test("app 圖示貓掌(SVG 填色,含 Beta)與 icon.json 的深色外觀指定都等於表格的 accent 淺色值")
     func accentColorEqualsAppIconGreen() throws {
-        let table = Token.accent.shade
-        #expect(table.light == table.dark, "圖示的固定綠不隨外觀變")
-        let green = ThemeColor(table.light)
+        // 圖示的綠不隨外觀變,一律是 App 綠;深色綠底加深(使用者 2026-12-25)不影響圖示。
+        let green = ThemeColor(Token.accent.shade.light)
         let root = ColorHexGuardTests.root.appending(path: "src/App/Purrdr")
         for folder in ["AppIcon.icon", "AppIconBeta.icon"] {
             let svg = try String(contentsOf: root.appending(path: "\(folder)/Assets/1-paw.svg"), encoding: .utf8)

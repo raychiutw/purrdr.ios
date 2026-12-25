@@ -190,7 +190,7 @@ struct PlanUsageColorsTests {
         let tint = try AccentColorTests.accentColorAsset()
         let fill = Token.accent.values
         let ample = Token.usageAmple.values
-        #expect(ample.light == fill.light && ample.dark == fill.dark)
+        #expect(ample.light == fill.light && ample.dark == fill.light)
         #expect(ample.lightHighContrast == tint.lightHighContrast && ample.darkHighContrast == tint.darkHighContrast)
     }
 

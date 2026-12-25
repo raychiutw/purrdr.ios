@@ -40,10 +40,6 @@ struct TokenContrastTests {
     }
 
     static let exceptions: [Exception] = [
-        Exception(token: .onAccent, appearances: [.dark], floors: [.accent: 2.49],
-                  reason: "使用者 2026-12-21 知情決定:深色白字對 App 綠"),
-        Exception(token: .onBubbleUser, appearances: [.dark], floors: [.bubbleUser: 2.49],
-                  reason: "使用者 2026-12-21 知情決定:深色白字對 App 綠"),
         Exception(token: .usageAmple, appearances: [.light], floors: [.surfaceChat: 2.49, .surfaceCard: 2.49, .surfaceRaised: 2.23],
                   reason: "使用者 2026-12-17 對 App 綠的決定(#1416):用量環「充足」沿用 App 綠(百分比另有文字)"),
     ]
