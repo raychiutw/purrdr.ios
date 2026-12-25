@@ -9,8 +9,8 @@
 // - 上層功能(PurrdrAgentFeatures:Agent 列表、對話、Pane 終端機)只依賴核心的主機連線 HostConnection,
 //   看不到主機通道 HostChannel(在 PurrdrSSH);SSH 專屬功能在 PurrdrFeatures。
 // - Features 不依賴 Demo:畫面只透過核心與主機通道的介面拿資料，不知道背後是誰。
-// CI 另外用 `swift build --build-system native --build-tests --explicit-target-dependency-import-check error` 把關，
-// 避免增量建置放過「沒宣告依賴卻 import」的違規。
+// 預設的 Swift Build 不擋「沒宣告依賴卻 import」,由 `ImportDirectionTests`(`swift test`,CI 也跑)讀這個檔比對每個 target 的
+// 原始碼(#1674)。它只認字面值寫法;改成用變數或串接組出依賴清單時要一起改解析器。
 import PackageDescription
 
 /// warning 一律當 error(AGENTS.md 完成定義)。
@@ -160,6 +160,7 @@ let package = Package(
                 "PurrdrFeatures", "PurrdrDesign", "PurrdrAgentFeatures", "PurrdrCore", "PurrdrNotificationContent", "PurrdrSSH", "PurrdrHTTPS",
                 "PurrdrTestSupport",
                 .product(name: "SwiftTerm", package: "SwiftTerm"),
+                .product(name: "Crypto", package: "swift-crypto"),
             ],
             path: "tests/PurrdrFeaturesTests",
             swiftSettings: strictSettings

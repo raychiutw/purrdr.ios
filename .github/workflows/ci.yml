@@ -19,7 +19,7 @@ concurrency:
 jobs:
   # 所有 Mac 檢查在同一台主機依序跑:xcode-27 主機要排隊,一次只排一台;Metal Toolchain 也只準備一次。
   # 前面的檢查失敗時後面的照跑,一次看到全部結果;各項結果由 mac-result 以各自的名稱回報(master 的必要檢查看那些名稱)。
-  # 每項做完就刪掉它的編譯產物,四份不同時占磁碟。
+  # 每項做完就刪掉它的編譯產物,三份不同時占磁碟。
   mac:
     name: Mac 檢查(一台主機)
     runs-on: xcode-27
@@ -29,7 +29,6 @@ jobs:
       swift-test: ${{ steps.swift-test.outcome }}
       e2e: ${{ steps.e2e.outcome }}
       app: ${{ steps.app.outcome }}
-      import-check: ${{ steps.import-check.outcome }}
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
 
@@ -83,6 +82,7 @@ jobs:
       # (遠端 package 的 warning 已被壓掉，數到的都是我們自己的)。
       # -skipPackagePluginValidation:SwiftTerm(1.19 起)帶 build-tool plugin(SwiftTermBuildInfoPlugin),
       # 命令列建置沒辦法像 Xcode 介面那樣按「信任」,不跳過驗證會直接失敗。
+      # ARCHS=arm64:generic 目的地預設連 Intel 模擬器版也編,沒有人用(#1673)。
       # 畫面字串(編譯器抽出)都在 String Catalog 且有繁體中文(#32),用同一份 derivedData 檢查。
       - name: Package iOS 編譯、零 warning、String Catalog
         id: package-ios
@@ -94,7 +94,8 @@ jobs:
             -derivedDataPath .derivedData/package \
             -resultBundlePath .derivedData/package/Package.xcresult \
             -skipPackagePluginValidation \
-            SWIFT_EMIT_LOC_STRINGS=YES
+            SWIFT_EMIT_LOC_STRINGS=YES \
+            ARCHS=arm64
           xcrun xcresulttool get build-results --path .derivedData/package/Package.xcresult > package-results.json
           warnings="$(jq '.warningCount' package-results.json)"
           echo "warningCount=$warnings"
@@ -143,7 +144,7 @@ jobs:
         run: scripts/e2e/run-with-watchdog.sh 300 swift test --skip-build --disable-xctest --filter RealHostServiceEndToEndTests
 
       # ── App 編譯 ──
-      # CI 不做 UI 測試(太久);UI 測試在本機跑，只跑有修改到的類別(何時跑哪一組見 scripts/ui-test.sh 檔頭)。
+      # CI 不做 UI 測試(太久);UI 測試在本機跑，只跑有修改到的類別(何時跑哪一組見 scripts/verify.sh 檔頭)。
       - name: 還原建置快取(app)
         id: cache-app
         if: ${{ !cancelled() && steps.metal.outcome == 'success' }}
@@ -168,7 +169,8 @@ jobs:
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath .derivedData/app \
             -resultBundlePath .derivedData/app/Purrdr.xcresult \
-            -skipPackagePluginValidation
+            -skipPackagePluginValidation \
+            ARCHS=arm64
           xcrun xcresulttool get build-results --path .derivedData/app/Purrdr.xcresult > build-results.json
           warnings="$(jq '.warningCount' build-results.json)"
           echo "warningCount=$warnings"
@@ -192,37 +194,6 @@ jobs:
             .derivedData/app/SourcePackages
           key: ${{ steps.cache-app.outputs.cache-primary-key }}
 
-      # ── 依賴方向 ──
-      # 抓「沒宣告依賴卻 import」,例如 Features import Demo、上層功能 import PurrdrSSH(#89)。
-      # 預設的 Swift Build 會忽略這個選項(實測照樣建置成功),只有 native build system 會擋，所以另外以 native 建置一次。
-      - name: 還原建置快取(import-check)
-        id: cache-import-check
-        if: ${{ !cancelled() && steps.metal.outcome == 'success' }}
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            .build-import-check
-          key: spm-import-check-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.key }}-${{ hashFiles('Package.swift') }}
-          restore-keys: |
-            spm-import-check-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.key }}-
-
-      - name: swift build(native,import check)
-        id: import-check
-        if: ${{ !cancelled() && steps.metal.outcome == 'success' }}
-        timeout-minutes: 30
-        run: |
-          rm -rf .derivedData/app
-          swift build --build-system native --build-tests --explicit-target-dependency-import-check error --scratch-path .build-import-check
-
-      - name: 儲存建置快取(import-check)
-        if: ${{ !cancelled() && steps.import-check.outcome == 'success' && github.event_name == 'pull_request' && steps.cache-import-check.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            .build-import-check
-          key: ${{ steps.cache-import-check.outputs.cache-primary-key }}
-
-
   # 各項 Mac 檢查各用自己的名稱回報(master 的必要檢查是這些名稱)。mac 沒跑完、逾時或沒分到主機時結果是空的,一律算失敗;
   # 一定要 always():被略過的必要檢查會被 GitHub 當成通過。
   mac-result:
@@ -238,7 +209,9 @@ jobs:
           - { name: "Package 測試(swift test)", key: swift-test }
           - { name: "Package iOS 編譯與字串表", key: package-ios }
           - { name: "App 編譯(xcodebuild build)", key: app }
-          - { name: "依賴方向(import check)", key: import-check }
+          # 依賴方向由 swift test 裡的 ImportDirectionTests 檢查(#1674),沒有另外的步驟:這個必要檢查回報 swift test 的結果,
+          # 所以其他測試失敗時它也會紅;越界的 import 看 swift test 步驟的 log。
+          - { name: "依賴方向(import check)", key: swift-test }
           - { name: "端到端(固定版本主機服務)", key: e2e }
     steps:
       - name: 回報結果
@@ -332,6 +305,9 @@ jobs:
 
       - name: swift test 卡死定位腳本的測試(#1468)
         run: sh scripts/tests/unfinished-tests-test.sh
+
+      - name: 驗證指令的測試(#1679)
+        run: sh scripts/tests/verify-test.sh
 
   # 升版本號(MARKETING_VERSION)時要同時寫版本說明:目前版本號在 CHANGELOG.md 要有對應的 "## <版本號>" 段落。
   # 發版時 GitHub Release 的「本版更新」就是取這一段(見 testflight-production.yml)。
