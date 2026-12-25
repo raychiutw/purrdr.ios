@@ -300,15 +300,13 @@ final class PaneTerminalUITests: XCTestCase {
             latest.tap()
             screen.expectValue(containing: "Wrote export/ledger-2026-11.csv")
             XCTAssertTrue(UITestWait.until(timeout: 5) { !latest.exists }, "回到最新後按鈕沒有消失")
-            app.scrollUntil(in: screen, maxDrags: 16, drag: { screen.swipeDown() }, done: { (screen.value as? String)?.contains("python export.py") == true })
+            // 之後要點終端機升起鍵盤:慣性捲動中的點擊只會停住捲動,所以這裡用拖到底停住再放開的拖曳,沒有慣性。
+            app.scrollUntil(in: screen, maxDrags: 16, drag: {
+                screen.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).press(
+                    forDuration: 0.05, thenDragTo: screen.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)),
+                    withVelocity: .slow, thenHoldForDuration: 0.3)
+            }, done: { (screen.value as? String)?.contains("python export.py") == true })
             screen.expectValue(containing: "python export.py")
-            // 慣性捲動中點一下只停止(不升起鍵盤):等畫面內容停下再點。
-            var lastScreen: String?
-            XCTAssertTrue(UITestWait.until(timeout: 10) {
-                let now = screen.value as? String
-                defer { lastScreen = now }
-                return now == lastScreen
-            }, "終端機畫面一直在捲")
             screen.tap()
             XCTAssertTrue(app.waitForKeyboard(timeout: 5), "點終端機後沒有升起鍵盤")
             XCTAssertEqual(app.buttons["terminal.key.keyboard"].firstMatch.label, "Hide Keyboard")
