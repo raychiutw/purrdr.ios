@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><title>中繼用量版面</title>
+<meta name="claude:search" content="中繼服務頁「中繼用量」區選定版面的原型：第一層是額度與主機清單，第二層是一台主機的長條圖。每一層都有深色與淺色手機畫面，圖表可以點某一天看數字，也能切換 7 天與 30 天。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#161817;color:#f4f6f5;font:16px/1.5 -apple-system,"PingFang TC","Noto Sans TC",sans-serif;overflow-x:clip}
+main{max-width:900px;margin:auto;padding:28px 16px 60px}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.1;margin:0 0 8px}main>p,section>p{margin:0 0 14px;color:#b9c0bd;max-width:44em}
+section{margin-top:44px}h2{font-size:24px;margin:0 0 4px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start}
+.ph{--bg:#000;--card:#1C1C1E;--ink:#fff;--sub:#8D8D93;--line:#38383A;--in:#6DB19A;--out:#6181B7;--seg:#2C2C2E;--on:#636366;--track:#2C2C2E;background:var(--bg);color:var(--ink);border:1px solid #3a3e3c;border-radius:36px;padding:16px 14px 22px;font-size:16px;line-height:1.35}
+.li{--bg:#F2F2F7;--card:#fff;--ink:#000;--sub:#636366;--line:#C6C6C8;--in:#28705A;--out:#3A5687;--seg:#E3E3E8;--on:#fff;--track:#E3E3E8}
+.nav{display:grid;grid-template-columns:36px 1fr 36px;align-items:center;text-align:center;font-weight:600;font-size:17px;margin-bottom:14px}
+.nav button{width:36px;height:36px;border-radius:50%;border:0;background:var(--card);color:var(--ink);font-size:22px;line-height:1;cursor:pointer}
+.hd{color:var(--sub);font-size:14px;margin:18px 14px 6px}.ft{color:var(--sub);font-size:13px;margin:8px 14px 0}
+.c{background:var(--card);border-radius:22px;padding:14px 16px}.sub{color:var(--sub);font-size:14px}.big{font-size:30px;font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums}.big small{font-size:15px;font-weight:500;color:var(--sub)}
+.r{display:flex;align-items:center;gap:10px}.r>:first-child{flex:1}.sep{border-top:.5px solid var(--line);margin:12px 0}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--seg);border-radius:99px;padding:3px;margin:12px 0}
+.seg button{border:0;border-radius:99px;background:none;color:var(--ink);font:500 14px/1 inherit;font-family:inherit;padding:9px 0;cursor:pointer}.seg button[aria-pressed=true]{background:var(--on)}
+.chart{display:flex;align-items:flex-end;gap:3px;height:150px;border-bottom:1px solid var(--line);position:relative}
+.chart button{flex:1;height:100%;border:0;background:none;padding:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;gap:2px;cursor:pointer}
+.chart i{display:block;border-radius:3px;max-width:30px;width:100%;margin:0 auto}.chart .n{height:4px;background:var(--track)}.dim i{opacity:.35}.dim .sel i{opacity:1}
+.ax{display:flex;gap:3px;color:var(--sub);font-size:12px;margin-top:4px}.ax span{flex:1;text-align:center;white-space:nowrap;overflow:visible}
+.k{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;margin-top:10px}.k b{font-variant-numeric:tabular-nums}.k span::before{content:"";display:inline-block;width:9px;height:9px;border-radius:3px;background:var(--x);margin-right:6px}
+.tr{height:8px;border-radius:9px;background:var(--track);overflow:hidden;margin:10px 0 6px}.tr i{display:block;height:100%;min-width:8px;border-radius:9px;background:var(--in)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--in)}.ch{color:var(--sub);font-size:20px}
+.sp{display:flex;align-items:flex-end;gap:3px;height:36px;width:84px}.sp i{flex:1;border-radius:2px;background:var(--in)}
+.hrow{width:100%;border:0;background:none;color:inherit;font:inherit;text-align:left;padding:0;cursor:pointer;display:flex;align-items:center;gap:12px}.hrow>:first-child{flex:1}
+.day{display:grid;grid-template-columns:64px minmax(0,1fr) 58px;gap:10px;align-items:center;min-height:34px;font-size:15px}.day b{text-align:right;font-weight:500;font-variant-numeric:tabular-nums}.day div{display:flex;gap:2px;height:14px}.day i{display:block;border-radius:4px}
+.lk{color:var(--in);font-size:16px}
+button:focus-visible{outline:3px solid #9fd0bf;outline-offset:2px}
+@media(max-width:680px){.two{grid-template-columns:minmax(0,1fr)}}
+</style></head><body><main>
+<h1>中繼用量，選定乙案</h1>
+<p>原型。12 月 15–19 日是你截圖裡的數字，其他是示意。每一層都攤開，左深色、右淺色；圖表也可以自己點。</p>
+<section><h2>第一層　中繼服務</h2><p>額度加每台主機一列小圖。點主機進第二層。</p><div class="two" data-v="b1"></div></section>
+<section><h2>第二層　主機用量，近 7 天</h2><p>一進來的樣子：最上面是每天平均，下面是長條圖。</p><div class="two" data-v="b2" data-n="7"></div></section>
+<section><h2>第二層　點了某一天</h2><p>大數字、收到和送出都換成那天的，其他長條變淡。再點一次取消。</p><div class="two" data-v="b2" data-n="7" data-s="12/22"></div></section>
+<section><h2>第二層　切到 30 天</h2><p>沒有資料的日子只留底部一小格灰色，不再列出文字。</p><div class="two" data-v="b2" data-n="30"></div></section>
+</main><script>{
+const D=[['12/25',1210,1322],['12/24',5120,5388],['12/23',4478,4702],['12/22',6034,6391],['12/21',3890,4015],['12/20',4681,5000],['12/19',4005,4226],['12/18',4046,4240],['12/17',4259,4457],['12/16',3761,3737],['12/15',7245,7948]];
+for(let d=14;D.length<30;d--)D.push([d>0?'12/'+d:'11/'+(30+d)]);
+const H=[['Mac mini',1,2],['Studio Mac',.42,1]],f=n=>Math.round(n).toLocaleString('en-US'),T=H.reduce((s,h)=>s+(D[0][1]+D[0][2])*h[1],0);
+const nav=(t,b)=>`<div class="nav"><button ${b?'data-back':''} aria-label="返回">‹</button><span>${t}</span></div>`;
+const quota=()=>`<div class="hd">今天的免費額度</div><div class="c"><div class="r"><div class="big">0.2% <small>已使用</small></div></div><div class="tr"><i style="width:.2%"></i></div><div class="sub">約 ${f(T)} / 2,000,000 則 · 上午 8:00 重設</div></div>`;
+const chart=(s,k)=>{const n=s.n,x=D.slice(0,n).reverse(),m=Math.max(...x.map(d=>(d[1]||0)+(d[2]||0))),sel=s.sel;const w=x.filter(d=>d[1]);const cur=sel?D.find(d=>d[0]===sel):null,avg=w.reduce((a,d)=>a+d[1]+d[2],0)/w.length;
+return `<div class="sub">${cur?cur[0]:'每天平均'}</div><div class="big">${cur?(cur[1]?f((cur[1]+cur[2])*k):'沒有資料'):f(avg*k)}${cur&&!cur[1]?'':' <small>則</small>'}</div>
+<div class="seg"><button data-n="7" aria-pressed="${n===7}">7 天</button><button data-n="30" aria-pressed="${n===30}">30 天</button></div>
+<div class="chart ${sel?'dim':''}">${x.map(d=>`<button data-d="${d[0]}" class="${d[0]===sel?'sel':''}" aria-label="${d[0]}">${d[1]?`<i style="height:${d[2]/m*138}px;background:var(--out)"></i><i style="height:${d[1]/m*138}px;background:var(--in)"></i>`:'<i class="n"></i>'}</button>`).join('')}</div>
+<div class="ax">${x.map((d,i)=>`<span>${n===7||(n-1-i)%7===0?d[0]:''}</span>`).join('')}</div>
+<div class="k"><span style="--x:var(--in)">收到 <b>${cur?(cur[1]?f(cur[1]*k):'–'):f(w.reduce((a,d)=>a+d[1],0)/w.length*k)}</b></span><span style="--x:var(--out)">送出 <b>${cur?(cur[1]?f(cur[2]*k):'–'):f(w.reduce((a,d)=>a+d[2],0)/w.length*k)}</b></span></div>`};
+const conn=h=>`<div class="r"><b>${h[0]}</b><span class="dot"></span><span class="sub">${h[2]} 個 App 連線中</span></div>`;
+const foot='<div class="ft">只計算這支手機讀到的用量。</div><div class="c" style="margin-top:18px;color:#FF8A82">清除用量記錄</div>';
+const foot2=l=>l?foot.replace('#FF8A82','#C70014'):foot;
+const V={
+b1:(s,l)=>nav('中繼服務')+quota()+`<div class="hd">每台主機 · 近 7 天</div><div class="c">${H.map((h,i)=>`${i?'<div class="sep"></div>':''}<div class="hrow"><span><b>${h[0]}</b><br><span class="sub">今天 ${f((D[0][1]+D[0][2])*h[1])} 則 · ${h[2]} 個 App 連線中</span></span><span class="sp">${D.slice(0,7).reverse().map(d=>`<i style="height:${(d[1]+d[2])/12425*100}%"></i>`).join('')}</span><span class="ch">›</span></div>`).join('')}</div><div class="ft">只計算這支手機讀到的用量。</div><div class="hd">你的中繼服務</div><div class="c sub">（原本的中繼服務設定，不變）</div>`,
+b2:(s,l)=>nav('Mac mini',1)+`<div class="hd">訊息數</div><div class="c">${chart(s,1)}</div><div class="hd">今天</div><div class="c"><div class="r"><span>收到</span><span class="sub">${f(D[0][1])} 則</span></div><div class="sep"></div><div class="r"><span>送出</span><span class="sub">${f(D[0][2])} 則</span></div><div class="sep"></div><div class="r"><span>連線中的 App</span><span class="sub">2</span></div></div>`+foot2(l)};
+document.querySelectorAll('.two').forEach(box=>{const s={n:+box.dataset.n||7,sel:box.dataset.s||null},v=box.dataset.v;const draw=()=>box.innerHTML=[0,1].map(l=>`<div class="ph ${l?'li':''}">${V[v](s,l)}</div>`).join('');
+box.onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;if(d.n){s.n=+d.n;s.sel=null}else if(d.d)s.sel=s.sel===d.d?null:d.d;draw()};draw()});
+}</script></body></html>

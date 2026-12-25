@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><title>深色聊天泡泡五階綠</title>
+<meta name="claude:search" content="聊天畫面使用者泡泡的配色原型。目前的綠和五個同色相加深的綠一次全部並列，每列有淺色配黑字、深色配白字兩格，每格標出色碼與文字對比度，最上面把六個顏色緊貼著比。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#161817;color:#f4f6f5;font:16px/1.5 -apple-system,"PingFang TC","Noto Sans TC",sans-serif;overflow-x:clip}
+main{max-width:900px;margin:auto;padding:28px 16px 56px}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.1;margin:0 0 8px}p{margin:0 0 6px;color:#b9c0bd;max-width:46em}
+section{margin-top:30px}h2{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;font-size:22px;margin:0 0 10px}
+h2 i{width:26px;height:26px;border-radius:8px}h2 small{font-size:15px;font-weight:400;color:#b9c0bd}
+.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+figure{margin:0}figcaption{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 8px;font-size:14px;color:#b9c0bd;margin-bottom:6px}
+figcaption b{color:#f4f6f5;font-size:16px;font-variant-numeric:tabular-nums}
+.p{border-radius:22px;padding:14px 12px 10px;border:1px solid #3a3e3c;display:flex;flex-direction:column;gap:9px;font-size:16px;line-height:1.35;background:#000;color:#fff}
+.u,.a{padding:9px 14px;border-radius:18px;width:fit-content}.u{background:var(--b);color:var(--t);align-self:flex-end;max-width:84%}.a{background:#2C2C2E;max-width:88%}
+.bar{display:flex;align-items:center;gap:6px;background:#1C1C1E;border-radius:22px;padding:5px 5px 5px 14px;color:#8D8D93;font-size:14px;margin-top:4px}
+.bar span{flex:1}.bar i{width:34px;height:34px;flex:none;border-radius:50%;background:var(--b);color:var(--t);display:grid;place-items:center;font-style:normal;font-weight:700}
+.s{border-radius:20px;overflow:hidden;border:1px solid #3a3e3c;font-size:16px}.s div{display:flex;justify-content:space-between;gap:8px;padding:13px 14px}.s b{font-variant-numeric:tabular-nums}
+.li{background:#fff;color:#000}.li .a{background:#E9E9EB}.li .bar{background:#E3E3E8;color:#636366}
+@media(max-width:620px){.row{gap:6px}.p{font-size:13px;padding:9px 6px 7px;border-radius:16px}.u,.a{padding:7px 9px;border-radius:14px;max-width:94%}.bar{font-size:12px;padding-left:8px}.bar i{width:28px;height:28px}figcaption{font-size:13px;display:block}figcaption b{display:block}}
+</style></head><body><main>
+<h1>「我的泡泡」要多深？</h1>
+<p>原型，僅供選色。1–5 都維持 #6DB19A 的色相與飽和度，只降亮度。淺色配黑字，深色配白字。送出鍵用和泡泡相同的顏色。</p>
+<p>數字是泡泡裡文字對底色的對比度，越大越好讀；一般文字的標準是 4.5。</p>
+<h2 style="margin-top:26px">緊貼著比</h2><div class="row" id="cmp"></div><div id="all"></div>
+</main><script>{
+const O='#6DB19A',V=[['現在',O,'目前的 App 綠'],['1','#59A68C','稍微壓暗'],['2','#4E927B','明顯變深'],['3','#44816C','淺色和深色都達標'],['4','#396A5A','深綠'],['5','#2E5649','最深的墨綠']];
+const L=h=>{const c=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return .2126*c[0]+.7152*c[1]+.0722*c[2]};
+const R=(h,w)=>(Math.floor((w?1.05/(L(h)+.05):(L(h)+.05)/.05)*100)/100).toFixed(2);
+const cell=(name,c,w,li)=>{const r=R(c,w);return `<figure><figcaption><span>${name}</span><b>${r}${r>=4.5?' 達標':' 未達標'}</b></figcaption><div class="p${li?' li':''}" style="--b:${c};--t:${w?'#fff':'#000'}"><div class="u">幫我把匯出的 CSV 加上標題列</div><div class="a">好了，測試也通過了。</div><div class="u">欄位裡有逗號會不會壞掉？</div><div class="bar"><span>傳訊息</span><i>↑</i></div></div></figure>`};
+document.getElementById('cmp').innerHTML=[0,1].map(w=>`<figure><figcaption><span>${w?'深色，白字':'淺色，黑字'}</span></figcaption><div class="s">${V.map(([n,c])=>`<div style="background:${c};color:${w?'#fff':'#000'}"><span>${n}　確認一下</span><b>${R(c,w)}</b></div>`).join('')}</div></figure>`).join('');
+document.getElementById('all').innerHTML=V.map(([n,c,d])=>`<section><h2><i style="background:${c}"></i>${n}　${c}<small>${d}</small></h2><div class="row">${cell('淺色，黑字',c,0,1)}${cell('深色，白字',c,1,0)}</div></section>`).join('');
+}</script></body></html>
