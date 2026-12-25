@@ -131,7 +131,7 @@ struct AgentSourceAnswerTests {
         .init(testDescription: "delivered", outcome: .delivered, expected: .sent, resolution: .answered),
         .init(testDescription: "accepted:主機收下並結束請求", outcome: .accepted, expected: .sent, resolution: .answered),
         .init(testDescription: "unconfirmed 仍在等:可再答", outcome: .unconfirmed, expected: .unconfirmed, resolution: nil, unproven: true),
-        .init(testDescription: "unconfirmed 已不在", outcome: .unconfirmed, expected: .unconfirmed, stillPending: false, resolution: .gone),
+        .init(testDescription: "unconfirmed 已不在", outcome: .unconfirmed, expected: .unconfirmed, stillPending: false, resolution: .answerMissed),
         .init(testDescription: "看不懂的結果不當成功", outcome: .unrecognized, expected: .unconfirmed, resolution: nil, unproven: true),
         .init(testDescription: "別處已答", outcome: .answeredElsewhere, actual: "L1", expected: .answeredElsewhere,
               resolution: .permissionAnsweredElsewhere(option: "L1")),

@@ -199,7 +199,7 @@ struct ConversationDenyReasonSendTests {
         f.setup.model.draft = "改用 rg"
         await f.setup.model.send()
         f.host.push(.snapshot([]))
-        await pollWhile(interval: .milliseconds(10)) { f.requests.board.cards.first?.resolution != .gone }
+        await pollWhile(interval: .milliseconds(10)) { f.requests.board.cards.first?.resolution != .answerMissed }
         return f
     }
 

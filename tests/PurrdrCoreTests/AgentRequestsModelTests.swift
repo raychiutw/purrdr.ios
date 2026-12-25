@@ -355,7 +355,7 @@ struct AgentRequestsModelTests {
         observing.cancel()
     }
 
-    @Test("核准結果不明,重連後主機已不在等:卡片收掉")
+    @Test("核准結果不明,重連後主機已不在等:說明來不及")
     func unknownPermissionHandledIsCleared() async {
         let host = FakeAgentRequestHost(answerError: Self.unknownOutcome)
         let model = AgentRequestsModel(host: host)
@@ -364,7 +364,7 @@ struct AgentRequestsModelTests {
 
         observing = await Self.reconnect(model, host: host, after: observing, pending: [])
 
-        #expect(model.card(forPane: "w1:p6")?.resolution == .gone)
+        #expect(model.card(forPane: "w1:p6")?.resolution == .answerMissed)
         observing.cancel()
     }
 
@@ -438,7 +438,7 @@ struct AgentRequestsModelTests {
 
         observing = await Self.reconnect(model, host: host, after: observing, pending: [])
 
-        #expect(model.card(forPane: "w1:p6")?.resolution == .gone)
+        #expect(model.card(forPane: "w1:p6")?.resolution == .answerMissed)
         #expect(store.load(requestID: "q1") == nil)
         observing.cancel()
     }
@@ -501,10 +501,10 @@ struct AgentRequestsModelTests {
         host.end(throwing: HostServiceError.connectionLost)
         await Self.waitWhile { host.subscriptions.withLock({ $0 }) < 2 }
         host.push(.snapshot([]))
-        await Self.waitWhile { model.card(forPane: "w1:p6")?.isAwaiting != false }
+        await Self.waitWhile { model.card(forPane: "w1:p6") != nil }
 
         #expect(slept.withLock { $0 } >= 1)
-        #expect(model.card(forPane: "w1:p6")?.resolution == .gone)
+        #expect(model.board.cards.first?.resolution == .gone)
         running.cancel()
     }
 
@@ -589,7 +589,7 @@ struct AgentRequestsModelTests {
         _ = await unconfirmedModel.answerQuestion(.answer, answers: Self.chosenA, forRequest: "q1")
 
         #expect(goneOutcome == .gone)
-        #expect(goneModel.card(forPane: "w1:p6")?.resolution == .gone)
+        #expect(goneModel.card(forPane: "w1:p6")?.resolution == .answerMissed)
         #expect(unconfirmedOutcome == .unconfirmed(leftoverInput: true))
         #expect(unconfirmedModel.card(forPane: "w1:p6")?.resolution == .unconfirmed)
         #expect(unconfirmedHost.questionAnswers.withLock { $0.count } == 1)
@@ -945,17 +945,62 @@ struct AgentRequestsModelTests {
         observing.cancel()
     }
 
-    @Test("Codex 的請求在 daemon 斷線或 Pane 消失時結束(gone):卡片留下說明")
-    func codexRequestGoneKeepsAnExplanation() async {
+    @Test("沒人回答、Agent 就不再等了(gone):卡片從對話收掉")
+    func requestGoneWithoutAnswerDisappears() async {
         let host = FakeAgentRequestHost(features: ["agent_requests", "codex_approval"])
         let model = AgentRequestsModel(host: host)
         let observing = await Self.startObserving(model, host: host, pending: [Self.permission("a")])
 
         host.push(.closed(id: "a", outcome: .gone))
+        await Self.waitWhile { model.board.cards.first?.isAwaiting != false }
+
+        #expect(model.card(forPane: "w1:p6") == nil)
+        observing.cancel()
+    }
+
+    @Test("留著說明的卡可以關掉")
+    func endedCardCanBeDismissed() async {
+        let host = FakeAgentRequestHost()
+        let model = AgentRequestsModel(host: host)
+        let observing = await Self.startObserving(model, host: host, pending: [Self.permission("a")])
+        host.push(.closed(id: "a", outcome: .timedOut))
         await Self.waitWhile { model.card(forPane: "w1:p6")?.isAwaiting != false }
 
-        #expect(model.card(forPane: "w1:p6")?.resolution == .gone)
-        #expect(model.card(forPane: "w1:p6")?.resolution?.showsResult == true)
+        model.dismiss("a")
+
+        #expect(model.card(forPane: "w1:p6") == nil)
+        observing.cancel()
+    }
+
+    @Test("來不及與逾時的說明:顯示一段時間後自動消失")
+    func shownResultDisappears() async {
+        let host = FakeAgentRequestHost(answerError: AgentRequestError.gone)
+        let model = AgentRequestsModel(host: host)
+        let observing = await Self.startObserving(model, host: host, pending: [Self.permission("a")])
+        _ = await model.answer(.allowOnce, forPane: "w1:p6")
+        #expect(model.card(forPane: "w1:p6")?.resolution == .answerMissed)
+        let sleeper = RecordingSleeper(fires: { _ in true })
+
+        await model.dismissAfterShown("a", sleep: sleeper.sleep)
+
+        #expect(model.card(forPane: "w1:p6") == nil)
+        #expect(await sleeper.requested == [AgentRequestsModel.resultDuration])
+        observing.cancel()
+    }
+
+    @Test("說明還沒顯示完就離開畫面:不收掉,下次看到再重新計時;還在等的卡不會自動消失")
+    func unseenResultAndAwaitingCardStay() async {
+        let host = FakeAgentRequestHost()
+        let model = AgentRequestsModel(host: host)
+        let observing = await Self.startObserving(model, host: host, pending: [Self.permission("a")])
+
+        await model.dismissAfterShown("a", sleep: RecordingSleeper(fires: { _ in true }).sleep)
+        #expect(model.card(forPane: "w1:p6")?.isAwaiting == true)
+
+        host.push(.closed(id: "a", outcome: .timedOut))
+        await Self.waitWhile { model.card(forPane: "w1:p6")?.isAwaiting != false }
+        await model.dismissAfterShown("a", sleep: { _ in throw CancellationError() })
+        #expect(model.card(forPane: "w1:p6")?.resolution == .timedOut)
         observing.cancel()
     }
 
@@ -987,12 +1032,12 @@ struct AgentRequestsModelTests {
         #expect(host.subscriptions.withLock { $0 } == 1)
     }
 
-    @Test("逾時但沒斷線,主機已不在等:說不再等,不說已回答")
-    func timeoutGoneSaysNotWaiting() async {
+    @Test("逾時但沒斷線,主機已不在等:說明來不及,不說已回答")
+    func timeoutGoneSaysMissed() async {
         let (model, _, observing) = await Self.timedOutAnswer(reread: [])
         defer { observing.cancel() }
 
-        #expect(model.card(forPane: "w1:p6")?.resolution == .gone)
+        #expect(model.card(forPane: "w1:p6")?.resolution == .answerMissed)
     }
 
     @Test("重讀不到清單:維持無法確認,不輪詢")

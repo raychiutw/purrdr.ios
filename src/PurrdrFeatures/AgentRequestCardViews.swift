@@ -8,19 +8,19 @@ struct AgentRequestCardFrame<Content: View>: View {
     let title: String
     let symbolName: String
     let identifier: String
+    /// 已經結束的卡才有:關掉說明。
+    var dismiss: (() -> Void)?
     @ViewBuilder let content: Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label {
-                Text(verbatim: title)
-                    .font(.headline)
-                    .fixedSize(horizontal: false, vertical: true)
-            } icon: {
-                Image(systemName: symbolName)
-                    .foregroundStyle(AgentStatus.blocked.tone.style)
+            HStack(alignment: .firstTextBaseline, spacing: 0) {
+                header
+                if let dismiss {
+                    Spacer(minLength: 8)
+                    dismissButton(dismiss)
+                }
             }
-            .accessibilityElement(children: .combine)
             content
         }
         .padding(14)
@@ -29,9 +29,55 @@ struct AgentRequestCardFrame<Content: View>: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(identifier)
     }
+
+    private var header: some View {
+        Label {
+            Text(verbatim: title)
+                .font(.headline)
+                .fixedSize(horizontal: false, vertical: true)
+        } icon: {
+            Image(systemName: symbolName)
+                .foregroundStyle(AgentStatus.blocked.tone.style)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// 點擊範圍 44pt;負的外距讓它不撐高標題列。
+    private func dismissButton(_ dismiss: @escaping () -> Void) -> some View {
+        Button(action: dismiss) {
+            Image(systemName: "xmark")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.palette(.inkSecondary))
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.vertical, -12)
+        .padding(.trailing, -12)
+        .accessibilityLabel(Text("Dismiss"))
+        .accessibilityIdentifier("\(identifier).dismiss")
+    }
+}
+
+/// 結束的說明在畫面上顯示一段時間後自動消失(`AgentRequestsModel.dismissAfterShown`);app 不在前景時不計時。
+private struct EndedCardExpiry: ViewModifier {
+    let model: AgentRequestsModel
+    let card: AgentRequestCard
+    @Environment(\.scenePhase) private var scenePhase
+
+    func body(content: Content) -> some View {
+        content.task(id: card.isSettled && scenePhase == .active) {
+            guard card.isSettled, scenePhase == .active else { return }
+            await model.dismissAfterShown(card.id)
+        }
+    }
 }
 
 extension View {
+    func endedCardExpiry(model: AgentRequestsModel, card: AgentRequestCard) -> some View {
+        modifier(EndedCardExpiry(model: model, card: card))
+    }
+
     /// 請求卡上的文字輸入框(拒絕理由、自訂答案):輸入欄底加邊線,深色時才和卡片分得出來。
     func requestField() -> some View {
         field(RoundedRectangle(cornerRadius: RequestCardMetrics.optionCornerRadius))
@@ -115,7 +161,10 @@ struct PermissionApprovalCard: View {
 
     var body: some View {
         if let permission = card.request.permission {
-            AgentRequestCardFrame(title: title(permission), symbolName: "exclamationmark.circle.fill", identifier: "approval.card") {
+            AgentRequestCardFrame(
+                title: title(permission), symbolName: "exclamationmark.circle.fill", identifier: "approval.card",
+                dismiss: card.isSettled ? { model.dismiss(card.id) } : nil
+            ) {
                 details(permission)
                 if card.isAwaiting {
                     if let answerElsewhere {
@@ -136,6 +185,7 @@ struct PermissionApprovalCard: View {
                     AgentRequestNote(text: text, identifier: "approval.resolution")
                 }
             }
+            .endedCardExpiry(model: model, card: card)
         }
     }
 
@@ -324,16 +374,16 @@ struct PermissionApprovalCard: View {
 }
 
 /// 核准卡結束後的說明文字(`approval.resolution` 的內容;獨立出來讓測試守住每種結果的字)。
-/// 逾時、不再等與無法確認時請使用者看畫面或終端機(不自動重送)。已回答的卡片直接收掉、沒有說明(`nil`)。
+/// 來不及、逾時與無法確認時請使用者看畫面或終端機(不自動重送)。已回答與沒人回答就不再等的卡片直接收掉、沒有說明(`nil`)。
 package enum ApprovalResolutionText {
     package static func text(for resolution: AgentRequestResolution, at place: String? = nil) -> String? {
         switch resolution {
-        case .answered, .answeredOnTerminal: nil
+        case .answered, .answeredOnTerminal, .gone: nil
         case .deniedReasonNotDelivered: String(localized: "Denied, but your note didn’t reach the agent.")
         case .permissionAnsweredElsewhere(let option?) where !option.isEmpty: String(localized: "Already answered on the host: \(option)")
         case .answeredElsewhere, .permissionAnsweredElsewhere: String(localized: "Already answered on the host.")
         case .timedOut: timedOut(at: place)
-        case .gone: String(localized: "The agent isn’t waiting for this anymore.")
+        case .answerMissed: String(localized: "The agent isn’t waiting for this anymore.")
         case .unconfirmed: unconfirmed(at: place)
         }
     }
