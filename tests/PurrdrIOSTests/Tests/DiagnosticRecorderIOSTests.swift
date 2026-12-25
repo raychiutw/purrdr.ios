@@ -82,7 +82,7 @@ struct DiagnosticRecorderIOSTests {
         let stage = try ChatSelfSizingTests().stage(mounted)
         await stage.arrive("聊天內容") { !stage.rowIDs.isEmpty }
         let before = stage.rowIDs
-        await Self.layoutTests.push(ConversationLayoutTests.textLine(950, "新訊息"), to: &mounted)
+        try await Self.layoutTests.push(ConversationLayoutTests.textLine(950, "新訊息"), to: &mounted)
         await stage.arrive("新訊息併入") { stage.rowIDs != before }
         // 這 90 ms 是刻意製造的卡幀(刺激,不是等待):記錄器若沒關掉,下一個畫面就會記一筆。
         Self.blockMainThread(milliseconds: 90)

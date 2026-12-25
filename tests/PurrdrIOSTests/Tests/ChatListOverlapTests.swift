@@ -93,8 +93,8 @@ struct ChatListOverlapTests {
         #expect(problems.isEmpty, "\(name):落定後仍有 \(problems.count) 項版面違規:\(problems.prefix(6).joined(separator: "; "))")
     }
 
-    func push(_ line: String, _ mounted: inout ConversationLayoutTests.Mounted) async {
-        await ChatSelfSizingTests.layoutTests.push(line, to: &mounted)
+    func push(_ line: String, _ mounted: inout ConversationLayoutTests.Mounted) async throws {
+        try await ChatSelfSizingTests.layoutTests.push(line, to: &mounted)
     }
 
     // MARK: - (c) Agent 工作中持續追加(跟隨最新)
@@ -107,7 +107,7 @@ struct ChatListOverlapTests {
         var mounted = rig.mounted
         for line in ChatSelfSizingTests.heavyLines(20, firstIndex: 500) {
             let count = rig.rowIDs.count
-            await push(line, &mounted)
+            try await push(line, &mounted)
             await rig.arrive("追加的列") { rig.rowIDs.count > count }
         }
         try await expectNoOverlap(rig, "followingAppends")
@@ -120,7 +120,7 @@ struct ChatListOverlapTests {
         await rig.settle()
         var mounted = rig.mounted
         let count = rig.rowIDs.count
-        for line in ChatSelfSizingTests.heavyLines(20, firstIndex: 500) { await push(line, &mounted) }
+        for line in ChatSelfSizingTests.heavyLines(20, firstIndex: 500) { try await push(line, &mounted) }
         await rig.arrive("一次湊進的列") { rig.rowIDs.count >= count + 20 }
         try await expectNoOverlap(rig, "followingBurst")
     }
@@ -134,7 +134,7 @@ struct ChatListOverlapTests {
         var mounted = rig.mounted
         for line in ChatSelfSizingTests.heavyLines(20, firstIndex: 500) {
             let count = rig.rowIDs.count
-            await push(line, &mounted)
+            try await push(line, &mounted)
             await rig.arrive("追加的列") { rig.rowIDs.count > count }
         }
         try await expectNoOverlap(rig, "readingAppends")

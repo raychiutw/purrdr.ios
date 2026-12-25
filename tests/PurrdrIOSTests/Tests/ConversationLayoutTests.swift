@@ -90,9 +90,9 @@ struct ConversationLayoutTests {
         if !opened { Issue.record("等不到追蹤開啟") }
     }
 
-    func push(_ line: String, to mounted: inout Mounted) async {
+    func push(_ line: String, to mounted: inout Mounted) async throws {
         let end = mounted.cursor + line.utf8.count + 1
-        await mounted.connection.send(.appended(TranscriptChunk(start: mounted.cursor, end: end, lines: [line])), toFollow: 0)
+        try await mounted.connection.send(.appended(TranscriptChunk(start: mounted.cursor, end: end, lines: [line])), toFollow: 0)
         mounted.cursor = end
     }
 
@@ -247,7 +247,7 @@ struct ConversationLayoutTests {
         try await waitForFollow(mounted)
         _ = await observe(mounted)
         let before = rowIDs(mounted)
-        await push(Self.textLine(1, Self.longText), to: &mounted)
+        try await push(Self.textLine(1, Self.longText), to: &mounted)
         let frames = await observe(mounted, keepImages: true) { $0.rowIDs != before }
         Self.dump(frames, name: "append")
         let problems = Self.problems(frames)
@@ -264,7 +264,7 @@ struct ConversationLayoutTests {
         try await waitForFollow(mounted)
         _ = await observe(mounted)
         let before = rowIDs(mounted)
-        await push(Self.textLine(2, Self.longEnglish), to: &mounted)
+        try await push(Self.textLine(2, Self.longEnglish), to: &mounted)
         let frames = await observe(mounted) { $0.rowIDs != before }
         let problems = Self.problems(frames)
         #expect(problems.isEmpty, "\(problems.prefix(5)) 共 \(problems.count) 個畫面")
@@ -295,10 +295,10 @@ struct ConversationLayoutTests {
         frames += await observe(mounted, startIndex: frames.count, keepImages: true) { $0.rowIDs != before }
         // 使用者行接手送出回音:列 id 可能不變,看 model 的項目。
         let echoed = String(describing: model.items)
-        await push(Self.userLine(900, "請繼續"), to: &mounted)
+        try await push(Self.userLine(900, "請繼續"), to: &mounted)
         frames += await observe(mounted, startIndex: frames.count, keepImages: true) { _ in String(describing: model.items) != echoed }
         before = rowIDs(mounted)
-        await push(Self.textLine(901, "好,我繼續。" + String(repeating: "這是新的回覆內容。", count: 40)), to: &mounted)
+        try await push(Self.textLine(901, "好,我繼續。" + String(repeating: "這是新的回覆內容。", count: 40)), to: &mounted)
         frames += await observe(mounted, startIndex: frames.count, keepImages: true) { $0.rowIDs != before }
         await sending.value
         Self.dump(frames, name: "longsend")

@@ -172,7 +172,7 @@ struct ChatSelfSizingTests {
         let result = try await measure(rig) {
             for line in extra {
                 let count = rig.rowIDs.count
-                await Self.layoutTests.push(line, to: &mounted)
+                try await Self.layoutTests.push(line, to: &mounted)
                 await rig.arrive("追加的列") { rig.rowIDs.count > count }
             }
         }
@@ -192,7 +192,7 @@ struct ChatSelfSizingTests {
         var mounted = rig.mounted
         let count = rig.rowIDs.count
         let result = try await measure(rig) {
-            for line in extra { await Self.layoutTests.push(line, to: &mounted) }
+            for line in extra { try await Self.layoutTests.push(line, to: &mounted) }
             await rig.arrive("一次湊進的列") { rig.rowIDs.count >= count + extra.count }
         }
         print("SIZING burstAppend(20) \(result) distanceFromBottom=\(Self.distanceFromBottom(rig.scroll)) following=\(rig.controller.isFollowingLatest)")
@@ -211,7 +211,7 @@ struct ChatSelfSizingTests {
         var mounted = rig.mounted
         let before = rig.scroll.contentSize.height
         let count = rig.rowIDs.count
-        for line in Self.heavyLines(20, firstIndex: 500) { await Self.layoutTests.push(line, to: &mounted) }
+        for line in Self.heavyLines(20, firstIndex: 500) { try await Self.layoutTests.push(line, to: &mounted) }
         await rig.arrive("接上的列") { rig.rowIDs.count >= count + 20 }
         // 不用 `distanceFromBottom`(它無條件捨去成整數):值剛好落在整數邊界時,捨去會憑空多出 1pt 的差。
         let scroll = rig.scroll
@@ -371,8 +371,7 @@ struct ChatSelfSizingTests {
         }
         var followOpened = false
         let follow = Task { @MainActor in
-            await pollWhile { await mounted.connection.transcriptFollowOpenings.count != 1 }
-            followOpened = true
+            followOpened = await pollUntil { await mounted.connection.transcriptFollowOpenings.count == 1 }
         }
         defer { follow.cancel() }
         await observe { followOpened }

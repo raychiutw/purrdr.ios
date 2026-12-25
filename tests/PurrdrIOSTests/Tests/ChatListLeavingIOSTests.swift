@@ -28,7 +28,7 @@ struct ChatListLeavingIOSTests {
 
         controller.beginAppearanceTransition(false, animated: false)
         controller.endAppearanceTransition()
-        await Self.layoutTests.push(ConversationLayoutTests.textLine(950, "離開中進來的訊息"), to: &mounted)
+        try await Self.layoutTests.push(ConversationLayoutTests.textLine(950, "離開中進來的訊息"), to: &mounted)
         // 明確訊號:model 收到了訊息、因為離開中而扣著;之後等畫面停穩,列表仍不該套用。
         await stage.arrive("model 扣住離開中的訊息") { mounted.model.isHoldingUpdatesForTesting }
         #expect(collection.numberOfItems(inSection: 0) == before, "離開中不該套用新內容")
@@ -49,7 +49,7 @@ struct ChatListLeavingIOSTests {
         let collection = stage.scroll
         let before = collection.numberOfItems(inSection: 0)
 
-        await Self.layoutTests.push(ConversationLayoutTests.textLine(951, "照常進來的訊息"), to: &mounted)
+        try await Self.layoutTests.push(ConversationLayoutTests.textLine(951, "照常進來的訊息"), to: &mounted)
         await stage.arrive("照常進來的訊息") { collection.numberOfItems(inSection: 0) > before }
         #expect(collection.numberOfItems(inSection: 0) > before)
     }
@@ -76,7 +76,7 @@ struct ChatListLeavingIOSTests {
         fresh.beginAppearanceTransition(true, animated: false)
         fresh.endAppearanceTransition()
 
-        await Self.layoutTests.push(ConversationLayoutTests.textLine(952, "切回聊天後進來的訊息"), to: &mounted)
+        try await Self.layoutTests.push(ConversationLayoutTests.textLine(952, "切回聊天後進來的訊息"), to: &mounted)
         let applied = await pollUntil { (model.cacheSnapshot()?.messages.count ?? 0) > before }
         #expect(applied, "切回聊天後新訊息應該套用,不該卡在離開中")
     }
