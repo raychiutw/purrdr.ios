@@ -47,8 +47,8 @@ struct BackgroundRetentionModelTests {
         controller.didEnterBackground(isDeviceLocked: false)
         model.sceneDidEnterBackground(at: start)
         #expect(controller.isRetaining)
-        // 進背景當下與保留期間不得有任何非同步動作(例如丟連線):讓出幾輪確認。
-        for _ in 0..<50 { await Task.yield() }
+        // 進背景當下不得有任何非同步動作(例如丟連線):排在 main actor 上的都先跑過,再問主機。
+        await mainActorSentinel()
         #expect(await linux.disconnectCount == 0, "進背景當下就丟了連線")
         // 回前景的時刻取保留時間本身(剩餘 30 秒時是 25 秒):這一刻連線仍視為活著。
         let retention = BackgroundRetentionController.retentionSeconds(remaining: 30)
@@ -108,10 +108,10 @@ struct BackgroundRetentionModelTests {
         // 進背景(畫面層的 `.task` 會停掉列表的輪詢;保留的只有連線本身),保留期間經過,再讓保留時間到。
         controller.didEnterBackground(isDeviceLocked: false)
         model.sceneDidEnterBackground(at: Date(timeIntervalSince1970: 7_000))
-        for _ in 0..<50 { await Task.yield() }
+        await mainActorSentinel()
         #expect(controller.isRetaining)
         scheduler.fire?()
-        for _ in 0..<50 { await Task.yield() }
+        await mainActorSentinel()
 
         #expect(service.requests.count == requestsBefore, "沒有輪詢或重撥,也沒有人讀了列表")
         #expect(await host.disconnectCount == 0, "保留期間不丟連線")

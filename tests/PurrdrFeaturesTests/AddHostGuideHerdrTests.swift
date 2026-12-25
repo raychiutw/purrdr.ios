@@ -59,7 +59,7 @@ struct AddHostGuideHerdrTests {
 
         let running = Task { await model.runHerdrSetup() }
         try #require(await pollUntil { await sleeper.waiting == 1 })
-        await sleeper.advance()
+        try await sleeper.advance()
         await running.value
 
         #expect(model.step == .finished)
@@ -75,7 +75,7 @@ struct AddHostGuideHerdrTests {
 
         let running = Task { await model.runHerdrSetup() }
         try #require(await pollUntil { await sleeper.waiting == 1 })
-        await sleeper.advance()
+        try await sleeper.advance()
         await running.value
 
         #expect(model.suggestsAgent)

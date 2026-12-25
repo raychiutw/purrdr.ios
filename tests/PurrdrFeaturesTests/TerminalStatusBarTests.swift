@@ -128,7 +128,7 @@ struct TerminalStatusBarTimingTests {
         let connection = FakeHostConnection()
         await connection.setScreenState(.claude(statusBar: .sample))
         let model = TerminalStatusBarTests.model(connection)
-        await Task.yield()
+        await mainActorSentinel()
         #expect(model.statusBarReadCount == 0)
         #expect(await connection.screenStateReads.isEmpty)
     }
@@ -162,8 +162,8 @@ struct TerminalStatusBarCoalescingTests {
 
         await connection.releaseHeld()
         try await waitUntil { await connection.screenStateReads.count == 2 }
+        await model.statusBarReading?.value
         try await waitUntil { model.statusBar != nil }
-        await Task.yield()
         #expect(model.statusBarReadCount == 2)
         #expect(await connection.screenStateReads.count == 2)
     }
@@ -177,10 +177,11 @@ struct TerminalStatusBarCoalescingTests {
         let model = try await PaneTerminalModelTests.connectedForScroll(connection, clock: PaneTerminalModelTests.ScrollClock())
         try await waitUntil { await connection.heldCount == 1 }
 
+        let reading = try #require(model.statusBarReading)
         model.hangUp()
         await connection.releaseHeld()
         try await waitUntil { await connection.screenStateReads.count == 1 }
-        for _ in 0..<5 { await Task.yield() }
+        await reading.value
 
         #expect(model.statusBar == nil)
         #expect(model.statusBarReadCount == 1)

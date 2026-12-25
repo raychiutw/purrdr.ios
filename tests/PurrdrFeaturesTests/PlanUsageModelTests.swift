@@ -218,12 +218,10 @@ struct PlanUsageModelTests {
         model.appeared()
         #expect(await host.waitUntilHeld())
 
-        // 兩次下拉都要在查詢還卡住時進來:`async let` 的子 task 何時開始跑不一定,負載高時晚於 release,
-        // 第一個查詢已結束,第二次下拉就合法地開了新查詢(偶發 reads == 2)。改成主執行緒上的 task,
-        // 讓出一次就保證兩個都已排隊執行到等待查詢那一步(主執行緒依序執行)。
-        let first = Task { await model.refresh() }
-        let second = Task { await model.refresh() }
-        await Task.yield()
+        // 兩次下拉都要在查詢還卡住時進來(晚於 release 就合法地開新查詢):immediate task 在 main actor 上
+        // 同步跑到第一個暫停點,回來時兩次都已在等查詢。
+        let first = Task.immediate { await model.refresh() }
+        let second = Task.immediate { await model.refresh() }
         host.release()
         _ = await (first.value, second.value)
 

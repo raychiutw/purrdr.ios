@@ -80,8 +80,8 @@ struct ConversationParallelLocateTests {
         defer { poll.cancel() }
 
         try await waitUntil { await connection.heldCount == 1 }
-        // 讓 poll 與它可能開出的並行工作都跑到卡住或結束為止(讓出執行緒的次數,不是時間),再放行 snapshot。
-        for _ in 0..<500 { await Task.yield() }
+        // 若 poll 有開並行的定位,那件工作排在 main actor 上、早於哨兵,它的請求會在放行之前送到。
+        await mainActorSentinel()
         await connection.releaseHeld()
         await poll.value
         // 放行當下已送進來的請求裡沒有定位;定位是 snapshot 之後才送的(確定性:不靠等多久)。

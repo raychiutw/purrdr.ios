@@ -467,12 +467,12 @@ struct IdempotentSendFeatureTests {
             }
         }
         #expect(try await Self.eventually { log == ["聊天送出中"] })
-        let replay = Task { @MainActor in
+        // immediate:同步跑到第一個暫停點(排在這個 pane 的後面等),回來時已在等。
+        let replay = Task.immediate { @MainActor in
             await queue.reconcile(with: HostSnapshot(version: "0.9.5", agents: [
                 Agent(paneID: Self.paneID, workspaceID: "w1", kind: "claude", status: .idle, session: AgentSessionReference(kind: "id", value: "s-1"))
             ]))
         }
-        for _ in 0..<20 { await Task.yield() }
         #expect(log == ["聊天送出中"])
 
         gate.continuation.yield()

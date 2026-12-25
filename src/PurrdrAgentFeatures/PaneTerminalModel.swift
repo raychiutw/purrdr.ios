@@ -80,6 +80,8 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
     private var statusBarTask: Task<Void, Never>?
     /// 實際送出 `pane.screen_state` 的次數(測試接縫)。
     package private(set) var statusBarReadCount = 0
+    /// 目前(或最後一次)的狀態列讀取;等它的 `value` 就是等在途與尾端讀取都做完(測試用)。
+    package var statusBarReading: Task<Void, Never>? { statusBarTask }
 
     /// 向主機問一次狀態列並套用:主機明確沒宣告能力不問;失敗沿用上次;畫面上沒有、看不懂、這個 Agent 沒有都不顯示(看不懂記診斷類別)。
     package func refreshStatusBar() async {

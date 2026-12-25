@@ -71,6 +71,12 @@ public func suspendUntilCancelled() async throws {
     try await DebounceGate().sleep(.zero)
 }
 
+/// 排一件工作到 main actor 隊尾並等它跑完(哨兵):之前排進 main actor 的工作都已跑到第一個暫停點。
+/// 用在「斷言沒發生」:比讓出執行緒幾次明確。
+public func mainActorSentinel() async {
+    await Task { @MainActor in }.value
+}
+
 /// 共用等待到了期限仍未達成。丟出後該條測試就結束,不會帶著不成立的前提往下執行
 /// (往下取 `陣列[0]` 曾讓整個測試行程當掉,其他測試的結果全部消失;#1681)。
 public struct PollTimeoutError: Error, CustomStringConvertible {

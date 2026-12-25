@@ -259,16 +259,16 @@ struct DataUsageModelTests {
             sleep: sleeper.sleep)
         let task = Task { await usage.run() }
 
-        await sleeper.advance()
+        try await sleeper.advance()
         try await waitUntil { usage.refreshCount == 1 }
-        await sleeper.advance()
+        try await sleeper.advance()
         try await waitUntil { usage.refreshCount == 2 }
         #expect(await sleeper.requested.allSatisfy { $0 == .seconds(2) })
         #expect(usage.refreshCount == 2)
 
         // 第三次等待還在進行:取消後讓它結束,迴圈看到取消就停,不再重讀。
         task.cancel()
-        await sleeper.advance()
+        try await sleeper.advance()
         await task.value
         #expect(usage.refreshCount == 2)
     }

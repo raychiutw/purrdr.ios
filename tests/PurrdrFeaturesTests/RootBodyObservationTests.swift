@@ -51,7 +51,7 @@ struct RootBodyObservationTests {
         #expect(badge.count == 1)
 
         await model.agentList.load()
-        await Task.yield()
+        await mainActorSentinel()
         #expect(badge.count == 2)
     }
 
@@ -64,7 +64,7 @@ struct RootBodyObservationTests {
 
         let fired = await Self.notified({ _ = badge.count }, after: {
             await model.agentList.load()
-            await Task.yield()
+            await mainActorSentinel()
         })
         #expect(!fired, "列表重讀但需要你數量沒變,根畫面不該重算")
     }

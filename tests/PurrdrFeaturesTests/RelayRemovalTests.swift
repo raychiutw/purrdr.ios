@@ -70,7 +70,7 @@ struct RelayRemovalTests {
         try keys.setAppKey(String(repeating: "7a", count: 32), for: host.id)
 
         _ = try await model.delete(host.id)
-        for _ in 0..<500 where (try? keys.appKey(for: host.id)) != nil { await Task.yield() }
+        try await waitUntil { try keys.appKey(for: host.id) == nil }
 
         #expect(store.hosts.isEmpty)
         #expect(try keys.appKey(for: host.id) == nil)
@@ -82,7 +82,7 @@ struct RelayRemovalTests {
         try keys.setAppKey("aa", for: host.id)
 
         _ = try await model.delete(host.id)
-        for _ in 0..<500 where (try? keys.appKey(for: host.id)) != nil { await Task.yield() }
+        try await waitUntil { try keys.appKey(for: host.id) == nil }
 
         #expect(store.hosts.isEmpty)
         #expect(try keys.appKey(for: host.id) == nil)
