@@ -314,7 +314,7 @@ final class AddHostGuideUITests: XCTestCase {
         let use = app.buttons["account.relayBinding.use"]
         XCTAssertTrue(app.element("relaySetup.chooseService").waitUntilExists(timeout: 10))
         // 慢速滑動不帶慣性:快速滑完立刻點,點按只會停住捲動、不會觸發按鈕。
-        for _ in 0..<24 where !(use.exists && use.isHittable) { app.swipeUp(velocity: .slow) }
+        app.scrollUntil(drag: { app.swipeUp(velocity: .slow) }, done: { use.exists && use.isHittable })
         use.tap()
         let installed = app.buttons["relaySetup.installed"]
         XCTAssertTrue(app.element("relaySetup.install").waitUntilExists(timeout: 10), "沒有到安裝步驟\n\(app.debugDescription)")
@@ -338,7 +338,7 @@ final class AddHostGuideUITests: XCTestCase {
         XCTAssertTrue(next.waitUntilExists(timeout: 5))
         let install = https.staticTexts[Self.unixInstall]
         XCTAssertTrue(https.scrollIntoView(install, limit: 12, timeout: 10), "找不到安裝指令\n\(https.debugDescription)")
-        for _ in 0..<24 where !(next.exists && next.isHittable) { https.swipeUp(velocity: .slow) }
+        https.scrollUntil(drag: { https.swipeUp(velocity: .slow) }, done: { next.exists && next.isHittable })
         XCTAssertFalse(install.isHittable, "面板沒有跟著內容捲:到得了按鈕時指令還在畫面上")
         next.tap()
         // 配對頁:第一步的指令看得完整(沒被面板擋住),掃描按鈕捲到最後才出現。

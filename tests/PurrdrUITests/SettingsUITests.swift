@@ -137,7 +137,7 @@ final class SettingsUITests: XCTestCase {
         // 所以點之前先確認它離頂端夠遠,不夠就往下拉。與 App 鎖或視窗外觀無關(App 鎖的視窗沒有擋住,選取在列離開頂端後正常)。
         let darkRow = app.buttons["Dark"].firstMatch
         app.scrollIntoView(darkRow, search: .both)
-        for _ in 0..<3 where darkRow.frame.minY < 140 { app.swipeDown() }
+        app.scrollUntil(maxDrags: 3, drag: { app.swipeDown() }, done: { darkRow.frame.minY >= 140 })
         darkRow.tap()
         XCTAssertTrue(app.buttons["Dark"].firstMatch.wait(for: NSPredicate(format: "isSelected == true"), timeout: 5), "App 外觀沒有選到深色")
         let solarizedLight = app.buttons["Solarized Light"].firstMatch
@@ -233,11 +233,7 @@ final class SettingsUITests: XCTestCase {
     /// 深淺色切換有動畫：等亮度符合條件(最多約 3 秒)。
     @MainActor
     private func waitForLuminance(of element: XCUIElement, _ condition: (Double) -> Bool) -> Bool {
-        for _ in 0..<10 {
-            if condition(luminance(of: element)) { return true }
-            Thread.sleep(forTimeInterval: 0.3)
-        }
-        return false
+        UITestWait.until(timeout: 3) { condition(luminance(of: element)) }
     }
 
 }

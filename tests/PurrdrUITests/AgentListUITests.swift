@@ -20,7 +20,7 @@ final class AgentListUITests: XCTestCase {
         XCTAssertTrue(app.reveal(row("w1:p1", in: app)))
         let title = app.topBarTitle("Chats")
         // 字級大時 reveal 已經把列表捲下去、大標題收合了:先輕掃回頂端,再以展開狀態為準。
-        for _ in 0..<6 where !title.exists { app.collectionViews.firstMatch.swipeDown() }
+        app.scrollUntil(maxDrags: 6, drag: { app.collectionViews.firstMatch.swipeDown() }, done: { title.exists })
         XCTAssertTrue(title.waitUntilExists(timeout: 5), "沒有大標題")
         let host = app.buttons["toolbar.currentHost"].firstMatch
         let newChat = app.buttons["toolbar.newChat"].firstMatch
@@ -43,7 +43,7 @@ final class AgentListUITests: XCTestCase {
         }, "往下滑後大標題沒有收合 frame=\(title.frame) 展開時=\(expandedTitleMinY)")
 
         // 往下滑回頂端(Demo 模式的結束膠囊與 tab 膠囊疊在列表底部,拖到畫面最下面會落在它們上,所以用輕掃,#741)。
-        for _ in 0..<4 where !title.exists { list.swipeDown() }
+        app.scrollUntil(maxDrags: 4, drag: { list.swipeDown() }, done: { title.exists })
         XCTAssertTrue(title.waitUntilExists(timeout: 5), "回到頂端後大標題沒有回來")
     }
     // AX 字級下 tab bar 與帳號可達由 SignInUITests.testAccessibilitySizeThenDefaultSizeSignInButtonsTabBarAndNeedsYouSection 守。

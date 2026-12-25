@@ -60,7 +60,11 @@ final class ImageAttachmentUITests: XCTestCase {
         let paste = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Paste")).firstMatch
         XCTAssertTrue(paste.waitUntilExists(timeout: 5), "輸入框沒有「Paste」")
         paste.tap()
-        for label in ["Allow Paste", "允許貼上"] where springboard.buttons[label].waitUntilExists(timeout: 2) {
+        // 系統的貼上許可不一定出現:等許可或附件其中一個。
+        _ = UITestWait.until(timeout: 10) {
+            app.element("composer.attachment.0").existsWithoutIdle || ["Allow Paste", "允許貼上"].contains { springboard.buttons[$0].existsWithoutIdle }
+        }
+        for label in ["Allow Paste", "允許貼上"] where springboard.buttons[label].exists {
             springboard.buttons[label].tap()
         }
 

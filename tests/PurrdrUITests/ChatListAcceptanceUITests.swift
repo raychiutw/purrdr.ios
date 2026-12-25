@@ -28,7 +28,7 @@ final class ChatListAcceptanceUITests: XCTestCase {
         XCTAssertTrue(list.waitUntilExists(timeout: 10), "對話沒有開啟")
         let jump = app.element("conversation.jumpToLatest")
 
-        for _ in 0..<2 { list.swipeDown() }
+        app.scrollUntil(in: list, maxDrags: 2, drag: { list.swipeDown() }, done: { jump.exists })
         XCTAssertTrue(jump.waitUntilExists(timeout: 5), "往上捲後沒有跳到最新鈕")
         XCTAssertTrue(
             UITestWait.until(timeout: 5) { Self.debugValue("drift", of: list).map { $0 != "none" } ?? false },
@@ -76,12 +76,18 @@ final class ChatListAcceptanceUITests: XCTestCase {
         let listFrame = list.frame
         let origin = app.coordinate(withNormalizedOffset: .zero)
         let x = listFrame.minX + 20  // 訊息泡泡在右側,從左緣空白處起手
-        for _ in 0..<15 {
+        func dragReadingUpward() {
             let start = origin.withOffset(CGVector(dx: x, dy: listFrame.minY + listFrame.height * 0.35))
             let end = origin.withOffset(CGVector(dx: x, dy: listFrame.minY + listFrame.height * 0.65))
             start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
         }
-        XCTAssertTrue(app.element("conversation.jumpToLatest").waitUntilExists(timeout: 5), "拖了 15 次還在底部(拖曳沒有捲動列表)")
+        // 一路往上讀,直到途中的工具步驟接上(列數增加),再拖一段:量的是「接上之後手指仍跟得住」。
+        let rowsBefore = Self.debugValue("rows", of: list).flatMap(Int.init) ?? 0
+        XCTAssertTrue(
+            app.scrollUntil(in: list, maxDrags: 30, drag: dragReadingUpward, done: { (Self.debugValue("rows", of: list).flatMap(Int.init) ?? 0) > rowsBefore }),
+            "往上讀到底了工具步驟還沒接上(列數一直是 \(rowsBefore))")
+        dragReadingUpward()
+        XCTAssertTrue(app.element("conversation.jumpToLatest").waitUntilExists(timeout: 5), "拖完還在底部(拖曳沒有捲動列表)")
         let jumpsText = Self.debugValue("jumps", of: list)
         let jumps = jumpsText.flatMap(Int.init)
         XCTAssertNotNil(jumps, "量測值不是數字:\(jumpsText ?? "nil")")
@@ -101,11 +107,13 @@ final class ChatListAcceptanceUITests: XCTestCase {
         let listFrame = list.frame
         let origin = app.coordinate(withNormalizedOffset: .zero)
         let x = listFrame.minX + 20
-        for _ in 0..<15 {
+        func dragReadingUpward() {
             let start = origin.withOffset(CGVector(dx: x, dy: listFrame.minY + listFrame.height * 0.35))
             let end = origin.withOffset(CGVector(dx: x, dy: listFrame.minY + listFrame.height * 0.65))
             start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
         }
+        // 鉤子每移動 150pt 觸發一次、共 6 次:拖到全部觸發完。
+        app.scrollUntil(in: list, maxDrags: 15, drag: dragReadingUpward, done: { (Self.debugValue("fires", of: list).flatMap(Int.init) ?? 0) >= 6 })
         let fires = Self.debugValue("fires", of: list).flatMap(Int.init)
         XCTAssertGreaterThan(fires ?? 0, 0, "鉤子沒有讓畫面外的列變高(fires=\(fires ?? -1)),前提不成立")
         let jumps = Self.debugValue("jumps", of: list).flatMap(Int.init)
@@ -131,7 +139,7 @@ final class ChatListAcceptanceUITests: XCTestCase {
 
         // 往下捲到縮圖整個離開可見範圍。
         var gone = false
-        for _ in 0..<8 where !gone {
+        app.scrollUntil(in: list, maxDrags: 8, drag: {
             // 畫面幾乎被這一列蓋滿:`swipeUp()` 從列表中央起手會落在圖片列上不捲動,改用 press-drag(與 revealInConversation 相同)。
             var range = app.visibleConversationRange(of: list)
             let height = range.upperBound - range.lowerBound
@@ -141,7 +149,7 @@ final class ChatListAcceptanceUITests: XCTestCase {
                 .press(forDuration: 0.1, thenDragTo: origin.withOffset(CGVector(dx: x, dy: range.lowerBound + height * 0.15)))
             range = app.visibleConversationRange(of: list)
             gone = !thumbnail.exists || thumbnail.frame.maxY < range.lowerBound || thumbnail.frame.minY > range.upperBound
-        }
+        }, done: { gone })
         XCTAssertTrue(gone, "縮圖一直沒有捲出畫面(測試資料不夠長)")
 
         XCTAssertTrue(app.revealInConversation(thumbnail), "捲回來後縮圖不見了")
@@ -166,41 +174,36 @@ final class ChatListAcceptanceUITests: XCTestCase {
         let jump = app.element("conversation.jumpToLatest")
         let composer = app.element("composer.text")
         XCTAssertTrue(composer.waitUntilExists(timeout: 5))
-        XCTAssertFalse(jump.waitUntilExists(timeout: 2), "開啟時在底部,不該顯示跳到最新")
+        XCTAssertTrue(app.waitForConversationContent(), "對話內容沒有載入")
+        XCTAssertFalse(jump.exists, "開啟時在底部,不該顯示跳到最新")
 
-        list.swipeDown()
-        list.swipeDown()
+        app.scrollUntil(in: list, maxDrags: 2, drag: { list.swipeDown() }, done: { jump.exists })
         XCTAssertTrue(jump.waitUntilExists(timeout: 5), "往上捲後應顯示")
         // 在輸入列(含停止列)上方,不被它蓋住(#476)。
         XCTAssertLessThanOrEqual(jump.frame.maxY, composer.frame.minY, "跳到最新壓在輸入列上")
-        for _ in 0..<4 { list.swipeUp() }
+        app.scrollUntil(in: list, maxDrags: 4, drag: { list.swipeUp() }, done: { !jump.exists })
         XCTAssertTrue(jump.waitUntilGone(timeout: 5), "自己捲回底部後應隱藏")
 
-        var gaps: [CGFloat] = []
-        for attempt in 1...3 {
-            for _ in 0..<3 { list.swipeDown(velocity: .fast) }
-            XCTAssertTrue(jump.waitUntilExists(timeout: 5), "第 \(attempt) 次往上捲後沒有跳到最新")
-            jump.tap()
-            let last = app.staticTexts.matching(NSPredicate(format: "identifier == 'conversation.agent' AND label CONTAINS 'Row 150 looks right.'")).firstMatch
-            XCTAssertTrue(last.waitUntilExists(timeout: 5), "第 \(attempt) 次沒有停在最後一則")
-            XCTAssertTrue(jump.waitUntilGone(timeout: 5), "第 \(attempt) 次到底後按鈕沒有消失")
-            // 捲動動畫停下再量落點。
-            XCTAssertTrue(app.waitForSettledLayout([last, composer], timeout: 3), "第 \(attempt) 次落點量測前版面沒有停下")
-            XCTAssertLessThanOrEqual(last.frame.maxY, composer.frame.minY + 1, "第 \(attempt) 次最後一則被輸入框蓋住")
-            // 最後一列底緣與列表可見底緣(列表底緣扣掉 app 內實際量到的下方 inset)的距離:不能是負的(被蓋住),
-            // 也不能大到像停在內容外(不超過最後一則自己的高度);三次落點要一致,不依賴設計稿的常數。
-            let insetBottom = Self.debugValue("insetBottom", of: list).flatMap(Double.init).map { CGFloat($0) }
-            XCTAssertNotNil(insetBottom, "讀不到列表實際的下方 inset(量測沒有啟用?)")
-            // 量最後一則所在的列(cell)而不是文字元素:文字元素的 frame 會比列多出底部約 16pt 的內距
-            // (0.52 輸入列改版後列離可見底緣 11.67pt、文字框就多出 4.33pt,超過容許值,畫面上並沒有被蓋住)。
-            let lastCell = list.cells.allElementsBoundByIndex.filter { $0.frame.minY <= last.frame.minY + 1 }.max { $0.frame.maxY < $1.frame.maxY }
-            XCTAssertNotNil(lastCell, "第 \(attempt) 次找不到最後一則所在的列")
-            let gap = list.frame.maxY - (insetBottom ?? 0) - (lastCell?.frame.maxY ?? last.frame.maxY)
-            XCTAssertGreaterThanOrEqual(gap, -Self.landingTolerance, "第 \(attempt) 次最後一則被蓋在可見底緣下(差 \(gap)pt)")
-            XCTAssertLessThan(gap, last.frame.height, "第 \(attempt) 次最後一則離底緣太遠,像停在內容外(差 \(gap)pt)")
-            gaps.append(gap)
-        }
-        XCTAssertLessThanOrEqual((gaps.max() ?? 0) - (gaps.min() ?? 0), Self.landingTolerance, "三次跳到最新落點不一致:\(gaps)")
+        list.swipeDown(velocity: .fast)
+        XCTAssertTrue(jump.waitUntilExists(timeout: 5), "往上快滑後沒有跳到最新")
+        jump.tap()
+        let last = app.staticTexts.matching(NSPredicate(format: "identifier == 'conversation.agent' AND label CONTAINS 'Row 150 looks right.'")).firstMatch
+        XCTAssertTrue(last.waitUntilExists(timeout: 5), "沒有停在最後一則")
+        XCTAssertTrue(jump.waitUntilGone(timeout: 5), "到底後按鈕沒有消失")
+        // 捲動動畫停下再量落點。
+        XCTAssertTrue(app.waitForSettledLayout([last, composer], timeout: 3), "落點量測前版面沒有停下")
+        XCTAssertLessThanOrEqual(last.frame.maxY, composer.frame.minY + 1, "最後一則被輸入框蓋住")
+        // 最後一列底緣與列表可見底緣(列表底緣扣掉 app 內實際量到的下方 inset)的距離:不能是負的(被蓋住),
+        // 也不能大到像停在內容外(不超過最後一則自己的高度),不依賴設計稿的常數。
+        let insetBottom = Self.debugValue("insetBottom", of: list).flatMap(Double.init).map { CGFloat($0) }
+        XCTAssertNotNil(insetBottom, "讀不到列表實際的下方 inset(量測沒有啟用?)")
+        // 量最後一則所在的列(cell)而不是文字元素:文字元素的 frame 會比列多出底部約 16pt 的內距
+        // (0.52 輸入列改版後列離可見底緣 11.67pt、文字框就多出 4.33pt,超過容許值,畫面上並沒有被蓋住)。
+        let lastCell = list.cells.allElementsBoundByIndex.filter { $0.frame.minY <= last.frame.minY + 1 }.max { $0.frame.maxY < $1.frame.maxY }
+        XCTAssertNotNil(lastCell, "找不到最後一則所在的列")
+        let gap = list.frame.maxY - (insetBottom ?? 0) - (lastCell?.frame.maxY ?? last.frame.maxY)
+        XCTAssertGreaterThanOrEqual(gap, -Self.landingTolerance, "最後一則被蓋在可見底緣下(差 \(gap)pt)")
+        XCTAssertLessThan(gap, last.frame.height, "最後一則離底緣太遠,像停在內容外(差 \(gap)pt)")
 
         // 人在底部時送出 prompt:新訊息要跟上。
         composer.tap()

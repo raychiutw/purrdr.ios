@@ -94,17 +94,13 @@ extension XCUIApplication {
         guard list.waitUntilExists(timeout: timeout) else { return false }
         // 列表載入中：先等一下;畫面上的列都建好之後還是沒有，才往下捲。
         if !row.waitUntilExists(timeout: min(timeout, 4)) {
-            // AX 字級時每列很高,列表比預設字級長好幾倍:多拖幾次才到得了最後一段。
-            for _ in 0..<24 where !row.exists {
-                drag(list)
-            }
+            // AX 字級時每列很高,列表比預設字級長好幾倍。
+            scrollUntil(in: list, drag: { drag(list) }, done: { row.exists })
             guard row.waitUntilExists(timeout: max(timeout - 4, 1)) else { return false }
         }
         let limit = windows.firstMatch.frame.maxY - 150
         // 列的位置以一次 snapshot 取得(`frame` 與 `exists` 各是一次跨行程查詢,#720);取不到就不再拖。
-        for _ in 0..<3 where ((try? row.snapshot())?.frame.maxY ?? 0) > limit {
-            drag(list)
-        }
+        scrollUntil(in: list, maxDrags: 3, drag: { drag(list) }, done: { ((try? row.snapshot())?.frame.maxY ?? 0) <= limit })
         return row.exists
     }
 
@@ -121,16 +117,20 @@ extension XCUIApplication {
         let top = (try? navigationBars.firstMatch.snapshot())?.frame.maxY ?? window.minY
         let covers = [minY(of: tabBars.firstMatch), minY(of: buttons["demo.exit"].firstMatch)].compactMap { $0 }
         let bottom = covers.min() ?? window.maxY
-        for attempt in 0..<4 {
-            guard let frame = try? row.snapshot().frame else { break }
+        /// 安全範圍裡露出的部分;不到 44pt 回傳 `nil`。
+        func visibleMidpoint() -> CGPoint? {
+            guard let frame = try? row.snapshot().frame else { return nil }
             let visibleTop = max(frame.minY, top)
             let visibleBottom = min(frame.maxY, bottom)
-            if visibleBottom - visibleTop >= 44 {
-                coordinate(withNormalizedOffset: .zero)
-                    .withOffset(CGVector(dx: frame.midX, dy: (visibleTop + visibleBottom) / 2)).tap()
-                return
-            }
-            if attempt < 3 { frame.minY > top ? swipeUp(velocity: .slow) : swipeDown(velocity: .slow) }
+            return visibleBottom - visibleTop >= 44 ? CGPoint(x: frame.midX, y: (visibleTop + visibleBottom) / 2) : nil
+        }
+        scrollUntil(maxDrags: 4, drag: {
+            guard let frame = try? row.snapshot().frame else { return }
+            frame.minY > top ? swipeUp(velocity: .slow) : swipeDown(velocity: .slow)
+        }, done: { visibleMidpoint() != nil })
+        if let point = visibleMidpoint() {
+            coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: point.x, dy: point.y)).tap()
+            return
         }
         XCTFail("列捲不到沒被蓋住的範圍(\(top)...\(bottom)):\((try? row.snapshot())?.frame ?? .zero)", file: file, line: line)
     }
@@ -157,9 +157,11 @@ extension XCUIApplication {
     /// 聊天搜尋欄平常收起(`displayMode: .automatic`,與系統「訊息」一致):還沒出現就在列表往下拉,再回傳搜尋欄。
     @MainActor
     func revealChatSearch(timeout: TimeInterval = 5) -> XCUIElement {
-        // 往下拉一次可能被捲動慣性或轉場吃掉:最多拉三次,每次等搜尋欄出現再決定要不要再拉。
-        for _ in 0..<3 where !chatSearch.waitUntilExists(timeout: 1) {
+        // 往下拉會被捲動慣性或轉場吃掉:等列表停下再拉一次。
+        if !chatSearch.exists {
             let list = collectionViews.firstMatch
+            list.waitUntilFrameStops()
+            _ = waitForSettledLayout([list.cells.firstMatch], timeout: 3)
             list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2))
                 .press(forDuration: 0.1, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)))
         }
@@ -232,10 +234,7 @@ extension XCUIApplication {
         let cover = buttons["demo.exit"].firstMatch
         // 膠囊的存在與位置用 snapshot 一次取(先 exists 再讀 frame 是兩次查詢,膠囊剛好消失時第二次會報 "No matches found",AGENTS G8)。
         func coverMinY() -> CGFloat? { try? cover.snapshot().frame.minY }
-        for _ in 0..<4 {
-            guard let minY = coverMinY(), row.frame.maxY > minY - 8 else { break }
-            swipeUp()
-        }
+        scrollUntil(maxDrags: 4, drag: { swipeUp() }, done: { coverMinY().map { row.frame.maxY <= $0 - 8 } ?? true })
         // 捲完仍被膠囊蓋住就明確失敗(否則 tap 會落在「結束 Demo」上、變成開結束確認)。
         let finalCoverMinY = coverMinY()
         XCTAssertFalse(finalCoverMinY.map { row.frame.maxY > $0 } ?? false, "\(page) 這一列被「結束 Demo」膠囊蓋住:\(row.frame) 膠囊上緣 \(String(describing: finalCoverMinY))", file: file, line: line)
@@ -299,9 +298,7 @@ extension XCUIApplication {
     @MainActor
     func openSettingsTab(file: StaticString = #filePath, line: UInt = #line) {
         openTab(.settings, file: file, line: line)
-        for _ in 0..<6 where !buttons["hosts.add"].waitUntilExists(timeout: 1) {
-            navigationBars.buttons.element(boundBy: 0).tap()
-        }
+        popBack(to: buttons["hosts.add"].firstMatch)
         scrollToTopBar(containing: "hosts.add")
         XCTAssertTrue(buttons["hosts.add"].waitUntilExists(timeout: 10), "沒有開出設定 tab 的根頁", file: file, line: line)
     }
@@ -391,7 +388,7 @@ extension XCUIApplication {
     @MainActor
     func flingToBottom() {
         let end = buttons["hosts.delete"]
-        for _ in 0..<10 where !(end.exists && end.isHittable) { swipeUp(velocity: .fast) }
+        scrollUntil(drag: { swipeUp(velocity: .fast) }, done: { end.exists && end.isHittable })
     }
 
     /// 主機詳細頁的一列(`hosts.connection`、`hosts.delete`…):清單是 lazy 的,先捲到看得到再回傳。
@@ -411,19 +408,12 @@ extension XCUIApplication {
         guard row.exists, navBar.exists, tabBar.exists else { return }
         let top = navBar.frame.maxY + 8
         let bottom = tabBar.frame.minY - 8
-        for _ in 0..<4 {
+        scrollUntil(maxDrags: 4, drag: {
             let frame = row.frame
-            let delta: CGFloat
-            if frame.maxY > bottom {
-                delta = -(frame.maxY - bottom + 24)
-            } else if frame.minY < top {
-                delta = top - frame.minY + 24
-            } else {
-                return
-            }
+            let delta = frame.maxY > bottom ? -(frame.maxY - bottom + 24) : top - frame.minY + 24
             let start = windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
             start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: delta)))
-        }
+        }, done: { row.frame.maxY <= bottom && row.frame.minY >= top })
     }
 
     /// 主機詳細頁 → 連線方式頁(設定第 3 層,#1269)→ 點目前使用那一組:推入「Connection Settings」頁(單組連線的編輯器,設定第 4 層,#1375)。
@@ -474,14 +464,9 @@ extension XCUIApplication {
             "changes.open": "Git Changes",
         ]
         let item = buttons.matching(NSPredicate(format: "identifier == %@ OR label BEGINSWITH %@", identifier, (titles[identifier] ?? identifier) + ",")).firstMatch
-        // 選單內容在打開當下就定了:項目依聊天讀到的狀態(Agent 種類、模型)出現,還沒讀到就收起來重開。
-        for _ in 0..<6 {
-            tapToolbarItem("conversation.more", overflowLabel: "More", file: file, line: line)
-            if item.waitUntilExists(timeout: 2) { return item }
-            dismissConversationMenu()
-            _ = UITestWait.until(timeout: 2) { !self.buttons["changes.open"].firstMatch.exists }
-        }
-        XCTAssertTrue(item.exists, "「更多」選單沒有 \(identifier)", file: file, line: line)
+        tapToolbarItem("conversation.more", overflowLabel: "More", file: file, line: line)
+        // 開一次:選單內容在聊天讀到狀態(Agent 種類、模型)時自己更新,在開著的選單裡等項目出現。
+        XCTAssertTrue(item.waitUntilExists(timeout: 10), "「更多」選單沒有 \(identifier)", file: file, line: line)
         return item
     }
 
@@ -497,10 +482,10 @@ extension XCUIApplication {
     func scrollToTopBar(containing identifier: String) {
         guard !buttons[identifier].firstMatch.waitUntilExists(timeout: 1),
               !buttons["OverflowBarButtonItem"].firstMatch.exists else { return }
-        for _ in 0..<10 where !buttons[identifier].firstMatch.exists {
+        scrollUntil(maxDrags: 10, drag: {
             windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
                 .press(forDuration: 0.05, thenDragTo: windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)))
-        }
+        }, done: { buttons[identifier].firstMatch.exists })
     }
 
     /// 點工具列右側的項目。AX 字級時系統把右側的項目收進工具列的溢出選單(More):
@@ -555,7 +540,7 @@ extension XCUIApplication {
         // 地球鍵在鍵盤元素外(底部 home indicator 旁)。
         let nextKeyboard = buttons["Next keyboard"].firstMatch
         // `for … where` 條件不成立時不會結束迴圈,而是空轉剩下的次數、每次還是查詢鍵盤(每次 typeEnglish 白白多約 1 秒):
-        // 已經是指定的輸入法就第一次檢查後直接返回。
+        // 已經是指定的輸入法就第一次檢查後直接返回。每一圈按一次地球鍵換到下一個輸入法(輪流切換,不是重做失敗的操作)。
         for _ in 0..<5 {
             // iPad 的鍵盤框在 AX 樹裡是未轉向的座標,地球鍵可能在畫面外、點不到(`Failed to scroll to visible`):點不到就放棄切換。
             if markers.contains(where: { keyboard.keys[$0].exists }) || !nextKeyboard.exists || !nextKeyboard.isHittable { return }

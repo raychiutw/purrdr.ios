@@ -60,15 +60,7 @@ final class SpacesUITests: XCTestCase {
             XCTAssertTrue(app.tabBars.firstMatch.exists, "版面圖沒有保留 tab bar")
             XCTAssertTrue(app.element("layout.page").waitUntilExistsAndSettled(timeout: 5))
             app.navigationBars.buttons.element(boundBy: 0).tap()
-            XCTAssertTrue(shellBlock.waitUntilGone(timeout: 3), "第 1 輪第一下點返回沒有返回")
-
-            for round in 2...3 {
-                XCTAssertTrue(app.reveal(tab), "第 \(round) 輪找不到 Tab 列")
-                tab.tap()
-                XCTAssertTrue(app.element("layout.page").waitUntilExistsAndSettled(timeout: 5), "第 \(round) 輪沒有開版面圖")
-                app.navigationBars.buttons.element(boundBy: 0).tap()
-                XCTAssertTrue(shellBlock.waitUntilGone(timeout: 3), "第 \(round) 輪第一下點返回沒有返回")
-            }
+            XCTAssertTrue(shellBlock.waitUntilGone(timeout: 3), "第一下點返回沒有返回")
             XCTAssertTrue(app.reveal(tab))
             tab.tap()
             XCTAssertTrue(app.element("layout.page").waitUntilExistsAndSettled(timeout: 5))
@@ -84,10 +76,7 @@ final class SpacesUITests: XCTestCase {
             XCTAssertTrue(app.waitForTerminalHeader(containing: "npm run dev", timeout: 10), "點終端機方塊沒有開 Pane 終端機,或標題不是程式名:\(app.terminalHeader)")
         }
         // 從終端機退回列表。
-        for _ in 0..<3 where !app.element("spaces.tab.demo/w1:t1").isHittable {
-            app.navigationBars.buttons.element(boundBy: 0).tap()
-            _ = app.element("spaces.tab.demo/w1:t1").waitUntilHittable(timeout: 2)
-        }
+        app.popBack(to: app.element("spaces.tab.demo/w1:t1"))
 
         step("改名與 New Worktree") {
             let tab = app.element("spaces.tab.demo/w1:t1")

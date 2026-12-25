@@ -24,7 +24,9 @@ final class ConnectionAdditionUITests: XCTestCase {
         app.navigationBars["Relay Mode"].buttons["BackButton"].tap()
         app.buttons["hostEditor.close"].tapWhenReady()
         let discard = app.buttons["Discard Changes"]
-        if discard.waitUntilExists(timeout: 2) { discard.tap() }
+        // 放棄確認只在有輸入時出現:等確認或「新增中」其中一個。
+        _ = UITestWait.until(timeout: 10) { discard.existsWithoutIdle || app.buttons["connections.adding"].existsWithoutIdle }
+        if discard.exists { discard.tap() }
 
         let adding = app.buttons["connections.adding"]
         XCTAssertTrue(adding.waitUntilExists(timeout: 10), "關掉 sheet 後連線方式頁沒有「新增中」\n\(app.debugDescription)")
@@ -34,7 +36,7 @@ final class ConnectionAdditionUITests: XCTestCase {
 
         app.buttons["connectionAddition.cancel"].tap()
         XCTAssertTrue(code.waitUntilGone(timeout: 10), "按取消沒有關掉流程畫面")
-        XCTAssertFalse(adding.waitUntilExists(timeout: 2), "取消後「新增中」還在")
+        XCTAssertTrue(adding.waitUntilGone(timeout: 5), "取消後「新增中」還在")
     }
 
     /// 連線編輯頁最下方的「刪除連線」(#1493):確認後刪掉這一組並退回連線方式頁。
@@ -103,7 +105,9 @@ final class ConnectionAdditionUITests: XCTestCase {
         app.navigationBars["Relay Mode"].buttons["BackButton"].tap()
         app.buttons["hostEditor.close"].tapWhenReady()
         let discard = app.buttons["Discard Changes"]
-        if discard.waitUntilExists(timeout: 2) { discard.tap() }
+        // 放棄確認只在有輸入時出現:等確認或「新增中」其中一個。
+        _ = UITestWait.until(timeout: 10) { discard.existsWithoutIdle || app.buttons["connections.adding"].existsWithoutIdle }
+        if discard.exists { discard.tap() }
 
         let adding = app.buttons["connections.adding"]
         XCTAssertTrue(adding.waitUntilExists(timeout: 10), "關掉 sheet 後連線方式頁沒有「新增中」\n\(app.debugDescription)")

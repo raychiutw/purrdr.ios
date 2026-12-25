@@ -208,7 +208,11 @@ final class DailySmokeUITests: XCTestCase {
             let paste = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Paste")).firstMatch
             XCTAssertTrue(paste.waitUntilExists(timeout: 5), "輸入框沒有「Paste」")
             paste.tap()
-            for label in ["Allow Paste", "允許貼上"] where springboard.buttons[label].waitUntilExists(timeout: 2) {
+            // 系統的貼上許可不一定出現:等許可或附件其中一個。
+            _ = UITestWait.until(timeout: 10) {
+                app.element("composer.attachment.0").existsWithoutIdle || ["Allow Paste", "允許貼上"].contains { springboard.buttons[$0].existsWithoutIdle }
+            }
+            for label in ["Allow Paste", "允許貼上"] where springboard.buttons[label].exists {
                 springboard.buttons[label].tap()
             }
             XCTAssertTrue(app.element("composer.attachment.0").waitUntilExists(timeout: 20), "貼上大照片沒有加成附件卡")
@@ -504,15 +508,16 @@ final class DailySmokeUITests: XCTestCase {
             app.scrollIntoView(message, search: .down)
             XCTAssertTrue(app.focusTextField(message), "第一則訊息欄沒有取得焦點")
             message.typeEnglish("ledger")
-            // 鍵盤還在時第一下點擊可能只是收鍵盤、確認沒出現;以確認出現為訊號,沒出現就再點(#972)。
+            // 鍵盤動畫中的點擊可能落空(#972):等鍵盤停下再點一次。
+            XCTAssertTrue(app.waitForKeyboard(), "鍵盤沒有停下")
             let discard = app.buttons["Discard"].firstMatch
-            XCTAssertTrue(app.buttons["newChat.back"].tapUntil(discard), "有輸入時離開沒有先確認")
+            XCTAssertTrue(app.buttons["newChat.back"].tap(expecting: discard), "有輸入時離開沒有先確認")
             // 從工具列按鈕展開的確認是錨在按鈕上的選單(系統不放取消鈕):點旁邊等於繼續編輯;有取消鈕時點它。
             let keep = app.buttons["Keep Editing"].firstMatch
             if keep.exists { keep.tap() } else { app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.45)).tap() }
             XCTAssertTrue(discard.waitUntilGone(timeout: 5), "確認沒有收起")
             XCTAssertTrue(page.exists, "選了繼續編輯還是離開了")
-            XCTAssertTrue(app.buttons["newChat.back"].tapUntil(discard), "再次離開沒有先確認")
+            XCTAssertTrue(app.buttons["newChat.back"].tap(expecting: discard), "再次離開沒有先確認")
             discard.tap()
             XCTAssertTrue(page.waitUntilGone(timeout: 5), "確認放棄後新增聊天沒有離開")
         }
@@ -622,9 +627,9 @@ final class DailySmokeUITests: XCTestCase {
             let host = PushSettingsUITests.seededHost
             let toggle = app.switches["hosts.notifications.toggle"]
             XCTAssertTrue(app.scrollIntoView(toggle, search: .down, limit: 10, timeout: 10), "主機首頁沒有通知開關")
-            // 開關還 disabled(支援狀態載入中)時點擊無效且不報錯;以 alert 出現為訊號,沒出現就再點(#972)。
+            // 開關還 disabled(支援狀態載入中)時點擊無效且不報錯:等可用再點(#972)。
             let install = app.alerts.buttons["settings.push.install"].firstMatch
-            XCTAssertTrue(toggle.tapSwitchUntil(install), "沒有先確認安裝外掛")
+            XCTAssertTrue(toggle.tapSwitch(expecting: install), "沒有先確認安裝外掛")
             install.tap()
             toggle.expectValue("Notifications On")
             let kinds = app.element("hosts.notifications.kinds")
@@ -749,7 +754,7 @@ final class DailySmokeUITests: XCTestCase {
             app.goBackOnePage()
             app.openUsagePage()
             XCTAssertTrue(app.scrollIntoView(app.element("usage.card.claudeCode.fiveHour"), search: .up, limit: 12, timeout: 10), "Claude 用量被一起關掉了")
-            XCTAssertFalse(app.element("usage.card.codex.fiveHour").waitUntilExists(timeout: 2), "關掉 Codex 後用量頁還列著它")
+            XCTAssertFalse(app.element("usage.card.codex.fiveHour").exists, "關掉 Codex 後用量頁還列著它")
             app.goBackOnePage()
             app.openHostDetail("Studio Mac")
         }

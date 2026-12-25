@@ -38,8 +38,9 @@ final class DeviceApprovalUITests: XCTestCase {
         app.buttons["deviceApproval.later"].tap()
         XCTAssertTrue(app.buttons["deviceApproval.later"].waitUntilGone(timeout: 10), "稍後沒有收起畫面")
         XCTAssertFalse(app.buttons["deviceApproval.deny"].exists)
-        XCTAssertFalse(app.textFields["deviceApproval.code"].waitUntilExists(timeout: 3), "收起後又自己跳出來")
         XCTAssertTrue(app.buttons["toolbar.newChat"].firstMatch.waitUntilExists(timeout: 10))
+        // 之後不會自己再跳出來由 `InterruptionArbiterTests`(稍後的打斷只有 recall 讓它回來)守。
+        XCTAssertFalse(app.textFields["deviceApproval.code"].exists, "收起後又自己跳出來")
     }
 
     @MainActor

@@ -74,10 +74,9 @@ final class NewChatUITests: XCTestCase {
         app.scrollIntoView(message, search: .down)
         // 剛好捲進畫面的欄位會貼著底部,被 tab bar 上方的「Demo Mode · End Demo」膠囊蓋住:點下去點到膠囊、跳出結束 Demo 的確認,
         // 欄位永遠聚焦不了。再往上推到畫面上半部才點。
-        for _ in 0..<4 where message.frame.maxY > app.windows.firstMatch.frame.height * 0.6 {
-            app.swipeUp(velocity: .slow)
-        }
-        // 捲動還在減速時點下去只會停住捲動、不會聚焦:等位置穩定,點到真的取得焦點才輸入。
+        app.scrollUntil(maxDrags: 4, drag: { app.swipeUp(velocity: .slow) },
+                        done: { message.frame.maxY <= app.windows.firstMatch.frame.height * 0.6 })
+        // 捲動還在減速時點下去只會停住捲動、不會聚焦:等位置穩定再點,取得焦點才輸入。
         message.waitUntilFrameStops()
         XCTAssertTrue(app.focusTextField(message), "第一則訊息欄沒有取得焦點")
         message.typeEnglish("Fix the CSV quoting")
@@ -106,9 +105,8 @@ final class NewChatUITests: XCTestCase {
         XCTAssertTrue(start.isEnabled)
         // 剛捲進畫面的按鈕會被「Demo Mode · End Demo」膠囊蓋住:往上推到膠囊上方才點。
         let demoExit = app.buttons["demo.exit"]
-        for _ in 0..<4 where demoExit.exists && start.frame.maxY > demoExit.frame.minY {
-            app.swipeUp(velocity: .slow)
-        }
+        app.scrollUntil(maxDrags: 4, drag: { app.swipeUp(velocity: .slow) },
+                        done: { !demoExit.exists || start.frame.maxY <= demoExit.frame.minY })
         start.waitUntilFrameStops()
         start.tap()
 
