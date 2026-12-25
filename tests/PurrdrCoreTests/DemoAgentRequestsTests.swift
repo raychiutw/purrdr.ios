@@ -71,10 +71,10 @@ struct DemoAgentRequestsTests {
         #expect(request.paneId == "w1:p1")
         let questions = try #require(request.question?.questions)
         #expect(questions.count == 1)
-        #expect(questions[0].multiSelect == false)
-        #expect(questions[0].options.count >= 2)
+        #expect(try questions.element(at: 0).multiSelect == false)
+        #expect(try questions.element(at: 0).options.count >= 2)
         let result = try await connection.answerQuestion(
-            agentRequestID: request.agentRequestId, action: .answer, answers: [.init(selected: [questions[0].options[0].label])], note: nil)
+            agentRequestID: request.agentRequestId, action: .answer, answers: [.init(selected: [questions.element(at: 0).options.element(at: 0).label])], note: nil)
         #expect(result.outcome == .adopted)
         #expect(try await Self.next(&updates) == .closed(id: request.agentRequestId, outcome: .answered))
     }
@@ -190,7 +190,7 @@ struct DemoAgentRequestsTests {
         let content = try #require(question.question)
         #expect(content.discussAvailable == false)
         #expect(content.terminalOnly == nil)
-        #expect(content.questions[0].options.allSatisfy { $0.description != nil })
+        #expect(try content.questions.element(at: 0).options.allSatisfy { $0.description != nil })
 
         let result = try await connection.answerQuestion(
             agentRequestID: question.agentRequestId, action: .answer, answers: [.init(selected: ["Work"])], note: nil)

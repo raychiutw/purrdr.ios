@@ -37,6 +37,18 @@ struct AgentTextSelectionTests {
     }
 
     /// 開好聊天,回傳列表裡 Agent 訊息的文字元件與列表的 controller。
+    /// 等文字元件出現、版面停穩。
+    private func settledText(containing needle: String, in mounted: ConversationLayoutTests.Mounted) async throws -> MarkdownSegmentTextView {
+        var found: MarkdownSegmentTextView?
+        await Settling.wait(window: mounted.window, pending: {
+            found = Self.findTextViews(mounted.window).first { $0.text.contains(needle) && $0.window != nil }
+            return found == nil ? ["沒有含「\(needle)」的文字元件"] : []
+        }) {
+            found.map { [$0.convert($0.bounds, to: mounted.window).debugDescription] } ?? []
+        }
+        return try #require(found, "列表裡沒有 Agent 訊息的文字元件")
+    }
+
     func mountedText(
         markdown: String = "The export now writes **date, amount, note**, and notes are quoted.\n\nAll 7 tests pass, including the new `testQuotesCommas`.",
         userText: String? = nil
@@ -45,14 +57,7 @@ struct AgentTextSelectionTests {
         let needle = userText == nil ? "The export now writes" : "keep"
         let mounted = try await Self.layoutTests.open(window: [line], sceneActive: true)
         try await Self.layoutTests.waitForFollow(mounted)
-        var textView: MarkdownSegmentTextView?
-        for _ in 0..<300 {
-            mounted.window.layoutIfNeeded()
-            textView = Self.findTextViews(mounted.window).first { $0.text.contains(needle) && $0.window != nil }
-            if textView != nil { break }
-            try await Task.sleep(for: .milliseconds(20))
-        }
-        let text = try #require(textView, "列表裡沒有 Agent 訊息的文字元件")
+        let text = try await settledText(containing: needle, in: mounted)
         let scroll = try #require(ConversationLayoutTests.findCollectionView(mounted.window))
         let controller = try #require(DiagnosticRecorderIOSTests.controller(of: scroll))
         return (mounted, text, controller)
@@ -62,7 +67,6 @@ struct AgentTextSelectionTests {
     func tapToDismissKeyboardKeepsTextSelection() async throws {
         let (mounted, text, controller) = try await mountedText()
         defer { mounted.chat.cancel(); mounted.window.isHidden = true }
-        try await Task.sleep(for: .milliseconds(300))
         var dismissals = 0
         controller.dismissKeyboardAction = { dismissals += 1 }
 
@@ -352,15 +356,7 @@ struct AgentTextSelectionTests {
         defer { mounted.chat.cancel(); mounted.window.isHidden = true }
         try await Self.layoutTests.waitForFollow(mounted)
 
-        var textView: MarkdownSegmentTextView?
-        for _ in 0..<300 {
-            mounted.window.layoutIfNeeded()
-            textView = Self.findTextViews(mounted.window).first { $0.text.contains("The export now writes") && $0.window != nil }
-            if textView != nil { break }
-            try await Task.sleep(for: .milliseconds(20))
-        }
-        let text = try #require(textView, "列表裡沒有 Agent 訊息的文字元件")
-        try await Task.sleep(for: .milliseconds(300))
+        let text = try await settledText(containing: "The export now writes", in: mounted)
         mounted.window.layoutIfNeeded()
 
         #expect(text.isSelectable)

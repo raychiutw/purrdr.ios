@@ -93,15 +93,18 @@ public enum AgentRequestResolution: Sendable, Equatable {
     /// 核准在這次之前已經有別的回答,這次沒有生效;`option` 是實際選的。
     case permissionAnsweredElsewhere(option: String?)
     case timedOut
+    /// 沒有人回答,Agent 就不再等了。
     case gone
+    /// 這支裝置回答了,但 Agent 已經不等(來不及);或送出後不知道結果、主機說不再等了。
+    case answerMissed
     case unconfirmed
 
-    /// 結束後要不要留一張帶結果的卡在對話裡。已回答(自己答的或在主機上答的)沒有什麼要告訴使用者,直接收掉;
-    /// 沒生效或沒送到的(別處先答且答案不同、理由沒送到、逾時、不再等、無法確認)要留著說明。
+    /// 結束後要不要顯示帶結果的卡。已回答(自己答的或在主機上答的)與沒人回答、Agent 就不再等了的,不用回覆、也沒有什麼要說,直接收掉;
+    /// 這支裝置的回答沒生效或沒送到的(別處先答且答案不同、理由沒送到、來不及、逾時、無法確認)先顯示說明,看過就收掉。
     public var showsResult: Bool {
         switch self {
-        case .answered, .answeredOnTerminal: false
-        case .deniedReasonNotDelivered, .answeredElsewhere, .permissionAnsweredElsewhere, .timedOut, .gone, .unconfirmed: true
+        case .answered, .answeredOnTerminal, .gone: false
+        case .deniedReasonNotDelivered, .answeredElsewhere, .permissionAnsweredElsewhere, .timedOut, .answerMissed, .unconfirmed: true
         }
     }
 
@@ -122,6 +125,8 @@ public struct AgentRequestCard: Sendable, Equatable, Identifiable {
     public var resolution: AgentRequestResolution?
     /// 這支裝置的回答結果不明(`.unconfirmed`),等主機最新的清單:仍在等就重新打開,不在了就收掉。
     public fileprivate(set) var awaitsHostState = false
+    /// 還不知道結果時使用者就關掉說明:先藏起來,主機說仍在等才重新出現。
+    fileprivate var isHidden = false
     public var id: String { request.agentRequestId }
 
     public init(request: HostServiceProtocol.AgentRequest, resolution: AgentRequestResolution? = nil) {
@@ -132,7 +137,7 @@ public struct AgentRequestCard: Sendable, Equatable, Identifiable {
     /// 已經有定論:不在等,也不用再等主機的清單。
     public var isSettled: Bool { !isAwaiting && !awaitsHostState }
     /// 卡片要不要出現在對話裡:還在等,或結束了但有結果要說明(`AgentRequestResolution.showsResult`)。
-    public var isVisible: Bool { resolution?.showsResult ?? true }
+    public var isVisible: Bool { !isHidden && (resolution?.showsResult ?? true) }
 }
 
 /// 這支裝置能不能回答。
@@ -179,7 +184,15 @@ public struct AgentRequestBoard: Sendable, Equatable {
             case .answeredElsewhere, .permissionAnsweredElsewhere: return
             default: break
             }
-            let incoming = AgentRequestResolution(outcome: outcome)
+            var incoming = AgentRequestResolution(outcome: outcome)
+            if incoming == .gone {
+                if cards[index].awaitsHostState {
+                    // 這支裝置答過、不知道有沒有生效:要說明,不能悄悄收掉。
+                    incoming = .answerMissed
+                } else if cards[index].resolution?.showsResult == true {
+                    return
+                }
+            }
             // 已回答而收掉的卡,重複或同義的結束通知(已回答、在電腦上答了、Agent 不再等)不讓它再冒出來;
             // 逾時與無法確認表示答案可能沒生效,使用者要知道,照常升級成要顯示的結果。
             if let resolved = cards[index].resolution, !resolved.showsResult {
@@ -206,14 +219,23 @@ public struct AgentRequestBoard: Sendable, Equatable {
         cards[index].resolution = resolution
     }
 
+    /// 這支裝置的回答送到時 Agent 已經不等了。主機先說清楚是誰答的,就以主機為準。
+    public mutating func markAnswerMissed(_ id: String) {
+        guard let index = cards.firstIndex(where: { $0.id == id }), cards[index].isAwaiting || cards[index].resolution == .gone else { return }
+        cards[index].resolution = .answerMissed
+    }
+
     /// 回答可能已寫出、沒收到回覆。主機的結束通知比這個早到時以主機為準。
     public mutating func markOutcomeUnknown(_ id: String) {
-        guard let index = cards.firstIndex(where: { $0.id == id }), cards[index].isAwaiting else { return }
+        guard let index = cards.firstIndex(where: { $0.id == id }) else { return }
+        // 主機已經說不再等,這時才知道這支裝置答過。
+        if cards[index].resolution == .gone { return markAnswerMissed(id) }
+        guard cards[index].isAwaiting else { return }
         cards[index].resolution = .unconfirmed
         cards[index].awaitsHostState = true
     }
 
-    /// 只處理結果不明的卡:主機仍在等就重新打開;不在了、又分不出是答到了還是逾時,就說主機不再等(不說已回答)。
+    /// 只處理結果不明的卡:主機仍在等就重新打開;不在了、又分不出是答到了還是逾時,就說來不及(不說已回答)。
     /// 別的卡不動,所以晚到的清單不會蓋掉之後才推來的請求。
     public mutating func reconcileUnknownOutcomes(pending: [HostServiceProtocol.AgentRequest]) {
         let pendingIDs = Set(pending.map(\.agentRequestId))
@@ -222,8 +244,9 @@ public struct AgentRequestBoard: Sendable, Equatable {
             if pendingIDs.contains(id) {
                 cards[index].resolution = nil
                 cards[index].awaitsHostState = false
+                cards[index].isHidden = false
             } else {
-                cards[index].resolution = .gone
+                cards[index].resolution = .answerMissed
                 settleUnknown(id)
             }
         }
@@ -234,11 +257,13 @@ public struct AgentRequestBoard: Sendable, Equatable {
         guard let index = cards.firstIndex(where: { $0.id == id }) else { return }
         cards[index].awaitsHostState = false
         let paneID = cards[index].request.paneId
-        if cards[(index + 1)...].contains(where: { $0.request.paneId == paneID }) { cards.remove(at: index) }
+        if cards[(index + 1)...].contains(where: { $0.request.paneId == paneID }) || cards[index].isHidden { cards.remove(at: index) }
     }
 
+    /// 使用者關掉說明(或看過了自動收掉)。
     public mutating func dismiss(_ id: String) {
-        cards.removeAll { $0.id == id }
+        guard let index = cards.firstIndex(where: { $0.id == id }) else { return }
+        if cards[index].awaitsHostState { cards[index].isHidden = true } else { cards.remove(at: index) }
     }
 
     /// 這個 Pane 最新、要顯示的一張卡(已回答而收掉的不算,但仍留在 `cards` 記住識別碼,晚到的事件不會讓它重新出現)。

@@ -297,14 +297,18 @@ struct HTTPSHostEditorTests {
         let http = FakeHostServiceHTTP()
         let connections = HostServiceConnections()
         connections.connections = [await HostServiceConnections.healthy()]
-        let model = HostEditorModel(store: MemoryHostStore(), hostService: connections.access(http: http), makeChannel: ChannelFactory().make)
+        // 撤銷都經執行器:手動執行器收不到工作就是沒有撤銷。
+        let executor = ManualRetirementExecutor()
+        let model = HostEditorModel(
+            store: MemoryHostStore(), hostService: connections.access(http: http), retirementExecutor: executor,
+            makeChannel: ChannelFactory().make)
         Self.fill(model)
         await model.test()
         _ = try #require(model.save())
 
         model.discardUnsavedPairing()
 
-        try await Task.sleep(for: .milliseconds(100))
+        #expect(executor.runningIDs.isEmpty)
         let revokeURL = Self.address.revokeURL
         #expect(http.requests.allSatisfy { $0.url != revokeURL })
     }
@@ -478,8 +482,8 @@ struct HTTPSDeviceTokenRejectionTests {
         let model = AgentListModel(client: HerdrClient(connection: connection), sleep: { _ in })
 
         let run = Task { await model.run() }
-        try await waitUntil { await model.isWaitingForRetry }
-        try await Task.sleep(for: .milliseconds(200))
+        try await waitUntil { model.isWaitingForRetry }
+        await mainActorSentinel()
 
         #expect(await connection.attempts == 1)
         #expect(model.phase == .failed(HostErrorText.message(for: HostServiceError.deviceTokenRevoked)))

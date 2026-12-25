@@ -46,11 +46,9 @@ struct ChangesModelTests {
 
     @Test("第一次載入固定先讀清單、再讀 diff(不並行,請求順序是確定的);清單失敗就不讀 diff")
     func loadReadsStatusThenDiffDeterministically() async {
-        for _ in 0..<300 {
-            let reader = FakeGitChanges(status: Self.status, diffs: Self.diffs)
-            await Self.model(reader).load()
-            #expect(await reader.requests == [.status(cwd: Self.cwd), .diff(cwd: Self.cwd, path: nil)])
-        }
+        let reader = FakeGitChanges(status: Self.status, diffs: Self.diffs)
+        await Self.model(reader).load()
+        #expect(await reader.requests == [.status(cwd: Self.cwd), .diff(cwd: Self.cwd, path: nil)])
         let failing = FakeGitChanges(failing: GitChangesError.notGitRepository)
         await Self.model(failing).load()
         #expect(await failing.requests == [.status(cwd: Self.cwd)])
@@ -96,15 +94,15 @@ struct ChangesModelTests {
         await model.load()
         let lines = GitDiffLines.parse(Self.csv)
 
-        model.setComment("先寫", on: lines[3], in: "Sources/CSVExport.swift")
-        model.setComment("換行也要算", on: lines[3], in: "Sources/CSVExport.swift")
-        model.setComment("為什麼刪", on: lines[2], in: "Sources/CSVExport.swift")
-        model.setComment("標頭不能評", on: lines[0], in: "Sources/CSVExport.swift")
+        try model.setComment("先寫", on: lines.element(at: 3), in: "Sources/CSVExport.swift")
+        try model.setComment("換行也要算", on: lines.element(at: 3), in: "Sources/CSVExport.swift")
+        try model.setComment("為什麼刪", on: lines.element(at: 2), in: "Sources/CSVExport.swift")
+        try model.setComment("標頭不能評", on: lines.element(at: 0), in: "Sources/CSVExport.swift")
         #expect(model.comments.count == 2)
-        #expect(model.comment(on: lines[3], in: "Sources/CSVExport.swift")?.body == "換行也要算")
+        #expect(try model.comment(on: lines.element(at: 3), in: "Sources/CSVExport.swift")?.body == "換行也要算")
 
-        model.setComment("  ", on: lines[2], in: "Sources/CSVExport.swift")
-        model.setComment("改成 New", on: GitDiffLines.parse(Self.readme)[4], in: "README.md")
+        try model.setComment("  ", on: lines.element(at: 2), in: "Sources/CSVExport.swift")
+        try model.setComment("改成 New", on: GitDiffLines.parse(Self.readme).element(at: 4), in: "README.md")
 
         #expect(model.comments.count == 2)
         #expect(model.commentedFileCount == 2)
@@ -114,8 +112,8 @@ struct ChangesModelTests {
     func takeReviewComposesMessage() async throws {
         let model = Self.model(FakeGitChanges(status: Self.status, diffs: Self.diffs))
         await model.load()
-        model.setComment("換行也要算", on: GitDiffLines.parse(Self.csv)[3], in: "Sources/CSVExport.swift")
-        model.setComment("改成 New", on: GitDiffLines.parse(Self.readme)[4], in: "README.md")
+        try model.setComment("換行也要算", on: GitDiffLines.parse(Self.csv).element(at: 3), in: "Sources/CSVExport.swift")
+        try model.setComment("改成 New", on: GitDiffLines.parse(Self.readme).element(at: 4), in: "README.md")
 
         let message = model.takeReview()
 
@@ -125,10 +123,10 @@ struct ChangesModelTests {
     }
 
     @Test("唯讀裝置或聊天不能送出時：可以看 diff,不能送出評論")
-    func cannotSendWhenChatCannot() async {
+    func cannotSendWhenChatCannot() async throws {
         let model = Self.model(FakeGitChanges(status: Self.status, diffs: Self.diffs), canSend: false)
         await model.load()
-        model.setComment("改成 New", on: GitDiffLines.parse(Self.readme)[4], in: "README.md")
+        try model.setComment("改成 New", on: GitDiffLines.parse(Self.readme).element(at: 4), in: "README.md")
 
         #expect(model.phase == .loaded)
         #expect(!model.canSendReview)

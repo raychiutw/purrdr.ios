@@ -37,10 +37,7 @@ final class HTTPSHostUITests: XCTestCase {
             XCTAssertTrue(expired.waitUntilExists(timeout: 15), "沒有說明配對碼過期")
             XCTAssertFalse(app.buttons["guide.save"].exists, "配對失敗不能儲存")
             // 系統返回鈕一步一步回上一步,退到第一頁再退一次就離開引導(#622)。
-            for _ in 0..<8 {
-                if app.buttons["hosts.add"].waitUntilExists(timeout: 1) { break }
-                app.navigationBars.buttons.element(boundBy: 0).tap()
-            }
+            app.popBack(to: app.buttons["hosts.add"].firstMatch)
             XCTAssertTrue(app.buttons["hosts.add"].waitUntilExists(timeout: 5), "取消後沒有回到主機清單")
         }
 
@@ -58,10 +55,7 @@ final class HTTPSHostUITests: XCTestCase {
             XCTAssertTrue(app.buttons["guide.save"].waitUntilExists(timeout: 30), "核准後沒有自動連上")
             XCTAssertFalse(waiting.exists, "核准後等待畫面應消失")
             // 不儲存,退回主機清單(後面的步驟要求只有自己配對的主機)。
-            for _ in 0..<8 {
-                if app.buttons["hosts.add"].waitUntilExists(timeout: 1) { break }
-                app.navigationBars.buttons.element(boundBy: 0).tap()
-            }
+            app.popBack(to: app.buttons["hosts.add"].firstMatch)
             XCTAssertTrue(app.buttons["hosts.add"].waitUntilExists(timeout: 5), "取消後沒有回到主機清單")
         }
 
@@ -235,7 +229,9 @@ final class HTTPSHostUITests: XCTestCase {
 
             app.buttons["guide.enterManually"].tapWhenReady()
             let code = app.textFields["guide.field.pairingCode"]
-            if !code.waitUntilExists(timeout: 3) { app.openManualPairing() }
+            // 配對頁可能已經展開手動輸入,也可能要自己點開:等其中一個出現再決定。
+            _ = UITestWait.until(timeout: 10) { code.existsWithoutIdle || app.buttons["Enter It Manually"].firstMatch.existsWithoutIdle }
+            if !code.exists { app.openManualPairing() }
             XCTAssertEqual(app.textFields["guide.field.pairAddress"].value as? String, "203.0.113.5")
             code.tapWhenReady()
             code.typeEnglish("PEND-0001")
@@ -245,7 +241,9 @@ final class HTTPSHostUITests: XCTestCase {
             XCTAssertTrue(app.element("guide.tlsFingerprint").exists)
             app.buttons["guide.trustTLSCancel"].tap()
             XCTAssertTrue(trust.waitUntilGone(timeout: 5))
-            if !code.waitUntilExists(timeout: 3) { app.openManualPairing() }
+            // 配對頁可能已經展開手動輸入,也可能要自己點開:等其中一個出現再決定。
+            _ = UITestWait.until(timeout: 10) { code.existsWithoutIdle || app.buttons["Enter It Manually"].firstMatch.existsWithoutIdle }
+            if !code.exists { app.openManualPairing() }
             XCTAssertEqual(code.value as? String, "PEND-0001", "取消後配對碼不見了")
             app.buttons["guide.next"].tapWhenReady()
             trust.tapWhenReady(timeout: 15)
@@ -260,7 +258,11 @@ final class HTTPSHostUITests: XCTestCase {
     @MainActor
     private func openPairStep(_ app: XCUIApplication) {
         // 已在主機清單(例如取消上一段引導後)就直接用「＋」。
-        if !app.buttons["hosts.add"].waitUntilExists(timeout: 2) {
+        // 上一段引導的 sheet 收掉後,停在主機清單(有「＋」)或別的 tab(有 tab bar)。
+        _ = UITestWait.until(timeout: 10) {
+            !app.buttons["guide.next"].existsWithoutIdle && (app.buttons["hosts.add"].existsWithoutIdle || app.tabBars.firstMatch.existsWithoutIdle)
+        }
+        if !app.buttons["hosts.add"].exists {
             app.openSettingsTab()
         }
         let add = app.buttons["hosts.add"]

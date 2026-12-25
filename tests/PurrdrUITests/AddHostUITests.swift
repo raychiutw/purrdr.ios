@@ -1,34 +1,10 @@
 import XCTest
 
-/// 新增主機引導的輸入與鍵盤(#250、#312、#341):沒有相機權限時改手動輸入、收鍵盤(完成、return、捲動),
-/// 以及原生 SSH 的密碼欄。連線方式與欄位流程的整條路徑在 `AddHostGuideUITests`。
+/// 新增主機引導的輸入與鍵盤(#250、#312、#341):收鍵盤(完成、return、捲動),
+/// 以及原生 SSH 的密碼欄。連線方式與欄位流程的整條路徑(含沒有相機權限時改手動輸入)在 `AddHostGuideUITests`。
 final class AddHostUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
-    }
-
-    /// 沒有相機權限：說明並可改手動輸入，配對碼欄位仍可輸入。
-    @MainActor
-    func testCameraDeniedExplainsAndKeepsManualEntry() {
-        let app = XCUIApplication.launchUITesting(flags: [.uiTestingCameraDenied])
-        openPairStep(app)
-        app.buttons["guide.scan"].tapWhenReady()
-
-        let denied = app.descendants(matching: .any)["scanner.denied"]
-        XCTAssertTrue(denied.waitUntilExists(timeout: 5), "沒有說明相機權限")
-        app.buttons["scanner.manual"].firstMatch.tap()
-        // 掃描畫面收起的動畫還在跑時點輸入框,焦點會被收起的 sheet 搶走:等它離開再繼續。
-        XCTAssertTrue(denied.waitUntilGone(timeout: 5), "掃描畫面沒有收起")
-
-        app.openManualPairing()
-        let code = app.textFields["guide.field.pairingCode"]
-        XCTAssertTrue(code.waitUntilExists(timeout: 5))
-        // 展開後頁面自己捲到欄位在底部面板上方(不然點到面板的「掃描」):等捲完再點。
-        let panel = app.descendants(matching: .any)["guide.panel"].firstMatch
-        XCTAssertTrue(UITestWait.until(timeout: 5) { code.frame.maxY < panel.frame.minY }, "配對碼欄位被底部面板蓋住:\(code.frame) \(panel.frame)")
-        code.tap()
-        code.typeEnglish("K7QM-2XPA")
-        XCTAssertEqual(code.value as? String, "K7QM-2XPA")
     }
 
     // MARK: - 收鍵盤(#312)
@@ -120,10 +96,7 @@ final class AddHostUITests: XCTestCase {
     /// 在引導較深的一頁時按系統返回,回到第一頁(選作業系統)。
     @MainActor
     private func returnToGuideStart(_ app: XCUIApplication) {
-        for _ in 0..<8 where !app.buttons["guide.option.macOS"].isHittable {
-            app.navigationBars.buttons.element(boundBy: 0).tap()
-            _ = app.buttons["guide.option.macOS"].waitUntilHittable(timeout: 1)
-        }
+        app.popBack(to: app.buttons["guide.option.macOS"])
         XCTAssertTrue(app.buttons["guide.option.macOS"].isHittable, "沒有回到引導第一頁")
     }
 

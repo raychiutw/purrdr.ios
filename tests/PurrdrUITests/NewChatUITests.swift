@@ -18,6 +18,7 @@ final class NewChatUITests: XCTestCase {
 
     /// 瀏覽 Demo 家目錄 → ledger → 空的 reports(說明沒有子資料夾，不是錯誤)→ 點路徑、點「上一層」 → 再進去 → ✓ 使用這個資料夾:
     /// 一次就回到新增聊天頁(不逐層彈回),資料夾顯示在「選擇其他資料夾…」那一列;再選既有 Workspace 開始 → 新增 Tab。
+    /// 最後再開一次新增聊天選 Shell(#845):不顯示第一則訊息,在既有 Workspace 開始後直接進新 pane 的 Pane 終端機。
     @MainActor
     func testChooseFolderOnHostReturnsInOneStepThenStartInExistingWorkspaceAddsATab() {
         let app = openNewChat()
@@ -74,10 +75,9 @@ final class NewChatUITests: XCTestCase {
         app.scrollIntoView(message, search: .down)
         // 剛好捲進畫面的欄位會貼著底部,被 tab bar 上方的「Demo Mode · End Demo」膠囊蓋住:點下去點到膠囊、跳出結束 Demo 的確認,
         // 欄位永遠聚焦不了。再往上推到畫面上半部才點。
-        for _ in 0..<4 where message.frame.maxY > app.windows.firstMatch.frame.height * 0.6 {
-            app.swipeUp(velocity: .slow)
-        }
-        // 捲動還在減速時點下去只會停住捲動、不會聚焦:等位置穩定,點到真的取得焦點才輸入。
+        app.scrollUntil(maxDrags: 4, drag: { app.swipeUp(velocity: .slow) },
+                        done: { message.frame.maxY <= app.windows.firstMatch.frame.height * 0.6 })
+        // 捲動還在減速時點下去只會停住捲動、不會聚焦:等位置穩定再點,取得焦點才輸入。
         message.waitUntilFrameStops()
         XCTAssertTrue(app.focusTextField(message), "第一則訊息欄沒有取得焦點")
         message.typeEnglish("Fix the CSV quoting")
@@ -106,22 +106,24 @@ final class NewChatUITests: XCTestCase {
         XCTAssertTrue(start.isEnabled)
         // 剛捲進畫面的按鈕會被「Demo Mode · End Demo」膠囊蓋住:往上推到膠囊上方才點。
         let demoExit = app.buttons["demo.exit"]
-        for _ in 0..<4 where demoExit.exists && start.frame.maxY > demoExit.frame.minY {
-            app.swipeUp(velocity: .slow)
-        }
+        app.scrollUntil(maxDrags: 4, drag: { app.swipeUp(velocity: .slow) },
+                        done: { !demoExit.exists || start.frame.maxY <= demoExit.frame.minY })
         start.waitUntilFrameStops()
         start.tap()
 
         XCTAssertTrue(sheet.waitUntilGone(timeout: 15), "開始後新增聊天沒有收掉")
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(app.reveal(app.descendants(matching: .any)[chatRowID("w1:p2")].firstMatch), "新 Tab 的 Agent 沒有出現在列表")
+
+        startShellInLedger(app)
     }
 
-    /// 選 Shell(#845):不顯示第一則訊息,在既有 Workspace 開始後直接進新 pane 的 Pane 終端機。
+    /// 再開一次新增聊天,選 Shell,在既有 Workspace ledger 開始。
     @MainActor
-    func testStartShellInExistingWorkspaceOpensPaneTerminal() {
-        let app = openNewChat()
+    private func startShellInLedger(_ app: XCUIApplication) {
         let sheet = app.element("newChat.page")
+        app.openNewChat()
+        XCTAssertTrue(sheet.waitUntilExists(timeout: 10), "沒有開出新增對話")
         let shell = app.buttons["Shell"]
         XCTAssertTrue(app.scrollIntoView(shell, search: .both, limit: 8, timeout: 5), "Agent 選項最後沒有 Shell")
         shell.tap()

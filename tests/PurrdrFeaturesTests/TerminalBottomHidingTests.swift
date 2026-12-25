@@ -88,9 +88,9 @@ struct TerminalBottomHidingModelTests {
 
     @MainActor
     @Test("往上捲離開最新:略過的列數不變(歷史每一列在其他捲動位置都看得到,畫面不跳)")
-    func scrollingKeepsHiddenRows() async {
+    func scrollingKeepsHiddenRows() async throws {
         let model = await Self.connectedModel()
-        #expect(await pollUntil { model.isInteractive }, "連上之後才能捲")
+        try await waitUntil(waitingFor: "連上之後才能捲") { model.isInteractive }
         model.scrollPage(.up, rows: 5)
         #expect(model.isAwayFromLatest)
         #expect(model.hiddenBottomRows == 11)

@@ -42,7 +42,7 @@ Read, answer, and steer the coding agents herdr runs on your computer — from y
 xcodebuild -downloadComponent MetalToolchain   # 一次性:SwiftTerm 的 Metal shader 需要
 swift test                                     # package 全部測試
 scripts/strings.sh sync                        # 把畫面新字串加進 String Catalog;check 只檢查
-scripts/ui-test.sh -testPlan Daily             # UI 測試;何時跑哪一組見該腳本檔頭
+scripts/verify.sh                             # 依改動決定並執行該跑的檢查(--list 只列出;規則見該腳本檔頭)
 ```
 
 命令列 `xcodebuild build`／`test` 要加 `-skipPackagePluginValidation`。iOS 專用測試的跑法在 `tests/PurrdrIOSTests/Package.swift`;CI 做的檢查在 `.github/workflows/ci.yml`。

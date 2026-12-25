@@ -190,20 +190,20 @@ struct ConnectionAdditionTableTests {
         }
     }
 
-    func watchApprovals(_ rig: Rig) async -> (ConnectionAdditionClaimsTests.ApprovalHost, DeviceApprovalsModel, Task<Void, Never>) {
+    func watchApprovals(_ rig: Rig) async throws -> (ConnectionAdditionClaimsTests.ApprovalHost, DeviceApprovalsModel, Task<Void, Never>) {
         let approvalHost = ConnectionAdditionClaimsTests.ApprovalHost()
         let approvals = DeviceApprovalsModel(host: approvalHost, claims: rig.model.connectionAdditions.approvalClaims(forHost: rig.host.id))
         let task = Task { await approvals.observe() }
-        await pollWhile(interval: .milliseconds(10)) { approvalHost.subscriptions.withLock { $0 } == 0 }
+        try await pollWhile(interval: .milliseconds(10)) { approvalHost.subscriptions.withLock { $0 } == 0 }
         approvalHost.push(.snapshot([]))
-        await RelayPairingModelTests.waitUntil { approvals.isLive }
+        try await waitUntil { approvals.isLive }
         return (approvalHost, approvals, task)
     }
 
-    func push(_ requests: [DeviceApprovalRequest], to approvalHost: ConnectionAdditionClaimsTests.ApprovalHost, model: DeviceApprovalsModel) async {
+    func push(_ requests: [DeviceApprovalRequest], to approvalHost: ConnectionAdditionClaimsTests.ApprovalHost, model: DeviceApprovalsModel) async throws {
         let expected = model.pending.count + requests.count
         for request in requests { approvalHost.push(.opened(request)) }
-        await pollWhile { model.pending.count != expected }
+        try await pollWhile { model.pending.count != expected }
     }
 
     static let own = ConnectionAdditionClaimsTests.request("own")
@@ -216,13 +216,13 @@ struct ConnectionAdditionTableTests {
     @Test("每一格:自己的請求不可處理、目前使用不變、其他組憑證與身分不被碰、畫面收起後流程仍在", arguments: methods, methods)
     func additionKeepsTheInvariants(adding: Method, current: Method) async throws {
         let rig = try await Rig(current: current)
-        let (approvalHost, approvals, watching) = await watchApprovals(rig)
+        let (approvalHost, approvals, watching) = try await watchApprovals(rig)
         defer { watching.cancel() }
         rig.resetRecords()
 
         guard let addition = rig.model.connectionAdditions.begin(adding, on: rig.host) else {
             #expect(adding == .relay && current == .relay, "只有已有中繼那組時不提供新增中繼")
-            await push([Self.ipad], to: approvalHost, model: approvals)
+            try await push([Self.ipad], to: approvalHost, model: approvals)
             #expect(approvals.actionable.map(\.id) == ["ipad"])
             #expect(rig.store.hosts == [rig.host])
             #expect(rig.tokens.touched.isEmpty)
@@ -246,7 +246,7 @@ struct ConnectionAdditionTableTests {
         #expect(rig.store.hosts.count == 1)
         #expect(saved.currentConnectionID == rig.host.currentConnectionID)
         #expect(saved.connections.count == 2)
-        #expect(saved.connections.first { $0.id == rig.host.currentConnectionID } == rig.host.connections[0])
+        #expect(try saved.connections.first { $0.id == rig.host.currentConnectionID } == rig.host.connections.element(at: 0))
         #expect(saved.connections.last?.connection.method == adding)
         #expect(rig.model.connectionProbes[rig.host.id] == nil)
 
@@ -269,19 +269,19 @@ struct ConnectionAdditionTableTests {
         let roomID = try #require(setup.setupCode?.roomID)
         setup.beginScanning()
         #expect(setup.pairing.scan(RelaySetupModelTests.invitationLink(roomID: roomID)))
-        await RelayPairingModelTests.waitUntil { rig.relay.invitations.count == 1 }
+        try await waitUntil { rig.relay.invitations.count == 1 }
         rig.relay.send(.pending(verificationCode: "482913", expiresAt: "2099-01-01T00:00:00Z", approvalID: "own"))
-        await pollWhile { !Self.isWaiting(addition.phase) }
+        try await pollWhile { !Self.isWaiting(addition.phase) }
         #expect(Self.isWaiting(addition.phase))
 
-        await push([Self.own, Self.ipad], to: approvalHost, model: approvals)
+        try await push([Self.own, Self.ipad], to: approvalHost, model: approvals)
         #expect(approvals.actionable.map(\.id) == ["ipad"])
 
         #expect(rig.model.connectionAdditions.inProgress(for: rig.host.id) === addition)
 
         rig.markSaving()
         rig.relay.send(.approved(deviceToken: "relay-token", appKey: RelaySetupModelTests.appKey))
-        await pollWhile { Self.isWaiting(addition.phase) }
+        try await pollWhile { Self.isWaiting(addition.phase) }
         #expect(approvals.actionable.map(\.id) == ["ipad"])
         let relayID = try #require(rig.store.hosts.first?.connections.last?.id)
         #expect(try rig.tokens.base.deviceToken(for: rig.host.id, connection: relayID) == "relay-token")
@@ -294,10 +294,10 @@ struct ConnectionAdditionTableTests {
         form.address = "studio.tail1234.ts.net"
         form.pairingCode = "K7QM-2XPA"
         let testing = Task { await form.test() }
-        await pollWhile { !Self.isWaiting(addition.phase) }
+        try await pollWhile { !Self.isWaiting(addition.phase) }
         #expect(Self.isWaiting(addition.phase))
 
-        await push([Self.own, Self.ipad], to: approvalHost, model: approvals)
+        try await push([Self.own, Self.ipad], to: approvalHost, model: approvals)
         #expect(approvals.actionable.map(\.id) == ["ipad"])
 
         form.screenClosed()
@@ -309,7 +309,7 @@ struct ConnectionAdditionTableTests {
         rig.markSaving()
         let saved = try #require(addition.save())
         #expect(approvals.actionable.map(\.id) == ["ipad"])
-        #expect(try rig.tokens.base.deviceToken(for: rig.host.id, connection: saved.connections[1].id) == "token-new")
+        #expect(try rig.tokens.base.deviceToken(for: rig.host.id, connection: saved.connections.element(at: 1).id) == "token-new")
     }
 
     func runSSH(
@@ -327,7 +327,7 @@ struct ConnectionAdditionTableTests {
         form.screenClosed()
         #expect(rig.model.connectionAdditions.inProgress(for: rig.host.id) === addition)
 
-        await push([Self.ipad], to: approvalHost, model: approvals)
+        try await push([Self.ipad], to: approvalHost, model: approvals)
         var phases: [ConnectionAdditionPhase] = [addition.phase]
         await form.test()
         phases.append(addition.phase)

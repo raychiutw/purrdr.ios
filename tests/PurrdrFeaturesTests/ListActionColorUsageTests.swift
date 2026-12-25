@@ -147,13 +147,13 @@ struct ListActionColorUsageTests {
     }
 
     @Test("掃描器:行尾的 // listAction:exempt 註解讓按鈕通過,註解不在按鈕範圍內就不算")
-    func exemptCommentsAreHonoured() {
+    func exemptCommentsAreHonoured() throws {
         let exempt = Self.scan("""
         List {
             Button("Open") { open() } // listAction:exempt 系統樣式
         }
         """)
-        #expect(exempt.count == 1 && Self.isStyled(exempt[0]))
+        #expect(try exempt.count == 1 && Self.isStyled(exempt.element(at: 0)))
         let elsewhere = Self.scan("""
         List {
             // listAction:exempt 寫在別處
@@ -162,7 +162,7 @@ struct ListActionColorUsageTests {
             Row()
         }
         """)
-        #expect(elsewhere.count == 1 && !Self.isStyled(elsewhere[0]))
+        #expect(try elsewhere.count == 1 && !Self.isStyled(elsewhere.element(at: 0)))
     }
 
     @Test("掃描器:被 List 內引用的計算屬性裡的 Button 會被找到,沒被引用或在系統容器裡的不算(#849)")
@@ -236,7 +236,7 @@ struct ListActionColorUsageTests {
     }
 
     @Test("掃描器:破壞性按鈕缺 destructiveListAction、套 listAction、寫死紅色都辨識得出來")
-    func scannerDetectsDestructiveMistakes() {
+    func scannerDetectsDestructiveMistakes() throws {
         let buttons = Self.scan("""
         Form {
             Section {
@@ -251,7 +251,7 @@ struct ListActionColorUsageTests {
         """)
         #expect(buttons.count == 3)
         #expect(buttons.map { $0.text.contains(".destructiveListAction()") } == [false, false, true])
-        #expect(buttons[0].text.contains(".listAction()"))
-        #expect(Self.redLiterals.contains { buttons[1].text.contains($0) })
+        #expect(try buttons.element(at: 0).text.contains(".listAction()"))
+        #expect(try Self.redLiterals.contains { try buttons.element(at: 1).text.contains($0) })
     }
 }

@@ -37,12 +37,12 @@ struct LaunchWatchdogTests {
     }
 
     @Test("第一次卡住:結束 app 後重來,第二次就緒就通過,並留下一行記錄")
-    func retriesOnceAndPasses() {
+    func retriesOnceAndPasses() throws {
         let (result, recorder) = run(readyOnAttempt: 2)
         #expect(result == nil)
         #expect(recorder.launches == 2 && recorder.terminates == 1)
         #expect(recorder.logs.count == 1)
-        #expect(recorder.logs[0].contains("第 1/2 次") && recorder.logs[0].contains("重來"))
+        #expect(try recorder.logs.element(at: 0).contains("第 1/2 次") && recorder.logs.element(at: 0).contains("重來"))
     }
 
     @Test("重來後還是卡住:失敗,訊息寫明是啟動卡住與兩次的原因")
@@ -70,10 +70,10 @@ struct LaunchWatchdogTests {
     }
 
     @Test("看不到崩潰報告(nil)時照一般規則重來")
-    func unknownCrashReportStillRetries() {
+    func unknownCrashReportStillRetries() throws {
         let unknown = LaunchDiagnosis(appState: "notRunning", appIsGone: true, crashReportFound: nil)
         let (result, recorder) = run(readyOnAttempt: 2, diagnosis: unknown)
         #expect(result == nil)
-        #expect(recorder.logs[0].contains("無法檢查崩潰報告") && recorder.logs[0].contains("已不在執行"))
+        #expect(try recorder.logs.element(at: 0).contains("無法檢查崩潰報告") && recorder.logs.element(at: 0).contains("已不在執行"))
     }
 }

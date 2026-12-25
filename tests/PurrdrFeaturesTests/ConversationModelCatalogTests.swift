@@ -36,7 +36,7 @@ struct ConversationModelCatalogTests {
 
         func catalog() async -> ResolvedModelCatalog {
             reads += 1
-            return pending.count > 1 ? pending.removeFirst() : pending[0]
+            return pending.count > 1 ? pending.removeFirst() : pending[0]  // index:exempt 腳本至少一筆,removeFirst 只在多於一筆時
         }
     }
 
@@ -62,12 +62,12 @@ struct ConversationModelCatalogTests {
         }
     }
 
-    static func waitForRead(_ model: ConversationModel) async {
-        _ = await pollUntil { !model.isReadingModelCatalog }
+    static func waitForRead(_ model: ConversationModel) async throws {
+        try await waitUntil { !model.isReadingModelCatalog }
     }
 
-    static func waitForCatalog(_ model: ConversationModel, source: ModelCatalogSource) async {
-        _ = await pollUntil { model.modelCatalog.source == source }
+    static func waitForCatalog(_ model: ConversationModel, source: ModelCatalogSource) async throws {
+        try await waitUntil { model.modelCatalog.source == source }
     }
 
     @Test("沒有目錄提供者(或還沒讀到):用內建對照表,模型清單仍可選、不顯示倍率徽章")
@@ -81,7 +81,7 @@ struct ConversationModelCatalogTests {
     @Test("讀到主機快取就換上:模型清單與目前模型的 effort 徽章取自目錄")
     func loadsCatalogFromHost() async throws {
         let setup = try await Self.opened(provider: StubCatalog(resolved: Self.fromHost))
-        await Self.waitForCatalog(setup.model, source: .hostCache)
+        try await Self.waitForCatalog(setup.model, source: .hostCache)
 
         #expect(setup.model.modelCatalog.source == .hostCache)
         #expect(setup.model.currentModelEntry?.id == "claude-opus-5-5")
@@ -122,18 +122,18 @@ struct ConversationModelCatalogTests {
         await setup.host.bridge.expect(HerdrCommand.bridge(), reply: ConversationSetup.snapshot(status: "idle", kind: "claude"))
         await setup.model.poll()
         await setup.model.refreshControls()
-        _ = await pollUntil { setup.model.modelCatalog.source == .publicCatalog }
+        try await waitUntil { setup.model.modelCatalog.source == .publicCatalog }
         #expect(await provider.reads == 1)
 
         await setup.host.setAgentControls(.claude(model: "claude-new"))
         await setup.model.refreshControls()
-        _ = await pollUntil { setup.model.currentModelEntry != nil }
+        try await waitUntil { setup.model.currentModelEntry != nil }
         #expect(setup.model.currentModelEntry?.id == "claude-new")
         #expect(await provider.reads == 2)
 
         await setup.host.setAgentControls(.claude(model: "claude-unheard-of"))
         await setup.model.refreshControls()
-        await Self.waitForRead(setup.model)
+        try await Self.waitForRead(setup.model)
         #expect(await provider.reads == 3)
         // 讀完之後才再更新:沒在讀的時候也不重讀(不是被「正在讀」擋下的)。
         await setup.model.refreshControls()
@@ -147,7 +147,7 @@ struct ConversationModelCatalogTests {
     func claudeStillChoosesWhenCurrentModelIsMissing() async throws {
         let catalog = Self.only(["claude-old"])
         let setup = try await Self.opened(provider: StubCatalog(resolved: catalog))
-        _ = await pollUntil { setup.model.modelCatalog == catalog }
+        try await waitUntil { setup.model.modelCatalog == catalog }
 
         #expect(setup.model.modelChoices == catalog.catalog.models)
         #expect(setup.model.canChooseModel)
@@ -173,7 +173,7 @@ struct ConversationModelCatalogTests {
         await setup.host.bridge.expect(HerdrCommand.bridge(), reply: ConversationSetup.snapshot(status: "idle", kind: "claude"))
         await setup.model.poll()
         await setup.model.refreshControls()
-        await Self.waitForRead(setup.model)
+        try await Self.waitForRead(setup.model)
         #expect(await provider.reads == 1)
 
         setup.clock.advance(by: 59)
@@ -183,7 +183,7 @@ struct ConversationModelCatalogTests {
 
         setup.clock.advance(by: 1)
         await setup.model.refreshControls()
-        await Self.waitForRead(setup.model)
+        try await Self.waitForRead(setup.model)
         #expect(await provider.reads == 2)
         #expect(setup.model.modelCatalog == good)
     }
@@ -196,16 +196,16 @@ struct ConversationModelCatalogTests {
         await setup.host.bridge.expect(HerdrCommand.bridge(), reply: ConversationSetup.snapshot(status: "idle", kind: "claude"))
         await setup.model.poll()
         await setup.model.refreshControls()
-        _ = await pollUntil { await provider.reads == 1 }
+        try await waitUntil { await provider.reads == 1 }
 
         await setup.host.setAgentControls(.claude(model: "claude-new"))
         await setup.model.refreshControls()
         await provider.release(Self.only(["claude-old"]))
-        _ = await pollUntil { await provider.reads == 2 }
+        try await waitUntil { await provider.reads == 2 }
         #expect(await provider.reads == 2)
 
         await provider.release(Self.only(["claude-old", "claude-new"]))
-        await Self.waitForRead(setup.model)
+        try await Self.waitForRead(setup.model)
         #expect(setup.model.currentModelEntry?.id == "claude-new")
         #expect(await provider.reads == 2)
     }

@@ -19,7 +19,7 @@ struct WakeProbeTests {
     }
 
     @Test("掛起期間死掉的連線：期限(3 秒)到還沒結束 → 丟棄連線，探測本身也關掉")
-    func hungConnectionIsDropped() async {
+    func hungConnectionIsDropped() async throws {
         let host = FakeHost()
         await host.expect(WakeProbe.command, reply: FakeReply(keepsOpen: true))
         let waited = Waited()
@@ -30,7 +30,7 @@ struct WakeProbeTests {
         #expect(await waited.durations == [.seconds(3)])
         #expect(await host.disconnectCount == 1)
         // 期限到時立刻返回，探測的通道在背景關閉。
-        #expect(await host.waitUntilClosed(execution: 0))
+        #expect(try await host.waitUntilClosed(execution: 0))
     }
 
     @Test("連線層錯誤 → 丟棄連線(下一個指令重新撥號)")

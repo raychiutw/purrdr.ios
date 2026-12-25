@@ -50,11 +50,11 @@ struct RemoteTabRefreshTests {
 
         await connection.expect(.snapshot, wire: Self.snapshot(extraTab: true))
         ticks.fire()
-        try await waitUntil { await listed() }
+        try await waitUntil { listed() }
 
         await connection.expect(.snapshot, wire: Self.snapshot(extraTab: false))
         ticks.fire()
-        try await waitUntil { await !listed() }
+        try await waitUntil { !listed() }
     }
 }
 

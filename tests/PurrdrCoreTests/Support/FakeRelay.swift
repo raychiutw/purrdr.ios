@@ -207,6 +207,9 @@ final class FakeRelayWire: RelayWireSession, Sendable {
 
     /// app 送出過幾則二進位資料。
     var sentCount: Int { sentFrames.withLock { $0 } }
+    private let receives = Mutex(0)
+    /// app 呼叫過幾次 `receive`(第 N 次代表前 N-1 則已處理完)。
+    var receiveCount: Int { receives.withLock { $0 } }
     var isClosed: Bool { closed.withLock { $0 } }
     /// 被中繼以 4000 取代後視同已斷(不再被算成存活)。
     func markReplaced() { closed.withLock { $0 = true } }
@@ -226,6 +229,7 @@ final class FakeRelayWire: RelayWireSession, Sendable {
     }
 
     func receive() async throws -> RelayWireMessage {
+        receives.withLock { $0 += 1 }
         guard let message = await inbox.next() else { throw HostServiceError.connectionLost }
         return message
     }

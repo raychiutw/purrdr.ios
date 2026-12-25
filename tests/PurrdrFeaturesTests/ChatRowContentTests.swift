@@ -89,18 +89,18 @@ struct ChatRowContentTests {
     }
 
     @Test("離開期間小標籤放第二行開頭,第一行不受影響")
-    func awayBadgeLeadsSecondLine() {
+    func awayBadgeLeadsSecondLine() throws {
         let content = ChatRowContent(tab: Self.tab(agent: Self.agent(away: true, turns: 1)))
 
-        #expect(content.lines[0] == .title("Tab 2"))
-        #expect(content.lines[1] == .detail(awayBadge: "While away · +1 turns", sessionTitle: "CSV 匯出"))
+        #expect(try content.lines.element(at: 0) == .title("Tab 2"))
+        #expect(try content.lines.element(at: 1) == .detail(awayBadge: "While away · +1 turns", sessionTitle: "CSV 匯出"))
     }
 
     @Test("沒有 session 標題但離開期間:第二行只有小標籤")
-    func awayBadgeWithoutSessionTitle() {
+    func awayBadgeWithoutSessionTitle() throws {
         let content = ChatRowContent(tab: Self.tab(contentTitle: "Tab 2", agent: Self.agent(away: true)))
 
-        #expect(content.lines[1] == .detail(awayBadge: "While away", sessionTitle: nil))
+        #expect(try content.lines.element(at: 1) == .detail(awayBadge: "While away", sessionTitle: nil))
     }
 
     @Test("沒有訊息、標題與名稱相同:只剩一行")

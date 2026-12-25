@@ -33,13 +33,13 @@ struct DeviceApprovalPromptQueueTests {
     }
 
     @Test("稍後 a:下一次換 b;a 不會再跳出來")
-    func postponedIsSkipped() {
+    func postponedIsSkipped() throws {
         let center = InterruptionCenter()
         let all = [Self.request(Self.studio, "a"), Self.request(Self.studio, "b")]
         Self.show(center, requests: all)
-        center.postpone(all[0])
+        try center.postpone(all.element(at: 0))
         Self.show(center, requests: all)
-        #expect(center.presented == all[1])
+        #expect(try center.presented == all.element(at: 1))
     }
 
     @Test("a 被核准而離開清單後再收起畫面:只記 a,不會把接著出現的 b 當成稍後")
@@ -76,12 +76,12 @@ struct DeviceApprovalPromptQueueTests {
     }
 
     @Test("不同主機的同名請求識別碼互不影響")
-    func sameRequestIDOnAnotherHostIsDistinct() {
+    func sameRequestIDOnAnotherHostIsDistinct() throws {
         let center = InterruptionCenter()
         let all = [Self.request(Self.studio, "a"), Self.request(Self.box, "a")]
         Self.show(center, requests: all)
-        center.postpone(all[0])
-        #expect(center.presented == all[1])
+        try center.postpone(all.element(at: 0))
+        #expect(try center.presented == all.element(at: 1))
     }
 
     @Test("全部都稍後:沒有要跳出的,也不在等待")

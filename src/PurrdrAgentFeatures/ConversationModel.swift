@@ -666,6 +666,8 @@ public final class ConversationModel {
     private let transcripts: TranscriptReader
     /// 對話紀錄來源(#684):讀取、跟隨、往前補讀、修剪與快取都在裡面,對外只交出增量(`apply(_:)` 套到時間軸)。
     private let feed: TranscriptFeed
+    /// 追蹤內容停在離開中(測試用)。
+    package var isHoldingFollowForLeaving: Bool { feed.hasLeavingWaiters }
     private let clock: ConversationClock
     /// 點進聊天的步驟計時(#659);`nil` 時不量。
     private let timings: OperationTimingSink?
@@ -1235,6 +1237,9 @@ public final class ConversationModel {
         return updates.snapshot
     }
 
+    /// 輪詢有沒有先行送出定位(測試斷言「沒有」用)。
+    package var hasPrefetchedLocate: Bool { feed.hasPrefetchedLocate }
+
     /// 一次輪詢：快照(主機更新來源的，或自己讀)→ 綁定 session → 讀對話紀錄。
     public func poll() async {
         // 沒有新的列時也要記看不懂的核准種類(診斷)。
@@ -1579,6 +1584,8 @@ public final class ConversationModel {
 
     /// 還有列表在離開中(增量先不套用)。
     package var isListLeaving: Bool { !leavingAttachments.isEmpty }
+    /// 測試用(#1676):離開中收到、扣著沒套用的內容。
+    var isHoldingUpdatesForTesting: Bool { feed.isHoldingUpdatesForTesting }
 
     private func notifyLists(_ update: ConversationTimeline.Update) {
         for entry in listAttachments.values { entry.attachment?.onTimelineUpdate?(update) }

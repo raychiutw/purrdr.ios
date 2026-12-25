@@ -84,9 +84,8 @@ final class DelegationUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(open.frame.width, 44)
         // 展開結果後對話跟著底部捲，箭頭可能被推到導覽列底下：捲回看得到再點。
         let navigationBottom = app.navigationBars.firstMatch.frame.maxY
-        for _ in 0..<6 where !open.isHittable || open.frame.minY < navigationBottom {
-            app.conversationList.swipeDown(velocity: .slow)
-        }
+        app.scrollUntil(maxDrags: 6, drag: { app.conversationList.swipeDown(velocity: .slow) },
+                        done: { open.isHittable && open.frame.minY >= navigationBottom })
         open.tap()
         XCTAssertTrue(app.element("subagent.messages").waitUntilExists(timeout: 10), "沒有打開 subagent 畫面")
         // 每則訊息是一個 VoiceOver 元素(label 以「Agent:」開頭,#35),以內容比對。

@@ -57,24 +57,24 @@ struct HostCommandDeadlineTests {
             return
         }
         #expect(throws: HostCommandError.deadlineExceeded) { try outcome.get() }
-        #expect(await host.waitUntilClosed(execution: 0))
+        #expect(try await host.waitUntilClosed(execution: 0))
         #expect(await sleeper.requested.contains(stuck.deadline))
     }
 
     @Test("外層取消：卡住等輸出的指令立刻返回並關閉通道")
     func cancellationReturnsWhileWaitingForOutput() async throws {
         let host = FakeHost()
-        let stuck = Self.stuckCommands[0]
+        let stuck = try Self.stuckCommands.element(at: 0)
         await host.expect(stuck.command, reply: FakeReply(keepsOpen: true))
         let sleeper = RecordingSleeper()
         let task = Task { try await stuck.run(host, sleeper.sleep) }
-        #expect(await host.waitForExecutions(1) == 1)
+        #expect(try await host.waitForExecutions(1) == 1)
 
         task.cancel()
 
         let finished = await boundedOutcome { try await task.value }
         #expect(finished != nil, "取消後沒有立刻返回")
-        #expect(await host.waitUntilClosed(execution: 0))
+        #expect(try await host.waitUntilClosed(execution: 0))
     }
 
     /// 開通道這一步不理會取消時(例如 NIO 的 future、Windows 送 stdin 腳本)，外層取消也要立刻返回;
@@ -82,19 +82,19 @@ struct HostCommandDeadlineTests {
     @Test("外層取消：開通道卡住也立刻返回，晚到的通道一到就關閉")
     func cancellationReturnsWhileOpeningChannel() async throws {
         let host = FakeHost()
-        let stuck = Self.stuckCommands[0]
+        let stuck = try Self.stuckCommands.element(at: 0)
         await host.expect(stuck.command, reply: FakeReply(keepsOpen: true))
         let channel = GatedChannel(base: host)
         let sleeper = RecordingSleeper()
         let task = Task { try await stuck.run(channel, sleeper.sleep) }
-        #expect(await channel.waitUntilWaiting())
+        #expect(try await channel.waitUntilWaiting())
 
         task.cancel()
 
         let finished = await boundedOutcome { try await task.value }
         await channel.open()
         #expect(finished != nil, "開通道卡住時，取消後沒有立刻返回")
-        #expect(await host.waitUntilClosed(execution: 0))
+        #expect(try await host.waitUntilClosed(execution: 0))
     }
 
     /// 掛起期間死掉的連線，開通道本身就可能卡住：喚醒探測的 3 秒包含開通道。
@@ -114,6 +114,6 @@ struct HostCommandDeadlineTests {
         }
         #expect(try outcome.get() == false)
         #expect(await host.disconnectCount == 1)
-        #expect(await host.waitUntilClosed(execution: 0))
+        #expect(try await host.waitUntilClosed(execution: 0))
     }
 }

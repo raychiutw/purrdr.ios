@@ -22,7 +22,7 @@ struct HostEditorTestPageTests {
         #expect(form.applyScannedCode(Self.link))
         #expect(!form.showsTestPage, "掃描畫面還沒收起就推頁會卡住")
         let testing = Task { await form.scannerClosed() }
-        await pollWhile(interval: .milliseconds(5)) { !form.phase.isAwaitingApproval }
+        try await pollWhile(interval: .milliseconds(5)) { !form.phase.isAwaitingApproval }
         return (rig, addition, form, testing)
     }
 
@@ -60,7 +60,7 @@ struct HostEditorTestPageTests {
         await rig.gate.open()
         await first.value
         #expect(form.phase == .editing, "離開後舊的等待結果不能再改畫面")
-        await pollWhile(interval: .milliseconds(5)) { rig.http.revokeCount == 0 }
+        try await pollWhile(interval: .milliseconds(5)) { rig.http.revokeCount == 0 }
         #expect(rig.http.revokedTokens == ["token-new"])
 
         #expect(form.applyScannedCode(Self.link.replacingOccurrences(of: "K7QM-2XPA", with: "N3WC-0DE1")))

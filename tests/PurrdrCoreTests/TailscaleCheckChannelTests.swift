@@ -36,7 +36,7 @@ struct TailscaleCheckChannelTests {
         let result = try await pending.value
 
         #expect(result.stdout == "ok")
-        try await eventually { prompts.urls.count >= 2 }  // 清除提示經背景佇列(#470)
+        try await waitUntil { prompts.urls.count >= 2 }  // 清除提示經背景佇列(#470)
         #expect(prompts.urls == [Self.url, nil], "先顯示驗證網址，完成後收起")
         #expect(server.snapshot.connections == 1)
         #expect(server.snapshot.commands == ["x"])
@@ -56,7 +56,7 @@ struct TailscaleCheckChannelTests {
             })
 
         let pending = Task { try await channel.execute("x") }
-        try await eventually { calls.withLock { $0.total } >= 1 }
+        try await waitUntil { calls.withLock { $0.total } >= 1 }
         pending.cancel()
         #expect(calls.withLock { $0.onLoop } == 0)
         await channel.disconnect()
@@ -75,17 +75,17 @@ struct TailscaleCheckChannelTests {
         await prompt.cancel()
 
         await #expect(throws: SSHConnectionError.tailscaleCheckCancelled) { _ = try await pending.value }
-        try await eventually { prompts.urls.count >= 2 }
+        try await waitUntil { prompts.urls.count >= 2 }
         #expect(prompts.urls == [Self.url, nil])
         #expect(server.snapshot.commands.isEmpty)
-        try await eventually { server.snapshot.disconnections == 1 }
+        try await waitUntil { server.snapshot.disconnections == 1 }
     }
 
     @Test("取消後同一條通道的其他指令不再撥號、不再叫出驗證提示(#831)")
     func cancelledCheckDoesNotRedial() async throws {
         let server = try await TestSSHServer.start(auth: { _ in .check(banner: Self.banner, then: .hold) }) { _ in .reply() }
         defer { server.stop() }
-        let prompts = PromptLog()
+        let prompts = PromptLog(cancellingLaterPrompts: true)
         let channel = SSHHostChannel(endpoint: server.endpoint, hostKeyPin: server.fingerprint, tailscaleCheck: prompts.observe)
 
         let pending = Task { try await channel.execute("x") }
@@ -100,12 +100,9 @@ struct TailscaleCheckChannelTests {
             { await channel.disconnect(); _ = try await channel.execute("w") },
         ]
         for request in requests {
-            let attempt = Task { try await request() }
-            try await Task.sleep(for: .milliseconds(500))
-            if let extra = prompts.prompts.dropFirst().compactMap({ $0 }).last { await extra.cancel() }
-            await #expect(throws: SSHConnectionError.tailscaleCheckCancelled) { try await attempt.value }
+            await #expect(throws: SSHConnectionError.tailscaleCheckCancelled) { try await request() }
         }
-        try await eventually { prompts.urls.count >= 2 }
+        try await waitUntil { prompts.urls.count >= 2 }
         #expect(prompts.urls == [Self.url, nil])
         #expect(server.snapshot.connections == 1)
         #expect(server.snapshot.commands.isEmpty)
@@ -113,7 +110,7 @@ struct TailscaleCheckChannelTests {
         // 使用者按「再試一次」:下一個指令才重新撥號、再叫出驗證。
         await channel.allowTailscaleCheckRetry()
         let retried = Task { try await channel.execute("again") }
-        try await eventually { prompts.prompts.compactMap { $0 }.count == 2 }
+        try await waitUntil { prompts.prompts.compactMap { $0 }.count == 2 }
         await prompts.prompts.compactMap { $0 }.last?.cancel()
         await #expect(throws: SSHConnectionError.tailscaleCheckCancelled) { try await retried.value }
         #expect(server.snapshot.connections == 2)
@@ -133,7 +130,7 @@ struct TailscaleCheckChannelTests {
         #expect(result.stdout == "ok")
         #expect(server.snapshot.connections == 2)
         #expect(server.snapshot.commands == ["x"])
-        try await eventually { prompts.urls.count >= 2 }
+        try await waitUntil { prompts.urls.count >= 2 }
         #expect(prompts.urls == [Self.url, nil])
         await channel.disconnect()
     }
@@ -149,7 +146,7 @@ struct TailscaleCheckChannelTests {
 
         await #expect(throws: SSHConnectionError.authenticationFailed) { _ = try await channel.execute("x") }
         #expect(server.snapshot.connections == 1)
-        try await eventually { prompts.urls.count >= 2 }
+        try await waitUntil { prompts.urls.count >= 2 }
         #expect(prompts.urls == [Self.url, nil])
     }
 
@@ -170,9 +167,9 @@ struct TailscaleCheckChannelTests {
 
         await #expect(throws: SSHConnectionError.tailscaleCheckTimedOut) { _ = try await pending.value }
         #expect(server.snapshot.connections == 1)
-        try await eventually { prompts.urls.count >= 2 }
+        try await waitUntil { prompts.urls.count >= 2 }
         #expect(prompts.urls == [Self.url, nil])
-        try await eventually { server.snapshot.disconnections == 1 }
+        try await waitUntil { server.snapshot.disconnections == 1 }
     }
 
     @Test("沒有 check mode 的一般登入：不回報任何提示")
@@ -189,26 +186,27 @@ struct TailscaleCheckChannelTests {
     }
 }
 
-/// 輪詢到條件成立(上限 `asyncWaitLimit`;條件一成立就返回)。
-func eventually(_ condition: () -> Bool, sourceLocation: SourceLocation = #_sourceLocation) async throws {
-    await pollWhile(interval: .milliseconds(20)) { !condition() }
-    if !condition() { Issue.record("等不到條件成立", sourceLocation: sourceLocation) }
-}
-
 /// 記錄主機通道回報的 check mode 提示(`nil` = 收起)。
 final class PromptLog: Sendable {
     private let state = Mutex<[TailscaleCheckPrompt?]>([])
+    private let cancelsLaterPrompts: Bool
+
+    /// `cancellingLaterPrompts`:第一個之後的提示一出現就替使用者按取消(不該出現;出現了請求也會結束,由 `urls` 斷言抓到)。
+    init(cancellingLaterPrompts: Bool = false) { cancelsLaterPrompts = cancellingLaterPrompts }
 
     var prompts: [TailscaleCheckPrompt?] { state.withLock { $0 } }
     var urls: [URL?] { prompts.map { $0?.url } }
 
     var observe: TailscaleCheckObserver {
-        { prompt in self.state.withLock { $0.append(prompt) } }
+        { prompt in
+            let count = self.state.withLock { $0.append(prompt); return $0.compactMap({ $0 }).count }
+            if self.cancelsLaterPrompts, count > 1, let prompt { Task { await prompt.cancel() } }
+        }
     }
 
     /// 等到出現第一個提示。
     func firstPrompt() async throws -> TailscaleCheckPrompt {
-        _ = await pollUntil(interval: .milliseconds(20), isolation: nil) { prompts.compactMap({ $0 }).first != nil }
+        try await waitUntil(interval: .milliseconds(20)) { prompts.compactMap({ $0 }).first != nil }
         guard let prompt = prompts.compactMap({ $0 }).first else { throw PromptLogError.noPrompt }
         return prompt
     }

@@ -39,6 +39,7 @@ struct DiagnosticRecorderIOSTests {
     }
 
     /// 卡住主執行緒(同步函式,async 環境不能直接 sleep)。
+    // fixedWait: 刻意卡住主執行緒,是被測的輸入(記錄器要量到卡幀),不是等待。
     static func blockMainThread(milliseconds: UInt32) { usleep(milliseconds * 1000) }
 
     static func longLines(_ count: Int) -> [String] {
@@ -55,7 +56,8 @@ struct DiagnosticRecorderIOSTests {
         let recorder = Self.recorder(sink)
         let mounted = try await Self.layoutTests.open(window: Self.longLines(10), hitchRecorder: recorder)
         defer { mounted.chat.cancel(); mounted.window.isHidden = true }
-        try await Task.sleep(for: .milliseconds(600))
+        try await Self.layoutTests.waitForFollow(mounted)
+        #expect(await pollUntil(limit: Settling.limit) { mounted.window.layoutIfNeeded(); return recorder.isRunning })
         let scroll = try #require(ConversationLayoutTests.findCollectionView(mounted.window))
         let controller = try #require(Self.controller(of: scroll))
         #expect(recorder.isRunning)
@@ -66,8 +68,7 @@ struct DiagnosticRecorderIOSTests {
         #expect(recorder.isRunning)
 
         mounted.window.rootViewController = UIViewController()
-        try await Task.sleep(for: .milliseconds(300))
-        #expect(!recorder.isRunning)
+        #expect(await pollUntil(limit: Settling.limit) { !recorder.isRunning })
     }
 
     @Test("開關關閉時列表不量測:運作條件不成立、沒有任何記錄")
@@ -78,10 +79,15 @@ struct DiagnosticRecorderIOSTests {
         var mounted = try await Self.layoutTests.open(window: Self.longLines(10), hitchRecorder: recorder)
         defer { mounted.chat.cancel(); mounted.window.isHidden = true }
         try await Self.layoutTests.waitForFollow(mounted)
-        await Self.layoutTests.push(ConversationLayoutTests.textLine(950, "新訊息"), to: &mounted)
-        try await Task.sleep(for: .milliseconds(100))
+        let stage = try ChatSelfSizingTests().stage(mounted)
+        await stage.arrive("聊天內容") { !stage.rowIDs.isEmpty }
+        let before = stage.rowIDs
+        try await Self.layoutTests.push(ConversationLayoutTests.textLine(950, "新訊息"), to: &mounted)
+        await stage.arrive("新訊息併入") { stage.rowIDs != before }
+        // 這 90 ms 是刻意製造的卡幀(刺激,不是等待):記錄器若沒關掉,下一個畫面就會記一筆。
         Self.blockMainThread(milliseconds: 90)
-        try await Task.sleep(for: .milliseconds(100))
+        await Settling.nextFrame()
+        await Settling.nextFrame()
         recorder.flush()
         #expect(!recorder.isRunning)
         #expect(sink.entries.isEmpty)

@@ -92,8 +92,8 @@ struct HostAgentSourceGuideTests {
     ]
 
     @Test("每個來源一列,排在 ADE 之後;沒設定就沒有列")
-    func oneRowPerSource() {
-        #expect(Self.rows(Self.overview(.online, sources: Self.two)).prefix(4) == [.ade, .source(Self.two[0]), .source(Self.two[1]), .connection])
+    func oneRowPerSource() throws {
+        #expect(try Self.rows(Self.overview(.online, sources: Self.two)).prefix(4) == [.ade, .source(Self.two.element(at: 0)), .source(Self.two.element(at: 1)), .connection])
         #expect(!Self.rows(Self.overview(.online, sources: [])).contains { if case .source = $0 { true } else { false } })
     }
 
@@ -102,10 +102,10 @@ struct HostAgentSourceGuideTests {
         (.herdrTooOld(version: "0.9.0"), true), (.offline(message: "x", lastConnected: nil), false), (.needsPairing, false),
         (.needsReconfirmation, false),
     ])
-    func rowVisibility(_ status: HostOverview.Status, _ shown: Bool) {
+    func rowVisibility(_ status: HostOverview.Status, _ shown: Bool) throws {
         let rows = Self.rows(Self.overview(status, sources: Self.two))
 
-        #expect(rows.contains(.source(Self.two[1])) == shown)
+        #expect(try rows.contains(.source(Self.two.element(at: 1))) == shown)
     }
 
     struct Expected: Sendable {

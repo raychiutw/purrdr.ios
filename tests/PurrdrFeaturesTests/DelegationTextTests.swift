@@ -29,7 +29,7 @@ struct DelegationTextTests {
     }
 
     @Test("workflow 卡：執行中「2 of 3 agents done」,結束後「3 agents」,還不知道 agent 時沒有")
-    func workflowProgress() {
+    func workflowProgress() throws {
         let agents = [
             WorkflowAgent(agentID: "a1", label: "a", state: .completed), WorkflowAgent(agentID: "a2", label: "b", state: .completed),
             WorkflowAgent(agentID: "a3", label: "c", state: .running),
@@ -38,7 +38,7 @@ struct DelegationTextTests {
         #expect(DelegationText.progress(of: running) == "2 of 3 agents done")
         var done = running
         done.isRunning = false
-        done.phases[0].agents[2].state = .completed
+        done.phases.update(at: 0) { $0.agents.update(at: 2) { $0.state = .completed } }
         #expect(DelegationText.progress(of: done) == "3 agents")
         #expect(DelegationText.progress(of: WorkflowRun(isRunning: true)) == nil)
     }
@@ -71,9 +71,9 @@ struct DelegationTextTests {
     }
 
     @Test("列的經過時間每秒前進(畫面值 + 讀取後經過);完成列停止")
-    func rowElapsedAdvances() {
+    func rowElapsedAdvances() throws {
         let pane = Self.pane([.running, .completed], elapsed: [60, 60])
-        #expect(DelegationText.elapsed(of: pane.rows[0], secondsSinceRead: 6) == "1m 6s")
-        #expect(DelegationText.elapsed(of: pane.rows[1], secondsSinceRead: 6) == "1m 0s")
+        #expect(try DelegationText.elapsed(of: pane.rows.element(at: 0), secondsSinceRead: 6) == "1m 6s")
+        #expect(try DelegationText.elapsed(of: pane.rows.element(at: 1), secondsSinceRead: 6) == "1m 0s")
     }
 }

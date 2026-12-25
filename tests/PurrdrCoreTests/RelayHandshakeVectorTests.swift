@@ -96,7 +96,7 @@ struct RelayHandshakeVectorTests {
         let vectors = try Vectors()
         var handshake = try initiator(vectors, caseName: "success")
         var wrongKey = vectors.input("host_static_public")
-        wrongKey[0] ^= 0x01
+        wrongKey.update(at: 0) { $0 ^= 0x01 }
 
         _ = try handshake.receive(reply: vectors.text("success", "host_reply"), hostPublicKey: wrongKey)
         #expect(throws: RelayHandshakeError.handshakeFailed) {

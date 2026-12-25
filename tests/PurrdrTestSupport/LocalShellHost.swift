@@ -36,8 +36,8 @@ public struct LocalShellHost: HostChannel {
     }
 
     /// 等到所有執行過的指令都結束(例如連線中斷後，主機上的腳本自己收尾)。
-    public func waitUntilFinished(timeout: Duration = asyncWaitLimit) async {
-        _ = await pollUntil(limit: timeout, interval: .milliseconds(10)) { !log.hasRunningProcess }
+    public func waitUntilFinished(timeout: Duration = asyncWaitLimit) async throws {
+        try await waitUntil(waitingFor: "主機指令都結束", limit: timeout, interval: .milliseconds(10)) { !log.hasRunningProcess }
     }
 
     /// 腳本看到的 `TMPDIR`(與家目錄並排的 `<家目錄>-tmp`,不放進家目錄以免影響列家目錄的測試;上傳等寫暫存目錄的腳本不碰真正的 `/tmp`)。

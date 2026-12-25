@@ -57,7 +57,7 @@ struct PublicAddressTLSTests {
         let (rig, addition, form) = try await form()
         await form.test()
         let testing = Task { await form.trustPresentedTLSFingerprint() }
-        await pollWhile(interval: .milliseconds(5)) { !form.phase.isAwaitingApproval }
+        try await pollWhile(interval: .milliseconds(5)) { !form.phase.isAwaitingApproval }
         #expect(form.showsTestPage)
         await rig.gate.open()
         await testing.value

@@ -1,3 +1,4 @@
+import PurrdrTestSupport
 import Foundation
 import Synchronization
 import PurrdrCore
@@ -208,7 +209,7 @@ struct HTTPSLiveUpdatesTests {
                 }
             }
             group.addTask {
-                try? await Task.sleep(for: limit)
+                _ = await pollUntil(limit: limit) { false }  // 逾時保護
                 return StreamRead(events: [], ending: .timedOut)
             }
             let first = await group.next() ?? StreamRead(events: [], ending: .timedOut)

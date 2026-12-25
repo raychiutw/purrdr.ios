@@ -48,8 +48,7 @@ struct DemoHostTests {
         var iterator = events.makeAsyncIterator()
 
         #expect(try await iterator.next() == .subscriptionStarted)
-        let next = Task { try await iterator.next() }
-        await Task.yield()
+        let next = Task.immediate { try await iterator.next() }
         // 串流沒有結束：取消前拿不到下一項。
         next.cancel()
         #expect(try await next.value == nil)
@@ -77,8 +76,7 @@ struct DemoHostTests {
     @Test("對話一直讀不完的情境:定位對話不回應,取消後才結束")
     func pendingTranscriptScenarioNeverAnswers() async throws {
         let demo = DemoConversationReader(host: DemoHost(scenario: .transcriptPending))
-        let locating = Task { try await demo.locate(sessionID: "d3m0d3m0-0000-4000-8000-000000000001", cwd: "/Users/demo/ledger") }
-        await Task.yield()
+        let locating = Task.immediate { try await demo.locate(sessionID: "d3m0d3m0-0000-4000-8000-000000000001", cwd: "/Users/demo/ledger") }
         locating.cancel()
 
         await #expect(throws: (any Error).self) { _ = try await locating.value }
@@ -163,7 +161,7 @@ struct DemoHostTests {
 
         #expect(outcome == .submittedCommand)
         let items = Conversation.items(from: Array(try await demo.messages(path: path).dropFirst(before.count)))
-        guard items.count == 1, case .shell(let run) = items[0], case .recorded(let output) = run.output else {
+        guard items.count == 1, case .shell(let run) = try items.element(at: 0), case .recorded(let output) = run.output else {
             Issue.record("應該只有一個有輸出的 shell 區塊：\(items)")
             return
         }
@@ -445,7 +443,7 @@ struct DemoHostTailscaleCheckTests {
 
     @Test("取消後其他功能的請求不再叫出驗證提示,直接回「已取消」(#831)")
     func cancelledCheckDoesNotPromptAgain() async throws {
-        let prompts = PromptLog()
+        let prompts = PromptLog(cancellingLaterPrompts: true)
         let host = DemoHost(scenario: .tailscaleCheck(completesAfter: nil), tailscaleCheck: prompts.observe)
 
         let pending = Task { try await HerdrClient(channel: host).snapshot() }
@@ -460,10 +458,7 @@ struct DemoHostTailscaleCheckTests {
             { await host.disconnect(); try await host.ensureReachable() },
         ]
         for request in requests {
-            let attempt = Task { try await request() }
-            try await Task.sleep(for: .milliseconds(300))
-            if let extra = prompts.prompts.dropFirst().compactMap({ $0 }).last { await extra.cancel() }
-            await #expect(throws: SSHConnectionError.tailscaleCheckCancelled) { try await attempt.value }
+            await #expect(throws: SSHConnectionError.tailscaleCheckCancelled) { try await request() }
         }
         #expect(prompts.urls == [DemoHost.tailscaleCheckURL, nil])
     }
@@ -482,7 +477,7 @@ struct DemoHostTailscaleCheckTests {
 
         await HerdrClient(connection: connection).allowTailscaleCheckRetry()
         let retried = Task { _ = try await HerdrClient(connection: connection).snapshot() }
-        try await eventually { prompts.prompts.compactMap { $0 }.count == 2 }
+        try await waitUntil { prompts.prompts.compactMap { $0 }.count == 2 }
         await prompts.prompts.compactMap { $0 }.last?.cancel()
         await #expect(throws: SSHConnectionError.tailscaleCheckCancelled) { try await retried.value }
     }
@@ -495,13 +490,14 @@ struct DemoHostOfflineStartTests {
     func offlineCountsFromTranscriptLocate() async throws {
         let host = DemoHost(scenario: .goesOffline(after: .milliseconds(1)))
         _ = try await HerdrClient(channel: host).snapshot()
-        try await Task.sleep(for: .milliseconds(100))
         _ = try await HerdrClient(channel: host).snapshot()
+        #expect(await !host.offlineCountdownStarted, "定位對話紀錄之前不開始倒數")
 
         _ = try await DemoConversationReader(host: host).locate(sessionID: "d3m0d3m0-0000-4000-8000-000000000001", cwd: "/Users/demo/ledger")
-        try await Task.sleep(for: .milliseconds(100))
-
-        await #expect(throws: SSHConnectionError.timedOut) { _ = try await HerdrClient(channel: host).snapshot() }
+        #expect(await host.offlineCountdownStarted)
+        try await waitUntil(waitingFor: "斷網") {
+            do { _ = try await HerdrClient(channel: host).snapshot(); return false } catch SSHConnectionError.timedOut { return true }
+        }
     }
 }
 
@@ -533,12 +529,6 @@ final class HeldSleeper: Sendable {
         for waiter in waiters {
             waiter.resume()
         }
-    }
-
-    /// 等到有人要求等待，回傳要求的時間;逾時回 `nil`。
-    func waitForRequest(timeout: Duration = .seconds(30)) async -> Duration? {
-        _ = await pollUntil(limit: timeout, isolation: nil) { state.withLock { $0.requested } != nil }
-        return state.withLock { $0.requested }
     }
 
     private func hold(_ duration: Duration) async {

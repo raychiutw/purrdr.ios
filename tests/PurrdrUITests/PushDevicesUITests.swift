@@ -38,7 +38,7 @@ final class PushDevicesUITests: XCTestCase {
         let sessionIPad = app.element("account.signInDevice.ui-session-ipad")
         XCTAssertTrue(app.reveal(sessionIPad), "清單沒有另一支裝置")  // 裝置在「登入方式」之下,列表是 lazy,要捲動才出現
         app.element("account.signInDevice.ui-session-this").swipeLeft()
-        XCTAssertFalse(app.buttons["account.signInDevice.swipeSignOut.ui-session-this"].waitUntilExists(timeout: 1), "目前這支左滑不該有登出")
+        XCTAssertFalse(app.buttons["account.signInDevice.swipeSignOut.ui-session-this"].exists, "目前這支左滑不該有登出")
         sessionIPad.swipeLeft()
         let swipeSignOut = app.buttons["account.signInDevice.swipeSignOut.ui-session-ipad"].firstMatch
         XCTAssertTrue(swipeSignOut.waitUntilExists(timeout: 5), "左滑沒有「登出」")

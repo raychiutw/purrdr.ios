@@ -20,23 +20,22 @@ struct ChatListLeavingIOSTests {
         var mounted = try await Self.layoutTests.open(window: Array(ConversationLayoutTests.lines[0...12]))
         defer { mounted.chat.cancel(); mounted.window.isHidden = true }
         try await Self.layoutTests.waitForFollow(mounted)
-        try await Task.sleep(for: .milliseconds(600))
-        let collection = try #require(ConversationLayoutTests.findCollectionView(mounted.window))
-        let controller = try #require(DiagnosticRecorderIOSTests.controller(of: collection))
+        let stage = try ChatSelfSizingTests().stage(mounted)
+        await stage.arrive("聊天內容") { !stage.rowIDs.isEmpty }
+        let collection = stage.scroll, controller = stage.controller
         let before = collection.numberOfItems(inSection: 0)
         #expect(before > 0)
 
         controller.beginAppearanceTransition(false, animated: false)
         controller.endAppearanceTransition()
-        await Self.layoutTests.push(ConversationLayoutTests.textLine(950, "離開中進來的訊息"), to: &mounted)
-        try await Task.sleep(for: .milliseconds(500))
+        try await Self.layoutTests.push(ConversationLayoutTests.textLine(950, "離開中進來的訊息"), to: &mounted)
+        // 明確訊號:model 收到了訊息、因為離開中而扣著;之後等畫面停穩,列表仍不該套用。
+        await stage.arrive("model 扣住離開中的訊息") { mounted.model.isHoldingUpdatesForTesting }
         #expect(collection.numberOfItems(inSection: 0) == before, "離開中不該套用新內容")
 
         controller.beginAppearanceTransition(true, animated: false)
         controller.endAppearanceTransition()
-        for _ in 0..<100 where collection.numberOfItems(inSection: 0) == before {
-            try await Task.sleep(for: .milliseconds(20))
-        }
+        await stage.arrive("回來之後接上離開中收到的內容") { collection.numberOfItems(inSection: 0) > before }
         #expect(collection.numberOfItems(inSection: 0) > before, "回來之後要接上離開中收到的內容")
     }
 
@@ -45,14 +44,13 @@ struct ChatListLeavingIOSTests {
         var mounted = try await Self.layoutTests.open(window: Array(ConversationLayoutTests.lines[0...12]))
         defer { mounted.chat.cancel(); mounted.window.isHidden = true }
         try await Self.layoutTests.waitForFollow(mounted)
-        try await Task.sleep(for: .milliseconds(600))
-        let collection = try #require(ConversationLayoutTests.findCollectionView(mounted.window))
+        let stage = try ChatSelfSizingTests().stage(mounted)
+        await stage.arrive("聊天內容") { !stage.rowIDs.isEmpty }
+        let collection = stage.scroll
         let before = collection.numberOfItems(inSection: 0)
 
-        await Self.layoutTests.push(ConversationLayoutTests.textLine(951, "照常進來的訊息"), to: &mounted)
-        for _ in 0..<100 where collection.numberOfItems(inSection: 0) == before {
-            try await Task.sleep(for: .milliseconds(20))
-        }
+        try await Self.layoutTests.push(ConversationLayoutTests.textLine(951, "照常進來的訊息"), to: &mounted)
+        await stage.arrive("照常進來的訊息") { collection.numberOfItems(inSection: 0) > before }
         #expect(collection.numberOfItems(inSection: 0) > before)
     }
     /// 聊天 ⇄ 終端機切換(#1193)是同一頁換內容:聊天的列表 controller 被拆掉,切回來是新的 controller、同一個 model。
@@ -78,7 +76,7 @@ struct ChatListLeavingIOSTests {
         fresh.beginAppearanceTransition(true, animated: false)
         fresh.endAppearanceTransition()
 
-        await Self.layoutTests.push(ConversationLayoutTests.textLine(952, "切回聊天後進來的訊息"), to: &mounted)
+        try await Self.layoutTests.push(ConversationLayoutTests.textLine(952, "切回聊天後進來的訊息"), to: &mounted)
         let applied = await pollUntil { (model.cacheSnapshot()?.messages.count ?? 0) > before }
         #expect(applied, "切回聊天後新訊息應該套用,不該卡在離開中")
     }

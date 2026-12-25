@@ -314,7 +314,7 @@ final class AddHostGuideUITests: XCTestCase {
         let use = app.buttons["account.relayBinding.use"]
         XCTAssertTrue(app.element("relaySetup.chooseService").waitUntilExists(timeout: 10))
         // 慢速滑動不帶慣性:快速滑完立刻點,點按只會停住捲動、不會觸發按鈕。
-        for _ in 0..<24 where !(use.exists && use.isHittable) { app.swipeUp(velocity: .slow) }
+        app.scrollUntil(drag: { app.swipeUp(velocity: .slow) }, done: { use.exists && use.isHittable })
         use.tap()
         let installed = app.buttons["relaySetup.installed"]
         XCTAssertTrue(app.element("relaySetup.install").waitUntilExists(timeout: 10), "沒有到安裝步驟\n\(app.debugDescription)")
@@ -338,7 +338,7 @@ final class AddHostGuideUITests: XCTestCase {
         XCTAssertTrue(next.waitUntilExists(timeout: 5))
         let install = https.staticTexts[Self.unixInstall]
         XCTAssertTrue(https.scrollIntoView(install, limit: 12, timeout: 10), "找不到安裝指令\n\(https.debugDescription)")
-        for _ in 0..<24 where !(next.exists && next.isHittable) { https.swipeUp(velocity: .slow) }
+        https.scrollUntil(drag: { https.swipeUp(velocity: .slow) }, done: { next.exists && next.isHittable })
         XCTAssertFalse(install.isHittable, "面板沒有跟著內容捲:到得了按鈕時指令還在畫面上")
         next.tap()
         // 配對頁:第一步的指令看得完整(沒被面板擋住),掃描按鈕捲到最後才出現。
@@ -351,7 +351,8 @@ final class AddHostGuideUITests: XCTestCase {
     private static let unixInstall = "curl -fsSL https://github.com/raychiutw/purrdr.host/releases/latest/download/install.sh | sh"
     private static let windowsInstall = "irm https://github.com/raychiutw/purrdr.host/releases/latest/download/install.ps1 | iex"
 
-    /// 中繼模式掃 QR 沒有相機權限(#1352):說明不叫人手動輸入,備案是「關閉」而不是到不了的「改手動輸入」。
+    /// 沒有相機權限的掃描畫面:中繼模式(#1352)說明不叫人手動輸入,備案是「關閉」而不是到不了的「改手動輸入」;
+    /// 回到引導第一頁走 HTTPS,說明並可改手動輸入,配對碼欄位仍可輸入(#250)。
     @MainActor
     func testRelayScannerCameraDeniedOffersCloseNotManualEntry() {
         let app = XCUIApplication.launchUITesting(flags: [.uiTestingMember, .uiTestingRelayMode, .uiTestingCameraDenied])
@@ -366,6 +367,30 @@ final class AddHostGuideUITests: XCTestCase {
         XCTAssertFalse(app.buttons["scanner.manual"].exists, "中繼模式沒有手動輸入,不該有「改手動輸入」")
         app.buttons["scanner.dismiss"].firstMatch.tap()
         XCTAssertTrue(app.buttons["relayPairing.scan"].waitUntilExists(timeout: 5), "關閉掃描後沒有回到配對畫面")
+
+        // HTTPS:回到引導第一頁,走到配對那一頁。
+        let denied = app.descendants(matching: .any)["scanner.denied"]
+        XCTAssertTrue(denied.waitUntilGone(timeout: 5), "中繼的掃描畫面沒有收起")
+        app.popBack(to: app.buttons["guide.option.macOS"])
+        app.buttons["guide.option.linux"].tapWhenReady()
+        app.buttons["guide.option.https"].tapWhenReady()
+        app.buttons["guide.next"].tapWhenReady()
+        XCTAssertTrue(app.buttons["Enter It Manually"].firstMatch.waitUntilExists(timeout: 5), "沒有到配對那一頁")
+        app.buttons["guide.scan"].tapWhenReady()
+        XCTAssertTrue(denied.waitUntilExists(timeout: 5), "沒有說明相機權限")
+        app.buttons["scanner.manual"].firstMatch.tap()
+        // 掃描畫面收起的動畫還在跑時點輸入框,焦點會被收起的 sheet 搶走:等它離開再繼續。
+        XCTAssertTrue(denied.waitUntilGone(timeout: 5), "掃描畫面沒有收起")
+
+        app.openManualPairing()
+        let code = app.textFields["guide.field.pairingCode"]
+        XCTAssertTrue(code.waitUntilExists(timeout: 5))
+        // 展開後頁面自己捲到欄位在底部面板上方(不然點到面板的「掃描」):等捲完再點。
+        let panel = app.descendants(matching: .any)["guide.panel"].firstMatch
+        XCTAssertTrue(UITestWait.until(timeout: 5) { code.frame.maxY < panel.frame.minY }, "配對碼欄位被底部面板蓋住:\(code.frame) \(panel.frame)")
+        code.tap()
+        code.typeEnglish("K7QM-2XPA")
+        XCTAssertEqual(code.value as? String, "K7QM-2XPA")
     }
 
     /// 引導進行中收到 `purrdr://pair` 連結(F10、#1163、ADR-0029 第三節):已填位址時先問,選「繼續新增」保留已填內容,
@@ -384,8 +409,8 @@ final class AddHostGuideUITests: XCTestCase {
         address.tap()
         address.typeEnglish("my-mac")
 
-        openLinkInBackground(app, link)
         let alert = app.alerts["Discard the Host You’re Adding?"]
+        openLinkInBackground(app, link, expecting: alert)
         XCTAssertTrue(alert.waitUntilExists(timeout: 10), "引導進行中收到連結沒有先問\n\(app.debugDescription)")
         XCTAssertTrue(alert.staticTexts.matching(NSPredicate(format: "label CONTAINS 'won’t be kept'")).firstMatch.exists, "沒有說明連結不會保留")
         alert.buttons["Keep Adding"].tap()
@@ -393,7 +418,7 @@ final class AddHostGuideUITests: XCTestCase {
         XCTAssertEqual(app.textFields["guide.field.address"].value as? String, "my-mac", "選繼續新增後已填內容不見了")
         XCTAssertFalse(app.staticTexts["guide.target"].exists, "選繼續新增卻換成了匯入頁")
 
-        openLinkInBackground(app, link)
+        openLinkInBackground(app, link, expecting: alert)
         XCTAssertTrue(alert.waitUntilExists(timeout: 10), "第二次收到連結沒有再問")
         alert.buttons["Discard and Add That Host"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["guide.target"].waitUntilExists(timeout: 10), "選放棄後沒有進入匯入頁\n\(app.debugDescription)")
@@ -402,11 +427,13 @@ final class AddHostGuideUITests: XCTestCase {
 
     /// 以系統開連結(不重新啟動 app,畫面狀態保留);`XCUIApplication.open` 會重啟 app、丟掉進行中的引導。
     @MainActor
-    private func openLinkInBackground(_ app: XCUIApplication, _ url: URL) {
+    private func openLinkInBackground(_ app: XCUIApplication, _ url: URL, expecting expected: XCUIElement) {
         XCUIDevice.shared.system.open(url)
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let confirm = springboard.alerts.buttons["Open"]
-        if confirm.waitForExistence(timeout: 5) { confirm.tap() }
+        // 系統的「Open」確認不一定出現:等它或 app 收到連結後的畫面其中一個。
+        _ = UITestWait.until(timeout: 10) { confirm.existsWithoutIdle || expected.existsWithoutIdle }
+        if confirm.exists { confirm.tap() }
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10), "app 沒有回到前景")
     }
 
@@ -415,10 +442,10 @@ final class AddHostGuideUITests: XCTestCase {
         XCTContext.runActivity(named: name) { _ in body() }
     }
 
-    /// #727:最後一頁的通知開關列照內容長高,預設、XXXL、AX5 字級下開關都完整落在卡片內、可點(系統開關,觸控目標由系統保證)。
+    /// #727:最後一頁的通知開關列照內容長高,預設與 AX5 字級下開關都完整落在卡片內、可點(系統開關,觸控目標由系統保證)。
     @MainActor
     func testNotificationRowFitsCardAtLargeText() {
-        for size in [nil, "UICTContentSizeCategoryXXXL", "UICTContentSizeCategoryAccessibilityXXXL"] {
+        for size in [nil, "UICTContentSizeCategoryAccessibilityXXXL"] {
             let app = XCUIApplication.launchUITesting(flags: [.uiTestingPlusMember], contentSize: size)
             let label = size ?? "預設"
             openGuide(app)

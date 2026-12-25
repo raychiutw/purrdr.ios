@@ -590,20 +590,19 @@ public actor FakeHostConnection: HostConnection {
     }
 
     /// 第 `index` 條 Agent 事件串流;還沒訂閱就等它出現(畫面可能在訂閱建立前就已經顯示在線)。
-    private func subscriptionHandle(_ index: Int) async -> SubscriptionHandle? {
-        if await pollUntil({ index < subscriptionHandles.count }) { return subscriptionHandles[index] }
-        Issue.record("沒有第 \(index) 條 Agent 事件訂閱")
-        return nil
+    private func subscriptionHandle(_ index: Int) async throws -> SubscriptionHandle {
+        try await waitUntil(waitingFor: "第 \(index) 條 Agent 事件訂閱") { index < subscriptionHandles.count }
+        return try subscriptionHandles.element(at: index)
     }
 
     /// 對第 `index` 條 Agent 事件串流(從 0 起算)推一個事件。
-    public func send(_ event: HerdrEvent, toSubscription index: Int) async {
-        await subscriptionHandle(index)?.send(event)
+    public func send(_ event: HerdrEvent, toSubscription index: Int) async throws {
+        try await subscriptionHandle(index).send(event)
     }
 
     /// 主機那端以 `error` 結束第 `index` 條 Agent 事件串流(例如 herdr 的 `events_lost`)。
-    public func finish(subscription index: Int, throwing error: any Error) async {
-        await subscriptionHandle(index)?.finish(error)
+    public func finish(subscription index: Int, throwing error: any Error) async throws {
+        try await subscriptionHandle(index).finish(error)
     }
 
     private struct SubscriptionHandle: Sendable {
@@ -638,13 +637,13 @@ public actor FakeHostConnection: HostConnection {
     }
 
     /// 主機那端結束第 `index` 條 Agent 事件串流(斷線)。
-    public func finish(subscription index: Int) async {
-        await subscriptionHandle(index)?.finish(nil)
+    public func finish(subscription index: Int) async throws {
+        try await subscriptionHandle(index).finish(nil)
     }
 
     /// 對第 `index` 條 Agent 事件串流(從 0 起算)送出 herdr 的一行事件(JSON);錯誤 envelope 讓串流以錯誤結束。
-    public func send(event: Data, toSubscription index: Int) async {
-        guard let handle = await subscriptionHandle(index) else { return }
+    public func send(event: Data, toSubscription index: Int) async throws {
+        let handle = try await subscriptionHandle(index)
         for line in event.split(separator: 0x0A) { handle.sendLine(Data(line)) }
     }
 
@@ -684,11 +683,8 @@ public actor FakeHostConnection: HostConnection {
     }
 
     /// 對第 `index` 個追蹤(從 0 起算)推送一則事件;`.replaced` 之後追蹤結束(同主機連線的約定)。
-    public func send(_ event: TranscriptFollowEvent, toFollow index: Int) async {
-        guard await pollUntil({ index < transcriptFollows.count }) else {
-            Issue.record("沒有第 \(index) 個對話紀錄追蹤")
-            return
-        }
+    public func send(_ event: TranscriptFollowEvent, toFollow index: Int) async throws {
+        try await waitUntil(waitingFor: "第 \(index) 個對話紀錄追蹤") { index < transcriptFollows.count }
         transcriptFollows[index].yield(event)
         if case .replaced = event { transcriptFollows[index].finish() }
     }
@@ -725,8 +721,11 @@ public actor FakeHostConnection: HostConnection {
     /// Pane 終端機收到的 release 次數(結束、放開控制都算)。
     public private(set) var paneTerminalReleaseCount = 0
     func recordRelease() { paneTerminalReleaseCount += 1 }
+    /// 依發生順序的 `open` 與 `released`(release 送完,擋著的要放行後才算)。
+    public private(set) var paneTerminalLifecycle: [String] = []
 
     public func openPaneTerminal(target: String, columns: Int, rows: Int, takeover: Bool) async throws -> PaneTerminalConnection {
+        paneTerminalLifecycle.append("open")
         paneTerminalOpenings.append(PaneTerminalOpening(target: target, columns: columns, rows: rows, takeover: takeover))
         guard !paneTerminalExpectations.isEmpty else { throw FakeHostConnectionError.unsupported }
         let expectation = paneTerminalExpectations.removeFirst()
@@ -743,6 +742,7 @@ public actor FakeHostConnection: HostConnection {
         let transport = FakePaneTerminalTransport(replayStub: expectation.replay, onReplayRequest: { await self.recordReplayRequest() }, onSend: { input in await self.record(input) }, onRelease: {
             await self.recordRelease()
             await self.waitWhileReleasesHeld()
+            await self.recordReleased()
             continuation.yield(.closed(.detached))
             continuation.finish()
         })
@@ -761,6 +761,8 @@ public actor FakeHostConnection: HostConnection {
         heldReleases = []
         waiting.forEach { $0.resume() }
     }
+
+    private func recordReleased() { paneTerminalLifecycle.append("released") }
 
     private func waitWhileReleasesHeld() async {
         guard holdsPaneTerminalReleases else { return }

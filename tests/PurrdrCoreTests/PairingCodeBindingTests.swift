@@ -32,9 +32,9 @@ struct PairingCodeBindingTests {
         #expect(code != "482913")
         #expect(code.count == 6)
         let host = PairingHostSide()
-        host.begin(url: http.requests[0].url, body: http.requests[0].body)
+        try host.begin(url: http.requests.element(at: 0).url, body: http.requests.element(at: 0).body)
         try #require(http.requests.count == 2)
-        #expect(host.reveal(body: http.requests[1].body))
+        #expect(try host.reveal(body: http.requests.element(at: 1).body))
         #expect(code == host.verificationCode)
     }
 

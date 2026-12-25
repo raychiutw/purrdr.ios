@@ -25,9 +25,9 @@ struct HTTPSSessionsTests {
         let sessions = try await Self.client(to: service).listSessions(cwd: "/Users/demo/ledger", agent: "claude")
 
         #expect(sessions.map(\.id) == ["48b84c34-58a1-465f-94b2-370ed0699957", "0b9e6f1c-2d4a-4c8e-9f00-5a1b2c3d4e5f"])
-        #expect(sessions[0].summary == "Add a daily watering reminder to README.md")
-        #expect(sessions[1].summary == nil)
-        #expect(sessions[0].modified != nil)
+        #expect(try sessions.element(at: 0).summary == "Add a daily watering reminder to README.md")
+        #expect(try sessions.element(at: 1).summary == nil)
+        #expect(try sessions.element(at: 0).modified != nil)
         let sent = try Self.sent(service, type: "sessions.list")
         #expect(sent["cwd"] as? String == "/Users/demo/ledger")
         #expect(sent["agent_kind"] as? String == "claude")

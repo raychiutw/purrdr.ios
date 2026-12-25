@@ -55,8 +55,8 @@ struct DemoAgentFilesTests {
         #expect(cards.map(\.file.origin) == [.edited, .created, .created, .created, .created])
         #expect(cards.map(\.file.name) == ["CSVExport.swift", "CSVQuotingTests.swift", "history.csv", "draft.csv", "export-report.pdf"])
         #expect(cards.last?.file.kind == .pdf)
-        guard cards.count == 5, case .edit(let change) = cards[0].file.snapshot,
-              case .content(let content, isTruncated: false) = cards[1].file.snapshot else {
+        guard cards.count == 5, case .edit(let change) = try cards.element(at: 0).file.snapshot,
+              case .content(let content, isTruncated: false) = try cards.element(at: 1).file.snapshot else {
             Issue.record("卡片沒有快照")
             return
         }
@@ -71,19 +71,19 @@ struct DemoAgentFilesTests {
         #expect(images.map(\.name) == ["export-preview.png", "statement-scan.png"])
         let loader = HostFileLoader(fetcher: DemoHostFileFetcher())
 
-        guard images.count == 2, case .loaded(let preview, _) = await loader.load(images[0].path, scope: Self.scope) else {
+        guard images.count == 2, case .loaded(let preview, _) = try await loader.load(images.element(at: 0).path, scope: Self.scope) else {
             Issue.record("預覽圖沒有載入")
             return
         }
         #expect(preview.prefix(8) == Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]))
-        #expect(preview.count == images[0].byteCount)
-        guard case .overAutomaticLimit(let size) = await loader.load(images[1].path, scope: Self.scope) else {
+        #expect(try preview.count == images.element(at: 0).byteCount)
+        guard case .overAutomaticLimit(let size) = try await loader.load(images.element(at: 1).path, scope: Self.scope) else {
             Issue.record("掃描檔應該等點擊")
             return
         }
         #expect(size > HostFileFetchLimits.automaticLoad)
-        #expect(size == images[1].byteCount)
-        guard case .loaded(let scan, _) = await loader.load(images[1].path, scope: Self.scope, userRequested: true) else {
+        #expect(try size == images.element(at: 1).byteCount)
+        guard case .loaded(let scan, _) = try await loader.load(images.element(at: 1).path, scope: Self.scope, userRequested: true) else {
             Issue.record("點擊後沒有載入")
             return
         }

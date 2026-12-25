@@ -1,5 +1,6 @@
 import Foundation
 import PurrdrCore
+import PurrdrTestSupport
 
 /// 一秒一秒手動推進的 sleep:被測物等待時停住，測試呼叫 `advance()` 才讓最早的一個等待結束。
 actor SteppingSleeper {
@@ -18,17 +19,8 @@ actor SteppingSleeper {
     var waiting: Int { waiters.count }
 
     /// 等到有人在等，讓最早的等待結束。
-    func advance() async {
-        while waiters.isEmpty { await Task.yield() }
+    func advance() async throws {
+        try await waitUntil(waitingFor: "有人在等 sleep") { !waiters.isEmpty }
         waiters.removeFirst().resume()
-    }
-}
-
-/// 測試等待輔助。
-@MainActor
-enum TestWaiting {
-    /// 讓出主執行緒直到條件成立(背景 task 在推進)。
-    static func until(_ condition: @MainActor () -> Bool) async {
-        for _ in 0..<10_000 where !condition() { await Task.yield() }
     }
 }

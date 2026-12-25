@@ -20,8 +20,8 @@ struct PlanUsageHostServiceTests {
         let usage = try #require(PlanUsage(claudeResult: result, now: Self.now))
 
         #expect(usage.periods.map(\.kind) == [.fiveHour, .week])
-        #expect(usage.periods[0].usedPercentage == 26)
-        #expect(usage.periods[0].resetsAt == Date(timeIntervalSince1970: 1_796_103_000))
+        #expect(try usage.periods.element(at: 0).usedPercentage == 26)
+        #expect(try usage.periods.element(at: 0).resetsAt == Date(timeIntervalSince1970: 1_796_103_000))
         #expect(usage.capturedAt == Date(timeIntervalSince1970: 1_796_094_000))
         #expect(!usage.isStale)
         #expect(usage.account == PlanUsage.Account(email: "user@example.com", workspace: "Example Team"))

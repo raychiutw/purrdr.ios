@@ -86,16 +86,13 @@ struct ConversationLayoutTests {
     }
 
     func waitForFollow(_ mounted: Mounted) async throws {
-        for _ in 0..<2000 {
-            if await mounted.connection.transcriptFollowOpenings.count == 1 { return }
-            try await Task.sleep(for: .milliseconds(10))
-        }
-        Issue.record("等不到追蹤開啟")
+        let opened = await pollUntil(limit: .seconds(20)) { await mounted.connection.transcriptFollowOpenings.count == 1 }
+        if !opened { Issue.record("等不到追蹤開啟") }
     }
 
-    func push(_ line: String, to mounted: inout Mounted) async {
+    func push(_ line: String, to mounted: inout Mounted) async throws {
         let end = mounted.cursor + line.utf8.count + 1
-        await mounted.connection.send(.appended(TranscriptChunk(start: mounted.cursor, end: end, lines: [line])), toFollow: 0)
+        try await mounted.connection.send(.appended(TranscriptChunk(start: mounted.cursor, end: end, lines: [line])), toFollow: 0)
         mounted.cursor = end
     }
 
@@ -165,14 +162,27 @@ struct ConversationLayoutTests {
         return best
     }
 
-    func sample(_ window: UIWindow, frames count: Int, startIndex: Int = 0, interval: Duration = .milliseconds(16), keepImages: Bool = false) async -> [Frame] {
+    /// 逐畫面量測:從現在起每畫一個畫面量一次,直到列表有列、`changed` 成立,而且列表停穩(不固定畫面數、不靠時間)。
+    func observe(
+        _ mounted: Mounted, startIndex: Int = 0, keepImages: Bool = false, until changed: (ChatSelfSizingTests.Rig) -> Bool = { _ in true }
+    ) async -> [Frame] {
         var result: [Frame] = []
-        for i in 0..<count {
-            result.append(Self.capture(window, index: startIndex + i, keepImage: keepImages))
-            try? await Task.sleep(for: interval)
+        var stage: ChatSelfSizingTests.Rig?
+        // 反向斷言(之後不再空白、跑位):看 `quietFrames` 個畫面。
+        await Settling.wait(window: mounted.window, stableFrames: Settling.quietFrames, pending: {
+            if stage == nil { stage = ChatSelfSizingTests().findStage(mounted) }
+            guard let stage, !stage.rowIDs.isEmpty, changed(stage) else { return ["預期的內容還沒進列表"] }
+            return stage.controller.pendingWorkForTesting()
+        }) {
+            let frame = Self.capture(mounted.window, index: startIndex + result.count, keepImage: keepImages)
+            result.append(frame)
+            return ["\(frame.offsetY) \(frame.contentHeight) \(frame.regionInk)", stage?.rowIDs.joined(separator: ",") ?? ""]
         }
         return result
     }
+
+    /// 目前列表的列 id(還沒有列表時是空的)。
+    func rowIDs(_ mounted: Mounted) -> [String] { ChatSelfSizingTests().findStage(mounted)?.rowIDs ?? [] }
 
     /// 除錯用:設 `TEST_RUNNER_PURRDR_DUMP_FRAMES=1` 時把逐畫面截圖存到 /tmp/purrdr-418-frames。
     static func dump(_ frames: [Frame], name: String) {
@@ -224,7 +234,7 @@ struct ConversationLayoutTests {
     func openingKeepsContentAlignedAndVisible() async throws {
         let mounted = try await open(window: Array(Self.lines[0...12]))
         defer { mounted.chat.cancel(); mounted.window.isHidden = true }
-        let frames = await sample(mounted.window, frames: 60, interval: .milliseconds(30), keepImages: true)
+        let frames = await observe(mounted, keepImages: true)
         Self.dump(frames, name: "open")
         let problems = Self.problems(frames)
         #expect(problems.isEmpty, "\(problems.prefix(5)) 共 \(problems.count) 個畫面")
@@ -235,9 +245,10 @@ struct ConversationLayoutTests {
         var mounted = try await open(window: Array(Self.lines[0...12]))
         defer { mounted.chat.cancel(); mounted.window.isHidden = true }
         try await waitForFollow(mounted)
-        _ = await sample(mounted.window, frames: 20, interval: .milliseconds(30))
-        await push(Self.textLine(1, Self.longText), to: &mounted)
-        let frames = await sample(mounted.window, frames: 60, interval: .milliseconds(30), keepImages: true)
+        _ = await observe(mounted)
+        let before = rowIDs(mounted)
+        try await push(Self.textLine(1, Self.longText), to: &mounted)
+        let frames = await observe(mounted, keepImages: true) { $0.rowIDs != before }
         Self.dump(frames, name: "append")
         let problems = Self.problems(frames)
         #expect(problems.isEmpty, "\(problems.prefix(5)) 共 \(problems.count) 個畫面")
@@ -251,9 +262,10 @@ struct ConversationLayoutTests {
         var mounted = try await open(window: Array(Self.lines[0...12]))
         defer { mounted.chat.cancel(); mounted.window.isHidden = true }
         try await waitForFollow(mounted)
-        _ = await sample(mounted.window, frames: 10, interval: .milliseconds(30))
-        await push(Self.textLine(2, Self.longEnglish), to: &mounted)
-        let frames = await sample(mounted.window, frames: 40, interval: .milliseconds(30))
+        _ = await observe(mounted)
+        let before = rowIDs(mounted)
+        try await push(Self.textLine(2, Self.longEnglish), to: &mounted)
+        let frames = await observe(mounted) { $0.rowIDs != before }
         let problems = Self.problems(frames)
         #expect(problems.isEmpty, "\(problems.prefix(5)) 共 \(problems.count) 個畫面")
     }
@@ -274,16 +286,20 @@ struct ConversationLayoutTests {
         var mounted = try await open(window: Self.longConversation)
         defer { mounted.chat.cancel(); mounted.window.isHidden = true }
         try await waitForFollow(mounted)
-        var frames = await sample(mounted.window, frames: 20, interval: .milliseconds(30))
+        var frames = await observe(mounted)
         await mounted.connection.stub(.agentPrompt, PromptReply(writtenOnly: false))
         let model = mounted.model
         model.draft = "請繼續"
+        var before = rowIDs(mounted)
         let sending = Task { await model.send() }
-        frames += await sample(mounted.window, frames: 20, startIndex: 20, interval: .milliseconds(30), keepImages: true)
-        await push(Self.userLine(900, "請繼續"), to: &mounted)
-        frames += await sample(mounted.window, frames: 20, startIndex: 40, interval: .milliseconds(30), keepImages: true)
-        await push(Self.textLine(901, "好,我繼續。" + String(repeating: "這是新的回覆內容。", count: 40)), to: &mounted)
-        frames += await sample(mounted.window, frames: 30, startIndex: 60, interval: .milliseconds(30), keepImages: true)
+        frames += await observe(mounted, startIndex: frames.count, keepImages: true) { $0.rowIDs != before }
+        // 使用者行接手送出回音:列 id 可能不變,看 model 的項目。
+        let echoed = String(describing: model.items)
+        try await push(Self.userLine(900, "請繼續"), to: &mounted)
+        frames += await observe(mounted, startIndex: frames.count, keepImages: true) { _ in String(describing: model.items) != echoed }
+        before = rowIDs(mounted)
+        try await push(Self.textLine(901, "好,我繼續。" + String(repeating: "這是新的回覆內容。", count: 40)), to: &mounted)
+        frames += await observe(mounted, startIndex: frames.count, keepImages: true) { $0.rowIDs != before }
         await sending.value
         Self.dump(frames, name: "longsend")
         let problems = Self.problems(frames)

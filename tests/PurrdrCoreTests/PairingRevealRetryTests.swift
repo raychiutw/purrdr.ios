@@ -22,9 +22,9 @@ struct PairingRevealRetryTests {
             guard url.path() == "/v1/pair/reveal" else {
                 return try #require(host.respond(to: url, body: body, deviceToken: "tok"))
             }
-            let answer = state.withLock { state in
+            let answer = try state.withLock { state in
                 state.bodies.append(body)
-                return state.answers.count > 1 ? state.answers.removeFirst() : state.answers[0]
+                return try state.answers.count > 1 ? state.answers.removeFirst() : state.answers.element(at: 0)
             }
             switch answer {
             case .unreachable: throw HostServiceError.unreachable
@@ -49,8 +49,8 @@ struct PairingRevealRetryTests {
     }
 
     /// 等到送了 `sends` 次、最早的等待在 `deadline`,再把時間推到那裡。
-    private func advance(_ http: RevealHTTP, sends: Int, to deadline: Duration) async {
-        await pollWhile { [clock] in
+    private func advance(_ http: RevealHTTP, sends: Int, to deadline: Duration) async throws {
+        try await pollWhile { [clock] in
             let next = await clock.nextDeadline
             return http.bodies.count != sends || next != deadline
         }
@@ -63,9 +63,9 @@ struct PairingRevealRetryTests {
         let http = RevealHTTP([.unreachable, .status(429, retryAfter: 3), .status(503), .accepted])
         let pairing = start(http)
 
-        await advance(http, sends: 1, to: .seconds(1))
-        await advance(http, sends: 2, to: .seconds(4))
-        await advance(http, sends: 3, to: .seconds(5))
+        try await advance(http, sends: 1, to: .seconds(1))
+        try await advance(http, sends: 2, to: .seconds(4))
+        try await advance(http, sends: 3, to: .seconds(5))
         let device = try await pairing.value
 
         #expect(http.bodies.count == 4)
@@ -78,7 +78,7 @@ struct PairingRevealRetryTests {
         let http = RevealHTTP([.status(429), .accepted])
         let pairing = start(http)
 
-        await advance(http, sends: 1, to: .seconds(5))
+        try await advance(http, sends: 1, to: .seconds(5))
 
         #expect(PairingCodeBindingTests.shownCode(try await pairing.value) != nil)
     }
@@ -143,7 +143,7 @@ struct PairingRevealRetryTests {
     }
 
     @Test("離開時作廢:斷線或沒有回應再試一次,兩次都釘同一把 TLS 金鑰", arguments: [false, true])
-    func discardRetriesAfterLosingTheConnection(hangs: Bool) async {
+    func discardRetriesAfterLosingTheConnection(hangs: Bool) async throws {
         let http = LostHTTP(hangs: hangs)
         var address = PairingCodeBindingTests.address
         address.tlsPin = TLSPinningTests.pinA
@@ -151,7 +151,7 @@ struct PairingRevealRetryTests {
         let discarding = Task { [address] in try await pairing.discardPending(address: address, deviceToken: "tok") }
 
         for deadline: Duration in hangs ? [.seconds(4), .seconds(5), .seconds(9)] : [.seconds(1)] {
-            await pollWhile { [clock] in await clock.nextDeadline != deadline }
+            try await pollWhile { [clock] in await clock.nextDeadline != deadline }
             await clock.advance(to: deadline)
         }
 
@@ -160,15 +160,15 @@ struct PairingRevealRetryTests {
     }
 
     @Test("一直沒有回應:每次請求 10 秒、隔 1 秒重送,30 秒結束")
-    func endsAtThirtySeconds() async {
+    func endsAtThirtySeconds() async throws {
         let http = RevealHTTP([.hangs])
         let pairing = start(http)
 
-        await advance(http, sends: 1, to: .seconds(10))
-        await advance(http, sends: 1, to: .seconds(11))
-        await advance(http, sends: 2, to: .seconds(21))
-        await advance(http, sends: 2, to: .seconds(22))
-        await advance(http, sends: 3, to: .seconds(30))
+        try await advance(http, sends: 1, to: .seconds(10))
+        try await advance(http, sends: 1, to: .seconds(11))
+        try await advance(http, sends: 2, to: .seconds(21))
+        try await advance(http, sends: 2, to: .seconds(22))
+        try await advance(http, sends: 3, to: .seconds(30))
 
         await #expect(throws: HostPairingError.timedOut) { _ = try await pairing.value }
         #expect(http.bodies.count == 3)

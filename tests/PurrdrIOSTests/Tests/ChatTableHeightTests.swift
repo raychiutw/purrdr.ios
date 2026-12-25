@@ -49,13 +49,9 @@ struct ChatTableHeightTests {
         window.makeKeyAndVisible()
         defer { window.isHidden = true }
 
-        var previous: [Int: CGRect] = [:]
-        let settled = await pollUntil(interval: .milliseconds(100)) {
-            window.layoutIfNeeded()
-            defer { previous = frames.cells }
-            return frames.cells.count == count && frames.cells == previous
+        await Settling.wait(window: window, pending: { frames.cells.count == count ? [] : ["只量到 \(frames.cells.count)/\(count) 格"] }) {
+            frames.cells.values.map(\.debugDescription).sorted()
         }
-        #expect(settled, "只量到 \(frames.cells.count)/\(count) 格")
         let scroll = try #require(ChatBubbleLayoutTests.find(UIScrollView.self, in: window).first)
         let all = frames.cells.values.reduce(CGRect.null) { $0.union($1) }
         #expect(all.minY >= -0.5 && all.maxY <= scroll.bounds.height + 0.5, "直向被裁掉:內容 \(all.minY)...\(all.maxY),框高 \(scroll.bounds.height)")

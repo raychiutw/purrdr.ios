@@ -22,31 +22,20 @@ final class IPadConversationPanelUITests: XCTestCase {
     }
 
     /// 頂列沒有 Inspector 開關鈕;點用量環開 popover,只有用量與 Context(#712)。
+    /// popover 開著時「⋯」被 popover 蓋住;點外面收掉 popover 後「⋯」選單正常開出(不被剛關掉的 popover 卡住);再開用量環也正常(#617)。
     @MainActor
-    func testRingOpensPanelPopover() {
+    func testMoreMenuWorksWhilePanelPopoverIsOpen() {
         let app = openChat()
         XCTAssertFalse(app.buttons["conversation.inspectorToggle"].exists, "頂列不該再有 Inspector 開關鈕")
         let ring = app.buttons["conversation.usage"].firstMatch
         XCTAssertTrue(ring.waitUntilExists(timeout: 10), "對話頂列沒有用量環")
         XCTAssertFalse(app.element("conversation.panel").exists, "預設不該開著")
-
         ring.tap()
-
         XCTAssertTrue(app.element("conversation.panel").waitUntilExists(timeout: 5), "點用量環沒有開出面板")
         XCTAssertTrue(app.element("usage.sheet.context").waitUntilExists(timeout: 5), "面板沒有用量")
         XCTAssertFalse(app.element("panel.model").exists, "面板不該再有模型與推理強度")
         XCTAssertFalse(app.buttons["Accept Edits"].firstMatch.exists, "面板不該再有權限模式")
         XCTAssertFalse(app.element("panel.todos").exists || app.element("panel.backgroundAgents").exists, "面板不該再有待辦與背景子 Agent")
-    }
-
-    /// popover 開著時「⋯」被 popover 蓋住;點外面收掉 popover 後「⋯」選單正常開出(不被剛關掉的 popover 卡住);再開用量環也正常(#617)。
-    @MainActor
-    func testMoreMenuWorksWhilePanelPopoverIsOpen() {
-        let app = openChat()
-        let ring = app.buttons["conversation.usage"].firstMatch
-        XCTAssertTrue(ring.waitUntilExists(timeout: 10))
-        ring.tap()
-        XCTAssertTrue(app.element("conversation.panel").waitUntilExists(timeout: 5), "點用量環沒有開出面板")
 
         // iPadOS 26 的 popover 從來源按鈕「長出來並取代它」(實測:popover 蓋住頂列的用量環與「⋯」,頂端貼著工具列),
         // 所以 popover 開著時「⋯」被蓋住、點不到(不會與選單疊在一起);關閉方式是點外面(系統行為)。

@@ -202,6 +202,7 @@ struct TrafficGuardTests {
                 Issue.record("模擬時間推進後，被測物一直沒有停下來")
                 throw CancellationError()
             }
+            // 固定等待:判斷「停下來了」要在真 socket 的回應之間讓出時間,沒有單一的完成訊號。
             try await Task.sleep(for: .microseconds(150))
             let (inFlight, signature) = await probe()
             quiet = inFlight == 0 && signature == last ? quiet + 1 : 0

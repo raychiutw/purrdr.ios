@@ -124,6 +124,7 @@ struct ConversationSessionStatusTests {
             }
             return statuses
         }
+        var isWaiting: Bool { lock.withLock { waiting != nil } }
         func release() {
             lock.withLock {
                 released = true
@@ -153,7 +154,7 @@ struct ConversationSessionStatusTests {
         let model = setup.model
 
         let reading = Task { await model.refreshSessionStatusIfDue() }
-        for _ in 0..<50 { await Task.yield() }
+        try await waitUntil { reader.isWaiting }
         #expect(model.isSessionStatusLoading)
 
         reader.release()

@@ -14,7 +14,8 @@ struct ProtectedOfflineQueueStoreTests {
         private var droppingWrites = false
         private var writeThreadFlags: [Bool] = []
         private var written: [String] = []
-        var writeDelay: TimeInterval = 0
+        /// 設了就讓寫入停住,直到測試 `signal()`(之後的寫入直接通過)。
+        var gate: DispatchSemaphore?
 
         var failsWrites: Bool {
             get { lock.withLock { failing } }
@@ -32,7 +33,8 @@ struct ProtectedOfflineQueueStoreTests {
         func seed(_ data: Data, account: String) { lock.withLock { items[account] = data } }
         func read(account: String) -> Data? { lock.withLock { items[account] } }
         func write(_ data: Data, account: String) throws {
-            if writeDelay > 0 { Thread.sleep(forTimeInterval: writeDelay) }
+            gate?.wait()
+            gate?.signal()
             try lock.withLock {
                 writeThreadFlags.append(Thread.isMainThread)
                 if failing { throw CocoaError(.fileWriteUnknown) }
@@ -81,13 +83,15 @@ struct ProtectedOfflineQueueStoreTests {
     @Test("存的當下馬上讀得到(背景還沒寫完也一樣)")
     func readsItsOwnWritesBeforeTheyLand() {
         let blobs = MemoryBlobs()
-        blobs.writeDelay = 0.05
+        let gate = DispatchSemaphore(value: 0)
+        blobs.gate = gate
         let store = Self.store(blobs, Self.emptyLegacy())
         let saved = Self.prompts("剛存的")
 
         store.save(saved, host: "demo")
 
         #expect(store.load(host: "demo") == saved)
+        gate.signal()
         store.flush()
     }
 
@@ -145,13 +149,15 @@ struct ProtectedOfflineQueueStoreTests {
     @Test("連續變動：最後的狀態才是留下來的，而且多次變動會合併")
     func rapidChangesEndInTheLastState() {
         let blobs = MemoryBlobs()
-        blobs.writeDelay = 0.01
+        let gate = DispatchSemaphore(value: 0)
+        blobs.gate = gate
         let store = Self.store(blobs, Self.emptyLegacy())
         for count in 1...30 {
             store.save(Self.prompts("第 \(count) 版"), host: "demo")
         }
         let final = Self.prompts("最後一版")
         store.save(final, host: "demo")
+        gate.signal()
         store.flush()
 
         #expect(Self.store(blobs, Self.emptyLegacy()).load(host: "demo") == final)
@@ -161,12 +167,14 @@ struct ProtectedOfflineQueueStoreTests {
     @Test("連續變動最後是清空：最後的狀態是沒有項目")
     func rapidChangesEndingInEmptyLeaveNothing() {
         let blobs = MemoryBlobs()
-        blobs.writeDelay = 0.01
+        let gate = DispatchSemaphore(value: 0)
+        blobs.gate = gate
         let store = Self.store(blobs, Self.emptyLegacy())
         for count in 1...10 {
             store.save(Self.prompts("第 \(count) 版"), host: "demo")
         }
         store.save([], host: "demo")
+        gate.signal()
         store.flush()
 
         #expect(blobs.accounts.isEmpty)

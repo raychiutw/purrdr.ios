@@ -42,7 +42,7 @@ struct SettingsPolish1417Tests {
     func agentRowsHaveNoSubSettings() throws {
         let agents = try SourceScan.file("HostAgentPages.swift")
         #expect(!agents.contains("DisclosureGroup"))
-        for removed in ["AgentHookConsents", "WriteHostConsentSheet", "ClaudeHooksSection", "AntigravityHooksSection", "CodexPaneTitleSection", "AgentUsageReadingRows", "confirmationDialog"] {
+        for removed in ["AgentHookConsents", "WriteHostConsentSheet", "ClaudeHooksSection", "AntigravityHooksSection", "CodexPaneTitleSection", "AgentUsageReadingRows", "confirmationDialog", ".alert("] {
             #expect(!agents.contains(removed), "Agent 頁不該再有 \(removed)")
         }
     }

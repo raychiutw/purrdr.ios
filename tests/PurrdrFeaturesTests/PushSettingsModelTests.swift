@@ -68,7 +68,7 @@ struct PushSettingsModelTests {
     // MARK: - 照清單畫開關
 
     @Test("照後台清單畫開關:順序、名稱與說明依手機語言(英文)")
-    func choicesFollowBackendCatalogInEnglish() async {
+    func choicesFollowBackendCatalogInEnglish() async throws {
         backend.on("GET", "/v1/push-kinds", .json(200, Self.catalogJSON))
         let settings = settings()
         await settings.load()
@@ -76,7 +76,7 @@ struct PushSettingsModelTests {
         let choices = settings.choices(for: PushKindContext(installsViaHostService: true, hostServiceVersion: HostServiceVersion(0, 16, 0)))
         #expect(choices.map(\.kind.rawValue) == ["blocked", "done", "queue_paused", "daily_limit_reached", "tomorrow_kind"])
         #expect(choices.map(\.title) == ["Needs You", "Finished", "Queued send paused", "Daily limit reached", "Added next month"])
-        #expect(choices[0].details == "Waiting for you.")
+        #expect(try choices.element(at: 0).details == "Waiting for you.")
         #expect(choices.allSatisfy { $0.availability == .available })
     }
 

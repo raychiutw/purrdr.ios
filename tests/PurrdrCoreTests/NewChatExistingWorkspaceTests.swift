@@ -45,8 +45,8 @@ struct NewChatExistingWorkspaceTests {
         #expect(started == NewChatStarted(workspace: CreatedWorkspace(workspaceID: "w1", rootPaneID: "w1:p3"), sentMessage: false))
         let executions = await host.executions
         #expect(executions.map(\.command) == [Self.bridge, Self.bridge])
-        #expect(executions[0].stdinText == Self.tabLine())
-        #expect(executions[1].stdinText ==
+        #expect(try executions.element(at: 0).stdinText == Self.tabLine())
+        #expect(try executions.element(at: 1).stdinText ==
             #"{"id":"purrdr:agent.start","method":"agent.start","params":{"kind":"claude","name":"ledger-w1-p3","pane_id":"w1:p3","timeout_ms":60000}}"# + "\n")
     }
 
@@ -62,9 +62,9 @@ struct NewChatExistingWorkspaceTests {
 
         #expect(started.sentMessage)
         let executions = await host.executions
-        #expect(executions[0].stdinText == Self.tabLine(label: "Draft"))
-        #expect(executions[1].stdinText.contains(#""name":"draft-w1-p3""#))
-        #expect(executions[2].stdinText.contains(#""target":"w1:p3""#))
+        #expect(try executions.element(at: 0).stdinText == Self.tabLine(label: "Draft"))
+        #expect(try executions.element(at: 1).stdinText.contains(#""name":"draft-w1-p3""#))
+        #expect(try executions.element(at: 2).stdinText.contains(#""target":"w1:p3""#))
     }
 
     @Test("編號到 10 以後是大寫字母(herdr 實測 w1:tA、w1:pG):agent 名稱轉成小寫,herdr 才接受")
@@ -76,7 +76,7 @@ struct NewChatExistingWorkspaceTests {
         _ = try await NewChatLaunchTests.launcher(host).start(Self.request(tabLabel: "Test"))
 
         let executions = await host.executions
-        #expect(executions[1].stdinText.contains(#""name":"test-w1-pg""#))
+        #expect(try executions.element(at: 1).stdinText.contains(#""name":"test-w1-pg""#))
     }
 
     @Test("Tab 名稱很長:加上 pane 編號後仍在 32 字內")
@@ -88,7 +88,7 @@ struct NewChatExistingWorkspaceTests {
         _ = try await NewChatLaunchTests.launcher(host).start(Self.request(tabLabel: String(repeating: "x", count: 40)))
 
         let executions = await host.executions
-        #expect(executions[1].stdinText.contains(#""name":"\#(String(repeating: "x", count: 25))-w1-p1f""#))
+        #expect(try executions.element(at: 1).stdinText.contains(#""name":"\#(String(repeating: "x", count: 25))-w1-p1f""#))
     }
 
     @Test("Workspace 已被桌機關掉:丟 workspace_not_found,不啟動 agent、不留下待關閉的東西")
@@ -116,7 +116,7 @@ struct NewChatExistingWorkspaceTests {
         #expect(started.workspace.rootPaneID == "w1:p3")
         let executions = await host.executions
         #expect(executions.count == 3)
-        #expect(executions[2].stdinText.contains(#""pane_id":"w1:p3""#))
+        #expect(try executions.element(at: 2).stdinText.contains(#""pane_id":"w1:p3""#))
     }
 
     @Test("agent 啟動失敗後放棄:關掉建了一半的 Tab,不留只有 shell 的 Tab;之後再放棄不重複關")
@@ -163,8 +163,8 @@ struct NewChatExistingWorkspaceTests {
         _ = try await launcher.start(Self.request(workspace: "w2"))
 
         let executions = await host.executions
-        #expect(executions[2].stdinText == #"{"id":"purrdr:tab.close","method":"tab.close","params":{"tab_id":"w1:t3"}}"# + "\n")
-        #expect(executions[3].stdinText == Self.tabLine(workspace: "w2"))
+        #expect(try executions.element(at: 2).stdinText == #"{"id":"purrdr:tab.close","method":"tab.close","params":{"tab_id":"w1:t3"}}"# + "\n")
+        #expect(try executions.element(at: 3).stdinText == Self.tabLine(workspace: "w2"))
         #expect(!executions.contains { $0.stdinText.contains("workspace.close") })
     }
 

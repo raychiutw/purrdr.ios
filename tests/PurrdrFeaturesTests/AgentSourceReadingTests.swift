@@ -142,7 +142,7 @@ struct AgentSourceReadingTests {
         let updates = HostUpdates(client: HerdrClient(connection: host), sleep: RecordingSleeper { _ in true }.sleep)
         let task = Task { await updates.run() }
         defer { task.cancel() }
-        try await waitUntil { await updates.isSubscribed }
+        try await waitUntil { updates.isSubscribed }
         let model = Self.model(host, updates: updates)
 
         await model.poll()

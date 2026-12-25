@@ -286,7 +286,7 @@ struct ConversationControlSwitchTests {
         await connection.stub(.agentControls, ReportedAgentControls.claude(mode: "normal"))
         await connection.hold(FakeHostConnection.Operation.agentControls.rawValue)
         let staleRead = Task { await model.refreshControls() }
-        while await connection.heldCount < 1 { await Task.yield() }
+        try await waitUntil { await connection.heldCount >= 1 }
         // 途中切換成功。
         await connection.setAgentControlsSwitch(.result(.result(.permissionMode, requested: "plan", .switched, controls: .claude(mode: "plan"))))
         await model.setPermissionMode(.plan)
@@ -309,7 +309,7 @@ struct ConversationControlSwitchTests {
         await connection.stub(.agentControls, ReportedAgentControls.claude(mode: "plan"))
         await connection.hold(FakeHostConnection.Operation.agentControls.rawValue)
         let read = Task { await model.refreshControls() }
-        while await connection.heldCount < 1 { await Task.yield() }
+        try await waitUntil { await connection.heldCount >= 1 }
         await connection.releaseHeld()
         await read.value
 

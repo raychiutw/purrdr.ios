@@ -16,8 +16,8 @@ struct ConversationOfflineTests {
 
         #expect(matches.map(\.messageID) == ["a", "c"])
         try #require(matches.count == 2)
-        #expect(matches[1].role == .user)
-        #expect(matches[0].snippet.contains("Login"))
+        #expect(try matches.element(at: 1).role == .user)
+        #expect(try matches.element(at: 0).snippet.contains("Login"))
     }
 
     @Test("搜尋:空白查詢沒有結果;沒有命中沒有結果")

@@ -123,7 +123,7 @@ struct ConnectionMethodsReviewTests {
     @Test("編輯那組從 HTTPS 改成 SSH:那組鍵上的舊權杖本機刪掉")
     func editingHTTPSEntryToSSHClearsItsToken() async throws {
         let host = HostConfiguration(name: "Studio", connection: Base.sshConnection).addingConnection(.https(Base.address))
-        let httpsID = host.connections[1].id
+        let httpsID = try host.connections.element(at: 1).id
         try tokens.setDeviceToken("token-https", for: host.id, connection: httpsID)
         store.hosts = [host]
         let flow = HostConnectionFlow(
@@ -134,7 +134,7 @@ struct ConnectionMethodsReviewTests {
 
         let saved = try #require(flow.save(tested))
 
-        #expect(saved.connections[1].connection.method == .tailscaleSSH)
+        #expect(try saved.connections.element(at: 1).connection.method == .tailscaleSSH)
         #expect(try tokens.deviceToken(for: host.id, connection: httpsID) == nil)
     }
 
@@ -143,8 +143,8 @@ struct ConnectionMethodsReviewTests {
         let firstGroup = HostIdentityFixture()
         let newIdentity = HostIdentityFixture()
         var host = HostConfiguration(name: "Studio", hostService: Base.address).addingConnection(.https(Base.otherAddress))
-        host = host.settingIdentityPin(firstGroup.fingerprint, for: host.connections[0].id)
-        let secondID = host.connections[1].id
+        host = try host.settingIdentityPin(firstGroup.fingerprint, for: host.connections.element(at: 0).id)
+        let secondID = try host.connections.element(at: 1).id
         let third = HostServiceAddress("studio-3.tail1234.ts.net")!
         store.hosts = [host]
         let draft = HostConnectionDraft(name: "Studio", connection: .https(third, pairingCode: "K7QM-2XPA"))
@@ -153,16 +153,16 @@ struct ConnectionMethodsReviewTests {
         await flow.test(draft)
         let saved = try #require(flow.save(draft))
         #expect(saved.identityPin(of: secondID) == newIdentity.fingerprint)
-        #expect(saved.identityPin(of: host.connections[0].id) == firstGroup.fingerprint)
-        #expect(saved.connections[1].connection.hostService == third)
+        #expect(try saved.identityPin(of: host.connections.element(at: 0).id) == firstGroup.fingerprint)
+        #expect(try saved.connections.element(at: 1).connection.hostService == third)
         #expect(saved.currentConnectionID == host.currentConnectionID)
     }
 
     @Test("非目前使用的中繼組:編輯 sheet 仍列得出「中繼模式」")
     func editingNonCurrentRelayEntryShowsRelay() throws {
         let host = HostConfiguration(name: "Studio", connection: Base.sshConnection).addingConnection(Base.relayConnection)
-        let editor = HostEditorModel(
-            store: store, editing: host, hostService: HostServiceAccess.ungated(tokens: tokens), connectionTarget: .edit(host.connections[1].id),
+        let editor = try HostEditorModel(
+            store: store, editing: host, hostService: HostServiceAccess.ungated(tokens: tokens), connectionTarget: .edit(host.connections.element(at: 1).id),
             makeChannel: ChannelFactory().make)
 
         #expect(editor.connectionMethod == .relay)
@@ -178,10 +178,10 @@ struct ConnectionMethodsReviewTests {
         try secrets.setSecret(.password("pw"), for: host.id)
         let model = makeModel(host)
 
-        _ = try model.removeConnection(host.connections[1].id, of: host.id)
+        _ = try model.removeConnection(host.connections.element(at: 1).id, of: host.id)
         #expect(try secrets.secret(for: host.id) == .password("pw"), "還有一組 OpenSSH,祕密要留著")
 
-        _ = try model.removeConnection(host.connections[0].id, of: host.id)
+        _ = try model.removeConnection(host.connections.element(at: 0).id, of: host.id)
         #expect(try secrets.secret(for: host.id) == nil, "最後一組 OpenSSH 沒了,祕密不該變孤兒")
     }
 
@@ -190,16 +190,16 @@ struct ConnectionMethodsReviewTests {
         var host = HostConfiguration(name: "Studio", connection: .https(Base.address))
             .addingConnection(Base.sshConnection).addingConnection(.https(Base.otherAddress))
         host = host.settingAllNeedReconfirmation(true)
-        try tokens.setDeviceToken("t1", for: host.id, connection: host.connections[1].id)
-        try tokens.setDeviceToken("t2", for: host.id, connection: host.connections[2].id)
+        try tokens.setDeviceToken("t1", for: host.id, connection: host.connections.element(at: 1).id)
+        try tokens.setDeviceToken("t2", for: host.id, connection: host.connections.element(at: 2).id)
         let model = makeModel(host)
 
-        _ = try model.removeConnection(host.connections[1].id, of: host.id)
+        _ = try model.removeConnection(host.connections.element(at: 1).id, of: host.id)
         _ = try await model.delete(host.id)
 
         #expect(revoked.calls.isEmpty)
-        #expect(try tokens.deviceToken(for: host.id, connection: host.connections[1].id) == nil)
-        #expect(try tokens.deviceToken(for: host.id, connection: host.connections[2].id) == nil)
+        #expect(try tokens.deviceToken(for: host.id, connection: host.connections.element(at: 1).id) == nil)
+        #expect(try tokens.deviceToken(for: host.id, connection: host.connections.element(at: 2).id) == nil)
     }
 
     /// I11:刪除整台主機 = 每一組都清;撤銷的成敗只影響孤兒提示,不影響本機清除。
@@ -226,9 +226,9 @@ struct ConnectionMethodsReviewTests {
         _ = try await model.delete(host.id)
         let running = executor.runningIDs
         try #require(running.count == 3, "每一組各一筆退役")
-        executor.succeed(running[0])
-        executor.fail(running[1])
-        executor.fireDeadline(running[2])
+        try executor.succeed(running.element(at: 0))
+        try executor.fail(running.element(at: 1))
+        try executor.fireDeadline(running.element(at: 2))
 
         #expect(store.hosts.isEmpty)
         for id in ids { #expect(try tokens.deviceToken(for: host.id, connection: id) == nil) }
@@ -255,11 +255,11 @@ struct ConnectionMethodsReviewTests {
             retirementExecutor: executor, makeChannel: ChannelFactory().make)
         model.load()
 
-        _ = try model.removeConnection(ids[1], of: host.id)
+        _ = try model.removeConnection(ids.element(at: 1), of: host.id)
 
-        #expect(try tokens.deviceToken(for: host.id, connection: ids[1]) == nil)
-        #expect(try tokens.deviceToken(for: host.id, connection: ids[0]) == "token-0")
-        #expect(try tokens.deviceToken(for: host.id, connection: ids[2]) == "token-2")
+        #expect(try tokens.deviceToken(for: host.id, connection: ids.element(at: 1)) == nil)
+        #expect(try tokens.deviceToken(for: host.id, connection: ids.element(at: 0)) == "token-0")
+        #expect(try tokens.deviceToken(for: host.id, connection: ids.element(at: 2)) == "token-2")
         #expect(try appKeys.appKey(for: host.id) == "app-key", "中繼那組還在,app 金鑰不能被清")
         #expect(try secrets.secret(for: host.id) == .password("pw"))
     }
@@ -267,11 +267,11 @@ struct ConnectionMethodsReviewTests {
     @Test("撤銷失敗:標記這台主機可能留有沒人用的裝置")
     func failedRevocationMarksPossibleOrphan() async throws {
         let host = HostConfiguration(name: "Studio", connection: .https(Base.address)).addingConnection(.https(Base.otherAddress))
-        try tokens.setDeviceToken("t", for: host.id, connection: host.connections[1].id)
+        try tokens.setDeviceToken("t", for: host.id, connection: host.connections.element(at: 1).id)
         let model = makeModel(host)
         revoked.result = false
 
-        _ = try model.removeConnection(host.connections[1].id, of: host.id)
+        _ = try model.removeConnection(host.connections.element(at: 1).id, of: host.id)
         await executor.runAll()
 
         #expect(model.possibleOrphanDevices.contains(host.id))
@@ -283,11 +283,11 @@ struct ConnectionMethodsReviewTests {
         let model = makeModel(host)
         try model.setAutomaticFailover(true, of: host.id)
         try model.setRelayFailoverConsent(true, of: host.id)
-        #expect(store.hosts[0].allowsRelayFailover)
+        #expect(try store.hosts.element(at: 0).allowsRelayFailover)
 
         try model.setAutomaticFailover(false, of: host.id)
         try model.setAutomaticFailover(true, of: host.id)
 
-        #expect(!store.hosts[0].allowsRelayFailover)
+        #expect(try !store.hosts.element(at: 0).allowsRelayFailover)
     }
 }

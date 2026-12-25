@@ -7,11 +7,11 @@ extension XCUIApplication {
     func slowlyReveal(_ row: XCUIElement, maxDrags: Int = 40) -> Bool {
         let list = collectionViews.firstMatch
         guard list.waitUntilExists(timeout: 10) else { return false }
-        for _ in 0..<maxDrags where !row.exists {
+        scrollUntil(in: list, maxDrags: maxDrags, drag: {
             list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
                 .press(forDuration: 0.1, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)),
                        withVelocity: .slow, thenHoldForDuration: 0.2)
-        }
+        }, done: { row.exists })
         return row.waitUntilExists(timeout: 3)
     }
 

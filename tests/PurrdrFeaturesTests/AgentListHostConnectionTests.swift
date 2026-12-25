@@ -42,7 +42,7 @@ struct AgentListHostConnectionTests {
         try await waitUntil { await connection.requests.count == 3 }
         #expect(model.sections.first?.group != .needsYou)
 
-        await connection.send(event: Self.statusChanged, toSubscription: 0)
+        try await connection.send(event: Self.statusChanged, toSubscription: 0)
 
         try await waitUntil { await MainActor.run { model.sections.first?.group == .needsYou } }
         #expect(model.sections.first?.rows.map(\.paneID) == ["w1:pB"])

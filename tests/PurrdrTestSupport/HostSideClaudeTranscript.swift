@@ -100,8 +100,8 @@ public enum HostSideClaudeTranscript {
         guard trimmed.hasPrefix("[Image: source: "), trimmed.hasSuffix("]") else { return nil }
         let path = String(trimmed.dropFirst("[Image: source: ".count).dropLast())
         let characters = Array(path.prefix(3))
-        let isDrivePath = characters.count == 3 && characters[0].isASCII && characters[0].isLetter
-            && characters[1] == ":" && (characters[2] == "\\" || characters[2] == "/")
+        let isDrivePath = characters.count == 3 && characters[0].isASCII && characters[0].isLetter  // index:exempt 同一行先檢查 count == 3
+            && characters[1] == ":" && (characters[2] == "\\" || characters[2] == "/")  // index:exempt 上一行先檢查 count == 3
         return path.hasPrefix("/") || isDrivePath ? path : nil
     }
 
@@ -141,7 +141,7 @@ public enum HostSideClaudeTranscript {
     /// `<synthetic>` 模型寫的「No response requested.」:沒有內容，不顯示。
     private static func isNoResponseRequested(_ object: [String: Any], parts: [TranscriptPart]) -> Bool {
         guard (object["message"] as? [String: Any])?["model"] as? String == "<synthetic>",
-              parts.count == 1, case .text(let text) = parts[0] else { return false }
+              parts.count == 1, case .text(let text) = parts[0] else { return false }  // index:exempt 同一行先檢查 count == 1
         return text.trimmingCharacters(in: .whitespacesAndNewlines) == "No response requested."
     }
 

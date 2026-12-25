@@ -27,7 +27,7 @@ struct AgentSourceAnswerFeatureTests {
 
     private static func model(
         _ agent: Agent, pending: [HostServiceProtocol.AgentRequest], readOnly: Bool = false
-    ) async -> (model: ConversationModel, host: Host, task: Task<Void, Never>) {
+    ) async throws -> (model: ConversationModel, host: Host, task: Task<Void, Never>) {
         let fake = FakeHostConnection()
         await fake.setReadOnlyDevice(readOnly)
         await fake.stub(.snapshot, HostSnapshot(version: "", agents: [agent]))
@@ -40,9 +40,9 @@ struct AgentSourceAnswerFeatureTests {
         let requests = AgentRequestsModel(host: answerHost)
         model.agentRequests = requests
         let task = Task { await requests.observe() }
-        await pollWhile(interval: .milliseconds(10)) { !answerHost.subscribed.withLock({ $0 }) }
+        try await pollWhile(interval: .milliseconds(10)) { !answerHost.subscribed.withLock({ $0 }) }
         answerHost.push(.snapshot(pending))
-        await pollWhile(interval: .milliseconds(10)) { !requests.isLive }
+        try await pollWhile(interval: .milliseconds(10)) { !requests.isLive }
         await model.poll()
         return (model, answerHost, task)
     }
@@ -68,8 +68,8 @@ struct AgentSourceAnswerFeatureTests {
     ]
 
     @Test("提示", arguments: cases)
-    func table(_ row: Case) async {
-        let setup = await Self.model(
+    func table(_ row: Case) async throws {
+        let setup = try await Self.model(
             Self.chat(row.capabilities, status: row.status, source: row.source),
             pending: row.hasRequest ? [Self.request(options: [])] : [])
         defer { setup.task.cancel() }
@@ -103,8 +103,8 @@ struct AgentSourceAnswerFeatureTests {
     ]
 
     @Test("來源終端機開著時的提示", arguments: terminalCases)
-    func terminalPrompt(_ row: TerminalCase) async {
-        let setup = await Self.model(
+    func terminalPrompt(_ row: TerminalCase) async throws {
+        let setup = try await Self.model(
             Self.chat(row.capabilities, status: row.status, source: row.source),
             pending: row.hasRequest ? [Self.request(options: [])] : [], readOnly: row.readOnly)
         defer { setup.task.cancel() }
@@ -114,10 +114,10 @@ struct AgentSourceAnswerFeatureTests {
     }
 
     @Test("收回回答能力:輸入列不再當拒絕理由")
-    func noReasonWithoutAnswer() async {
+    func noReasonWithoutAnswer() async throws {
         let deny = HostServiceProtocol.PermissionOption(index: 0, suggestionJson: "{}", label: "No", semantic: .deny, acceptsText: true)
-        let able = await Self.model(Self.chat([.read, .send, .answer], status: .blocked), pending: [Self.request(options: [deny])])
-        let unable = await Self.model(Self.chat([.read, .send], status: .blocked), pending: [Self.request(options: [deny])])
+        let able = try await Self.model(Self.chat([.read, .send, .answer], status: .blocked), pending: [Self.request(options: [deny])])
+        let unable = try await Self.model(Self.chat([.read, .send], status: .blocked), pending: [Self.request(options: [deny])])
         defer {
             able.task.cancel()
             unable.task.cancel()
@@ -128,9 +128,9 @@ struct AgentSourceAnswerFeatureTests {
     }
 
     @Test("理由結果不明:來源聊天請使用者到那個工具看")
-    func unconfirmedReasonNamesTheSource() async {
+    func unconfirmedReasonNamesTheSource() async throws {
         let deny = HostServiceProtocol.PermissionOption(index: 0, suggestionJson: "{}", label: "No", semantic: .deny, acceptsText: true)
-        let fixture = await Self.model(Self.chat([.read, .send, .answer], status: .blocked), pending: [Self.request(options: [deny])])
+        let fixture = try await Self.model(Self.chat([.read, .send, .answer], status: .blocked), pending: [Self.request(options: [deny])])
         defer { fixture.task.cancel() }
         fixture.host.answerError.withLock { $0 = HostRequestOutcomeUnknown(cause: HostServiceError.connectionLost) }
         fixture.model.draft = "use rg"

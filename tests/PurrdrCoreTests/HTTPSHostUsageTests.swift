@@ -83,8 +83,8 @@ struct HTTPSHostUsageTests {
 
         let sent = service.messages(ofType: type)
         #expect(sent.count == 2)
-        #expect(sent[0]["refresh"] == nil)
-        #expect(sent[1]["refresh"] as? Bool == true)
+        #expect(try sent.element(at: 0)["refresh"] == nil)
+        #expect(try sent.element(at: 1)["refresh"] as? Bool == true)
     }
 
     @Test("Claude 方案用量帶帳號與 stale")
@@ -289,9 +289,9 @@ struct HTTPSHostUsageTests {
 
         #expect(try #require(service.messages(ofType: "directory.list").first)["include_files"] as? Bool == true)
         #expect(listing.entries?.map(\.name) == ["src", "a.md", "cur"])
-        #expect(listing.entries?[1].size == 2048)
-        #expect(listing.entries?[1].modifiedAt == 1_767_225_601_234)
-        #expect(listing.entries?[2].isSymlink == true)
+        #expect(try listing.entries?.element(at: 1).size == 2048)
+        #expect(try listing.entries?.element(at: 1).modifiedAt == 1_767_225_601_234)
+        #expect(try listing.entries?.element(at: 2).isSymlink == true)
     }
 
     @Test("沒帶 include_files 時不送旗標(舊行為不變)")

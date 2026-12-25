@@ -29,32 +29,18 @@ final class NeedsYouBannerUITests: XCTestCase {
         XCTAssertFalse(open.label.hasPrefix("weather-app"), "打開聊天時已經需要你的不該是觸發橫幅的那個:\(open.label)")
 
         // 橫幅停著不會自己消失(HIG:少用限時的介面元素):等超過常見的自動消失時間(toast 約 4~6 秒)後仍在。
+        // fixedWait: 要證明「沒有自動消失的計時器」只能讓時間過去,沒有可觀察的完成訊號,也沒有單元測試守畫面層的計時器。
         XCTAssertFalse(UITestWait.until(timeout: 8) { !banner.exists }, "橫幅自己消失了")
 
         app.buttons["needsYou.banner.dismiss"].tap()
         XCTAssertTrue(banner.waitUntilGone(timeout: 5), "按 ✕ 後橫幅沒有收起")
-        // 收起後同一個轉變不再出現。
-        XCTAssertFalse(banner.waitUntilExists(timeout: 4), "收起後同一個轉變又跳出橫幅")
-    }
-
-    /// 上滑收起(HIG 的「滑掉」手勢,與 ✕ 等效);收起後同一個轉變不再出現。
-    @MainActor
-    func testSwipeUpDismissesTheBanner() {
-        let app = XCUIApplication.launchUITesting(flags: [.demoNeedsYouLater])
-        openLedger(app)
-
-        let banner = app.element("needsYou.banner")
-        XCTAssertTrue(banner.waitUntilExists(timeout: 20), "別的聊天變成需要你後沒有橫幅")
-        banner.swipeUp()
-
-        XCTAssertTrue(banner.waitUntilGone(timeout: 5), "上滑後橫幅沒有收起")
-        XCTAssertFalse(banner.waitUntilExists(timeout: 4), "收起後同一個轉變又跳出橫幅")
+        // 收起後同一個轉變不再出現:由 `NeedsYouNotificationsTests.dismissHidesUntilNewTransition` 守。
     }
 
     /// 與對話的狀態橫幅(`conversation.banner`)並存時上下排列、不互相蓋住,狀態橫幅在上(#546)。
     /// 情境旗標 `-demoNeedsYouWithStatusBanner`:notes 變成需要你的同時,ledger 的對話紀錄讀不到,聊天頂部出現狀態橫幅。
     @MainActor
-    func testBannerDoesNotOverlapStatusBanner() {
+    func testBannerDoesNotOverlapStatusBannerAndSwipesAway() {
         let app = XCUIApplication.launchUITesting(flags: [.demoNeedsYouWithStatusBanner])
         openLedger(app)
 
@@ -63,6 +49,15 @@ final class NeedsYouBannerUITests: XCTestCase {
         let status = app.element("conversation.banner")
         XCTAssertTrue(status.waitUntilExists(timeout: 20), "沒有對話狀態橫幅,無法驗證並存")
         XCTAssertLessThanOrEqual(status.frame.maxY, banner.frame.minY + 1, "「需要你」橫幅蓋住了狀態橫幅(狀態橫幅應在上)")
+
+        // 上滑收起(HIG 的「滑掉」手勢,與 ✕ 等效),而且不能連帶打開 notes 的聊天。
+        // 聊天頂端沒有名稱(#739),以剛打的草稿辨認還在 ledger。
+        let draft = app.element("composer.text")
+        draft.tap()
+        draft.typeEnglish("ledger draft")
+        banner.swipeUp()
+        XCTAssertTrue(banner.waitUntilGone(timeout: 5), "上滑後橫幅沒有收起")
+        XCTAssertEqual(draft.value as? String, "ledger draft", "上滑收起卻換到別的聊天")
     }
 
 }

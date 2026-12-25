@@ -28,7 +28,7 @@ struct HTTPSRealHostIntegrationTests {
             pair: {
                 let paired = try await pairing.pair(address: address, pairingCode: environment["PURRDR_HTTPS_PAIRING_CODE"] ?? "", deviceName: "purrdr integration test")
                 if case .pending(let code?, _, _) = paired.approval { print("在主機的配對畫面輸入驗證碼 \(code)") }
-                await pollWhile(limit: .seconds(300), interval: .seconds(2)) {
+                try await pollWhile(limit: .seconds(300), interval: .seconds(2)) {
                     guard case .pending? = try? await pairing.approvalStatus(address: address, deviceToken: paired.deviceToken) else { return false }
                     return true
                 }

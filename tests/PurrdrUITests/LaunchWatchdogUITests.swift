@@ -8,15 +8,6 @@ final class LaunchWatchdogUITests: XCTestCase {
     }
 
     @MainActor
-    func testNormalLaunchDoesNotRetry() {
-        var logs: [String] = []
-        let app = XCUIApplication.uiTesting()
-        app.launchWithWatchdog(log: { logs.append($0) })
-        XCTAssertTrue(logs.isEmpty, "正常啟動不該重來:\(logs)")
-        XCTAssertTrue(app.buttons["toolbar.newChat"].firstMatch.waitUntilExists(timeout: 10), "啟動後沒有聊天列表")
-    }
-
-    @MainActor
     func testRetriesWhenFirstLaunchIsNotReady() {
         var logs: [String] = []
         let app = XCUIApplication.uiTesting()

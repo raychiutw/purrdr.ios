@@ -8,14 +8,14 @@ struct ToolOutputChunkerTests {
     private static func lines(_ range: ClosedRange<Int>) -> String { range.map { "L\($0)" }.joined(separator: "\n") }
 
     @Test("湊滿 100 行才切一塊:250 行交出三塊(100、100、50),拼回原文")
-    func splitsEveryHundredLines() {
+    func splitsEveryHundredLines() throws {
         let text = Self.lines(1...250) + "\n"
         var chunker = ToolOutputChunker()
         let chunks = chunker.append(text, final: true)
         #expect(chunks.count == 3)
-        #expect(chunks[0].split(separator: "\n").count == ToolOutputChunker.linesPerChunk)
-        #expect(chunks[1].split(separator: "\n").count == ToolOutputChunker.linesPerChunk)
-        #expect(chunks[2].split(separator: "\n").count == 50)
+        #expect(try chunks.element(at: 0).split(separator: "\n").count == ToolOutputChunker.linesPerChunk)
+        #expect(try chunks.element(at: 1).split(separator: "\n").count == ToolOutputChunker.linesPerChunk)
+        #expect(try chunks.element(at: 2).split(separator: "\n").count == 50)
         #expect(chunks.joined() == text)
     }
 

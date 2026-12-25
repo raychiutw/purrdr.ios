@@ -125,7 +125,7 @@ struct FolderBrowserModelTests {
         tree.gate = gate
         let refreshing = Task { await model.load() }
         defer { refreshing.cancel(); release.finish() }
-        try await Task.sleep(for: .milliseconds(100))
+        try await waitUntil { tree.requested.count == 2 }
         #expect(model.phase != .loading)
         #expect(Self.listed(model) == before)
     }

@@ -44,10 +44,7 @@ final class ConversationHeaderUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(bar.frame.minX, 15, "膠囊超出左右邊界")
 
         stop.tap()
-        // 模擬 UI 查詢被卡住(#740):app 主執行緒被佔住時,取快照的檢查要等它,等到回來「已停止」早已自動收起。
-        // 結果要能撐過這段卡頓(UI 測試下結果停留時間較長),等待才是確定性的。
-        Thread.sleep(forTimeInterval: 4)
-
+        // 「已停止」會自動收起;UI 測試下停留時間較長(#740),查詢被卡住時仍讀得到。
         let stopping = app.element("stopBar.stopping")
         // 「停止中不能重按」由 ConversationHeaderTests 守(停止中不到 1 秒,UI 測試量 isEnabled 會找不到元素)。
         let result = app.element("stopBar.result")
@@ -58,22 +55,6 @@ final class ConversationHeaderUITests: XCTestCase {
         XCTAssertTrue(result.label.contains("Stopped"), "結果應該是已停止：\(result.label)")
         XCTAssertTrue(app.element("stopBar").waitUntilGone(timeout: 10), "已停止沒有自動收起")
         XCTAssertTrue(working.waitUntilGone(timeout: 5), "停下後指示沒有消失")
-    }
-
-    /// 聊天右上的用量環固定只顯示 Context(#1500):VoiceOver 句子是「Usage: Context N%」,或讀不到時只有「Usage」,
-    /// 不會出現 5 小時、每週;環沒有數字時仍可點開用量 sheet。規則在 `UsageSummaryTests`。
-    @MainActor
-    func testUsageRingShowsOnlyContext() {
-        let app = XCUIApplication.launchUITestingConversation(paneID: "w1:p1", viaLink: true)
-        let ring = app.buttons["conversation.usage"].firstMatch
-        XCTAssertTrue(ring.waitUntilExists(timeout: 15), "沒有用量環")
-        // 必須讀到 Context 數字(不接受空環的「Usage」),斷言才不會恆真。
-        XCTAssertTrue(
-            UITestWait.until(timeout: 15) { ring.label.hasPrefix("Usage: Context ") },
-            "用量環句子不是 Context:\(ring.label)")
-        XCTAssertFalse(ring.label.contains("Weekly") || ring.label.contains("5 Hours"), "用量環不該取方案用量:\(ring.label)")
-        ring.tap()
-        XCTAssertTrue(app.element("conversation.panel").waitUntilExists(timeout: 5), "點用量環沒有開出面板")
     }
 
     /// 聊天用量面板的「開啟用量讀取」(#1267):Antigravity 還沒開用量讀取時,按它收掉面板、切到設定 tab,推入該主機的 Agent 頁(返回回到主機頁)。

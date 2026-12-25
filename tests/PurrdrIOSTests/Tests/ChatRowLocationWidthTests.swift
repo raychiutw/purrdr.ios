@@ -36,14 +36,8 @@ struct ChatRowLocationWidthTests {
         window.rootViewController = host
         window.makeKeyAndVisible()
         host.view.layoutIfNeeded()
-        // 等兩個部位的寬度連續兩次相同才返回(排版過程可能先回報過渡值);最多 60 輪。
-        var previous: (CGFloat, CGFloat)?
-        for _ in 0..<60 {
-            try? await chatListPause(.milliseconds(30))
-            host.view.layoutIfNeeded()
-            let current = (box.host, box.workspace)
-            if current.0 > 0, current.1 > 0, let previous, previous == current { break }
-            previous = current
+        await Settling.wait(window: window, pending: { box.host > 0 && box.workspace > 0 ? [] : ["寬度還沒回報"] }) {
+            ["\(box.host) \(box.workspace)"]
         }
         window.isHidden = true
         return (box.host, box.workspace)

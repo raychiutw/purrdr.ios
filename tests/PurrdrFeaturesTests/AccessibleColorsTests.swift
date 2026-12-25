@@ -209,12 +209,12 @@ struct PlanUsageColorsTests {
     }
 
     @Test("三級的顏色彼此不同(低飽和的綠、棕橘、紅)")
-    func levelsAreDistinct() {
+    func levelsAreDistinct() throws {
         let palettes = [PlanUsageLevel.ample, .low, .depleted].map { $0.token.token.values }
-        #expect(palettes[0].light.green > palettes[0].light.red, "正常不是綠色")
-        #expect(palettes[1].light.red > palettes[1].light.green && palettes[1].light.green > palettes[1].light.blue, "偏高不是橘棕色")
-        #expect(Int(palettes[2].light.red) > Int(palettes[2].light.green), "將用完不是紅色")
-        #expect(palettes[1].light != palettes[2].light)
+        #expect(try palettes.element(at: 0).light.green > palettes.element(at: 0).light.red, "正常不是綠色")
+        #expect(try palettes.element(at: 1).light.red > palettes.element(at: 1).light.green && palettes.element(at: 1).light.green > palettes.element(at: 1).light.blue, "偏高不是橘棕色")
+        #expect(try Int(palettes.element(at: 2).light.red) > Int(palettes.element(at: 2).light.green), "將用完不是紅色")
+        #expect(try palettes.element(at: 1).light != palettes.element(at: 2).light)
     }
 }
 

@@ -409,8 +409,8 @@ struct RelayPairingIntoExistingHostTests {
     func deletingAHostRevokesTheSharedTokenOnce() async throws {
         let host = HostConfiguration(name: "Studio", connection: ConnectionMethodsModelTests.sshConnection)
             .addingConnection(.https(ConnectionMethodsModelTests.address))
-        try tokens.setDeviceToken("same", for: host.id, connection: host.connections[0].id)
-        try tokens.setDeviceToken("same", for: host.id, connection: host.connections[1].id)
+        try tokens.setDeviceToken("same", for: host.id, connection: host.connections.element(at: 0).id)
+        try tokens.setDeviceToken("same", for: host.id, connection: host.connections.element(at: 1).id)
         var calls: [String] = []
         let model = makeModel(hosts: [host]) { credential in
             guard let token = credential.token else { return .notNeeded(.revoked) }
