@@ -96,7 +96,8 @@ private struct NeedsYouBannerCard: View {
         .floatingGlass(in: RoundedRectangle(cornerRadius: 24))
         .padding(.horizontal)
         .padding(.bottom, 8)
-        .simultaneousGesture(
+        // 優先於橫幅的按鈕:滑掉時手指仍在按鈕上,同時辨識會連帶打開那個聊天。
+        .highPriorityGesture(
             DragGesture(minimumDistance: Self.swipeUpDistance)
                 .onEnded { value in
                     if value.translation.height < -Self.swipeUpDistance, abs(value.translation.width) < abs(value.translation.height) { dismiss() }
