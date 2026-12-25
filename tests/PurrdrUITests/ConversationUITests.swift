@@ -835,7 +835,7 @@ final class ConversationUITests: XCTestCase {
         XCTAssertTrue(message.waitUntilExists(timeout: 10), "對話沒有載入完成")
         let banner = app.descendants(matching: .any)["conversation.banner"].firstMatch
         XCTAssertTrue(banner.waitUntilExists(timeout: 60), "斷網後對話上方沒有顯示重新連線橫幅")
-        XCTAssertTrue(banner.label.contains("Reconnecting…") || app.staticTexts["Reconnecting…"].exists, "橫幅不是重新連線中:\(banner.label)")
+        XCTAssertTrue(banner.staticTexts["Reconnecting…"].waitUntilExists(timeout: 5), "橫幅不是重新連線中:\(banner.label)")
         XCTAssertFalse(app.buttons["conversation.retry"].exists, "斷網不該出現「再試一次」")
         XCTAssertEqual(app.navigationBars.staticTexts.allElementsBoundByIndex.map(\.label), [], "離線時頂端也不該有副標題")
 

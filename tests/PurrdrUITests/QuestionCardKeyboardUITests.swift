@@ -95,7 +95,10 @@ final class QuestionCardKeyboardUITests: XCTestCase {
         input.tap()
         XCTAssertTrue(app.waitForKeyboard(), "沒有鍵盤")
         let globe = app.buttons["Next keyboard"].firstMatch
-        guard globe.exists && globe.isHittable else { return }
+        guard globe.exists && globe.isHittable else {
+            XCTContext.runActivity(named: "略過切換輸入法:這台模擬器只有一個鍵盤") { _ in }
+            return
+        }
         globe.tap()
         _ = app.waitForSettledLayout([app.element("question.dock")], timeout: 3)
         assertLayout(app, "切換輸入法")
