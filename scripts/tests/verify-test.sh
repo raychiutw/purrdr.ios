@@ -14,8 +14,8 @@ tool=scripts/verify.sh
 unset VERIFY_RUNNER VERIFY_LOCK VERIFY_LOG_DIR VERIFY_KILL_GRACE
 
 # ── 1. 決定規則:檔案|期望的檢查(依固定順序)──
-S=swift-test; G=workflow-guards; T=script-tests; P=package-ios; I=ios-tests; D=ui-daily
-all="$S $T $G $P $I $D"
+S=swift-test; G=workflow-guards; T=script-tests; P=package-ios; A=app-build; I=ios-tests; D=ui-daily
+all="$S $T $G $P $I $D"   # 全跑;app 編譯由日常組代替
 cat > "$work/table" <<EOF
 GLOSSARY.md|
 README.md|
@@ -25,22 +25,28 @@ NOTICE|$S
 docs/adr/0001-x.md|$S
 docs/site/purrdr/index.html|$S
 CHANGELOG.md|$S $G
-src/PurrdrCore/HostSyncJournal.swift|$S $P
-src/PurrdrHTTPS/RelayTransport.swift|$S $P
-src/PurrdrCore/ChatPositioning.swift|$S $P $I
-src/PurrdrAgentFeatures/ComposerRules.swift|$S $P $I
+src/PurrdrCore/HostSyncJournal.swift|$S $P $A $I
+src/PurrdrCore/ChatPositioning.swift|$S $P $A $I
+src/PurrdrHTTPS/RelayTransport.swift|$S $P $A $I
+src/PurrdrSSH/SSHHostChannel.swift|$S $P $A $I
+src/PurrdrAgentFeatures/SendWhenDoneModel.swift|$S $P $A $I
+src/PurrdrNotificationContent/LiveActivity.swift|$S $P $A $I
 src/PurrdrFeatures/HostServiceAccess.swift|$S $P $I $D
+src/PurrdrFeatures/LaunchFlag.swift|$S $P $I $D
 src/PurrdrDesign/Colors.swift|$S $P $I $D
 src/App/Purrdr/PurrdrApp.swift|$S $P $D
 src/App/Purrdr/Localizable.xcstrings|$S $P $D
+src/App/PurrdrWidgets/PurrdrWidgets.swift|$S $P $D
 src/App/Purrdr.xcodeproj/project.pbxproj|$S $T $G $P $D
 src/PurrdrDemo/DemoHost.swift|$S $P $D
-src/PurrdrCore/LaunchFlag.swift|$S $P $D
 tests/PurrdrUITests/ConversationUITests.swift|$S $D
+tests/PurrdrUITests/LaunchFlag.swift|$S $P $D
 tests/PurrdrIOSTests/Tests/ChatSelfSizingTests.swift|$S $I
+tests/PurrdrIOSTests/Package.swift|$S $T $I
 tests/PurrdrTestSupport/FakeHost.swift|$S $P $I
+tests/PurrdrTestSupport/LaunchWatchdog.swift|$S $P $I $D
 tests/PurrdrCoreTests/MarkdownTests.swift|$S
-Package.swift|$S $P $I $D
+Package.swift|$S $T $P $I $D
 vendor/purrdr-host/VERSION|$S $P
 scripts/record-herdr-fixture.sh|$S $T
 scripts/ui-test.sh|$S $T
@@ -66,25 +72,71 @@ $out"
 
 plan() { bash "$tool" --plan "$@" | cut -f1 | tr '\n' ' ' | sed 's/ $//'; }
 [ "$(: | plan)" = "" ] || bad "沒有改動不該有檢查"
+[ "$(printf 'src/PurrdrCore/A.swift\n' | plan --daily)" = "$S $P $I $D" ] || bad "核心加 --daily(app 編譯由日常組代替)"
 [ "$(: | plan --daily)" = "$D" ] || bad "--daily 要能手動加日常組"
-[ "$(printf 'src/PurrdrCore/A.swift\n' | plan --daily)" = "$S $P $D" ] || bad "核心加 --daily"
-[ "$(printf 'src/PurrdrCore/A.swift\n' | plan --full)" = "$S $P $D ui-full" ] || bad "--full 要含日常組與完整組"
-[ "$(printf 'docs/a.md\nsrc/PurrdrCore/A.swift\n' | plan)" = "$S $P" ] || bad "多個檔案要取聯集"
+[ "$(printf 'src/PurrdrCore/A.swift\n' | plan --full)" = "$S $P $I $D ui-full" ] || bad "--full 要含日常組與完整組"
+[ "$(printf 'docs/a.md\nsrc/PurrdrCore/A.swift\n' | plan)" = "$S $P $A $I" ] || bad "多個檔案要取聯集"
 printf 'src/PurrdrCore/A.swift\nsrc/PurrdrCore/B.swift' | bash "$tool" --plan | grep -q "A.swift 等 2 個檔案" || bad "原因要列出檔案與數量(最後一行沒換行也算)"
 
-# ── 2. 規則的 mutation:每個改壞的版本都要讓表格抓到 ──
-mut() {
-  sed_mutation "$1" "$2" "$tool" "$work/mut.sh" || return 0
-  [ -n "$(table_mismatches "$work/mut.sh")" ] || bad "mutation 沒被擋下:$1"
+# 依賴閉包由 Package.swift(與 iOS 測試套件、app 專案)推得:規則漏掉任何一個 target 就紅。
+deps_of() { # target 名稱 → 「路徑」與它直接依賴的 Purrdr* 名稱
+  awk -v want="$1" '
+    /^[[:space:]]*targets: \[/ { in_targets = 1 }
+    !in_targets { next }
+    /\.(target|testTarget)\(/ { open = 1; name = ""; body = ""; next }
+    open && name == "" && /name: "/ { split($0, q, "\""); name = q[2]; next }
+    open && /path: "/ {
+      split($0, q, "\"")
+      if (name == want) { print "path " q[2]; n = split(body, w, "\""); for (i = 2; i <= n; i += 2) if (w[i] ~ /^Purrdr/) print "dep " w[i] }
+      open = 0; next
+    }
+    open { sub(/\/\/.*/, ""); body = body $0 }
+  ' Package.swift
 }
-mut "Features 不跑日常組" 's/need="$ui ios-tests"/need="swift-test package-ios ios-tests"/'
-mut "Features 不跑 iOS 測試" 's/need="$ui ios-tests"/need="$ui"/'
-mut "文件不跑 swift test" 's/need="swift-test"; why="守門測試會讀的文件"/need=""; why="x"/'
-mut "不認得的檔案不全跑" 's/need="swift-test script-tests workflow-guards package-ios ios-tests ui-daily"; why="不認得/need="swift-test"; why="不認得/'
-mut "CI 不跑工作流程守門" 's/need="script-tests workflow-guards swift-test"/need="script-tests swift-test"/'
-mut "核心聊天不跑 iOS 測試" 's/need="swift-test package-ios ios-tests"; why="核心/need="swift-test package-ios"; why="核心/'
-mut "UI 測試不跑日常組" 's/need="swift-test ui-daily"/need="swift-test"/'
+closure() { # 起點們 → 閉包裡所有 target 名稱
+  seen=" "; queue="$*"
+  while [ -n "$queue" ]; do
+    set -- $queue; t="$1"; shift; queue="$*"
+    case "$seen" in *" $t "*) continue ;; esac
+    seen="$seen$t "
+    queue="$queue $(deps_of "$t" | awk '$1 == "dep" { print $2 }' | tr '\n' ' ')"
+    queue="$(echo $queue)"
+  done
+  echo $seen
+}
+ios_closure="$(closure $(sed -n 's/.*\.product(name: "\(Purrdr[A-Za-z]*\)", package: "Purrdr").*/\1/p' tests/PurrdrIOSTests/Package.swift))"
+app_closure="$(closure $(sed -n 's/^[[:space:]]*productName = \(Purrdr[A-Za-z]*\);$/\1/p' src/App/Purrdr.xcodeproj/project.pbxproj | grep -vx -e Purrdr -e PurrdrUITests -e PurrdrNotificationService -e PurrdrWidgets | sort -u))"
+case " $ios_closure " in *" PurrdrHTTPS "*) ;; *) bad "iOS 測試的依賴閉包沒推出來:$ios_closure" ;; esac
+case " $app_closure " in *" PurrdrHTTPS "*) ;; *) bad "app 的依賴閉包沒推出來:$app_closure" ;; esac
+for t in $ios_closure; do
+  path="$(deps_of "$t" | awk '$1 == "path" { print $2 }')"
+  case " $(printf '%s/A.swift\n' "$path" | plan) " in *" $I "*) ;; *) bad "iOS 測試依賴 $t,改它卻不跑 iOS 專用測試" ;; esac
+done
+for t in $app_closure; do
+  path="$(deps_of "$t" | awk '$1 == "path" { print $2 }')"
+  case " $(printf '%s/A.swift\n' "$path" | plan) " in *" $A "*|*" $D "*) ;; *) bad "app 依賴 $t,改它卻不編 app" ;; esac
+done
+
+# ── 2. 規則的 mutation:每個改壞的版本都要讓表格抓到 ──
+mroot="$work/mroot"
+mkdir -p "$mroot/scripts" "$mroot/tests/PurrdrUITests" "$mroot/tests/PurrdrTestSupport" "$mroot/src/PurrdrFeatures"
+cp -P tests/PurrdrUITests/LaunchFlag.swift tests/PurrdrUITests/LaunchWatchdog.swift "$mroot/tests/PurrdrUITests/"
+cp "$tool" "$mroot/scripts/mut.sh"
+[ -z "$(table_mismatches "$mroot/scripts/mut.sh")" ] || bad "假根目錄跑原版就不符,mutation 結果不可信"
+mut() {
+  sed_mutation "$1" "$2" "$tool" "$mroot/scripts/mut.sh" || return 0
+  [ -n "$(table_mismatches "$mroot/scripts/mut.sh")" ] || bad "mutation 沒被擋下:$1"
+}
+mut "Features 不跑日常組" 's/\(add "改到畫面與 UIKit 行為" .*\) ui-daily ;;/\1 ;;/'
+mut "核心不跑 iOS 測試" 's/add "核心" swift-test package-ios app-build ios-tests/add "核心" swift-test package-ios app-build/'
+mut "核心不編 app" 's/add "核心" swift-test package-ios app-build/add "核心" swift-test package-ios/'
+mut "日常組沒代替 app 編譯" 's/\[ "\$check" = app-build \] && \[ -n "\$daily_reason" \]/false/'
+mut "文件不跑 swift test" 's/add "守門測試會讀的文件" swift-test/add "守門測試會讀的文件"/'
+mut "不認得的檔案不全跑" 's/add "不認得的檔案,全跑" .*/add "x" swift-test ;;/'
+mut "CI 不跑工作流程守門" 's/add "CI 與工作流程" script-tests workflow-guards/add "CI 與工作流程" script-tests/'
+mut "UI 測試不跑日常組" 's/add "UI 測試" swift-test ui-daily/add "UI 測試" swift-test/'
 mut "啟動旗標規則被拿掉" 's/\*LaunchFlag\*)/*NoSuchFlag*)/'
+mut "符號連結規則被拿掉" 's/add "編進 UI 測試的符號連結"/: "x"/'
 
 # ── 3. 基準與改動的檔案(暫存 repo)──
 repo="$work/repo"
@@ -124,6 +176,38 @@ g add -A; g commit -qm wip
 g checkout -q integration/x
 out="$(list)"
 echo "$out" | grep -q "改動 1 個檔案" && echo "$out" | grep -q "UI 日常組" || bad "整合分支要對 master 算:$out"
+
+# 票分支已合進某個整合分支:不能把基準算成 HEAD。
+g checkout -q -b feature/merged origin/integration/x; commit src/PurrdrCore/Merged.swift
+g checkout -q -b integration/has-it origin/integration/x; g merge -q --no-ff feature/merged -m merge
+g checkout -q feature/merged
+out="$(list)"
+echo "$out" | grep -q "沒有需要跑的檢查" && bad "已合進整合分支的票算成沒有改動:$out"
+echo "$out" | grep -q "swift test" || bad "已合進整合分支的票要照樣列出檢查:$out"
+rc=0; out="$(list --base HEAD)" || rc=$?
+[ "$rc" = 0 ] && echo "$out" | grep -q "沒有需要跑的檢查" || bad "明確給 --base 且沒有差異要照常(rc=$rc):$out"
+if sed_mutation "基準沒排除已合進的整合分支" '/merge-base --is-ancestor HEAD "$ref" || continue/s/.*/        ;;/' "$tool" "$work/mut-base.sh"; then
+  # 改過的腳本本身不能算進改動,否則永遠「有改動」。
+  g update-index --assume-unchanged scripts/verify.sh
+  cp "$work/mut-base.sh" "$repo/scripts/verify.sh"
+  list | grep -q "沒有需要跑的檢查" || bad "mutation 沒被擋下:基準沒排除已合進的整合分支"
+  g update-index --no-assume-unchanged scripts/verify.sh
+  g checkout -q -- scripts/verify.sh
+fi
+g branch -q -D integration/has-it
+# 沒有 master、唯一的整合分支又包含 HEAD:沒有候選。
+lone="$work/lone"; mkdir -p "$lone/scripts"; cp "$tool" "$lone/scripts/verify.sh"
+git -C "$lone" init -q; git -C "$lone" symbolic-ref HEAD refs/heads/feature/z
+git -C "$lone" add -A; git -C "$lone" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit -qm a
+git -C "$lone" update-ref refs/remotes/origin/integration/only HEAD
+rc=0; out="$(bash "$lone/scripts/verify.sh" --list 2>&1)" || rc=$?
+[ "$rc" = 2 ] && echo "$out" | grep -q -- "--base" || bad "沒有候選基準要以 2 要求 --base(rc=$rc):$out"
+
+# 改了核心卻沒選日常組要提示;選了就不提示。
+g checkout -q feature/merged
+out="$(list)"; echo "$out" | grep -q "就加 --daily" || bad "只改核心沒有提示 --daily:$out"
+out="$(list --daily)"; echo "$out" | grep -q "就加 --daily" && bad "已加 --daily 不必提示:$out"
+g checkout -q master
 
 # 本機 master 上還沒推的 commit 也要算。
 g checkout -q master; commit docs/local.md
@@ -204,11 +288,14 @@ for n in swift xcodebuild xcrun lockf; do cp "$bin/fake" "$bin/$n"; done
 printf '#!/bin/sh\necho "strings $*" >> "$FAKE_LOG"\n' > "$repo/scripts/strings.sh"
 chmod +x "$repo/scripts/strings.sh"
 real() {
+  g checkout -q -- .; g clean -qfd
+  mkdir -p "$repo/$(dirname "$2")"
   : > "$work/calls"; rm -rf "$work/logs"; rc=0
   printf '%s\n' "$1" > "$repo/$2"
   PATH="$bin:$PATH" FAKE_LOG="$work/calls" FAKE_WARNINGS="$3" VERIFY_LOCK="$work/lock" VERIFY_LOG_DIR="$work/logs" \
-    bash "$repo/scripts/verify.sh" --base HEAD > "$work/out" 2>&1 || rc=$?
+    bash "$repo/scripts/verify.sh" --base HEAD ${4:-} > "$work/out" 2>&1 || rc=$?
 }
+echo keep > "$repo/tests/PurrdrIOSTests/.keep"
 g add -A; g commit -qm fakes
 mkdir -p "$repo/src/PurrdrDesign"
 real "a" src/PurrdrDesign/A.swift 0
@@ -222,6 +309,35 @@ grep -q "通過.*package iOS" "$work/out" || bad "零 warning 要通過:$(cat "$
 real "a" src/PurrdrDesign/A.swift 2
 grep -q "失敗.*package iOS" "$work/out" || bad "有 warning 要失敗:$(cat "$work/out")"
 grep -q "^strings check" "$work/calls" && bad "有 warning 就不必往下查字串"
+
+# 只改核心:要編 app(參數比照 ci.yml),warning 不是 0 要失敗。
+real "b" src/PurrdrCore/B.swift 0
+grep -q "^xcodebuild build -project src/App/Purrdr.xcodeproj -scheme Purrdr -destination generic/platform=iOS Simulator .*ARCHS=arm64" "$work/calls" || bad "只改核心沒有編 app:$(cat "$work/calls")"
+grep -q "通過.*App 編譯" "$work/out" || bad "app 編譯零 warning 要通過:$(cat "$work/out")"
+real "c" src/PurrdrCore/B.swift 1
+grep -q "失敗.*App 編譯" "$work/out" || bad "app 編譯有 warning 要失敗:$(cat "$work/out")"
+
+# --full 實際呼叫 Daily 與 Full;有日常組就不另外編 app。
+printf '#!/bin/sh\necho "ui-test $*" >> "$FAKE_LOG"\n' > "$repo/scripts/ui-test.sh"
+chmod +x "$repo/scripts/ui-test.sh"
+g add -A; g commit -qm ui
+real "d" src/PurrdrCore/B.swift 0 --full
+grep -qx "ui-test -testPlan Daily" "$work/calls" || bad "--full 沒呼叫 -testPlan Daily:$(cat "$work/calls")"
+grep -qx "ui-test -testPlan Full" "$work/calls" || bad "--full 沒呼叫 -testPlan Full:$(cat "$work/calls")"
+grep -q "^xcodebuild build -project" "$work/calls" && bad "有日常組就不該重複編 app"
+
+# mutation:--full 沒叫 Full、app 編譯不看 warning。
+if sed_mutation "--full 沒叫完整組" 's/-testPlan Full ;;/-testPlan Daily ;;/' "$tool" "$work/mut-full.sh"; then
+  cp "$work/mut-full.sh" "$repo/scripts/verify.sh"; g commit -qam m
+  real "e" src/PurrdrCore/B.swift 0 --full
+  grep -qx "ui-test -testPlan Full" "$work/calls" && bad "mutation 沒被擋下:--full 沒叫完整組"
+fi
+if sed_mutation "不看 warning" 's/\[ "$count" = 0 \]$/true/' "$tool" "$work/mut-warn.sh"; then
+  cp "$work/mut-warn.sh" "$repo/scripts/verify.sh"; g commit -qam m
+  real "f" src/PurrdrCore/B.swift 1
+  grep -q "通過.*App 編譯" "$work/out" || bad "mutation 沒被擋下:不看 warning"
+fi
+cp "$tool" "$repo/scripts/verify.sh"; g commit -qam restore
 
 # ── 6. 中斷:結束自己起的子行程(含孫行程),不碰別人的 ──
 cat > "$work/hang" <<'F'

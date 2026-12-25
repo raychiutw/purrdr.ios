@@ -9,30 +9,35 @@
 #   scripts/verify.sh --plan [--daily] [--full]   從 stdin 讀檔案清單,只印「檢查<TAB>原因」(決定規則本身,測試用)
 # 改動的檔案含未提交與未追蹤的。任一檢查失敗就以 1 結束(其餘照跑完);用法錯誤是 2。紀錄在 .tdd-logs/verify/。
 #
-# 規則(不認得的檔案一律全跑,寧可多跑不可漏跑;完整組只有 --full):
+# 規則(取聯集:一個檔案命中幾條就跑幾條的全部;沒有任何位置規則認得的檔案全跑;完整組只有 --full):
 #   GLOSSARY.md、README.md、LICENSE、.gitignore            不跑(沒有測試讀它們)
-#   AGENTS.md、DESIGN.md、CHANGELOG.md、NOTICE、docs/       swift test(守門測試會讀);CHANGELOG 另加工作流程守門
-#   src/PurrdrFeatures、src/PurrdrDesign                    swift test、package iOS、iOS 專用測試、日常組
-#   src/App、src/PurrdrDemo、檔名含 LaunchFlag              swift test、package iOS、日常組;
-#                                                          project.pbxproj 另加腳本測試與工作流程守門
-#   其他 src/(核心)                                        swift test、package iOS;聊天列表、終端機、輸入框的
-#                                                          型別(Chat*、Terminal*、Composer*)另加 iOS 專用測試
+#   AGENTS.md、DESIGN.md、NOTICE、docs/                     swift test(守門測試會讀)
+#   CHANGELOG.md                                            swift test、工作流程守門
+#   src/PurrdrFeatures、src/PurrdrDesign                    swift test、package iOS、app 編譯、iOS 專用測試、日常組
+#   src/App、src/PurrdrDemo                                 swift test、package iOS、app 編譯、日常組
+#   src/ 的 Core、AgentFeatures、SSH、HTTPS、               swift test、package iOS、app 編譯、iOS 專用測試
+#     NotificationContent(iOS 專用測試直接或間接依賴的 target)
 #   tests/PurrdrUITests                                    swift test、日常組
-#   tests/PurrdrIOSTests                                   swift test、iOS 專用測試
+#   tests/PurrdrIOSTests                                   swift test、iOS 專用測試;Package.swift 另加腳本測試
 #   tests/PurrdrTestSupport                                swift test、package iOS、iOS 專用測試
-#   其他 tests/                                            swift test
-#   Package.swift                                          swift test、package iOS、iOS 專用測試、日常組
+#   其他單元測試                                           swift test
+#   Package.swift                                          swift test、腳本測試(依賴守門)、package iOS、app 編譯、
+#                                                          iOS 專用測試、日常組
 #   vendor/                                                swift test、package iOS
 #   scripts/、.github/                                     腳本測試、swift test(守門會掃);workflow 與它們的
 #                                                          守門腳本另加工作流程守門;strings.* 另加 package iOS
+#   檔名含 LaunchFlag(疊加)                                swift test、package iOS、日常組
+#   *.pbxproj(疊加)                                        腳本測試、工作流程守門
+#   tests/PurrdrUITests 裡符號連結指到的檔案(疊加)         swift test、日常組
+# 有日常組時(含 --daily、--full)不另外編 app:跑 UI 測試本來就要建置它。
 #
-# 執行:swift test 與腳本測試(含工作流程守門)同時跑,接著 package iOS 編譯,最後依序用模擬器
+# 執行:swift test 與腳本測試(含工作流程守門)同時跑,接著 package iOS 編譯、app 編譯,最後依序用模擬器
 # (iOS 專用測試、日常組、完整組;經 /tmp/purrdr-uitest.lock 排隊,不與本次的建置同時)。
 # 環境變數:PURRDR_SIM_NAME(預設 iPhone 17)。測試用:VERIFY_RUNNER(以「$VERIFY_RUNNER <檢查>」取代實際指令)、
 # VERIFY_LOCK(鎖檔)、VERIFY_LOG_DIR(紀錄資料夾)、VERIFY_KILL_GRACE(中斷後等幾秒才 KILL)。
 set -euo pipefail
 
-all_checks="swift-test script-tests workflow-guards package-ios ios-tests ui-daily ui-full"
+all_checks="swift-test script-tests workflow-guards package-ios app-build ios-tests ui-daily ui-full"
 
 die() { echo "verify: $1" >&2; exit 2; }
 
@@ -42,58 +47,88 @@ title() {
     script-tests) echo "腳本測試" ;;
     workflow-guards) echo "工作流程守門" ;;
     package-ios) echo "package iOS 編譯、零 warning、String Catalog" ;;
+    app-build) echo "App 編譯、零 warning" ;;
     ios-tests) echo "iOS 專用測試" ;;
     ui-daily) echo "UI 日常組" ;;
     ui-full) echo "UI 完整組" ;;
   esac
 }
 
-# ── 決定規則(純函式:只看檔案路徑與旗標,不讀檔、不執行任何東西)──
+# ── 決定規則(只看檔案路徑、旗標與 UI 測試的符號連結清單)──
 
-# 一個檔案要跑哪些檢查:設定 need(空白分隔)與 why。比對順序由上而下,第一個命中的為準。
+# add <原因> <檢查…>:併進這個檔案的 need(聯集);同一檢查的原因取先加的那條。
+add() {
+  local label="$1" check
+  shift
+  for check in "$@"; do
+    case " $need " in *" $check "*) ;; *) need="$need $check"; eval "why_${check//-/_}=\$label" ;; esac
+  done
+}
+
+# 一個檔案要跑哪些檢查:設定 need(空白分隔)與 why_<檢查>。$2 是 UI 測試符號連結指到的路徑(前後有換行)。
 plan_file() {
-  local ui="swift-test package-ios ui-daily"
+  need=""
+  # 疊加規則:不管檔案在哪裡都算。
+  case "$1" in *LaunchFlag*) add "啟動旗標" swift-test package-ios ui-daily ;; esac
+  case "$1" in *.pbxproj) add "app 專案設定" script-tests workflow-guards ;; esac
+  case "$2" in *"
+$1
+"*) add "編進 UI 測試的符號連結" swift-test ui-daily ;; esac
+  # 位置規則:只命中一條。
   case "$1" in
-    GLOSSARY.md|README.md|LICENSE|.gitignore) need=""; why="沒有測試讀它" ;;
-    CHANGELOG.md) need="swift-test workflow-guards"; why="版本說明" ;;
-    AGENTS.md|DESIGN.md|NOTICE|docs/*) need="swift-test"; why="守門測試會讀的文件" ;;
-    Package.swift) need="swift-test package-ios ios-tests ui-daily"; why="套件宣告" ;;
-    *LaunchFlag*) need="$ui"; why="啟動旗標" ;;
-    src/PurrdrFeatures/*|src/PurrdrDesign/*) need="$ui ios-tests"; why="改到畫面與 UIKit 行為" ;;
-    *.pbxproj) need="$ui script-tests workflow-guards"; why="app 專案設定" ;;
-    src/App/*|src/PurrdrDemo/*) need="$ui"; why="改到畫面" ;;
-    src/PurrdrCore/*Chat*|src/PurrdrCore/*Terminal*|src/PurrdrCore/*Composer*|src/PurrdrAgentFeatures/*Chat*|src/PurrdrAgentFeatures/*Terminal*|src/PurrdrAgentFeatures/*Composer*)
-      need="swift-test package-ios ios-tests"; why="核心,UIKit 行為會用到" ;;
+    GLOSSARY.md|README.md|LICENSE|.gitignore) ;;
+    CHANGELOG.md) add "版本說明" swift-test workflow-guards ;;
+    AGENTS.md|DESIGN.md|NOTICE|docs/*) add "守門測試會讀的文件" swift-test ;;
+    Package.swift) add "套件宣告" swift-test script-tests package-ios app-build ios-tests ui-daily ;;
+    src/PurrdrFeatures/*|src/PurrdrDesign/*) add "改到畫面與 UIKit 行為" swift-test package-ios app-build ios-tests ui-daily ;;
+    src/App/*|src/PurrdrDemo/*) add "改到畫面" swift-test package-ios app-build ui-daily ;;
     src/PurrdrCore/*|src/PurrdrAgentFeatures/*|src/PurrdrSSH/*|src/PurrdrHTTPS/*|src/PurrdrNotificationContent/*)
-      need="swift-test package-ios"; why="核心" ;;
-    tests/PurrdrUITests/*) need="swift-test ui-daily"; why="UI 測試" ;;
-    tests/PurrdrIOSTests/*) need="swift-test ios-tests"; why="iOS 專用測試" ;;
-    tests/PurrdrTestSupport/*) need="swift-test package-ios ios-tests"; why="測試支援" ;;
-    tests/PurrdrCoreTests/*|tests/PurrdrFeaturesTests/*) need="swift-test"; why="單元測試" ;;
-    vendor/*) need="swift-test package-ios"; why="主機協定的同步副本" ;;
+      add "核心" swift-test package-ios app-build ios-tests ;;
+    tests/PurrdrUITests/*) add "UI 測試" swift-test ui-daily ;;
+    tests/PurrdrIOSTests/Package.swift) add "iOS 專用測試套件宣告" swift-test script-tests ios-tests ;;
+    tests/PurrdrIOSTests/*) add "iOS 專用測試" swift-test ios-tests ;;
+    tests/PurrdrTestSupport/*) add "測試支援" swift-test package-ios ios-tests ;;
+    tests/PurrdrCoreTests/*|tests/PurrdrFeaturesTests/*) add "單元測試" swift-test ;;
+    vendor/*) add "主機協定的同步副本" swift-test package-ios ;;
     .github/*|scripts/check-*-workflow.sh|scripts/workflow-*|scripts/app-environment.sh|scripts/plus-enabled.sh|scripts/changelog-section.sh|scripts/marketing-version.sh)
-      need="script-tests workflow-guards swift-test"; why="CI 與工作流程" ;;
-    scripts/strings.*) need="script-tests swift-test package-ios"; why="字串表腳本" ;;
-    scripts/*) need="script-tests swift-test"; why="腳本" ;;
-    *) need="swift-test script-tests workflow-guards package-ios ios-tests ui-daily"; why="不認得的檔案,全跑" ;;
+      add "CI 與工作流程" script-tests workflow-guards swift-test ;;
+    scripts/strings.*) add "字串表腳本" script-tests swift-test package-ios ;;
+    scripts/*) add "腳本" script-tests swift-test ;;
+    *) add "不認得的檔案,全跑" swift-test script-tests workflow-guards package-ios app-build ios-tests ui-daily ;;
   esac
+}
+
+# UI 測試資料夾裡每個符號連結的目標(相對 repo 根目錄),一行一個。
+ui_link_targets() {
+  local root link target dir
+  root="$(cd "$(dirname "$0")/.." && pwd -P)"
+  for link in "$root"/tests/PurrdrUITests/*; do
+    [ -L "$link" ] || continue
+    target="$(readlink "$link")"
+    dir="$(cd "$(dirname "$link")" && cd "$(dirname "$target")" 2>/dev/null && pwd -P)" || continue
+    printf '%s\n' "${dir#"$root"/}/$(basename "$target")"
+  done
 }
 
 # stdin 讀檔案清單,依 all_checks 的順序印「檢查<TAB>原因」。引數:daily(0/1) full(0/1)。
 plan() {
-  local daily="$1" full="$2" file check need why var
+  local daily="$1" full="$2" file check need var links daily_reason=""
+  links="
+$(ui_link_targets)
+"
   for check in $all_checks; do
     var="${check//-/_}"
     eval "first_$var=''; count_$var=0"
   done
   while IFS= read -r file || [ -n "$file" ]; do
     [ -n "$file" ] || continue
-    plan_file "$file"
+    plan_file "$file" "$links"
     for check in $need; do
       var="${check//-/_}"
-      eval "[ -n \"\$first_$var\" ] || first_$var=\"\$why:\$file\"; count_$var=\$((count_$var + 1))"
+      eval "[ -n \"\$first_$var\" ] || first_$var=\"\$why_$var:\$file\"; count_$var=\$((count_$var + 1))"
     done
   done
+  if [ "$count_ui_daily" -gt 0 ] || [ "$daily" = 1 ] || [ "$full" = 1 ]; then daily_reason=1; fi
   for check in $all_checks; do
     var="${check//-/_}"
     local first count reason=""
@@ -108,6 +143,8 @@ plan() {
         if [ -z "$reason" ] && [ "$full" = 1 ]; then reason="--full(完整組不含日常組的測試)"; fi ;;
       ui-full) if [ "$full" = 1 ]; then reason="--full"; fi ;;
     esac
+    # 跑日常組本來就會建置 app。
+    if [ "$check" = app-build ] && [ -n "$daily_reason" ]; then continue; fi
     if [ -n "$reason" ]; then printf '%s\t%s\n' "$check" "$reason"; fi
   done
 }
@@ -126,7 +163,9 @@ default_base() {
       */master) ;;
       *)
         # 整合分支本身的改動要對 master 算;自己(含遠端那份)不能當自己的基準。
-        case "$current" in integration/*) continue ;; esac ;;
+        case "$current" in integration/*) continue ;; esac
+        # 已經包含 HEAD 的整合分支(票合進去了)算出來的分岔點是 HEAD,會什麼都不跑。
+        ! git merge-base --is-ancestor HEAD "$ref" || continue ;;
     esac
     mb="$(git merge-base HEAD "$ref")" || continue
     bases="$bases $mb"
@@ -163,6 +202,7 @@ run_check() {
     script-tests) run_script_tests ;;
     workflow-guards) run_workflow_guards ;;
     package-ios) run_package_ios ;;
+    app-build) run_app_build ;;
     ios-tests)
       (cd tests/PurrdrIOSTests && lockf "$lock" xcodebuild test -scheme PurrdrIOSTests-Package \
         -destination "platform=iOS Simulator,name=$sim" -derivedDataPath "../../$derived/ios" \
@@ -197,17 +237,33 @@ run_workflow_guards() {
   return "$rc"
 }
 
+# $1 是 result bundle;warning 不是 0 就失敗(跟 ci.yml 一樣數 result bundle)。
+no_warnings() {
+  local json count
+  json="$(xcrun xcresulttool get build-results --path "$1")" &&
+    count="$(printf '%s' "$json" | jq '.warningCount')" &&
+    echo "warningCount=$count" &&
+    printf '%s' "$json" | jq -r '.warnings[]?.message' &&
+    [ "$count" = 0 ]
+}
+
 run_package_ios() {
-  local result="$derived/package/Package.xcresult" json count
+  local result="$derived/package/Package.xcresult"
   rm -rf "$result" &&
     xcodebuild build -scheme Purrdr-Package -destination 'generic/platform=iOS Simulator' \
       -derivedDataPath "$derived/package" -resultBundlePath "$result" -skipPackagePluginValidation \
       -clonedSourcePackagesDirPath "$spm" SWIFT_EMIT_LOC_STRINGS=YES ARCHS=arm64 &&
-    json="$(xcrun xcresulttool get build-results --path "$result")" &&
-    count="$(printf '%s' "$json" | jq '.warningCount')" &&
-    echo "warningCount=$count" &&
-    { printf '%s' "$json" | jq -r '.warnings[]?.message'; [ "$count" = 0 ]; } &&
+    no_warnings "$result" &&
     scripts/strings.sh check "$derived/package"
+}
+
+run_app_build() {
+  local result="$derived/app/Purrdr.xcresult"
+  rm -rf "$result" &&
+    xcodebuild build -project src/App/Purrdr.xcodeproj -scheme Purrdr -destination 'generic/platform=iOS Simulator' \
+      -derivedDataPath "$derived/app" -resultBundlePath "$result" -skipPackagePluginValidation \
+      -clonedSourcePackagesDirPath "$spm" ARCHS=arm64 &&
+    no_warnings "$result"
 }
 
 # 每項檢查在自己的行程群組(set -m),中斷時只結束這些群組,不碰別人的 xcodebuild。
@@ -300,6 +356,12 @@ main() {
 $planned
 EOF
   if [ "$full" = 1 ]; then echo "  (往 master 的 PR 另要在 iPad 目的地跑 IPad* 類別,本指令不含)"; fi
+  local selected
+  selected=" $(printf '%s\n' "$planned" | cut -f1 | tr '\n' ' ')"
+  has() { case "$selected" in *" $1 "*) return 0 ;; esac; return 1; }
+  if ! has ui-daily && printf '%s\n' "$files" | grep -qE '^src/Purrdr(Core|AgentFeatures|SSH|HTTPS|NotificationContent)/'; then
+    echo "  提示:改了核心但沒有跑 UI;行為會經 Demo 或假主機出現在畫面上就加 --daily"
+  fi
   [ "$list" = 0 ] || return 0
 
   log_dir="${VERIFY_LOG_DIR:-.tdd-logs/verify/$(date +%Y%m%d-%H%M%S)-$$}"
@@ -307,16 +369,12 @@ EOF
   [ -z "${VERIFY_RUNNER:-}" ] || echo "注意:VERIFY_RUNNER 有設定,跑的是替身指令"
   trap interrupt HUP INT TERM
 
-  local selected
-  selected=" $(printf '%s\n' "$planned" | cut -f1 | tr '\n' ' ')"
-  has() { case "$selected" in *" $1 "*) return 0 ;; esac; return 1; }
-
   # 第一批同時跑(只有 swift test 是建置,同時建置不超過 2 個),之後一項一項跑。
   for name in swift-test script-tests workflow-guards; do
     if has "$name"; then start_check "$name"; fi
   done
   wait_checks
-  for name in package-ios ios-tests ui-daily ui-full; do
+  for name in package-ios app-build ios-tests ui-daily ui-full; do
     has "$name" || continue
     start_check "$name"
     wait_checks
