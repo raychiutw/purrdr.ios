@@ -117,7 +117,7 @@ final class DemoModeUITests: XCTestCase {
         app.buttons["agentList.addHost"].tap()
         XCTAssertTrue(app.buttons["guide.option.macOS"].waitUntilExists(timeout: 5), "沒有開出新增主機引導")
         XCTAssertFalse(app.buttons["guide.tryDemo"].exists, "新增主機引導不該有 Demo 入口")
-        app.buttons["guide.close"].tapWhenReady()
+        app.buttons["BackButton"].firstMatch.tapWhenReady()
         XCTAssertTrue(app.staticTexts["guide.title"].waitUntilGone(timeout: 10), "引導沒有關閉")
 
         app.openUsagePage()
