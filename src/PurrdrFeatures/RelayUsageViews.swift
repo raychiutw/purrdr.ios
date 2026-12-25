@@ -111,7 +111,7 @@ private struct RelayUsageSparkline: View {
         HStack(alignment: .bottom, spacing: 3) {
             ForEach(content.days) { day in
                 RoundedRectangle(cornerRadius: 2)
-                    .fill(.palette(day.counts == nil ? .separator : .dataUsageCellular))
+                    .fill(day.counts == nil ? Color.palette(.separator) : .palette(.dataUsageCellular))
                     .frame(width: 8, height: max(3, height * CGFloat(day.counts?.total ?? 0) / CGFloat(peak)))
             }
         }
