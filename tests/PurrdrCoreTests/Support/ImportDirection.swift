@@ -71,8 +71,10 @@ enum ImportDirection {
 
     /// 所有 `import` 的頂層 module 與行號。`#if` 不判斷條件,每個分支都算(比編譯器嚴:另一個平台的 import 也要宣告)。
     static func imports(in source: String) throws -> [(module: String, line: Int)] {
-        // 只有區塊註解或多行字串會讓一行 `import` 不是宣告;兩者都沒有的檔案不必逐字掃。
-        let code = source.containsBytes("/*") || source.containsBytes("\"\"\"") ? try blankingNonCode(source) : source
+        // 會讓 `import` 不是宣告的只有:區塊註解、多行字串,以及同一行有 `;`(可能在註解或字串裡)。都沒有的檔案不必逐字掃。
+        let needsBlanking = source.containsBytes("/*") || source.containsBytes("\"\"\"")
+            || source.byteLines.contains { $0.containsBytes("import") && $0.containsBytes(";") }
+        let code = needsBlanking ? try blankingNonCode(source) : source
         var found: [(module: String, line: Int)] = []
         for (index, line) in code.byteLines.enumerated() where line.containsBytes("import") {
             for statement in line.split(separator: ";") {
@@ -215,7 +217,7 @@ enum ImportDirection {
     // MARK: - Package.swift
 
     static func targets(inManifest manifest: String) throws -> [Target] {
-        var parser = ManifestParser(tokens: tokens(of: manifest))
+        var parser = ManifestParser(tokens: try tokens(of: manifest))
         // 只讀 `Package(…)` 裡的字面值;之後用 `package.targets` 追加或修改的依賴讀不到。
         if zip(parser.tokens, parser.tokens.dropFirst()).contains(where: { $0 == (.symbol("."), .word("targets")) }) {
             throw Unsupported("Package.swift 在 Package(…) 之外又存取 .targets,請把 target 與依賴直接寫在 Package(…) 裡")
@@ -271,16 +273,23 @@ enum ImportDirection {
         case other
     }
 
-    private static func tokens(of source: String) -> [Token] {
+    /// 只處理 `Package.swift` 用得到的註解與字串;巢狀註解、跳脫字元、多行字串會切錯,遇到就丟錯,不猜。
+    private static func tokens(of source: String) throws -> [Token] {
         var tokens: [Token] = []
         var rest = Substring(source)
         while let character = rest.first {
             if rest.hasPrefix("//") {
                 rest = rest.drop { !$0.isNewline }
             } else if rest.hasPrefix("/*") {
-                rest = rest.range(of: "*/").map { rest[$0.upperBound...] } ?? ""
+                guard let end = rest.range(of: "*/"), !rest[..<end.lowerBound].dropFirst(2).contains("/*") else {
+                    throw Unsupported("Package.swift 只支援有結束、沒有巢狀的區塊註解")
+                }
+                rest = rest[end.upperBound...]
             } else if character == "\"" {
                 let body = rest.dropFirst().prefix { $0 != "\"" }
+                guard !rest.hasPrefix("\"\"\""), !body.contains("\\") else {
+                    throw Unsupported("Package.swift 只支援單行、沒有跳脫字元的字串")
+                }
                 tokens.append(.string(String(body)))
                 rest = rest.dropFirst(body.count + 2)
             } else if character.isLetter || character.isNumber || character == "_" {

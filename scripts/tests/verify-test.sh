@@ -340,25 +340,28 @@ fi
 cp "$tool" "$repo/scripts/verify.sh"; g commit -qam restore
 
 # ── 6. 中斷:結束自己起的子行程(含孫行程),不碰別人的 ──
+# 孫行程啟動後把 PID 寫進 FIFO,測試讀到就往下走,不輪詢;15 秒只是卡死時的上限。
+mkfifo "$work/started"
+exec 9<> "$work/started"
 cat > "$work/hang" <<'F'
 #!/bin/sh
 sleep 300 &
-echo $! >> "$FAKE_LOG"
+echo $! > "$STARTED"
 wait
 F
 chmod +x "$work/hang"
 sleep 300 &
 bystander=$!
+# 本測試若在背景執行,INT 會被繼承成「忽略」而永遠中斷不了,所以先還原成預設。
 interrupted() { # 訊號
-  : > "$work/calls"; rm -rf "$work/logs"
+  rm -rf "$work/logs"
   set -m
-  FAKE_LOG="$work/calls" VERIFY_RUNNER="$work/hang" VERIFY_LOG_DIR="$work/logs" VERIFY_KILL_GRACE=2 \
-    bash "$repo/scripts/verify.sh" --base HEAD --daily > "$work/out" 2>&1 &
+  STARTED="$work/started" VERIFY_RUNNER="$work/hang" VERIFY_LOG_DIR="$work/logs" VERIFY_KILL_GRACE=2 \
+    perl -e '$SIG{INT} = "DEFAULT"; exec @ARGV' bash "$repo/scripts/verify.sh" --base HEAD --daily > "$work/out" 2>&1 &
   pid=$!
   set +m
-  i=0
-  until [ -s "$work/calls" ]; do i=$((i + 1)); [ "$i" -le 300 ] || break; sleep 0.1; done
-  child="$(head -1 "$work/calls")"
+  child=""
+  read -r -t 15 child <&9 || bad "子行程沒有啟動"
   kill "-$1" "$pid"
   rc=0; wait "$pid" || rc=$?
 }

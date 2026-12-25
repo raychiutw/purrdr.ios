@@ -98,6 +98,8 @@ struct ImportDirectionTests {
         ("import A; import B", ["A", "B"]),
         ("#if os(iOS)\n    import Demo\n#else\n    import Other\n#endif", ["Demo", "Other"]),
         ("// import Demo", []),
+        ("// a; import Demo", []),
+        ("let s = \"a; import Demo\"", []),
         ("/* a /* 巢狀 */\nimport Demo\n*/\nimport Other", ["Other"]),
         ("let s = \"\"\"\n    import Demo\n    \"\"\"\nimport Other", ["Other"]),
         ("let s = #\"\"\"\n    \"\"\"\n    import Demo\n    \"\"\"#\nimport Other", ["Other"]),
@@ -133,6 +135,15 @@ struct ImportDirectionTests {
         let manifest = "let package = Package(name: \"S\", targets: [.target(name: \"A\", path: \"a\")])\n\(statement)"
         let error = #expect(throws: ImportDirection.Unsupported.self) { try ImportDirection.targets(inManifest: manifest) }
         #expect(error?.description.contains("又存取 .targets") == true, "要指出原因,不能只是剛好看不懂")
+    }
+
+    @Test("Package.swift 用了會切錯字詞的寫法時丟錯", arguments: [
+        #"/* a /* 巢狀 */ 還在註解裡 */"#, "/* 沒有結束", #"let s = "a\"b""#, "let s = \"\"\"\na\n\"\"\"",
+    ])
+    func manifestTokensThatWouldBeMisreadThrow(_ line: String) {
+        let manifest = "\(line)\nlet package = Package(name: \"S\", targets: [.target(name: \"A\", path: \"a\")])"
+        let error = #expect(throws: ImportDirection.Unsupported.self) { try ImportDirection.targets(inManifest: manifest) }
+        #expect(error?.description.contains("Package.swift 只支援") == true, "要指出原因,不能只是剛好看不懂")
     }
 
     @Test("掃描不到的符號連結資料夾要回報;符號連結的檔案照常掃", arguments: [

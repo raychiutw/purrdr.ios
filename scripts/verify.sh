@@ -247,24 +247,23 @@ no_warnings() {
     [ "$count" = 0 ]
 }
 
-run_package_ios() {
-  local result="$derived/package/Package.xcresult"
+# 為模擬器編譯並要求零 warning。$1 是 $derived 底下的資料夾,其餘是 xcodebuild 的參數。
+build_for_simulator() {
+  local folder="$derived/$1" result="$derived/$1/Build.xcresult"
+  shift
   rm -rf "$result" &&
-    xcodebuild build -scheme Purrdr-Package -destination 'generic/platform=iOS Simulator' \
-      -derivedDataPath "$derived/package" -resultBundlePath "$result" -skipPackagePluginValidation \
-      -clonedSourcePackagesDirPath "$spm" SWIFT_EMIT_LOC_STRINGS=YES ARCHS=arm64 &&
-    no_warnings "$result" &&
-    scripts/strings.sh check "$derived/package"
-}
-
-run_app_build() {
-  local result="$derived/app/Purrdr.xcresult"
-  rm -rf "$result" &&
-    xcodebuild build -project src/App/Purrdr.xcodeproj -scheme Purrdr -destination 'generic/platform=iOS Simulator' \
-      -derivedDataPath "$derived/app" -resultBundlePath "$result" -skipPackagePluginValidation \
+    xcodebuild build "$@" -destination 'generic/platform=iOS Simulator' \
+      -derivedDataPath "$folder" -resultBundlePath "$result" -skipPackagePluginValidation \
       -clonedSourcePackagesDirPath "$spm" ARCHS=arm64 &&
     no_warnings "$result"
 }
+
+run_package_ios() {
+  build_for_simulator package -scheme Purrdr-Package SWIFT_EMIT_LOC_STRINGS=YES &&
+    scripts/strings.sh check "$derived/package"
+}
+
+run_app_build() { build_for_simulator app -project src/App/Purrdr.xcodeproj -scheme Purrdr; }
 
 # 每項檢查在自己的行程群組(set -m),中斷時只結束這些群組,不碰別人的 xcodebuild。
 running=""   # 進行中的「pid:檢查」
