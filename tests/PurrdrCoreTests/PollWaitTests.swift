@@ -20,6 +20,12 @@ struct PollWaitTests {
         try await waitUntil(limit: .zero) { true }
     }
 
+    @Test("waitUntil 的條件取不到那一筆:當成還沒成立,到期限丟逾時")
+    func missingElementInConditionKeepsWaiting() async {
+        let items: [Bool] = []
+        await #expect(throws: PollTimeoutError.self) { try await waitUntil(limit: .zero) { try items.element(at: 0) } }
+    }
+
     @Test("element(at:):範圍內同下標(切片不重新起算),超出範圍丟 MissingElementError")
     func elementAt() throws {
         let items = [10, 20, 30]

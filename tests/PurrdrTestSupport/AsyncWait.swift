@@ -108,7 +108,8 @@ public func waitUntil(
     _ condition: () async throws -> Bool
 ) async throws {
     try await pollWhile(waitingFor: what, limit: limit, interval: interval, isolation: isolation, fileID: fileID, line: line) {
-        !(try await condition())
+        // 條件裡取的那一筆還沒出現(`element(at:)`)就是還沒成立,繼續等;到期限照樣丟逾時。
+        do { return !(try await condition()) } catch is MissingElementError { return true }
     }
 }
 
