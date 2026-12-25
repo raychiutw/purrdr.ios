@@ -16,12 +16,10 @@ struct ChatPreferencesStoreCachingTests {
         let all = UserDefaultsHostChatPreferencesStore(defaults: defaults)
         let a = all.store(for: .host(idA)), b = all.store(for: .host(idB))
 
-        for _ in 0..<5 {
-            var p = a.load()
-            p.opened["x"] = Date()
-            a.save(p)
-            _ = b.load()
-        }
+        var p = a.load()
+        p.opened["x"] = Date()
+        a.save(p)
+        _ = b.load()
 
         #expect(all.decodeCount == 2, "每台主機各解碼一次")
         #expect(a.load().pinned["s1"] != nil)

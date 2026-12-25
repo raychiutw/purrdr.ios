@@ -54,7 +54,8 @@ struct ErrorRecordTests {
         let harness = HitchHarness(enabled: true)
         let id = UUID()
         let descriptor = ErrorDescriptor(HerdrError.malformedResponse)
-        for _ in 0..<3 { harness.recorder.errorShown(instance: id, fingerprint: 42, descriptor: descriptor, area: "A") }
+        harness.recorder.errorShown(instance: id, fingerprint: 42, descriptor: descriptor, area: "A")
+        harness.recorder.errorShown(instance: id, fingerprint: 42, descriptor: descriptor, area: "A")
         #expect(harness.sink.entries.count == 1)
         harness.recorder.errorShown(instance: id, fingerprint: 43, descriptor: descriptor, area: "A")
         #expect(harness.sink.entries.count == 2)

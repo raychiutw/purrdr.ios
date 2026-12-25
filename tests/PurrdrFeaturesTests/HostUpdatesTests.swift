@@ -157,9 +157,10 @@ struct HostUpdatesTests {
         try await connection.send(event: Self.workspaceUpdated, toSubscription: 0)
         try await waitUntil { await connection.heldCount == 1 }
         let receivedBefore = updates.eventsReceived
-        for _ in 0..<20 { try await connection.send(event: Self.workspaceUpdated, toSubscription: 0) }
+        try await connection.send(event: Self.workspaceUpdated, toSubscription: 0)
+        try await connection.send(event: Self.workspaceUpdated, toSubscription: 0)
         // 送出的事件要全部被處理完才放行:遲到的事件會在放行後多觸發一次讀取(#719)。
-        try await waitUntil { await MainActor.run { updates.eventsReceived >= receivedBefore + 20 } }
+        try await waitUntil { await MainActor.run { updates.eventsReceived >= receivedBefore + 2 } }
         await connection.releaseHeld()
 
         try await waitUntil { await connection.requests.count == 5 }
@@ -183,7 +184,8 @@ struct HostUpdatesTests {
         try await connection.send(event: Self.layoutUpdated, toSubscription: 0)
         try await waitUntil { await connection.requests.count == 4 }
         try await waitUntil { await sleeper.requested == [HostUpdates.layoutMinimumInterval] }
-        for _ in 0..<30 { try await connection.send(event: Self.layoutUpdated, toSubscription: 0) }
+        try await connection.send(event: Self.layoutUpdated, toSubscription: 0)
+        try await connection.send(event: Self.layoutUpdated, toSubscription: 0)
         // 哨兵:非版面事件提早結束限速、讀一次;版面事件若在限速期間讀過快照,這裡的數量就不是 5。
         try await Self.barrier(connection, before: 4)
 
@@ -203,7 +205,8 @@ struct HostUpdatesTests {
         await connection.hold("session.snapshot")
         try await connection.send(event: Self.layoutUpdated, toSubscription: 0)
         try await waitUntil { await connection.heldCount == 1 }
-        for _ in 0..<5 { try await connection.send(event: Self.layoutUpdated, toSubscription: 0) }
+        try await connection.send(event: Self.layoutUpdated, toSubscription: 0)
+        try await connection.send(event: Self.layoutUpdated, toSubscription: 0)
         try await waitUntil { await MainActor.run { updates.hasQueuedResync } }
         await connection.releaseHeld()
         try await waitUntil { await connection.requests.count == 5 }

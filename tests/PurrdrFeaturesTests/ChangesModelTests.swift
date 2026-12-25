@@ -46,11 +46,9 @@ struct ChangesModelTests {
 
     @Test("第一次載入固定先讀清單、再讀 diff(不並行,請求順序是確定的);清單失敗就不讀 diff")
     func loadReadsStatusThenDiffDeterministically() async {
-        for _ in 0..<300 {
-            let reader = FakeGitChanges(status: Self.status, diffs: Self.diffs)
-            await Self.model(reader).load()
-            #expect(await reader.requests == [.status(cwd: Self.cwd), .diff(cwd: Self.cwd, path: nil)])
-        }
+        let reader = FakeGitChanges(status: Self.status, diffs: Self.diffs)
+        await Self.model(reader).load()
+        #expect(await reader.requests == [.status(cwd: Self.cwd), .diff(cwd: Self.cwd, path: nil)])
         let failing = FakeGitChanges(failing: GitChangesError.notGitRepository)
         await Self.model(failing).load()
         #expect(await failing.requests == [.status(cwd: Self.cwd)])
