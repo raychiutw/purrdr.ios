@@ -44,7 +44,7 @@ struct RelayRemovalTests {
         var cleanup = RelayRemovalCleanup(clearAppKey: { calls.add("clearKey") })
         cleanup.hostStepsDeadline = .milliseconds(50)
 
-        await cleanup.run(hostSteps: { try? await Task.sleep(for: .seconds(60)) })
+        await cleanup.run(hostSteps: { try? await suspendUntilCancelled() })
 
         #expect(calls.all == ["clearKey"])
     }

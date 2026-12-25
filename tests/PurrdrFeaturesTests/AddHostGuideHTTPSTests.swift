@@ -172,8 +172,7 @@ struct AddHostGuideHTTPSTests {
         let rig = try await Self.rig(shortcut: .importLink(Self.pairingURL))
         await rig.model.testConnection()
         rig.model.cancel()
-        try await Task.sleep(for: .milliseconds(200))
-        #expect(rig.http.requests.contains { $0.url.path() == "/v1/revoke" })
+        try await waitUntil { rig.http.requests.contains { $0.url.path() == "/v1/revoke" } }
         #expect(rig.store.hosts.isEmpty)
     }
 

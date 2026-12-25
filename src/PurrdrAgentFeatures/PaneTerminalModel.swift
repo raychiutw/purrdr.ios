@@ -243,6 +243,8 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
     /// 最近一次放開控制要等的工作(`released()`)。
     private var releaseTask: Task<Void, Never>?
     private var resizeTask: Task<Void, Never>?
+    /// 最近一次排定的 resize(測試用)。
+    package var pendingResize: Task<Void, Never>? { resizeTask }
     /// 有沒有排了去抖後的 resize(測試接縫)。
     package var hasScheduledResize: Bool { resizeTask != nil }
     private var renderer: ((Data) -> Void)?

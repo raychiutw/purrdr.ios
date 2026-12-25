@@ -57,7 +57,7 @@ struct PaneTerminalLeaveAndResumeTests {
         try await waitUntil { model.status == .disconnected }
 
         model.resume()
-        try? await Task.sleep(for: .milliseconds(50))
+        await mainActorSentinel()
 
         #expect(model.status == .disconnected)
         #expect(await host.executions.count == 1)
@@ -70,7 +70,7 @@ struct PaneTerminalLeaveAndResumeTests {
         let model = Base.makeModel(host)
 
         model.resume()
-        try? await Task.sleep(for: .milliseconds(30))
+        await mainActorSentinel()
 
         #expect(model.status == .waitingForSize)
         #expect(await host.executions.isEmpty)
@@ -172,7 +172,9 @@ struct PaneTerminalLeaveAndResumeTests {
         model.resume()
         model.viewDidResize(columns: 60, rows: 15)
         try await waitUntil { model.status == .connected }
-        try? await Task.sleep(for: .milliseconds(50))
+        await model.pendingResize?.value
+        model.hangUp()
+        await model.released()
 
         #expect(await connection.paneTerminalInputs.isEmpty)
     }
@@ -191,7 +193,8 @@ struct PaneTerminalLeaveAndResumeTests {
 
         model.hangUp()
         model.resume()
-        try? await Task.sleep(for: .milliseconds(100))
+        // 哨兵:接回的工作排在前面,跑到第一個暫停點(若沒等舊連線,開連線的呼叫已排進假連線)。
+        await mainActorSentinel()
         #expect(await connection.paneTerminalOpenings.count == 1, "舊連線的 release 還沒送完,不該先開新連線")
 
         await connection.releasePaneTerminalReleases()

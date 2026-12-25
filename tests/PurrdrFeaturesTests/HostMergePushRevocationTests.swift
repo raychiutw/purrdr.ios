@@ -27,7 +27,7 @@ struct HostMergePushRevocationTests {
     let backend = HTTPStub()
     let tokens = InMemoryTokenStore()
 
-    func makeModel() throws -> HostsModel {
+    func makeModel(push: (PushService) -> Void = { _ in }) throws -> HostsModel {
         try tokens.setRefreshToken("refresh-1")
         backend.on("POST", "/v1/sessions/refresh", .json(200, Replies.session(refreshToken: "refresh-2", member: SubscriptionReplies.member)))
         backend.on("DELETE", "/v1/members/me/push-pairings/\(Self.retiredHash)", .empty(204))
@@ -41,6 +41,7 @@ struct HostMergePushRevocationTests {
                 endpoint: URL(string: "https://backend.test/v1/push")!, environment: .production,
                 pluginSource: "raychiutw/purrdr.host/host-plugin"),
             isSignedIn: { true })
+        push(service)
         let model = HostsModel(store: store, demoChannel: InertHostChannel(), push: service, makeChannel: ChannelFactory().make)
         model.load()
         try model.learnHostServiceID(Self.sharedHostID, for: ssh.id)
@@ -73,24 +74,32 @@ struct HostMergePushRevocationTests {
     @Test("只有被併入的有通知:搬到留下的主機，後台不撤銷")
     func onlyRetiredPairedMovesOver() async throws {
         pairings.setKeyHash(Self.retiredHash, forHost: https.id.uuidString)
-        let model = try makeModel()
+        var service: PushService?
+        let model = try makeModel { service = $0 }
+        let push = try #require(service)
 
         try await model.confirmPendingMerge()
-        try await Task.sleep(for: .milliseconds(100))
+        // 哨兵:排在合併之後的撤銷送到後台時,合併若送過撤銷也已經在前面了。
+        let sentinel = push.finishForgetting(keyHash: "sentinel", installer: nil)
+        await sentinel.value
 
-        #expect(deletes().isEmpty)
+        #expect(deletes() == ["/v1/members/me/push-pairings/sentinel"])
         #expect(pairings.keyHash(forHost: ssh.id.uuidString) == Self.retiredHash)
     }
 
     @Test("只有留下的有通知:後台不動")
     func onlyKeptPairedLeavesBackendAlone() async throws {
         pairings.setKeyHash(Self.keptHash, forHost: ssh.id.uuidString)
-        let model = try makeModel()
+        var service: PushService?
+        let model = try makeModel { service = $0 }
+        let push = try #require(service)
 
         try await model.confirmPendingMerge()
-        try await Task.sleep(for: .milliseconds(100))
+        // 哨兵:排在合併之後的撤銷送到後台時,合併若送過撤銷也已經在前面了。
+        let sentinel = push.finishForgetting(keyHash: "sentinel", installer: nil)
+        await sentinel.value
 
-        #expect(deletes().isEmpty)
+        #expect(deletes() == ["/v1/members/me/push-pairings/sentinel"])
         #expect(pairings.keyHash(forHost: ssh.id.uuidString) == Self.keptHash)
     }
 }

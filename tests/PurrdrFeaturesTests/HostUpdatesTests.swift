@@ -184,9 +184,10 @@ struct HostUpdatesTests {
         try await waitUntil { await connection.requests.count == 4 }
         try await waitUntil { await sleeper.requested == [HostUpdates.layoutMinimumInterval] }
         for _ in 0..<30 { try await connection.send(event: Self.layoutUpdated, toSubscription: 0) }
-        try await Task.sleep(for: .milliseconds(200))
+        // 哨兵:非版面事件提早結束限速、讀一次;版面事件若在限速期間讀過快照,這裡的數量就不是 5。
+        try await Self.barrier(connection, before: 4)
 
-        #expect(await connection.requests.count == 4, "限速期間讀了快照")
+        #expect(await connection.requests.count == 5, "限速期間讀了快照")
     }
 
     @Test("限速時間到後，期間的版面事件併成一次尾端讀取")
@@ -412,8 +413,16 @@ final class ManualTicks: Sendable {
 
     func fire() { continuation.yield() }
 
+    private let counts = Mutex((waits: 0, waiting: 0))
+    /// 累計開始等待的次數。
+    var waits: Int { counts.withLock { $0.waits } }
+    /// 正在等的數量(被取消就離開)。
+    var waiting: Int { counts.withLock { $0.waiting } }
+
     var sleep: Sleep {
         { _ in
+            self.counts.withLock { $0.waits += 1; $0.waiting += 1 }
+            defer { self.counts.withLock { $0.waiting -= 1 } }
             var iterator = self.stream.makeAsyncIterator()
             guard await iterator.next() != nil, !Task.isCancelled else { throw CancellationError() }
         }
@@ -495,11 +504,11 @@ struct HostUpdatesPeriodicResyncTests {
         let ticks = ManualTicks()
         let (updates, task) = Self.start(connection, ticks: ticks)
         try await waitUntil { await MainActor.run { updates.isSubscribed } }
+        try await waitUntil { ticks.waiting == 1 }
 
         task.cancel()
         await task.value
-        ticks.fire()
-        try await Task.sleep(for: .milliseconds(200))
+        try await waitUntil(waitingFor: "定期重讀的計時被取消") { ticks.waiting == 0 }
 
         #expect(await connection.requests.count == 3)
     }
@@ -518,7 +527,8 @@ struct HostUpdatesPeriodicResyncTests {
         try await connection.send(event: HostUpdatesTests.statusChanged(), toSubscription: 0)
         try await waitUntil { await connection.heldCount == 1 }
         ticks.fire()
-        try await Task.sleep(for: .milliseconds(100))
+        // 計時迴圈處理完這一下、回頭等下一下。
+        try await waitUntil { ticks.waits == 2 }
         await connection.releaseHeld()
         try await waitUntil { await connection.requests.count == 4 }
         try await HostUpdatesTests.barrier(connection, before: 4)
@@ -540,7 +550,8 @@ struct HostUpdatesPeriodicResyncTests {
         ticks.fire()
         try await waitUntil { await connection.heldCount == 1 }
         ticks.fire()
-        try await Task.sleep(for: .milliseconds(100))
+        // 計時迴圈處理完這一下、回頭等下一下。
+        try await waitUntil { ticks.waits == 3 }
         await connection.releaseHeld()
         try await waitUntil { await connection.requests.count == 4 }
         await connection.expect(.snapshot, wire: Self.snapshot(status: "blocked"))

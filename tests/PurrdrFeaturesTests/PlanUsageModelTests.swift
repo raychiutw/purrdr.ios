@@ -238,10 +238,12 @@ struct PlanUsageModelTests {
         model.appeared()
         #expect(await host.waitUntilHeld())
 
+        let query = try #require(model.queryTask)
         model.disappeared()
         host.release()
+        await query.value
 
-        #expect(await stays(model.state == .loading))
+        #expect(model.state == .loading)
     }
 
     @Test("回到前景：只有從背景回來才再查一次;拉下控制中心(inactive → active)不查")
@@ -271,13 +273,16 @@ struct PlanUsageModelTests {
         model.appeared()
         #expect(await host.waitUntilHeld())
 
+        let query = try #require(model.queryTask)
         model.enteredBackground()
         host.release()
-        #expect(await stays(model.state == .loading))
+        await query.value
+        #expect(model.state == .loading)
 
         model.disappeared()
         model.becameActive()
-        #expect(await stays(host.reads == 1))
+        #expect(model.queryTask == nil)
+        #expect(host.reads == 1)
     }
 
     @Test("需要傳輸的來源：畫面開著也不定時重整")
@@ -290,7 +295,8 @@ struct PlanUsageModelTests {
         model.appeared()
         await model.untilIdle()
 
-        #expect(await stays(host.reads == 1))
+        #expect(!model.hasAutomaticRefresh)
+        #expect(host.reads == 1)
         #expect(await sleeper.requested.isEmpty)
     }
 
@@ -310,8 +316,8 @@ struct PlanUsageModelTests {
         #expect(host.reads == 2)
 
         model.disappeared()
-        await sleeper.step()
-        #expect(await stays(host.reads == 2))
+        try await waitUntil(waitingFor: "定期重整的計時被取消") { await sleeper.waitingCount == 0 }
+        #expect(host.reads == 2)
     }
 
     // MARK: - 經同意修改主機設定(Antigravity 的包裝;每台主機各自同意)
@@ -434,8 +440,9 @@ struct PlanUsageModelTests {
         try await waitUntil { await sleeper.waitingCount == 1 }
         await sleeper.step()
         await model.refresh()
+        try await waitUntil(waitingFor: "定期重整跑完一輪") { await sleeper.requested.count == 2 }
 
-        #expect(await stays(model.state == .confirming(user: FakePlanUsageHost.user)))
+        #expect(model.state == .confirming(user: FakePlanUsageHost.user))
     }
 
     @Test("不耗 token 與傳輸的來源：關閉後再同意，畫面開著時照樣定期重整")
@@ -456,15 +463,6 @@ struct PlanUsageModelTests {
 
         try await waitUntil { await MainActor.run { model.rows.count == 2 } }
         #expect(host.reads == reads + 1)
-    }
-
-    /// 在一小段時間內條件一直成立(斷言「不會發生」用)。
-    func stays(_ condition: @autoclosure @MainActor () -> Bool) async -> Bool {
-        for _ in 0..<20 {
-            guard condition() else { return false }
-            try? await Task.sleep(for: .milliseconds(10))
-        }
-        return condition()
     }
 }
 

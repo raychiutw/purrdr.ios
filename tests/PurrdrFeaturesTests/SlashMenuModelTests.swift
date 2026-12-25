@@ -348,22 +348,20 @@ struct SlashMenuModelTests {
         await menu.load()
         try await waitUntil { await script.calls == 4 }
         #expect(await script.calls == 4, "首次一次加 2、5、15 秒三次重試")
-        try? await Task.sleep(for: .milliseconds(100))
-        for _ in 0..<5 {
-            menu.refreshIfNeeded()
-            try? await Task.sleep(for: .milliseconds(20))
-        }
+        await menu.backgroundReload?.value
+        menu.refreshIfNeeded()
+        #expect(menu.backgroundReload == nil, "預算用完,輪詢路徑不開背景重讀")
         #expect(await script.calls == 4, "輪詢路徑不得重開重試")
         menu.update(draft: "/")
         try await waitUntil { await script.calls == 8 }
         #expect(await script.calls == 8, "使用者打 / 再試一輪")
-        try? await Task.sleep(for: .milliseconds(100))
+        await menu.backgroundReload?.value
         menu.markStale()
         menu.refreshIfNeeded()
         try await waitUntil { await script.calls == 12 }
         #expect(await script.calls == 12, "依據改變重新有預算")
         menu.restartRetries()
-        try? await Task.sleep(for: .milliseconds(100))
+        await menu.backgroundReload?.value
         menu.refreshIfNeeded()
         try await waitUntil { await script.calls == 16 }
         #expect(await script.calls == 16, "聊天重新開始也還原預算")
@@ -406,9 +404,10 @@ struct SlashMenuModelTests {
         }, sleep: sleeper.sleep, now: { Date() })
         menu.refreshIfNeeded()
         try await waitUntil { await script.calls == 2 }
+        let reload = try #require(menu.backgroundReload)
         menu.cancelBackgroundReload()
         await gate.open()
-        try? await Task.sleep(for: .milliseconds(150))
+        await reload.value
         #expect(await script.calls == 2)
     }
 

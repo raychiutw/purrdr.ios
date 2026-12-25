@@ -41,7 +41,7 @@ final class CannedTCPServer: @unchecked Sendable {
 /// 一直不回應的 HTTP 傳輸(取消時結束)。
 private struct StallingHTTP: HostServiceHTTPSending {
     func post(_ url: URL, bearerToken: String?, body: Data?) async throws -> HostServiceHTTPResponse {
-        try await Task.sleep(for: .seconds(3600))
+        try await suspendUntilCancelled()
         throw CancellationError()
     }
     func get(_ url: URL, bearerToken: String?) async throws -> HostServiceHTTPResponse { throw HostServiceError.unexpectedResponse }

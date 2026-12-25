@@ -37,7 +37,7 @@ struct ConversationLeavingTests {
         let list = model.attachList()
         list.setLeaving(true)
         _ = try await append(connection, index: 600, from: W.size)
-        try await Task.sleep(for: .milliseconds(300))
+        try await waitUntil(waitingFor: "追蹤內容停在離開中") { model.isHoldingFollowForLeaving }
         #expect(model.cacheSnapshot()?.messages.count == before, "離開中不該套用新內容")
 
         list.setLeaving(false)
@@ -50,7 +50,7 @@ struct ConversationLeavingTests {
         let list = model.attachList()
         list.setLeaving(true)
         _ = try await append(connection, index: 601, from: W.size)
-        try await Task.sleep(for: .milliseconds(100))
+        try await waitUntil(waitingFor: "追蹤內容停在離開中") { model.isHoldingFollowForLeaving }
         chat.cancel()
         await chat.value
         withExtendedLifetime(list) {}

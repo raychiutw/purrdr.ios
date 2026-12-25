@@ -2,6 +2,7 @@ import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
 @testable import PurrdrFeatures
+import PurrdrTestSupport
 import Testing
 
 /// 用量區(#389):面板與主機 tab 共用。已用／剩餘是全域設定,同時套用到 5 小時、7 天與 context。
@@ -40,7 +41,7 @@ struct UsageSectionModelTests {
         sources: [AgentID: PlanUsageSource]
     ) -> UsageSectionModel {
         UsageSectionModel(
-            hostName: "Ray Mac Mini", agents: agents, display: display, now: { Self.now }, sleep: { _ in try await Task.sleep(for: .seconds(3600)) }
+            hostName: "Ray Mac Mini", agents: agents, display: display, now: { Self.now }, sleep: { _ in try await suspendUntilCancelled() }
         ) { sources[$0] }
     }
 
@@ -135,7 +136,7 @@ struct UsageSectionModelTests {
     func antigravityHiddenWhenNotDetected() async {
         let model = UsageSectionModel(
             hostName: "Ray Mac Mini", agents: [.claude, .agy], display: Self.remainingSetting(), now: { Self.now },
-            sleep: { _ in try await Task.sleep(for: .seconds(3600)) }, detectsInstallation: true
+            sleep: { _ in try await suspendUntilCancelled() }, detectsInstallation: true
         ) { [.claude: Self.source(Self.usage()), .agy: Self.detected(false)][$0] }
         model.appeared()
         await model.untilIdle()
@@ -148,7 +149,7 @@ struct UsageSectionModelTests {
         func entries(found: Bool?) async -> [AgentID] {
             let model = UsageSectionModel(
                 hostName: "Ray Mac Mini", agents: [.claude, .agy], display: Self.remainingSetting(), now: { Self.now },
-                sleep: { _ in try await Task.sleep(for: .seconds(3600)) }, detectsInstallation: true
+                sleep: { _ in try await suspendUntilCancelled() }, detectsInstallation: true
             ) { [.claude: Self.source(Self.usage()), .agy: Self.detected(found)][$0] }
             model.appeared()
             await model.untilIdle()
@@ -314,7 +315,7 @@ struct UsageSectionReadKindTests {
             cost: .transfer, readManually: { await reads.record("manual") }, read: { await reads.record("auto") })
         let model = UsageSectionModel(
             hostName: "Ray PC", agents: [.claude], display: UsageDisplaySetting(), now: Date.init,
-            sleep: { _ in try await Task.sleep(for: .seconds(3600)) }
+            sleep: { _ in try await suspendUntilCancelled() }
         ) { _ in source }
 
         model.appeared()

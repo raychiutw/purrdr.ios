@@ -127,6 +127,7 @@ struct ConversationReadableMessageTests {
         try await waitUntil { await MainActor.run { W.hasReadableMessage(model.items) } }  // 補讀在背景完成
         #expect(W.hasReadableMessage(model.items))
 
+        let before = try #require(model.cacheSnapshot()).messages.count
         var cursor = W.size
         for index in 300..<306 {
             let added = W.toolPair(index)
@@ -134,7 +135,7 @@ struct ConversationReadableMessageTests {
             try await connection.send(.appended(TranscriptChunk(start: cursor, end: end, lines: added)), toFollow: 0)
             cursor = end
         }
-        try await Task.sleep(for: .milliseconds(300))
+        try await waitUntil(waitingFor: "追加的工具步驟套用完") { (model.cacheSnapshot()?.messages.count ?? 0) >= before + 6 }
 
         #expect(W.hasReadableMessage(model.items), "追加工具步驟後補讀的訊息不見了")
     }

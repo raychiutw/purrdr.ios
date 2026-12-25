@@ -150,6 +150,8 @@ package final class TranscriptFeed {
     /// 對話紀錄各段依到達順序套用的鎖:解析在背景做,結果回主執行緒以增量交出。
     private let applyGate = TranscriptSerialGate()
     private var isLeaving = false
+    /// 有追蹤內容停在離開中(測試用)。
+    package var hasLeavingWaiters: Bool { !leavingWaiters.isEmpty }
     private var leavingWaiters: [UUID: CheckedContinuation<Void, Never>] = [:]
     private var lastCacheSaveAt: Date?
     package private(set) var cacheIsDirty = false

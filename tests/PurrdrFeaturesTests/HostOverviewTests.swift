@@ -387,7 +387,7 @@ struct HerdrVersionRereadTests {
         let host = Host(listed: "0.9.4")
         let updates = HostUpdates(
             client: HerdrClient(connection: host.service.connection()), sleep: { _ in },
-            resyncSleep: { _ in try await Task.sleep(for: .seconds(3600)) })
+            resyncSleep: { _ in try await suspendUntilCancelled() })
         let task = Task { await updates.run() }
         defer { task.cancel() }
         try await waitUntil { updates.isSubscribed }

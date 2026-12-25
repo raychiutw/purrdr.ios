@@ -51,7 +51,7 @@ struct YouShouldKnowPollingTests {
         let list = Task { await model.liveUpdates.attach() }
         let composer = Task { await model.liveUpdates.attach() }
         try await waitUntil { await sleeper.requested.count >= 1 && model.liveUpdates.viewers == 2 }
-        try await Task.sleep(for: .milliseconds(50))
+        await mainActorSentinel()
 
         #expect(await host.reads == 1)
         #expect(await sleeper.requested == [YouShouldKnowModel.pollInterval])
@@ -62,17 +62,19 @@ struct YouShouldKnowPollingTests {
     @Test("看的畫面都離開(進背景)就不再讀;回來(回前景)立刻再讀")
     func stopsInBackgroundAndResumesInForeground() async throws {
         let host = CountingHost()
-        let model = YouShouldKnowModel(host: host, hostID: "mac", consent: InMemoryHostWriteConsentStore(),
-                                       sleep: { _ in try await Task.sleep(for: .milliseconds(10)) })
+        let ticks = ManualTicks()
+        let model = YouShouldKnowModel(host: host, hostID: "mac", consent: InMemoryHostWriteConsentStore(), sleep: ticks.sleep)
 
         let foreground = Task { await model.liveUpdates.attach() }
+        try await waitUntil { ticks.waiting == 1 }
+        ticks.fire()
         try await waitUntil { await host.reads >= 2 }
+        try await waitUntil { ticks.waits == 2 }
         foreground.cancel()
         try await waitUntil { model.liveUpdates.viewers == 0 }
-        try await Task.sleep(for: .milliseconds(30))
+        // 迴圈的等待被取消才算停了;沒停的話這裡逾時。
+        try await waitUntil { ticks.waiting == 0 }
         let readsWhenBackgrounded = await host.reads
-        try await Task.sleep(for: .milliseconds(100))
-        #expect(await host.reads == readsWhenBackgrounded, "背景時不該再讀")
 
         let again = Task { await model.liveUpdates.attach() }
         try await waitUntil { await host.reads > readsWhenBackgrounded }

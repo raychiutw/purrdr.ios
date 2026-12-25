@@ -39,8 +39,7 @@ final class FakeVideoCompressor: VideoCompressing {
         progress(0.5)
         if holds {
             // 等到被取消。
-            while !Task.isCancelled { try await Task.sleep(for: .milliseconds(5)) }
-            throw CancellationError()
+            try await suspendUntilCancelled()
         }
         try Data(count: size).write(to: destination)
     }

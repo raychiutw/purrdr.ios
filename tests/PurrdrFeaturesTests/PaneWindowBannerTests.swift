@@ -57,11 +57,11 @@ struct PaneWindowBannerTests {
         notifications.drive(observing: merged, isActive: true)
         notifications.drive(observing: merged, isActive: true)
         try await pollWhile(interval: .milliseconds(20)) { notifications.applyCount == 0 }
-        try await Task.sleep(for: .milliseconds(100))
+        await mainActorSentinel()
         #expect(notifications.applyCount == 1)
         merged.chatAppeared(ChatRoute(host: Self.studio, paneID: "w1:pB"))
         try await pollWhile(interval: .milliseconds(20)) { notifications.applyCount < 2 }
-        try await Task.sleep(for: .milliseconds(100))
+        await mainActorSentinel()
         #expect(notifications.applyCount == 2)
         notifications.drive(observing: merged, isActive: false)
     }

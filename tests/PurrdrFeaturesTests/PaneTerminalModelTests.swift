@@ -147,11 +147,14 @@ struct PaneTerminalModelTests {
         model.paste("echo hi")
         model.scroll(.up, rows: 2, column: 0, row: 0)
         model.viewDidResize(columns: 60, rows: 15)
-        try? await Task.sleep(for: .milliseconds(50))
 
         #expect(model.status == .connected)
         #expect(!model.isInteractive)
         #expect(model.bannerText == "This device is paired read-only. You can watch this pane but not type.")
+        // 哨兵:resize 去抖跑完後放開控制;release 排在所有輸入之後,送完代表沒有別的輸入在路上。
+        await model.pendingResize?.value
+        model.hangUp()
+        await model.released()
         #expect(await connection.paneTerminalInputs.isEmpty)
         #expect(await connection.paneTerminalOpenings == [.init(target: "w1:p1", columns: 40, rows: 12, takeover: false)])
     }
@@ -619,11 +622,13 @@ struct PaneTerminalModelTests {
         model.scroll(.up, rows: 2, column: 0, row: 0)
         model.scroll(.up, rows: 3, column: 0, row: 0)
         try await waitUntil { await Self.sentScrolls(host, direction: "up").count >= 1 }
-        try? await Task.sleep(for: .milliseconds(50))
         #expect(await Self.sentScrolls(host, direction: "up").count == 1, "冷卻期內只有第一列送出")
 
         model.flushScroll()
         try await waitUntil { await Self.sentScrolls(host, direction: "up").count >= 4 }
+        // 哨兵:排在捲動之後的輸入送到主機時,之前送出的捲動都到了(沒有冷卻期的話是 6 列)。
+        model.type(Data("z".utf8))
+        try await waitUntil { await Self.sentLines(host).contains { $0["type"] as? String == "terminal.input" } }
         #expect(await Self.sentScrolls(host, direction: "up").count == 4, "下一拍再送 3 列")
     }
 

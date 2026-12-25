@@ -215,7 +215,7 @@ struct HostServiceUpdateTests {
     }
 
     @Test("查最新 Release 卡住時，主機服務版本照樣先讀到(不被 GitHub 拖住);查到後才標示可更新")
-    func slowReleaseCheckDoesNotHoldBackHostVersions() async {
+    func slowReleaseCheckDoesNotHoldBackHostVersions() async throws {
         let (store, tokens) = Self.hosts()
         let releases = GatedHostServiceReleases(latest: "0.10.1")
         let model = Self.model(
@@ -224,11 +224,7 @@ struct HostServiceUpdateTests {
         model.load()
 
         let check = Task { await model.checkHostServiceVersions() }
-        var waited = 0
-        while Self.versions(model).count < 3, waited < 2_000 {
-            try? await Task.sleep(for: .milliseconds(1))
-            waited += 1
-        }
+        try await waitUntil { Self.versions(model).count >= 3 }
 
         #expect(Self.versions(model) == ["A Older": "0.9.0", "B Same": "0.10.1", "C Newer": "0.11.0"])
         #expect(Self.updates(model).isEmpty)

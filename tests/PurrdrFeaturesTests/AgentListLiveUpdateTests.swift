@@ -336,7 +336,7 @@ actor Sleeper {
         guard duration >= .seconds(1) else { return }
         durations.append(duration)
         if durations.count >= blockAfter {
-            try await Task.sleep(for: .seconds(3600))
+            try await suspendUntilCancelled()
         }
     }
 }

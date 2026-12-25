@@ -666,6 +666,8 @@ public final class ConversationModel {
     private let transcripts: TranscriptReader
     /// 對話紀錄來源(#684):讀取、跟隨、往前補讀、修剪與快取都在裡面,對外只交出增量(`apply(_:)` 套到時間軸)。
     private let feed: TranscriptFeed
+    /// 追蹤內容停在離開中(測試用)。
+    package var isHoldingFollowForLeaving: Bool { feed.hasLeavingWaiters }
     private let clock: ConversationClock
     /// 點進聊天的步驟計時(#659);`nil` 時不量。
     private let timings: OperationTimingSink?
