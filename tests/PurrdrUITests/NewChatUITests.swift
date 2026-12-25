@@ -115,6 +115,13 @@ final class NewChatUITests: XCTestCase {
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(app.reveal(app.descendants(matching: .any)[chatRowID("w1:p2")].firstMatch), "新 Tab 的 Agent 沒有出現在列表")
 
+        startShellInLedger(app)
+    }
+
+    /// 再開一次新增聊天,選 Shell,在既有 Workspace ledger 開始。
+    @MainActor
+    private func startShellInLedger(_ app: XCUIApplication) {
+        let sheet = app.element("newChat.page")
         app.openNewChat()
         XCTAssertTrue(sheet.waitUntilExists(timeout: 10), "沒有開出新增對話")
         let shell = app.buttons["Shell"]

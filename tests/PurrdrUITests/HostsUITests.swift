@@ -213,9 +213,9 @@ final class HostsUITests: XCTestCase {
         XCTAssertTrue(segments.waitUntilExists(timeout: 5), "沒有分段狀態")
         XCTAssertFalse(app.descendants(matching: .any)["hostEditor.details"].firstMatch.exists, "進階資訊應預設收合")
 
-        let details = app.descendants(matching: .any)["hostEditor.detailsToggle"].firstMatch
-        app.scrollIntoView(details, search: .down, timeout: 5)
-        details.tap()
+        let editorDetails = app.descendants(matching: .any)["hostEditor.detailsToggle"].firstMatch
+        app.scrollIntoView(editorDetails, search: .down, timeout: 5)
+        editorDetails.tap()
         let raw = app.descendants(matching: .any).containing(NSPredicate(format: "label CONTAINS 'timedOut' OR value CONTAINS 'timedOut'")).firstMatch
         XCTAssertTrue(raw.waitUntilExists(timeout: 5), "展開後沒有原始原因")
     }
