@@ -15,7 +15,7 @@ struct SettingsNamingTests {
         let regex = try Regex(#"navigationTitle\("([^"\\]+)"\)"#)
         var seen: [String] = []
         for match in text.matches(of: regex) {
-            if let title = match.output[1].substring.map(String.init), !seen.contains(title) { seen.append(title) }
+            if let title = try match.output.element(at: 1).substring.map(String.init), !seen.contains(title) { seen.append(title) }
         }
         return seen
     }

@@ -80,6 +80,8 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
     private var statusBarTask: Task<Void, Never>?
     /// 實際送出 `pane.screen_state` 的次數(測試接縫)。
     package private(set) var statusBarReadCount = 0
+    /// 目前(或最後一次)的狀態列讀取;等它的 `value` 就是等在途與尾端讀取都做完(測試用)。
+    package var statusBarReading: PendingWork? { statusBarTask.map(PendingWork.init) }
 
     /// 向主機問一次狀態列並套用:主機明確沒宣告能力不問;失敗沿用上次;畫面上沒有、看不懂、這個 Agent 沒有都不顯示(看不懂記診斷類別)。
     package func refreshStatusBar() async {
@@ -241,6 +243,8 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
     /// 最近一次放開控制要等的工作(`released()`)。
     private var releaseTask: Task<Void, Never>?
     private var resizeTask: Task<Void, Never>?
+    /// 最近一次排定的 resize(測試用)。
+    package var pendingResize: PendingWork? { resizeTask.map(PendingWork.init) }
     /// 有沒有排了去抖後的 resize(測試接縫)。
     package var hasScheduledResize: Bool { resizeTask != nil }
     private var renderer: ((Data) -> Void)?

@@ -17,13 +17,12 @@ struct DialEventDeliveryTests {
         ConnectionSlot(host: host.id, connection: host.connections[index].id)
     }
 
-    func drain(_ model: HostsModel, sent: Int) async {
-        let settled = await pollUntil { model.processedDialEvents >= sent }
-        #expect(settled, "消費者沒有處理完 \(sent) 個事件")
+    func drain(_ model: HostsModel, sent: Int) async throws {
+        try await waitUntil(waitingFor: "消費者處理完 \(sent) 個事件") { model.processedDialEvents >= sent }
     }
 
     @Test("事件依送出順序處理:失敗、連上、失敗 → 連上把次數歸零,不換組")
-    func eventsAreProcessedInSendOrder() async {
+    func eventsAreProcessedInSendOrder() async throws {
         let host = base.host()
         let (model, _) = base.makeModel(host)
         _ = model.failoverStatus(of: host.id)
@@ -32,13 +31,13 @@ struct DialEventDeliveryTests {
         sink(.dialFailed(.unreachable))
         sink(.connected)
         sink(.dialFailed(.unreachable))
-        await drain(model, sent: 3)
+        try await drain(model, sent: 3)
 
-        #expect(model.failoverStatus(of: host.id)?.activeID == host.connections[0].id, "亂序會讓連上晚到、兩次失敗連在一起而誤換組")
+        #expect(try model.failoverStatus(of: host.id)?.activeID == host.connections.element(at: 0).id, "亂序會讓連上晚到、兩次失敗連在一起而誤換組")
     }
 
     @Test("連上、掉線、卡住:接回中忽略卡住,留在原組")
-    func dropKeepsStatusWhenOrdered() async {
+    func dropKeepsStatusWhenOrdered() async throws {
         let host = base.host()
         let (model, _) = base.makeModel(host)
         _ = model.failoverStatus(of: host.id)
@@ -47,30 +46,30 @@ struct DialEventDeliveryTests {
         sink(.connected)
         sink(.dropped)
         sink(.dialStalled)
-        await drain(model, sent: 3)
+        try await drain(model, sent: 3)
 
-        #expect(model.failoverStatus(of: host.id)?.activeID == host.connections[0].id)
+        #expect(try model.failoverStatus(of: host.id)?.activeID == host.connections.element(at: 0).id)
     }
 
     @Test("舊連線晚到的事件:A→B→A 之後,第一個 A 連線的事件不會被當成新的 A")
-    func staleConnectionEventsAreDropped() async {
+    func staleConnectionEventsAreDropped() async throws {
         let host = base.host()
         let (model, _) = base.makeModel(host)
         _ = model.failoverStatus(of: host.id)
         let oldA = model.makeDialEventSink(for: slot(host, 0))
         oldA(.dialStalled)   // A → B
-        await drain(model, sent: 1)
-        #expect(model.failoverStatus(of: host.id)?.activeID == host.connections[1].id)
+        try await drain(model, sent: 1)
+        #expect(try model.failoverStatus(of: host.id)?.activeID == host.connections.element(at: 1).id)
         let sinkB = model.makeDialEventSink(for: slot(host, 1))
         sinkB(.dialStalled)   // B → A
-        await drain(model, sent: 2)
-        #expect(model.failoverStatus(of: host.id)?.activeID == host.connections[0].id)
+        try await drain(model, sent: 2)
+        #expect(try model.failoverStatus(of: host.id)?.activeID == host.connections.element(at: 0).id)
         _ = model.makeDialEventSink(for: slot(host, 0))   // 新的 A 連線
 
         oldA(.dialStalled)   // 舊 A 晚到
-        await drain(model, sent: 3)
+        try await drain(model, sent: 3)
 
-        #expect(model.failoverStatus(of: host.id)?.activeID == host.connections[0].id, "舊連線的事件被當成新連線的,誤換組")
+        #expect(try model.failoverStatus(of: host.id)?.activeID == host.connections.element(at: 0).id, "舊連線的事件被當成新連線的,誤換組")
     }
 
     @Test("架構守門:處理撥號事件只有一個消費者(沒有每事件一個 Task)")

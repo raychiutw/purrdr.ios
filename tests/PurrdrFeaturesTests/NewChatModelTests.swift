@@ -252,7 +252,7 @@ struct NewChatModelTests {
     }
 
     @Test("開始：建立 workspace(名稱由 herdr 用資料夾名)、以 agent 自己的權限設定啟動，就緒後送出第一則訊息")
-    func startsAndSendsFirstMessage() async {
+    func startsAndSendsFirstMessage() async throws {
         let host = FakeHost()
         await host.expect(Self.bridge, reply: Self.reply(Self.created))
         await host.expect(Self.bridge, reply: Self.reply(#"{"id":"purrdr:agent.start","result":{"type":"agent_started","agent":{"pane_id":"w4:p1"},"argv":["claude"]}}"#))
@@ -268,11 +268,11 @@ struct NewChatModelTests {
         #expect(model.unsentMessage == nil)
         #expect(!model.isStarting)
         let executions = await host.executions
-        #expect(!executions[0].stdinText.contains("label"))
-        #expect(!executions[1].stdinText.contains("permission-mode"))
-        #expect(executions[2].stdinText.contains(#""method":"agent.prompt""#))
-        #expect(executions[2].stdinText.contains(#""text":"Fix the CSV quoting""#))
-        #expect(executions[2].stdinText.contains(#""target":"w4:p1""#))
+        #expect(try !executions.element(at: 0).stdinText.contains("label"))
+        #expect(try !executions.element(at: 1).stdinText.contains("permission-mode"))
+        #expect(try executions.element(at: 2).stdinText.contains(#""method":"agent.prompt""#))
+        #expect(try executions.element(at: 2).stdinText.contains(#""text":"Fix the CSV quoting""#))
+        #expect(try executions.element(at: 2).stdinText.contains(#""target":"w4:p1""#))
     }
 
     @Test("agent 停在啟動問題(例如資料夾信任):不送第一則訊息，留給聊天的輸入框")

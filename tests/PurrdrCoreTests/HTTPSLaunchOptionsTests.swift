@@ -35,7 +35,7 @@ struct HTTPSLaunchOptionsTests {
         #expect(listing.sessions.map(\.id) == ["s1", "s2"])
         #expect(listing.sessions.map(\.agentKind) == ["claude", "codex"])
         #expect(listing.sessions.map(\.cwd) == ["/Users/demo/garden", "/Users/demo/notes"])
-        #expect(listing.sessions[0].summary == "Add a reminder")
+        #expect(try listing.sessions.element(at: 0).summary == "Add a reminder")
         #expect(listing.runningUnknown)
     }
 
@@ -60,10 +60,10 @@ struct HTTPSLaunchOptionsTests {
         #expect(service.messages(ofType: "agent.launch_options").first?["kind"] as? String == "claude")
         #expect(options.isSupported)
         #expect(options.models.map(\.value) == ["opus", "haiku"])
-        #expect(options.models[0].efforts.map(\.value) == ["low", "medium"])
-        #expect(options.models[0].efforts[1].badge == "Recommended")
-        #expect(options.models[0].defaultEffort == "medium")
-        #expect(options.models[1].efforts.isEmpty)
+        #expect(try options.models.element(at: 0).efforts.map(\.value) == ["low", "medium"])
+        #expect(try options.models.element(at: 0).efforts.element(at: 1).badge == "Recommended")
+        #expect(try options.models.element(at: 0).defaultEffort == "medium")
+        #expect(try options.models.element(at: 1).efforts.isEmpty)
         #expect(options.defaultModel == "opus")
         #expect(options.resumeAllowsModel)
         #expect(!options.resumeAllowsEffort)

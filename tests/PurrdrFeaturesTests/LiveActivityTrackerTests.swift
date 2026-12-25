@@ -21,6 +21,7 @@ struct LiveActivityTrackerTests {
 
     /// 等主執行緒上排隊的工作跑完(追蹤器的迴圈、observation 的 onChange)。
     static func settle() async {
+        // 固定等待:要斷言「沒有一直重算」。追蹤器的計時器在內部,空轉時沒有完成訊號,只能給一段觀察時間。
         try? await Task.sleep(for: .milliseconds(300))
     }
 

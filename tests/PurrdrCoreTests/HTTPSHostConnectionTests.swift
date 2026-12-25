@@ -181,7 +181,7 @@ struct HTTPSHostConnectionTests {
         // 其他計時(心跳、歡迎逾時)一律不到,不依賴真實時間與機器負載。
         let sleep: Sleep = { duration in
             guard duration == HostCommandDeadline.standard else { try await suspendUntilCancelled(); return }
-            await pollWhile { service.messages(ofType: "agents.list").isEmpty }
+            try await pollWhile { service.messages(ofType: "agents.list").isEmpty }
         }
         let connection = HTTPSHostConnection(
             transport: WebSocketHostServiceTransport(address: service.address, connecting: URLSessionHostServiceTransport()),

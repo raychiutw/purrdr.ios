@@ -507,6 +507,8 @@ public actor DemoHost: HostChannel {
 
     private var isOffline = false
     private var offlineScheduled = false
+    /// 斷網的倒數是否已開始(測試用)。
+    package var offlineCountdownStarted: Bool { offlineScheduled }
     /// 斷網時要以連線中斷結束的請求與訂閱。
     private var openBridges: [DemoBridgeSession] = []
 

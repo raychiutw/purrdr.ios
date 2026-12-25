@@ -93,7 +93,7 @@ struct NewChatTwoPathsTests {
         guard case .loaded(let sessions) = model.oldSessions else { Issue.record("oldSessions: \(model.oldSessions)"); return }
         #expect(sessions.map(\.id) == ["s-garden", "s-notes"])
         #expect(sessions.map(\.agentKind) == ["claude", "codex"])
-        #expect(sessions[0].cwd == "/Users/demo/Projects/garden-journal")
+        #expect(try sessions.element(at: 0).cwd == "/Users/demo/Projects/garden-journal")
         guard case .sessionsList(let request)? = service.requests(of: "sessions.list").first else { Issue.record("沒有 sessions.list"); return }
         #expect(request.cwd == nil)
         #expect(request.agentKind == nil)

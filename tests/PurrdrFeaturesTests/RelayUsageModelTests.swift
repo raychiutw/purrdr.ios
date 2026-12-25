@@ -167,7 +167,7 @@ struct RelayUsageModelTests {
     }
 
     @Test("每日序列:今天有讀到,其他日子是沒有資料而不是 0")
-    func historyDistinguishesNoDataFromZero() async {
+    func historyDistinguishesNoDataFromZero() async throws {
         let log = Self.makeLog()
         let host = Self.source("H", relay: Self.relayA, status: Self.status(received: 0, sent: 0))
         log.record(hostID: host.hostID.uuidString, usage: RelayUsage(date: "2026-12-10", messagesReceived: 4, messagesSent: 6))
@@ -179,8 +179,8 @@ struct RelayUsageModelTests {
         #expect(history.count == RelayUsageLog.retentionDays)
         #expect(history.first?.date == Self.today)
         #expect(history.first?.usage?.estimatedInboundMessages == 0)
-        #expect(history[1].usage == nil)
-        #expect(history[2].usage?.estimatedInboundMessages == 10)
+        #expect(try history.element(at: 1).usage == nil)
+        #expect(try history.element(at: 2).usage?.estimatedInboundMessages == 10)
     }
 
     @Test("讀不到的主機不補零;先前記到的歷史不受影響")
@@ -209,7 +209,7 @@ struct RelayUsageModelTests {
     }
 
     @Test("清除一台主機的記錄:只有那一台變成沒有資料,今天的數字與其他主機不變")
-    func clearHistoryOfOneHost() async {
+    func clearHistoryOfOneHost() async throws {
         let log = Self.makeLog()
         let cleared = Self.source("A", relay: Self.relayA, status: Self.status(received: 1, sent: 1))
         let kept = Self.source("B", relay: Self.relayA, status: Self.status(received: 2, sent: 2))
@@ -219,9 +219,9 @@ struct RelayUsageModelTests {
         model.clearHistory(of: cleared.hostID)
 
         #expect(model.hostRows.map(\.id) == [cleared.hostID, kept.hostID])
-        #expect(model.hostRows[0].history.allSatisfy { $0.usage == nil })
-        #expect(model.hostRows[0].usage?.messagesReceived == 1)
-        #expect(model.hostRows[1].history.first?.usage?.estimatedInboundMessages == 4)
+        #expect(try model.hostRows.element(at: 0).history.allSatisfy { $0.usage == nil })
+        #expect(try model.hostRows.element(at: 0).usage?.messagesReceived == 1)
+        #expect(try model.hostRows.element(at: 1).history.first?.usage?.estimatedInboundMessages == 4)
         #expect(log.days(for: cleared.hostID.uuidString).isEmpty)
         #expect(log.days(for: kept.hostID.uuidString).count == 1)
     }

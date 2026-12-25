@@ -86,9 +86,9 @@ struct HTTPSAgentRequestsTests {
         #expect(sent["action"] as? String == "answer")
         let answers = try #require(sent["answers"] as? [[String: Any]])
         #expect(answers.count == 2)
-        #expect(answers[0]["selected"] as? [String] == ["Apple", "Cherry"])
-        #expect(answers[0]["text"] as? String == "dragon fruit")
-        #expect(answers[1]["selected"] as? [String] == ["Tea"])
+        #expect(try answers.element(at: 0)["selected"] as? [String] == ["Apple", "Cherry"])
+        #expect(try answers.element(at: 0)["text"] as? String == "dragon fruit")
+        #expect(try answers.element(at: 1)["selected"] as? [String] == ["Tea"])
         #expect(sent["note"] == nil)
         #expect(result.outcome == .adopted)
     }
@@ -161,10 +161,10 @@ struct HTTPSAgentRequestsTests {
 
         let sent = socket.messages(ofType: "permission.answer")
         #expect(sent.count == 3)
-        #expect(sent[0]["decision"] as? String == "deny")
-        #expect(sent[0]["message"] as? String == "改用 rg")
-        #expect(sent[1]["message"] as? String == "  ")
-        #expect(sent[2]["message"] == nil)
+        #expect(try sent.element(at: 0)["decision"] as? String == "deny")
+        #expect(try sent.element(at: 0)["message"] as? String == "改用 rg")
+        #expect(try sent.element(at: 1)["message"] as? String == "  ")
+        #expect(try sent.element(at: 2)["message"] == nil)
     }
 
     @Test("message_delivered 帶進回條:false 是理由沒送到,沒有欄位是 nil")
@@ -192,7 +192,7 @@ struct HTTPSAgentRequestsTests {
         let model = AgentRequestsModel(host: connection)
         let observing = Task { await model.observe() }
         defer { observing.cancel() }
-        await pollWhile(interval: .milliseconds(10)) { !model.isLive }
+        try await pollWhile(interval: .milliseconds(10)) { !model.isLive }
         #expect(model.isLive)
 
         let card = try #require(model.card(forPane: "w2:p1"))
@@ -204,10 +204,10 @@ struct HTTPSAgentRequestsTests {
         #expect(await model.answer(.denyWithReason("改用 ls"), forPane: "w2:p1") == .sent)
         let sent = socket.messages(ofType: "permission.answer")
         #expect(sent.count == 1)
-        #expect(sent[0]["agent_request_id"] as? String == "agy1")
-        #expect(sent[0]["decision"] as? String == "deny")
-        #expect(sent[0]["message"] as? String == "改用 ls")
-        #expect(sent[0]["option_index"] == nil)
+        #expect(try sent.element(at: 0)["agent_request_id"] as? String == "agy1")
+        #expect(try sent.element(at: 0)["decision"] as? String == "deny")
+        #expect(try sent.element(at: 0)["message"] as? String == "改用 ls")
+        #expect(try sent.element(at: 0)["option_index"] == nil)
     }
 
     @Test("Antigravity 請求直接回答:允許一次是 allow_once、拒絕是 deny 且不帶 message,都沒有 option_index")
@@ -237,7 +237,7 @@ struct HTTPSAgentRequestsTests {
         let model = AgentRequestsModel(host: connection)
         let observing = Task { await model.observe() }
         defer { observing.cancel() }
-        await pollWhile(interval: .milliseconds(10)) { !model.isLive }
+        try await pollWhile(interval: .milliseconds(10)) { !model.isLive }
 
         let card = try #require(model.card(forPane: "w1:p1"))
         #expect(card.request.kind == .permission)
@@ -255,7 +255,7 @@ struct HTTPSAgentRequestsTests {
         let model = AgentRequestsModel(host: connection)
         let observing = Task { await model.observe() }
         defer { observing.cancel() }
-        await pollWhile(interval: .milliseconds(10)) { !model.isLive }
+        try await pollWhile(interval: .milliseconds(10)) { !model.isLive }
 
         let card = try #require(model.awaitingQuestionCard(forPane: "w1:p1"))
         let content = try #require(card.request.question)
@@ -263,10 +263,10 @@ struct HTTPSAgentRequestsTests {
         #expect(content.terminalOnly == nil)
         // 主機範例有兩題:第一題省略 allow_other(可自訂),第二題 allow_other:false(不可自訂)。
         #expect(content.questions.count == 2)
-        #expect(content.questions[0].allowOther == nil)
-        #expect(content.questions[1].allowOther == false)
-        #expect(content.questions[1].options.map(\.label) == ["Yes", "No"])
-        let question = content.questions[0]
+        #expect(try content.questions.element(at: 0).allowOther == nil)
+        #expect(try content.questions.element(at: 1).allowOther == false)
+        #expect(try content.questions.element(at: 1).options.map(\.label) == ["Yes", "No"])
+        let question = try content.questions.element(at: 0)
         #expect(question.multiSelect == false)
         #expect(question.options.map(\.label) == ["Red", "Blue"])
         #expect(question.options.map(\.description) == ["Choose red.", "Choose blue."])

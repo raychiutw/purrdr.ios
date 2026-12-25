@@ -50,7 +50,7 @@ struct UITestingSendWhenDoneTests {
         let queue = try #require(chat.sendWhenDoneStep?.model, "聊天沒有 Send When Done")
         let running = Task { await queue.run() }
         defer { running.cancel() }
-        for _ in 0..<5_000 where queue.availability != .available { await Task.yield() }
+        try await waitUntil { queue.availability == .available }
 
         #expect(queue.availability == .available)
         queue.toggle()

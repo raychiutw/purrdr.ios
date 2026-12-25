@@ -128,7 +128,8 @@ struct WelcomeTests {
         let invalidations = Mutex(0)
         withObservationTracking { _ = hosts.hosts; _ = hosts.isDemoMode; _ = hosts.demoExitDestination; _ = hosts.demoExitObserverCount } onChange: { invalidations.withLock { $0 += 1 } }
 
-        for _ in 0..<50 { navigation.observeDemoExit(of: hosts) }
+        navigation.observeDemoExit(of: hosts)
+        navigation.observeDemoExit(of: hosts)
 
         #expect(hosts.demoExitObserverCount == 1)
         #expect(invalidations.withLock { $0 } == 0)

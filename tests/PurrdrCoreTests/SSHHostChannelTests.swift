@@ -1,3 +1,4 @@
+import PurrdrTestSupport
 import Foundation
 import NIOCore
 import NIOPosix
@@ -117,7 +118,7 @@ struct SSHHostChannelTests {
 
         _ = try await collect(channel.execute("first"))
         // 不用固定等待：等主機收到幾次 keepalive(回應期限給得寬，機器忙時回應慢也不會被當成半開連線)。
-        try await eventually { server.snapshot.keepalives >= 3 }
+        try await waitUntil { server.snapshot.keepalives >= 3 }
         _ = try await collect(channel.execute("second"))
 
         #expect(server.snapshot.keepalives >= 3)
@@ -142,7 +143,7 @@ struct SSHHostChannelTests {
 
         await clock.advance(by: .milliseconds(100))
         await clock.advance(by: .milliseconds(100))
-        try await eventually { server.snapshot.keepalives == 1 }
+        try await waitUntil { server.snapshot.keepalives == 1 }
         _ = try await collect(channel.execute("after"))
 
         #expect(server.snapshot.keepalives == 1)
@@ -166,9 +167,9 @@ struct SSHHostChannelTests {
         // 期限由手動時鐘推進：第一個間隔有 first 的回應(跳過),下一個安靜的間隔才送出 keepalive。
         await clock.advance(by: .milliseconds(100))
         await clock.advance(by: .milliseconds(100))
-        try await eventually { server.snapshot.keepalives == 1 }
+        try await waitUntil { server.snapshot.keepalives == 1 }
         await clock.advance(by: .milliseconds(200))
-        try await eventually { server.snapshot.disconnections == 1 }
+        try await waitUntil { server.snapshot.disconnections == 1 }
         let next = try await collect(channel.execute("second"))
 
         #expect(next.stdout == "ok")
@@ -195,9 +196,9 @@ struct SSHHostChannelTests {
         // 最壞情況：剛收到資料(first 的回應)連線就斷了。這一輪看到資料跳過，下一輪送出，期限到丟棄:5 + 5 + 5 秒。
         await clock.advance(by: .seconds(5))
         await clock.advance(by: .seconds(5))
-        try await eventually { server.snapshot.keepalives == 1 }
+        try await waitUntil { server.snapshot.keepalives == 1 }
         await clock.advance(by: .seconds(5))
-        try await eventually { server.snapshot.disconnections == 1 }
+        try await waitUntil { server.snapshot.disconnections == 1 }
 
         await channel.endQuickDisconnectDetection()
         _ = try await collect(channel.execute("second"))
@@ -255,7 +256,7 @@ struct SSHHostChannelTests {
         await channel.disconnect()
 
         // 不用固定等待：等主機那端記下改尺寸。
-        try await eventually { server.snapshot.ptys.first?.windowChanges.isEmpty == false }
+        try await waitUntil { server.snapshot.ptys.first?.windowChanges.isEmpty == false }
         let record = try #require(server.snapshot.ptys.first)
         #expect(record.term == "xterm-256color")
         #expect(record.columns == 80 && record.rows == 24)

@@ -97,10 +97,10 @@ struct HTTPSHostFileManagementTests {
         #expect(first.endOfFile)
         let sent = service.messages(ofType: "files.download")
         #expect(sent.count == 2)
-        #expect(sent[0]["version"] == nil)
-        #expect(sent[0]["offset"] as? Int == 0)
-        #expect(sent[0]["length"] as? Int == 1024)
-        #expect(sent[1]["version"] as? String == "v1")
+        #expect(try sent.element(at: 0)["version"] == nil)
+        #expect(try sent.element(at: 0)["offset"] as? Int == 0)
+        #expect(try sent.element(at: 0)["length"] as? Int == 1024)
+        #expect(try sent.element(at: 1)["version"] as? String == "v1")
     }
 
     @Test("files_* 錯誤碼對應到 HostFileManagementError;不認得的碼對應 .other")

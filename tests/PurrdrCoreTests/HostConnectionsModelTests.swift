@@ -35,11 +35,11 @@ struct HostConnectionsModelTests {
     @Test("選為目前使用:connection 換成那一組,其他組設定不丟(#1208)")
     func selectingSwitchesWithoutLosingSettings() throws {
         var host = Self.host().addingConnection(Self.https)
-        let second = host.connections[1].id
+        let second = try host.connections.element(at: 1).id
         host = host.selectingConnection(second)
         #expect(host.connection == Self.https)
-        #expect(host.connections[0].connection == Self.ssh())
-        host = host.selectingConnection(host.connections[0].id)
+        #expect(try host.connections.element(at: 0).connection == Self.ssh())
+        host = try host.selectingConnection(host.connections.element(at: 0).id)
         #expect(host.connection == Self.ssh())
     }
 
@@ -53,11 +53,11 @@ struct HostConnectionsModelTests {
     func reordering() throws {
         let host = Self.host().addingConnection(Self.https).addingConnection(Self.relay)
         let ids = host.connections.map(\.id)
-        let reordered = try #require(host.reorderingConnections([ids[2], ids[0], ids[1]]))
+        let reordered = try #require(try host.reorderingConnections([ids.element(at: 2), ids.element(at: 0), ids.element(at: 1)]))
         #expect(reordered.connections.map(\.connection.method) == [.relay, .openSSH, .https])
         #expect(reordered.connection.method == .openSSH)  // 目前使用不因排序而變
-        #expect(host.reorderingConnections([ids[0], ids[1]]) == nil)
-        #expect(host.reorderingConnections([ids[0], ids[0], ids[1]]) == nil)
+        #expect(try host.reorderingConnections([ids.element(at: 0), ids.element(at: 1)]) == nil)
+        #expect(try host.reorderingConnections([ids.element(at: 0), ids.element(at: 0), ids.element(at: 1)]) == nil)
     }
 
     @Test("刪除目前使用那組:改為第一組;最後一組不能刪")
@@ -70,13 +70,13 @@ struct HostConnectionsModelTests {
     }
 
     @Test("connection 的 setter 只改目前使用那一組(識別不變)")
-    func connectionSetterEditsCurrentOnly() {
+    func connectionSetterEditsCurrentOnly() throws {
         var host = Self.host().addingConnection(Self.https)
         let id = host.currentConnectionID
         host.connection = Self.ssh("other-host")
         #expect(host.currentConnectionID == id)
-        #expect(host.connections[0].connection == Self.ssh("other-host"))
-        #expect(host.connections[1].connection == Self.https)
+        #expect(try host.connections.element(at: 0).connection == Self.ssh("other-host"))
+        #expect(try host.connections.element(at: 1).connection == Self.https)
     }
 
     // MARK: Keychain 格式
@@ -84,7 +84,7 @@ struct HostConnectionsModelTests {
     @Test("多組連線方式存檔再讀回:順序、目前使用、自動備援都在")
     func roundTrip() throws {
         var host = Self.host().addingConnection(Self.https).addingConnection(Self.relay)
-        host = host.selectingConnection(host.connections[1].id)
+        host = try host.selectingConnection(host.connections.element(at: 1).id)
         host.automaticFailover = true
         let decoded = try JSONDecoder().decode(HostConfiguration.self, from: JSONEncoder().encode(host))
         #expect(decoded == host)
@@ -145,7 +145,7 @@ struct HostConnectionsModelTests {
     @Test("刪掉第一組後只剩一組(識別不是舊式):仍要寫出 connections,否則識別會變")
     func survivorWithNewIDKeepsItsID() throws {
         let base = Self.host().addingConnection(Self.https)
-        let firstID = base.connections[0].id
+        let firstID = try base.connections.element(at: 0).id
         let survivor = try #require(base.removingConnection(firstID))
         let decoded = try JSONDecoder().decode(HostConfiguration.self, from: JSONEncoder().encode(survivor))
         #expect(decoded.currentConnectionID == survivor.currentConnectionID)

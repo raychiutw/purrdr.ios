@@ -53,7 +53,7 @@ struct PushHostNamePublishingTests {
         try model.rename(studio.id, to: "Studio 2")
         #expect(sharing.saved == [:])
         gate.open()
-        for _ in 0..<200 where sharing.saved.isEmpty { await Task.yield() }
+        try await waitUntil { !sharing.saved.isEmpty }
         #expect(sharing.saved == ["hash-studio": "Studio 2"])
     }
 

@@ -90,7 +90,7 @@ struct PromptDeliveryTests {
         // 28 秒期限在請求那一行寫出之後才到期:期限從通道開好起算,立刻到期會和寫入搶。
         let sleep: Sleep = { duration in
             guard duration == .seconds(28) else { return try await suspendUntilCancelled() }
-            _ = await host.waitForStdin(ofExecution: 0) { $0.stdinText.contains("\n") }
+            _ = try await host.waitForStdin(ofExecution: 0) { $0.stdinText.contains("\n") }
         }
         await host.expect(Self.bridge, reply: Self.silent)
         // 若有重送或補 Enter,這些預期會被吃掉。
@@ -101,7 +101,7 @@ struct PromptDeliveryTests {
 
         #expect(outcome == .unconfirmed(.connectionLost))
         // 通道在交出結果之後才關(背景),等它關好。
-        #expect(await host.waitUntilClosed(execution: 0))
+        #expect(try await host.waitUntilClosed(execution: 0))
         let executions = await host.executions
         #expect(executions.count == 1)
         #expect(executions.first?.stdinText.contains(#""method":"agent.prompt""#) == true)
@@ -135,10 +135,10 @@ struct PromptDeliveryTests {
         #expect(outcome == .delivered)
         let requests = await host.executions.map(\.stdinText)
         #expect(requests.count == 5)
-        #expect(requests[1] == #"{"id":"purrdr:agent.wait","method":"agent.wait","params":{"target":"w1:p6","timeout_ms":3500,"until":["working","blocked"]}}"# + "\n")
-        #expect(requests[2].contains(#""method":"session.snapshot""#))
-        #expect(requests[3] == #"{"id":"purrdr:pane.send_keys","method":"pane.send_keys","params":{"keys":["enter"],"pane_id":"w1:p6"}}"# + "\n")
-        #expect(requests[4].contains(#""timeout_ms":2500"#))
+        #expect(try requests.element(at: 1) == #"{"id":"purrdr:agent.wait","method":"agent.wait","params":{"target":"w1:p6","timeout_ms":3500,"until":["working","blocked"]}}"# + "\n")
+        #expect(try requests.element(at: 2).contains(#""method":"session.snapshot""#))
+        #expect(try requests.element(at: 3) == #"{"id":"purrdr:pane.send_keys","method":"pane.send_keys","params":{"keys":["enter"],"pane_id":"w1:p6"}}"# + "\n")
+        #expect(try requests.element(at: 4).contains(#""timeout_ms":2500"#))
     }
 
     /// R-P03:補 Enter 進 blocked 的權限選單曾批准一個沒人看過的工具呼叫(#76)。

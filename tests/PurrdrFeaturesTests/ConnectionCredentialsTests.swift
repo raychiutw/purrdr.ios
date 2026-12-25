@@ -192,12 +192,12 @@ struct ConnectionCredentialsTests {
             store: store, adapters: CredentialAdapters(https: https, ssh: ssh, relay: relay), executor: real, policy: .standard)
         let retirement = try #require(credentials.retire(.discarded(
             token: "old", slot: httpsSlot, via: httpsVia, attachments: .none, isPendingApproval: false, reason: .repaired)).first)
-        await pollWhile { !https.log.all.contains("revoke:old") }
+        try await pollWhile { !https.log.all.contains("revoke:old") }
         #expect(retirement.settledOutcome == nil)
 
         expire.yield()
         #expect(await retirement.outcome == .orphaned(.deadlineExceeded))
-        await pollWhile { !https.log.all.contains("cancelled:old") }
+        try await pollWhile { !https.log.all.contains("cancelled:old") }
         #expect(requested.withLock { $0 } == [.seconds(10)])
         #expect(credentials.orphans.hosts == [host])
     }
@@ -389,7 +389,7 @@ struct ConnectionCredentialsTests {
         await executor.runAll()
 
         try #require(retirements.count == 3, "每一組都要有一個把手")
-        #expect(retirements[0] === retirements[2])
+        #expect(try retirements.element(at: 0) === retirements.element(at: 2))
         #expect(retirements.allSatisfy { $0.settledOutcome == .revoked })
         #expect(https.revocations.map(\.token) == ["same"])
         #expect(relay.revocations.map(\.token) == ["relay-token"])

@@ -48,9 +48,9 @@ struct AgentImageReferenceTests {
     }
 
     @Test("找不到對應的工具呼叫(呼叫在視窗之前)時不顯示 Read 圖片的卡片")
-    func readImageWithoutCallHasNoCard() {
+    func readImageWithoutCallHasNoCard() throws {
         // 只有第 7 行(index 6,orange.png 的結果),沒有前一行的 tool_use。
-        let lines = [Fixtures.transcriptLines(Self.fixture)[6]]
+        let lines = try [Fixtures.transcriptLines(Self.fixture).element(at: 6)]
 
         #expect(Self.cards(lines).isEmpty)
     }

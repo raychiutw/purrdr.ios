@@ -2,6 +2,7 @@ import Foundation
 import PurrdrCore
 import PurrdrHTTPS
 import Synchronization
+import PurrdrTestSupport
 import Testing
 
 /// 中繼控制通知改解析 JSON(#1068):不再拿字串 `contains` 比對。
@@ -58,7 +59,7 @@ struct RelayPongWaitersTests {
             finished.withLock { $0 = true }
         }
 
-        for _ in 0..<50 { await Task.yield() }
+        try await waitUntil { pongs.waitingCount == 1 }
         #expect(!finished.withLock { $0 })
 
         pongs.arrived()
@@ -112,7 +113,7 @@ struct RelayPongWaitersTests {
             try await pongs.wait(for: second)
             finished.withLock { $0 = true }
         }
-        for _ in 0..<50 { await Task.yield() }
+        try await waitUntil { pongs.waitingCount == 1 }
         #expect(!finished.withLock { $0 })
 
         pongs.arrived()

@@ -15,22 +15,22 @@ struct MathSpanDetectorTests {
     }
 
     @Test("單個錢字號包起來是行內數學式,範圍含分隔符號")
-    func dollarInline() {
+    func dollarInline() throws {
         let text = "能量 $E=mc^2$ 守恆"
         let spans = MathSpanDetector.spans(in: text)
         #expect(spans.count == 1)
-        #expect(spans[0].kind == .inline)
-        #expect(spans[0].latex == "E=mc^2")
-        #expect(source(of: spans[0], in: text) == "$E=mc^2$")
+        #expect(try spans.element(at: 0).kind == .inline)
+        #expect(try spans.element(at: 0).latex == "E=mc^2")
+        #expect(try source(of: spans.element(at: 0), in: text) == "$E=mc^2$")
     }
 
     @Test("兩個錢字號是區塊,可以跨行")
-    func doubleDollarDisplay() {
+    func doubleDollarDisplay() throws {
         let text = #"前文\#n$$\#n\int_0^1 x\,dx\#n$$\#n後文"#
         let spans = MathSpanDetector.spans(in: text)
         #expect(spans.count == 1)
-        #expect(spans[0].kind == .display)
-        #expect(spans[0].latex == #"\int_0^1 x\,dx"#)
+        #expect(try spans.element(at: 0).kind == .display)
+        #expect(try spans.element(at: 0).latex == #"\int_0^1 x\,dx"#)
     }
 
     @Test("括號分隔符號:圓括號是行內、方括號是區塊")
@@ -115,21 +115,21 @@ struct MathSpanDetectorTests {
     }
 
     @Test("多個數學式依序回傳,範圍不重疊")
-    func multipleInOrder() {
+    func multipleInOrder() throws {
         let text = #"$a$ 與 \(b\) 與 $$c$$"#
         let spans = MathSpanDetector.spans(in: text)
         #expect(spans.map(\.latex) == ["a", "b", "c"])
         #expect(spans.map(\.kind) == [.inline, .inline, .display])
-        #expect(spans[0].range.upperBound <= spans[1].range.lowerBound)
-        #expect(spans[1].range.upperBound <= spans[2].range.lowerBound)
+        #expect(try spans.element(at: 0).range.upperBound <= spans.element(at: 1).range.lowerBound)
+        #expect(try spans.element(at: 1).range.upperBound <= spans.element(at: 2).range.lowerBound)
     }
 
     @Test("範圍以 UTF-16 計,前面有中文與表情符號也對得上")
-    func rangesAreUTF16() {
+    func rangesAreUTF16() throws {
         let text = "數學😀 $x$ 完"
         let spans = MathSpanDetector.spans(in: text)
         #expect(spans.count == 1)
-        #expect(source(of: spans[0], in: text) == "$x$")
+        #expect(try source(of: spans.element(at: 0), in: text) == "$x$")
     }
 
     @Test("區塊內跳脫的錢字號不會提早結束")

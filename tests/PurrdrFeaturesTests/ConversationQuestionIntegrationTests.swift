@@ -22,7 +22,7 @@ struct ConversationQuestionIntegrationTests {
     @Test("提問畫面、沒設定好:自動送一次啟用(沒有同意畫面),成功後提示重開 Agent")
     func needsSetupEnablesOnQuestion() async throws {
         let (setup, _, provider) = try Self.setup(status: [.notEnabled(.claude)])
-        await ConversationSetup.openTerminalOnlyQuestion(setup)
+        try await ConversationSetup.openTerminalOnlyQuestion(setup)
         await setup.model.prepareQuestionIntegration()
         await setup.model.integrationPreparation?.value
 
@@ -37,7 +37,7 @@ struct ConversationQuestionIntegrationTests {
         let provider = ScriptedIntegration(status: [.notEnabled(.claude)], installFailures: [ScriptedIntegration.permissionDeniedCode])
         let integration = AgentIntegrationModel.scripted(provider)
         let setup = try ConversationSetup.setup(links: .init(agentIntegration: integration))
-        await ConversationSetup.openTerminalOnlyQuestion(setup)
+        try await ConversationSetup.openTerminalOnlyQuestion(setup)
         await setup.model.prepareQuestionIntegration()
         await setup.model.integrationPreparation?.value
 
@@ -55,7 +55,7 @@ struct ConversationQuestionIntegrationTests {
     func unknownKeepsReasonAndRetries() async throws {
         let (setup, integration, provider) = try Self.setup(
             status: [.notEnabled(.claude)], failStatus: true)
-        await ConversationSetup.openTerminalOnlyQuestion(setup)
+        try await ConversationSetup.openTerminalOnlyQuestion(setup)
         await setup.model.prepareQuestionIntegration()
 
         #expect(setup.model.integrationOfferStatus == .unknown)
@@ -71,7 +71,7 @@ struct ConversationQuestionIntegrationTests {
     @Test("整合已是最新:提問卡不顯示安裝入口")
     func currentIntegrationShowsNothing() async throws {
         let (setup, _, _) = try Self.setup(status: [.ready(.claude)])
-        await ConversationSetup.openTerminalOnlyQuestion(setup)
+        try await ConversationSetup.openTerminalOnlyQuestion(setup)
         await setup.model.prepareQuestionIntegration()
 
         #expect(setup.model.integrationOfferStatus == nil)
@@ -81,7 +81,7 @@ struct ConversationQuestionIntegrationTests {
     func readOnlyCannotInstall() async throws {
         let (setup, integration, provider) = try Self.setup(
             status: [.notEnabled(.claude)], readOnly: true)
-        await ConversationSetup.openTerminalOnlyQuestion(setup)
+        try await ConversationSetup.openTerminalOnlyQuestion(setup)
         await setup.model.prepareQuestionIntegration()
         await setup.model.installIntegration()
 
@@ -96,7 +96,7 @@ struct ConversationQuestionIntegrationTests {
             .notEnabled(.codex),
             .notEnabled(.claude),
         ])
-        await ConversationSetup.openTerminalOnlyQuestion(setup, kind: "codex")
+        try await ConversationSetup.openTerminalOnlyQuestion(setup, kind: "codex")
         await setup.model.prepareQuestionIntegration()
 
         #expect(setup.model.awaitsTerminalAnswer)

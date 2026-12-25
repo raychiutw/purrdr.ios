@@ -26,7 +26,7 @@ struct DialReporterTests {
     }
 
     @Test("連上:同一次通報產生 DialEvent、連線診斷與 connected(帶毫秒、dial、transport)", arguments: [RelayTransportKind.https, .ssh])
-    func connected(kind: RelayTransportKind) {
+    func connected(kind: RelayTransportKind) throws {
         let capture = Capture()
         let (reporter, sink) = make(kind, capture: capture)
         let attempt = sink.begin(threshold: .seconds(15), sleep: RecordingSleeper().sleep)
@@ -37,9 +37,9 @@ struct DialReporterTests {
         #expect(capture.https.withLock { $0 } == [.connected(dial: 7)])
         let events = capture.relay.withLock { $0 }
         #expect(events.map(\.code) == ["dial_started", "connected"])
-        #expect(events[1].value == 250)
-        #expect(events[1].fields["dial"] == 7)
-        #expect(events[1].fields["transport"] == kind.rawValue)
+        #expect(try events.element(at: 1).value == 250)
+        #expect(try events.element(at: 1).fields["dial"] == 7)
+        #expect(try events.element(at: 1).fields["transport"] == kind.rawValue)
     }
 
     @Test("中繼的撥號各階段由中繼傳輸記:共用層不重複記 dial_started、connected、dial_failed、closed")
@@ -56,7 +56,7 @@ struct DialReporterTests {
     }
 
     @Test("撥號失敗:DialEvent 依發生處分類;被取消的只留診斷、不送 DialEvent")
-    func failed() {
+    func failed() throws {
         let capture = Capture()
         let (reporter, sink) = make(.https, capture: capture)
         let first = sink.begin(threshold: .seconds(15), sleep: RecordingSleeper().sleep)
@@ -69,8 +69,8 @@ struct DialReporterTests {
         #expect(capture.https.withLock { $0 }.count == 2)
         let events = capture.relay.withLock { $0 }
         #expect(events.map(\.code) == ["dial_failed", "dial_failed"])
-        #expect(events[0].reason == "service.deviceTokenInvalid")
-        #expect(events[1].reason == "cancelled")
+        #expect(try events.element(at: 0).reason == "service.deviceTokenInvalid")
+        #expect(try events.element(at: 1).reason == "cancelled")
     }
 
     @Test("結束:掉線送 dropped 並記 closed;app 自己關(disconnectRequested)只記診斷;被取代時多記 replaced_backoff")

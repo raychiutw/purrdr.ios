@@ -60,11 +60,11 @@ struct ConversationTimelineIncrementalTests {
     }
 
     /// 工具串的 id 沿用「既有列」的身分(設計如此),比對內容時先抹平。
-    static func normalized(_ items: [ConversationItem]) -> [ConversationItem] {
-        items.map { item in
+    static func normalized(_ items: [ConversationItem]) throws -> [ConversationItem] {
+        try items.map { item in
             guard case .toolRun(var run) = item else { return item }
-            run.id = run.steps[0].id
-            run.expansionID = run.steps[0].id
+            run.id = try run.steps.element(at: 0).id
+            run.expansionID = try run.steps.element(at: 0).id
             return .toolRun(run)
         }
     }
@@ -89,7 +89,7 @@ struct ConversationTimelineIncrementalTests {
     }
 
     @Test("往上翻接上舊頁,輸出等於整份重建(多組種子、各種切點、之後再接新訊息)")
-    func prependEquivalentToFullRebuild() {
+    func prependEquivalentToFullRebuild() throws {
         for seed in UInt64(1)...60 {
             let all = Self.messages(count: 70, seed: seed)
             let later = Self.laterMessages(after: all)
@@ -110,7 +110,7 @@ struct ConversationTimelineIncrementalTests {
             }
             _ = actual.append(later)
 
-            #expect(Self.normalized(actual.items) == Self.normalized(expected.items), "seed \(seed)")
+            #expect(try Self.normalized(actual.items) == Self.normalized(expected.items), "seed \(seed)")
             #expect(actual.rows.count == expected.rows.count, "seed \(seed)")
         }
     }
@@ -134,7 +134,7 @@ struct ConversationTimelineIncrementalTests {
     }
 
     @Test("有跨頁工具呼叫與結果時,翻頁仍只建構新頁(結果補回舊頁的呼叫)")
-    func crossPageToolResultsAreResolvedWithoutRebuilding() {
+    func crossPageToolResultsAreResolvedWithoutRebuilding() throws {
         var all: [TranscriptMessage] = []
         for index in 0..<120 {
             all.append(TranscriptMessage(id: "c\(index)", role: .assistant, date: nil, parts: [.toolCall(id: "k\(index)", name: "Bash", input: "x", path: nil)]))
@@ -154,7 +154,7 @@ struct ConversationTimelineIncrementalTests {
             _ = timeline.prependOlder(Array(all[start..<end]))
             end = start
         }
-        #expect(Self.normalized(timeline.items) == Self.normalized(expected.items))
+        #expect(try Self.normalized(timeline.items) == Self.normalized(expected.items))
         #expect(timeline.builtMessageCount < all.count + 60, "實際 \(timeline.builtMessageCount)")
     }
 }
@@ -163,21 +163,21 @@ struct ConversationTimelineIncrementalTests {
 @Suite("對話時間軸:附加增量")
 struct ConversationTimelineAppendTests {
     @Test("長對話附加一則:只重算尾端幾列,不走訪全部")
-    func appendRecomputesOnlyTheTail() {
+    func appendRecomputesOnlyTheTail() throws {
         let all = (0..<1_000).map { index in
             TranscriptMessage(id: "m\(index)", role: index % 2 == 0 ? .user : .assistant, date: nil, parts: [.text("t\(index)")])
         }
         var timeline = ConversationTimeline()
         _ = timeline.reset(Array(all[..<999]))
         let before = timeline.recomputedRowCount
-        let update = timeline.append([all[999]])
+        let update = try timeline.append([all.element(at: 999)])
         #expect(timeline.recomputedRowCount - before <= 2, "實際 \(timeline.recomputedRowCount - before)")
         #expect(update.changes.count == 1)
         #expect(timeline.rows.count == 1_000)
     }
 
     @Test("固定 seed 的訊息(含跨頁工具結果)逐批附加,項目與列數和一次整份重建相同")
-    func incrementalAppendEqualsRebuild() {
+    func incrementalAppendEqualsRebuild() throws {
         do {
             let seed: UInt64 = 1
             let all = ConversationTimelineIncrementalTests.messages(count: 120, seed: seed)
@@ -191,7 +191,7 @@ struct ConversationTimelineAppendTests {
             }
             var whole = ConversationTimeline()
             _ = whole.reset(all)
-            #expect(ConversationTimelineIncrementalTests.normalized(incremental.items) == ConversationTimelineIncrementalTests.normalized(whole.items), "seed \(seed)")
+            #expect(try ConversationTimelineIncrementalTests.normalized(incremental.items) == ConversationTimelineIncrementalTests.normalized(whole.items), "seed \(seed)")
             #expect(incremental.rows.count == whole.rows.count, "seed \(seed)")
             #expect(incremental.rows.map { $0.item } == incremental.items.map { Optional($0) }, "seed \(seed)")
         }

@@ -150,6 +150,8 @@ package final class TranscriptFeed {
     /// 對話紀錄各段依到達順序套用的鎖:解析在背景做,結果回主執行緒以增量交出。
     private let applyGate = TranscriptSerialGate()
     private var isLeaving = false
+    /// 有追蹤內容停在離開中(測試用)。
+    package var hasLeavingWaiters: Bool { !leavingWaiters.isEmpty }
     private var leavingWaiters: [UUID: CheckedContinuation<Void, Never>] = [:]
     private var lastCacheSaveAt: Date?
     package private(set) var cacheIsDirty = false
@@ -241,6 +243,9 @@ package final class TranscriptFeed {
     }
 
     // MARK: - 讀取
+
+    /// 有沒有還沒被 `read` 用掉的先行定位。
+    package var hasPrefetchedLocate: Bool { prefetchedLocate != nil }
 
     /// 列表已知對話目標時,不等主機狀態回來就先找對話檔(#661)。已經定位過就不送;上一輪沒用到的結果丟掉(可能過時)。
     /// 之後 `read` 的目標相同就沿用結果,不同(session 換了)就丟掉重找。

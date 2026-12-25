@@ -188,7 +188,8 @@ struct ChatSeenTests {
         }
         let store = CountingStore()
         let model = ChatSeenModel(store: store)
-        for _ in 0..<5 { _ = model.hasUnseenActivity(host: .demo, key: "t1") }
+        _ = model.hasUnseenActivity(host: .demo, key: "t1")
+        _ = model.hasUnseenActivity(host: .demo, key: "t1")
         #expect(store.loads == 1)
     }
 

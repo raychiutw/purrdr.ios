@@ -71,36 +71,74 @@ public func suspendUntilCancelled() async throws {
     try await DebounceGate().sleep(.zero)
 }
 
-/// `condition` 為真的期間輪詢等待(一變成假就返回;超過 `limit` 也返回並記一筆失敗,呼叫端接著的斷言可能也會報錯)。
+/// 排一件工作到 main actor 隊尾並等它跑完(哨兵):之前排進 main actor 的工作都已跑到第一個暫停點。
+/// 用在「斷言沒發生」:比讓出執行緒幾次明確。
+public func mainActorSentinel() async {
+    await Task { @MainActor in }.value
+}
+
+/// 共用等待到了期限仍未達成。丟出後該條測試就結束,不會帶著不成立的前提往下執行
+/// (往下取 `陣列[0]` 曾讓整個測試行程當掉,其他測試的結果全部消失;#1681)。
+public struct PollTimeoutError: Error, CustomStringConvertible {
+    public let what: String
+    public let limit: Duration
+    public let fileID: String
+    public let line: Int
+
+    public var description: String {
+        "等了 \(limit) 仍未達成:\(what.isEmpty ? "條件" : what)(\(fileID):\(line));等待條件過時或永遠不成立"
+    }
+}
+
+/// `condition` 為真的期間輪詢等待:一變成假就返回;超過 `limit` 丟 `PollTimeoutError`。
 ///
 /// 取代各測試自己寫的 `for … where … { try await Task.sleep }` 迴圈:輪詢只在這一處(#703)。
-/// 條件在呼叫端的隔離區(例如 `@MainActor` 測試)執行;所在的 task 被取消時立刻返回。
+/// 條件在呼叫端的隔離區(例如 `@MainActor` 測試)執行;條件還沒達成時所在的 task 被取消就丟 `CancellationError`。
 ///
 /// `limit` 只算「行程有在跑」的時間:CI 的 runner 整個被卡住時(曾一次停了近兩分鐘,所有輪詢同時錯過期限),
 /// 一次睡眠實際多出的時間超過容忍值就視為卡住,補回期限(與 UI 測試的 `UITestWait.until` 同一個做法);
 /// 補回的總量有上限(`PollDeadline.maximumCredit`),真的永遠等不到時仍會報錯。
 public func pollWhile(
-    limit: Duration = asyncWaitLimit, interval: Duration = .milliseconds(5),
-    isolation: isolated (any Actor)? = #isolation, _ condition: () async -> Bool
-) async {
-    let finished = await pollUntil(limit: limit, interval: interval, isolation: isolation) { !(await condition()) }
-    // 等到期限才返回就是等待條件過時或永遠不成立:白等整個期限(曾有測試等不會再出現的狀態,
-    // 每次白等 120 秒、之後斷言碰巧過,整套多出近兩分鐘的閒置)。所在的 task 被取消不算。
-    if !finished, !Task.isCancelled {
-        Issue.record("pollWhile 等到 \(limit) 期限仍未達成,等待條件過時或永遠不成立")
+    waitingFor what: String = "", limit: Duration = asyncWaitLimit, interval: Duration = .milliseconds(5),
+    isolation: isolated (any Actor)? = #isolation, fileID: String = #fileID, line: Int = #line,
+    _ condition: () async throws -> Bool
+) async throws {
+    let met = try await poll(limit: limit, interval: interval, isolation: isolation) { !(try await condition()) }
+    guard !met else { return }
+    try Task.checkCancellation()  // 被取消:條件沒成立,不讓呼叫端帶著它往下跑。
+    throw PollTimeoutError(what: what, limit: limit, fileID: fileID, line: line)
+}
+
+/// 一直等到 `condition` 成立;規則同 `pollWhile`(逾時丟 `PollTimeoutError`)。各測試不要再自寫同名包裝。
+public func waitUntil(
+    waitingFor what: String = "", limit: Duration = asyncWaitLimit, interval: Duration = .milliseconds(5),
+    isolation: isolated (any Actor)? = #isolation, fileID: String = #fileID, line: Int = #line,
+    _ condition: () async throws -> Bool
+) async throws {
+    try await pollWhile(waitingFor: what, limit: limit, interval: interval, isolation: isolation, fileID: fileID, line: line) {
+        // 條件裡取的那一筆還沒出現(`element(at:)`)就是還沒成立,繼續等;到期限照樣丟逾時。
+        do { return !(try await condition()) } catch is MissingElementError { return true }
     }
 }
 
 /// `condition` 變成真就回 `true`;超過 `limit`(同 `pollWhile`,補回行程卡住的時間)或所在的 task 被取消回 `false`。
 ///
-/// 測試裡「等某件事發生」的等待**只有這一個牆鐘期限的實作**:不要自己寫 `ContinuousClock.now + timeout`
+/// 只在「等不到也是合法結果」時用這個;其他等待用 `waitUntil`／`pollWhile`(逾時就丟錯)。
+/// 測試裡「等某件事發生」的等待**只有這兩個入口**:不要自己寫 `ContinuousClock.now + timeout`
 /// 的迴圈(runner 卡住時會誤觸發),也不要用 swift-testing 的 `.timeLimit`(它不能補回卡住時間;`NoWallClockTimeLimitGuardTests` 守門)。
 public func pollUntil(
     limit: Duration = asyncWaitLimit, interval: Duration = .milliseconds(5),
     isolation: isolated (any Actor)? = #isolation, _ condition: () async -> Bool
 ) async -> Bool {
+    await poll(limit: limit, interval: interval, isolation: isolation, condition)
+}
+
+/// 兩個入口共用的唯一輪詢迴圈:`condition` 成立回 `true`;到期或所在的 task 被取消回 `false`。
+private func poll(
+    limit: Duration, interval: Duration, isolation: isolated (any Actor)?, _ condition: () async throws -> Bool
+) async rethrows -> Bool {
     var deadline = PollDeadline(start: .now, limit: limit)
-    while !(await condition()) {
+    while !(try await condition()) {
         let before = ContinuousClock.now
         guard !deadline.hasExpired(at: before), !Task.isCancelled else { return false }
         try? await Task.sleep(for: interval)
@@ -128,5 +166,34 @@ package struct PollDeadline {
         let overshoot = (finish - start) - interval
         guard overshoot > Self.stallTolerance else { return }
         credited = min(credited + overshoot, Self.maximumCredit)
+    }
+}
+
+/// 找不到第幾筆(取代測試裡直接寫 `陣列[0]`:超出範圍會讓整個測試行程當掉,#1681)。
+public struct MissingElementError: Error, CustomStringConvertible {
+    public let index: Int
+    public let count: Int
+    public let fileID: String
+    public let line: Int
+
+    public var description: String { "只有 \(count) 筆,取不到第 \(index) 筆(從 0 起算;\(fileID):\(line))" }
+}
+
+extension Collection where Index == Int {
+    /// 同 `self[index]`(`index` 是原本的下標,切片不重新起算),超出範圍丟 `MissingElementError`。
+    public func element(at index: Int, fileID: String = #fileID, line: Int = #line) throws -> Element {
+        guard indices.contains(index) else { throw MissingElementError(index: index, count: count, fileID: fileID, line: line) }
+        return self[index]
+    }
+}
+
+extension MutableCollection where Index == Int {
+    /// 改寫第 `index` 筆(取代 `陣列[0].x = …`);缺這一筆就記一筆失敗、不當掉。
+    public mutating func update(at index: Int, sourceLocation: SourceLocation = #_sourceLocation, _ change: (inout Element) -> Void) {
+        guard indices.contains(index) else {
+            Issue.record("只有 \(count) 筆,改不到第 \(index) 筆(從 0 起算)", sourceLocation: sourceLocation)
+            return
+        }
+        change(&self[index])
     }
 }

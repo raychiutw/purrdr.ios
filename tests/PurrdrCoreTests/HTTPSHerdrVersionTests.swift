@@ -172,8 +172,8 @@ struct HTTPSHerdrVersionTests {
 
         async let first = connection.herdrVersion()
         async let second = connection.herdrVersion()
-        #expect(await pollUntil { await connection.herdrVersionCallers == 2 })
-        #expect(await pollUntil { host.service.heldCount == 1 })
+        try await waitUntil { await connection.herdrVersionCallers == 2 }
+        try await waitUntil { host.service.heldCount == 1 }
         host.service.releaseHeld()
 
         let versions = try await (first, second)

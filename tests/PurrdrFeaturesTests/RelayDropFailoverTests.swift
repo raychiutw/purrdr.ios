@@ -21,22 +21,22 @@ struct RelayDropFailoverTests {
     }
 
     @Test("中繼連上後掉線,重連第一次失敗:仍留在中繼(掉線本身不算一次連不上)")
-    func dropThenOneFailedRedialStaysOnRelay() {
+    func dropThenOneFailedRedialStaysOnRelay() throws {
         let host = relayFirstHost()
         let (model, _) = base.makeModel(host)
         base.send(.connected, to: host, in: model)
         base.send(.dropped, to: host, in: model)
         base.send(.dialFailed(.unreachable), to: host, in: model)
-        #expect(model.failoverStatus(of: host.id)?.activeID == host.connections[0].id, "掉線後只重連失敗一次,不該換到第二組")
+        #expect(try model.failoverStatus(of: host.id)?.activeID == host.connections.element(at: 0).id, "掉線後只重連失敗一次,不該換到第二組")
     }
 
     @Test("中繼連上後掉線,重連超過 15 秒還在連:仍留在中繼(接回中忽略卡住)")
-    func dropThenStalledStaysOnRelay() {
+    func dropThenStalledStaysOnRelay() throws {
         let host = relayFirstHost()
         let (model, _) = base.makeModel(host)
         base.send(.connected, to: host, in: model)
         base.send(.dropped, to: host, in: model)
         base.send(.dialStalled, to: host, in: model)
-        #expect(model.failoverStatus(of: host.id)?.activeID == host.connections[0].id, "接回中卡住不該換組")
+        #expect(try model.failoverStatus(of: host.id)?.activeID == host.connections.element(at: 0).id, "接回中卡住不該換組")
     }
 }

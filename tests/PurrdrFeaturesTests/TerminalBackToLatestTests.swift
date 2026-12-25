@@ -72,9 +72,9 @@ struct TerminalBackToLatestTests {
 
     @MainActor
     @Test("Pane 終端機:慣性捲動中(連續排入、尚未送完)只要有列送出就顯示按鈕")
-    func awayWhileMomentumScrolling() async {
+    func awayWhileMomentumScrolling() async throws {
         let host = FakeHostConnection()
-        let model = await PaneTerminalModelTests.connectedForScroll(host, clock: PaneTerminalModelTests.ScrollClock())
+        let model = try await PaneTerminalModelTests.connectedForScroll(host, clock: PaneTerminalModelTests.ScrollClock())
         #expect(!model.isAwayFromLatest)
         model.scroll(.up, rows: 10, column: 0, row: 0)
         #expect(model.isAwayFromLatest, "第一拍已送出,不必等慣性結束")
@@ -82,16 +82,16 @@ struct TerminalBackToLatestTests {
 
     @MainActor
     @Test("Pane 終端機:回到最新送一則 page_key 往下、列數不小於下限(不信位移),並清掉排隊中的捲動與按鈕")
-    func jumpToLatestSendsOnePageKeyDown() async {
+    func jumpToLatestSendsOnePageKeyDown() async throws {
         let host = FakeHostConnection()
-        let model = await PaneTerminalModelTests.connectedForScroll(host, clock: PaneTerminalModelTests.ScrollClock())
+        let model = try await PaneTerminalModelTests.connectedForScroll(host, clock: PaneTerminalModelTests.ScrollClock())
         model.scroll(.up, rows: 3, column: 0, row: 0)
         let serialBefore = model.inputSerial
         model.jumpToLatest()
         #expect(!model.isAwayFromLatest)
         #expect(!model.hidesNavigationBar)
         #expect(model.inputSerial > serialBefore, "停掉放手後的慣性捲動")
-        await PaneTerminalModelTests.waitForSentinel(host, model)
+        try await PaneTerminalModelTests.waitForSentinel(host, model)
         let scrolls = await PaneTerminalModelTests.sentScrollInputs(host)
         let jumps = scrolls.filter { $0.source == .pageKey }
         #expect(jumps.count == 1)
@@ -102,20 +102,20 @@ struct TerminalBackToLatestTests {
 
     @MainActor
     @Test("Pane 終端機:本來就在最新時回到最新什麼都不送")
-    func jumpWhenAtLatestSendsNothing() async {
+    func jumpWhenAtLatestSendsNothing() async throws {
         let host = FakeHostConnection()
-        let model = await PaneTerminalModelTests.connectedForScroll(host, clock: PaneTerminalModelTests.ScrollClock())
+        let model = try await PaneTerminalModelTests.connectedForScroll(host, clock: PaneTerminalModelTests.ScrollClock())
         model.jumpToLatest()
-        await PaneTerminalModelTests.waitForSentinel(host, model)
+        try await PaneTerminalModelTests.waitForSentinel(host, model)
         let scrolls = await PaneTerminalModelTests.sentScrollInputs(host)
         #expect(scrolls.isEmpty)
     }
 
     @MainActor
     @Test("Pane 終端機:打字、貼上回到最新後按鈕消失")
-    func typingAndPasteReturnToLatest() async {
+    func typingAndPasteReturnToLatest() async throws {
         let host = FakeHostConnection()
-        let model = await PaneTerminalModelTests.connectedForScroll(host, clock: PaneTerminalModelTests.ScrollClock())
+        let model = try await PaneTerminalModelTests.connectedForScroll(host, clock: PaneTerminalModelTests.ScrollClock())
         model.scroll(.up, rows: 2, column: 0, row: 0)
         #expect(model.isAwayFromLatest)
         model.type(Data("a".utf8))
@@ -129,9 +129,9 @@ struct TerminalBackToLatestTests {
 
     @MainActor
     @Test("Pane 終端機:畫面回報進入 alternate screen 後,捲動不顯示按鈕")
-    func alternateScreenHidesButton() async {
+    func alternateScreenHidesButton() async throws {
         let host = FakeHostConnection()
-        let model = await PaneTerminalModelTests.connectedForScroll(host, clock: PaneTerminalModelTests.ScrollClock())
+        let model = try await PaneTerminalModelTests.connectedForScroll(host, clock: PaneTerminalModelTests.ScrollClock())
         model.setProgramHandlesScroll(true)
         model.scroll(.up, rows: 3, column: 0, row: 0)
         #expect(!model.isAwayFromLatest)
@@ -139,12 +139,12 @@ struct TerminalBackToLatestTests {
 
     @MainActor
     @Test("Pane 終端機:位移算少時(herdr 一次捲多列)回到最新仍送夠大的列數")
-    func jumpSendsEnoughLinesEvenWhenOffsetUndercounts() async {
+    func jumpSendsEnoughLinesEvenWhenOffsetUndercounts() async throws {
         let host = FakeHostConnection()
-        let model = await PaneTerminalModelTests.connectedForScroll(host, clock: PaneTerminalModelTests.ScrollClock())
+        let model = try await PaneTerminalModelTests.connectedForScroll(host, clock: PaneTerminalModelTests.ScrollClock())
         model.scroll(.up, rows: 1, column: 0, row: 0)  // 位移只記 1 列
         model.jumpToLatest()
-        await PaneTerminalModelTests.waitForSentinel(host, model)
+        try await PaneTerminalModelTests.waitForSentinel(host, model)
         let scrolls = await PaneTerminalModelTests.sentScrollInputs(host)
         let jump = scrolls.first { $0.source == .pageKey }
         #expect((jump?.lines ?? 0) >= 1000)
@@ -152,9 +152,9 @@ struct TerminalBackToLatestTests {
 
     @MainActor
     @Test("Pane 終端機:實體鍵盤 Page Up 也算離開最新;Page Down 同列數回到最新")
-    func pageKeyScrollCountsAsAway() async {
+    func pageKeyScrollCountsAsAway() async throws {
         let host = FakeHostConnection()
-        let model = await PaneTerminalModelTests.connectedForScroll(host, clock: PaneTerminalModelTests.ScrollClock())
+        let model = try await PaneTerminalModelTests.connectedForScroll(host, clock: PaneTerminalModelTests.ScrollClock())
         model.scrollPage(.up, rows: 12)
         #expect(model.isAwayFromLatest)
         #expect(model.hidesNavigationBar)
@@ -164,13 +164,13 @@ struct TerminalBackToLatestTests {
 
     @MainActor
     @Test("Pane 終端機:輸出交給畫面的回呼在主執行緒(畫面在回呼裡回報 alternate screen、改 model 狀態)")
-    func rendererRunsOnMainThread() async {
+    func rendererRunsOnMainThread() async throws {
         let host = FakeHostConnection()
-        let model = await PaneTerminalModelTests.connectedForScroll(host, clock: PaneTerminalModelTests.ScrollClock())
+        let model = try await PaneTerminalModelTests.connectedForScroll(host, clock: PaneTerminalModelTests.ScrollClock())
         var threads: [Bool] = []
         model.attach { _ in threads.append(Thread.isMainThread) }
         model.type(Data("x".utf8))
-        await PaneTerminalModelTests.waitForSentinel(host, model)
+        try await PaneTerminalModelTests.waitForSentinel(host, model)
         #expect(!threads.isEmpty, "沒有輸出送進回呼,測不出執行緒")
         #expect(threads.allSatisfy { $0 })
     }

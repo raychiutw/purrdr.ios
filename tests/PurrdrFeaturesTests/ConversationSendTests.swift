@@ -58,7 +58,7 @@ struct ConversationSendTests {
 
     /// 主機收下 prompt 後，對話紀錄出現一行新的使用者訊息(以 fixture 第 6 行為底換 uuid)。
     static func appendTypedLine(to setup: Setup, uuid: String = "00000000-0000-4000-8000-0000000000f8") throws {
-        let line = ConversationModelTests.fixtureLines[6].replacingOccurrences(of: "00000000-0000-4000-8000-000000000008", with: uuid)
+        let line = try ConversationModelTests.fixtureLines.element(at: 6).replacingOccurrences(of: "00000000-0000-4000-8000-000000000008", with: uuid)
         try setup.shell.append(Data((line + "\n").utf8), to: ConversationModelTests.transcriptPath)
     }
 
@@ -79,8 +79,8 @@ struct ConversationSendTests {
 
         let requests = await setup.host.bridge.executions.map(\.stdinText)
         #expect(requests.count == 3)
-        #expect(requests[1].contains(#""method":"session.snapshot""#))
-        #expect(requests[2].contains(#""params":{"target":"w1:p6","text":"多行\n第二行","wait":"#))
+        #expect(try requests.element(at: 1).contains(#""method":"session.snapshot""#))
+        #expect(try requests.element(at: 2).contains(#""params":{"target":"w1:p6","text":"多行\n第二行","wait":"#))
         #expect(setup.model.draft == "")
         #expect(setup.model.echoes.map(\.text) == ["多行\n第二行"])
         #expect(setup.model.echoes.first?.state == .sent)

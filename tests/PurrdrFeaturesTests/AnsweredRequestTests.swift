@@ -93,9 +93,9 @@ struct AnsweredRequestTests {
         let requests = AgentRequestsModel(host: host, haptics: { haptics }, announceSent: { announcements.post() })
         setup.model.agentRequests = requests
         let observing = Task { await requests.observe() }
-        await pollWhile(interval: .milliseconds(10)) { !host.subscribed.withLock({ $0 }) }
+        try await pollWhile(interval: .milliseconds(10)) { !host.subscribed.withLock({ $0 }) }
         host.push(.snapshot(pending))
-        await pollWhile(interval: .milliseconds(10)) { !requests.isLive }
+        try await pollWhile(interval: .milliseconds(10)) { !requests.isLive }
         return Fixture(setup: setup, requests: requests, host: host, observing: observing, haptics: haptics, announcements: announcements)
     }
 
@@ -124,9 +124,9 @@ struct AnsweredRequestTests {
         let requests = try #require(member.agentRequests)
         let observing = Task { await requests.observe() }
         defer { observing.cancel() }
-        await pollWhile(interval: .milliseconds(10)) { !host.subscribed.withLock({ $0 }) }
+        try await pollWhile(interval: .milliseconds(10)) { !host.subscribed.withLock({ $0 }) }
         host.push(.snapshot([Self.permission("a")]))
-        await pollWhile(interval: .milliseconds(10)) { !requests.isLive }
+        try await pollWhile(interval: .milliseconds(10)) { !requests.isLive }
 
         #expect(await requests.answer(.allowOnce, forPane: Self.paneID) == .sent)
 
@@ -218,9 +218,9 @@ struct AnsweredRequestTests {
         defer { f.observing.cancel() }
         f.host.holdsPermission.withLock { $0 = true }
         let answering = Task { await f.requests.answer(.allowOnce, forPane: Self.paneID) }
-        await pollWhile(interval: .milliseconds(10)) { f.host.held.withLock { $0.isEmpty } }
+        try await pollWhile(interval: .milliseconds(10)) { f.host.held.withLock { $0.isEmpty } }
         f.host.push(.closed(id: "a", outcome: .answered))
-        await pollWhile(interval: .milliseconds(10)) { Self.promptRow(f.setup.model) != nil }
+        try await pollWhile(interval: .milliseconds(10)) { Self.promptRow(f.setup.model) != nil }
         f.host.releaseHeld()
 
         #expect(await answering.value == .sent)
@@ -234,9 +234,9 @@ struct AnsweredRequestTests {
         defer { f.observing.cancel() }
         f.host.holdsPermission.withLock { $0 = true }
         let first = Task { await f.requests.answer(.allowOnce, forPane: Self.paneID) }
-        await pollWhile(interval: .milliseconds(10)) { f.host.held.withLock { $0.count < 1 } }
+        try await pollWhile(interval: .milliseconds(10)) { f.host.held.withLock { $0.count < 1 } }
         let second = Task { await f.requests.answer(.allowOnce, forPane: Self.paneID) }
-        await pollWhile(interval: .milliseconds(10)) { f.host.held.withLock { $0.count < 2 } }
+        try await pollWhile(interval: .milliseconds(10)) { f.host.held.withLock { $0.count < 2 } }
         f.host.releaseHeld()
 
         #expect(await first.value == .sent)

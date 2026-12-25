@@ -37,7 +37,7 @@ struct ScreenRequestsTests {
     }
 
     @Test("hook 來源的核准:選項照舊全部列出(Claude 的建議),沒有 label 時退回建議內容的標題")
-    func hookPermissionKeepsEveryOption() {
+    func hookPermissionKeepsEveryOption() throws {
         let options = [
             HostServiceProtocol.PermissionOption(index: 0, suggestionJson: #"{"type":"setMode","mode":"acceptEdits"}"#),
             HostServiceProtocol.PermissionOption(index: 1, suggestionJson: "{}"),
@@ -46,7 +46,7 @@ struct ScreenRequestsTests {
 
         #expect(content.extraOptions(source: nil).map(\.index) == [0, 1])
         #expect(content.extraOptions(source: .hook).map(\.index) == [0, 1])
-        #expect(ApprovalText.optionTitle(options[0]) == "Switch to acceptEdits mode")
+        #expect(try ApprovalText.optionTitle(options.element(at: 0)) == "Switch to acceptEdits mode")
     }
 
     @Test("共用案例:每個案例的選項,app 列出的就是主機標的語意之外的那幾個", arguments: SharedScreenCase.all)
@@ -85,17 +85,17 @@ struct ScreenRequestsTests {
         let host = AgentRequestsModelTests.FakeAgentRequestHost(features: ["agent_requests", "agent_questions", "deny_reason", "screen_requests"])
         let model = AgentRequestsModel(host: host)
         let first = Task { await model.observe() }
-        await Self.waitUntil { host.subscriptions.withLock { $0 } > 0 }
+        try await waitUntil { host.subscriptions.withLock { $0 } > 0 }
         host.push(.snapshot([try Self.exampleRequest("server.agent-request-opened-screen-permission.json")]))
-        await Self.waitUntil { model.isLive }
+        try await waitUntil { model.isLive }
         host.end()
         await first.value
 
         host.capabilitiesUnknown.withLock { $0 = true }
         let second = Task { await model.observe() }
-        await Self.waitUntil { host.subscriptions.withLock { $0 } > 1 }
+        try await waitUntil { host.subscriptions.withLock { $0 } > 1 }
         host.push(.snapshot([try Self.exampleRequest("server.agent-request-opened-screen-permission.json")]))
-        await Self.waitUntil { model.isLive }
+        try await waitUntil { model.isLive }
 
         #expect(model.requestsAdvertised == true)
         #expect(model.supportsQuestions)
@@ -112,9 +112,9 @@ struct ScreenRequestsTests {
         host.timedOut.withLock { $0 = true }
         let model = AgentRequestsModel(host: host)
         let observing = Task { await model.observe() }
-        await Self.waitUntil { host.subscriptions.withLock { $0 } > 0 }
+        try await waitUntil { host.subscriptions.withLock { $0 } > 0 }
         host.push(.snapshot([try Self.exampleRequest("server.agent-request-opened-screen-permission.json")]))
-        await Self.waitUntil { model.isLive }
+        try await waitUntil { model.isLive }
 
         let outcome = await model.answer(.allowOnce, forPane: "w1:p6")
 
@@ -133,13 +133,13 @@ struct ScreenRequestsTests {
             features: ["agent_requests", "agent_questions", "screen_requests"], questionOutcome: .timedOut)
         let model = AgentRequestsModel(host: host)
         let observing = Task { await model.observe() }
-        await Self.waitUntil { host.subscriptions.withLock { $0 } > 0 }
+        try await waitUntil { host.subscriptions.withLock { $0 } > 0 }
         let question = HostServiceProtocol.AgentRequest(
             agentRequestId: "q1", kind: .question, paneId: "w1:p6", sessionId: "s", openedAt: 1,
             question: .init(questions: [.init(question: "Which?", options: [.init(label: "A"), .init(label: "B")], multiSelect: false)]),
             source: .screen)
         host.push(.snapshot([question]))
-        await Self.waitUntil { model.isLive }
+        try await waitUntil { model.isLive }
 
         let outcome = await model.answerQuestion(.answer, answers: [.init(selected: ["A"])], forRequest: "q1")
 
@@ -184,19 +184,19 @@ struct ScreenRequestsTests {
     }
 
     @Test("主機沒宣告 screen_requests:能力已知時提示更新主機服務,不退回讀畫面;宣告了就不提示")
-    func oldHostGetsAnUpdateHint() async {
-        func hint(features: [String]) async -> Bool {
+    func oldHostGetsAnUpdateHint() async throws {
+        func hint(features: [String]) async throws -> Bool {
             let host = AgentRequestsModelTests.FakeAgentRequestHost(features: features)
             let model = AgentRequestsModel(host: host)
             let observing = Task { await model.observe() }
-            await Self.waitUntil { model.requestsAdvertised != nil }
+            try await waitUntil { model.requestsAdvertised != nil }
             defer { observing.cancel() }
             return model.needsScreenRequestsUpdate
         }
 
-        #expect(await hint(features: ["agent_requests", "agent_questions"]))
-        #expect(await hint(features: []))
-        #expect(await !hint(features: ["agent_requests", "agent_questions", "screen_requests"]))
+        #expect(try await hint(features: ["agent_requests", "agent_questions"]))
+        #expect(try await hint(features: []))
+        #expect(try await !hint(features: ["agent_requests", "agent_questions", "screen_requests"]))
         #expect(!AgentRequestsModel(host: AgentRequestsModelTests.FakeAgentRequestHost()).needsScreenRequestsUpdate, "能力還沒讀到時不提示")
         // 連得上但不知道主機宣告了什麼(`hostAdvertises` 回 nil):不提示更新、也不當成不支援而停止重試。
         let unknown = AgentRequestsModelTests.FakeAgentRequestHost(features: [], capabilitiesUnknown: true)
@@ -215,14 +215,14 @@ struct ScreenRequestsTests {
     }
 
     @Test("畫面已變(pane_changed):核准不落成一般失敗,卡片保持開著等主機送新請求")
-    func permissionScreenChangedKeepsTheCardOpen() async {
+    func permissionScreenChangedKeepsTheCardOpen() async throws {
         let host = AgentRequestsModelTests.FakeAgentRequestHost(
             features: ["agent_requests", "screen_requests"], answerError: HostServiceError.paneChanged)
         let model = AgentRequestsModel(host: host)
         let observing = Task { await model.observe() }
-        await Self.waitUntil { host.subscriptions.withLock { $0 } > 0 }
+        try await waitUntil { host.subscriptions.withLock { $0 } > 0 }
         host.push(.snapshot([Self.screenPermission(options: [])]))
-        await Self.waitUntil { model.isLive }
+        try await waitUntil { model.isLive }
 
         let outcome = await model.answer(.allowOnce, forPane: "w1:p6")
 
@@ -233,22 +233,22 @@ struct ScreenRequestsTests {
             agentRequestId: "p2", kind: .permission, paneId: "w1:p6", sessionId: "s", openedAt: 2,
             permission: .init(toolName: "Screen", toolInputJson: "{}", options: []), source: .screen)))
         host.push(.closed(id: "p1", outcome: .gone))
-        await Self.waitUntil { model.card(forPane: "w1:p6")?.id == "p2" }
+        try await waitUntil { model.card(forPane: "w1:p6")?.id == "p2" }
         #expect(model.card(forPane: "w1:p6")?.isAwaiting == true)
         observing.cancel()
     }
 
     @Test("畫面已變(pane_changed):提問草稿留著、卡片保持開著")
-    func questionScreenChangedKeepsTheCardOpen() async {
+    func questionScreenChangedKeepsTheCardOpen() async throws {
         let host = AgentRequestsModelTests.FakeAgentRequestHost(
             features: ["agent_requests", "agent_questions", "screen_requests"], questionError: HostServiceError.paneChanged)
         let model = AgentRequestsModel(host: host)
         let observing = Task { await model.observe() }
-        await Self.waitUntil { host.subscriptions.withLock { $0 } > 0 }
+        try await waitUntil { host.subscriptions.withLock { $0 } > 0 }
         host.push(.snapshot([HostServiceProtocol.AgentRequest(
             agentRequestId: "q1", kind: .question, paneId: "w1:p6", sessionId: "s", openedAt: 1,
             question: .init(questions: [.init(question: "Which?", options: [.init(label: "A")], multiSelect: false)]), source: .screen)]))
-        await Self.waitUntil { model.isLive }
+        try await waitUntil { model.isLive }
 
         let outcome = await model.answerQuestion(.answer, answers: [.init(selected: ["A"])], forRequest: "q1")
 
@@ -265,42 +265,42 @@ struct ScreenRequestsTests {
 
     private static func answerOptionText(
         _ text: String, features: [String] = ["agent_requests", "screen_requests", "deny_reason"]
-    ) async -> (outcome: AgentRequestsModel.AnswerOutcome, sent: [PermissionChoice]) {
+    ) async throws -> (outcome: AgentRequestsModel.AnswerOutcome, sent: [PermissionChoice]) {
         let host = AgentRequestsModelTests.FakeAgentRequestHost(features: features)
         let model = AgentRequestsModel(host: host)
         let observing = Task { await model.observe() }
-        await waitUntil { host.subscriptions.withLock { $0 } > 0 }
+        try await waitUntil { host.subscriptions.withLock { $0 } > 0 }
         host.push(.snapshot([screenPermission(options: [textOption(3)])]))
-        await waitUntil { model.isLive }
+        try await waitUntil { model.isLive }
         let outcome = await model.answer(.optionWithText(3, text), forPane: "w1:p6")
         observing.cancel()
         return (outcome, host.answers.withLock { $0.map(\.choice) })
     }
 
     @Test("非拒絕的 accepts_text 選項:選那一項、文字(去頭尾空白)一起送出")
-    func nonDenyOptionCarriesItsText() async {
-        let result = await Self.answerOptionText("  先跑測試  ")
+    func nonDenyOptionCarriesItsText() async throws {
+        let result = try await Self.answerOptionText("  先跑測試  ")
 
         #expect(result.outcome == .sent)
         #expect(result.sent == [.optionWithText(3, "先跑測試")])
     }
 
     @Test("accepts_text 選項沒寫文字、或主機不收文字(沒有 deny_reason):只選這一項")
-    func optionWithoutTextFallsBackToPlainOption() async {
-        #expect(await Self.answerOptionText("   ").sent == [.option(3)])
-        #expect(await Self.answerOptionText("先跑測試", features: ["agent_requests", "screen_requests"]).sent == [.option(3)])
+    func optionWithoutTextFallsBackToPlainOption() async throws {
+        #expect(try await Self.answerOptionText("   ").sent == [.option(3)])
+        #expect(try await Self.answerOptionText("先跑測試", features: ["agent_requests", "screen_requests"]).sent == [.option(3)])
     }
 
     @Test("accepts_text 選項的文字像密碼或金鑰:擋下、什麼都沒送;太長也不送")
-    func optionTextGoesThroughSecretDetectionAndLimit() async {
-        let secret = await Self.answerOptionText("password=hunter2hunter2")
+    func optionTextGoesThroughSecretDetectionAndLimit() async throws {
+        let secret = try await Self.answerOptionText("password=hunter2hunter2")
         guard case .secretDetected = secret.outcome else {
             Issue.record("應該擋下: \(secret.outcome)")
             return
         }
         #expect(secret.sent.isEmpty)
 
-        let long = await Self.answerOptionText(String(repeating: "字", count: AgentRequestsModel.denyReasonCharacterLimit + 1))
+        let long = try await Self.answerOptionText(String(repeating: "字", count: AgentRequestsModel.denyReasonCharacterLimit + 1))
         #expect(long.outcome == .reasonTooLong)
         #expect(long.sent.isEmpty)
     }
@@ -316,15 +316,15 @@ struct ScreenRequestsTests {
     }
 
     @Test("提問的自訂答案(Type something):文字隨答案送出,允許自訂才有輸入欄")
-    func screenQuestionCustomText() async {
+    func screenQuestionCustomText() async throws {
         let host = AgentRequestsModelTests.FakeAgentRequestHost(features: ["agent_requests", "agent_questions", "screen_requests"])
         let model = AgentRequestsModel(host: host)
         let observing = Task { await model.observe() }
-        await Self.waitUntil { host.subscriptions.withLock { $0 } > 0 }
+        try await waitUntil { host.subscriptions.withLock { $0 } > 0 }
         host.push(.snapshot([HostServiceProtocol.AgentRequest(
             agentRequestId: "q1", kind: .question, paneId: "w1:p6", sessionId: "s", openedAt: 1,
             question: .init(questions: [.init(question: "Which?", options: [.init(label: "A")], multiSelect: false)]), source: .screen)]))
-        await Self.waitUntil { model.isLive }
+        try await waitUntil { model.isLive }
 
         let outcome = await model.answerQuestion(.answer, answers: [.init(text: "都不是,用 C")], forRequest: "q1")
 
@@ -333,9 +333,6 @@ struct ScreenRequestsTests {
         observing.cancel()
     }
 
-    private static func waitUntil(_ condition: @MainActor () -> Bool) async {
-        await pollWhile { !condition() }
-    }
 }
 
 /// 共用案例 screen-prompt-cases.json 裡 app 看得到的部分:請求種類與每個選項的語意(畫面文字不在這裡用)。

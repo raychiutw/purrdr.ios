@@ -89,14 +89,14 @@ struct CrossHostUsageTests {
     }
 
     @Test("帳號 id:合併後的帳號同一個 id,不同帳號不同")
-    func accountIDIsStable() {
+    func accountIDIsStable() throws {
         let merged = CrossHostUsage.merge([
             reading("h1", email: "a@example.com"), reading("h2", email: "A@example.com"), reading("h3", email: "b@example.com"),
         ])
 
         #expect(merged.count == 2)
-        #expect(merged[0].id != merged[1].id)
-        #expect(merged[0].id == "claude|a@example.com|Team")
+        #expect(try merged.element(at: 0).id != merged.element(at: 1).id)
+        #expect(try merged.element(at: 0).id == "claude|a@example.com|Team")
     }
 
     @Test("email 預設縮寫:只留第一個字與網域,不帶 @ 的全遮")

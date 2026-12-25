@@ -43,13 +43,13 @@ struct AgentSourceListTests {
         let rows = Self.tabs([Self.herdrAgent, Self.chat("n:1"), Self.chat("n:2", title: "Water the plants", session: "s-2")])
 
         #expect(rows.map(\.key) == ["w1:t1", "n:1", "n:2"])
-        let row = rows[1]
+        let row = try rows.element(at: 1)
         #expect(row.tabName == nil)
         #expect(row.target == .pane(ChatRoute(host: Self.host, paneID: "n:1")))
         #expect(row.location == SpacesTab.Location(hostName: "Studio", workspaceID: nil, workspace: "Nimbus"))
         let content = ChatRowContent(tab: row)
         #expect(content.lines.prefix(2) == [.title("整理種子清單"), .location(ChatRowLocation(hostName: "Studio", workspace: "Nimbus"))])
-        #expect(rows[0].location == SpacesTab.Location(hostName: "Studio", workspaceID: "w1", workspace: "ledger"))
+        #expect(try rows.element(at: 0).location == SpacesTab.Location(hostName: "Studio", workspaceID: "w1", workspace: "ledger"))
     }
 
     @Test("沒有標題的對話用 Agent 名稱,不用 pane id;兩則不算兄弟")
@@ -72,15 +72,15 @@ struct AgentSourceListTests {
     }
 
     @Test("釘選以 session 為身分;沒有 session 不能釘")
-    func pinning() {
+    func pinning() throws {
         let preferences = ChatPreferences(pinned: ["s-1": Date(timeIntervalSince1970: 1)])
 
         let pinned = Self.tabs([Self.chat("n:1")], preferences: preferences)
-        #expect(pinned[0].pinnedAt == Date(timeIntervalSince1970: 1))
-        #expect(pinned[0].chatSessionIDs == ["s-1"])
+        #expect(try pinned.element(at: 0).pinnedAt == Date(timeIntervalSince1970: 1))
+        #expect(try pinned.element(at: 0).chatSessionIDs == ["s-1"])
         let without = Self.tabs([Self.chat("n:2", session: nil)], preferences: preferences)
-        #expect(without[0].pinnedAt == nil)
-        #expect(without[0].chatSessionIDs.isEmpty)
+        #expect(try without.element(at: 0).pinnedAt == nil)
+        #expect(try without.element(at: 0).chatSessionIDs.isEmpty)
     }
 
     @Test("需要你:沒有 Workspace 的對話各算一個,並排在前面")
@@ -108,13 +108,13 @@ struct AgentSourceListTests {
     }
 
     @Test("來源名稱不影響任何行為", arguments: ["Orca", "herdr", "Nimbus"])
-    func nameIsDisplayOnly(_ name: String) {
+    func nameIsDisplayOnly(_ name: String) throws {
         let agent = Self.chat("n:1", sourceName: name)
         let rows = Self.tabs([agent])
 
         #expect(rows.map(\.isStandalone) == [true])
         #expect(rows.map(\.chatSessionIDs) == [["s-1"]])
-        #expect(rows[0].location?.workspace == name)
+        #expect(try rows.element(at: 0).location?.workspace == name)
         #expect(agent.transcriptTarget?.source == .hostReference("ref-n:1"))
     }
 }

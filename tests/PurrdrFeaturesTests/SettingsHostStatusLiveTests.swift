@@ -27,7 +27,7 @@ struct SettingsHostStatusLiveTests {
 
         try await waitUntil { await MainActor.run { model.overview(for: .host(id))?.status == .online } }
 
-        await connection.finish(subscription: 0, throwing: HostServiceError.unreachable)
+        try await connection.finish(subscription: 0, throwing: HostServiceError.unreachable)
         try await waitUntil {
             await MainActor.run {
                 if case .offline? = model.overview(for: .host(id))?.status { return true }

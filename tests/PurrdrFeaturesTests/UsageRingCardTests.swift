@@ -2,6 +2,7 @@ import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
 @testable import PurrdrFeatures
+import PurrdrTestSupport
 import Testing
 
 /// 用量圓環卡(#743):全 app 唯一的用量格式。呈現規則(週期排序、已用／剩餘、顏色門檻、VoiceOver 句子)
@@ -32,7 +33,7 @@ struct UsageRingCardTests {
     ) -> PlanUsageModel {
         PlanUsageModel(
             hosts: [HostOption(id: host, name: "Mac")], fallback: host, store: InMemoryPlanUsageSelectionStore(), now: { now },
-            sleep: { _ in try await Task.sleep(for: .seconds(3600)) }, defaults: defaults(display), enabledAgents: { _ in agents }
+            sleep: { _ in try await suspendUntilCancelled() }, defaults: defaults(display), enabledAgents: { _ in agents }
         ) { _, _ in
             PlanUsageSource(cost: .transfer) { try result.get() }
         }

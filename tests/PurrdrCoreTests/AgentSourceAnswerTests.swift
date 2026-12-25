@@ -43,12 +43,12 @@ struct AgentSourceAnswerTests {
 
     private static func observing(
         _ host: Host, _ request: HostServiceProtocol.AgentRequest
-    ) async -> (model: AgentRequestsModel, task: Task<Void, Never>) {
+    ) async throws -> (model: AgentRequestsModel, task: Task<Void, Never>) {
         let model = AgentRequestsModel(host: host)
         let task = Task { await model.observe() }
-        await pollWhile { host.subscriptions.withLock({ $0 }) == 0 }
+        try await pollWhile { host.subscriptions.withLock({ $0 }) == 0 }
         host.push(.snapshot([request]))
-        await pollWhile { !model.isLive }
+        try await pollWhile { !model.isLive }
         return (model, task)
     }
 
@@ -81,9 +81,9 @@ struct AgentSourceAnswerTests {
     }
 
     @Test("拒絕理由:其他來源改走能附文字的拒絕選項,不送 deny")
-    func denyReasonUsesTheDenyOption() async {
+    func denyReasonUsesTheDenyOption() async throws {
         let host = Host(features: Self.features)
-        let setup = await Self.observing(host, Self.permission())
+        let setup = try await Self.observing(host, Self.permission())
         defer { setup.task.cancel() }
 
         let outcome = await setup.model.answer(.denyWithReason("  use rg  "), forPane: Self.pane)
@@ -93,10 +93,10 @@ struct AgentSourceAnswerTests {
     }
 
     @Test("拒絕理由沒送到:其他來源的拒絕選項也照實說")
-    func denyOptionReasonNotDelivered() async {
+    func denyOptionReasonNotDelivered() async throws {
         let host = Host(features: Self.features)
         host.receipt.withLock { $0 = PermissionAnswerReceipt(reasonDelivered: false, outcome: .delivered) }
-        let setup = await Self.observing(host, Self.permission())
+        let setup = try await Self.observing(host, Self.permission())
         defer { setup.task.cancel() }
 
         #expect(await setup.model.answer(.optionWithText(2, "no"), forPane: Self.pane) == .sentReasonNotDelivered)
@@ -104,9 +104,9 @@ struct AgentSourceAnswerTests {
     }
 
     @Test("沒有能附文字的拒絕選項:輸入列不當理由,也什麼都不送")
-    func noDenyOptionNoReason() async {
+    func noDenyOptionNoReason() async throws {
         let host = Host(features: Self.features)
-        let setup = await Self.observing(host, Self.permission(options: Self.codexOptions))
+        let setup = try await Self.observing(host, Self.permission(options: Self.codexOptions))
         defer { setup.task.cancel() }
 
         #expect(setup.model.denyReasonCard(forPane: Self.pane) == nil)
@@ -138,11 +138,11 @@ struct AgentSourceAnswerTests {
     ]
 
     @Test("核准結果", arguments: permissionOutcomes)
-    func permissionOutcome(_ row: PermissionCase) async {
+    func permissionOutcome(_ row: PermissionCase) async throws {
         let host = Host(features: Self.features)
         host.receipt.withLock { $0 = PermissionAnswerReceipt(outcome: row.outcome, actualOption: row.actual) }
         host.reread.withLock { $0 = row.stillPending ? [Self.permission()] : [] }
-        let setup = await Self.observing(host, Self.permission())
+        let setup = try await Self.observing(host, Self.permission())
         defer { setup.task.cancel() }
 
         let outcome = await setup.model.answer(.option(0), forPane: Self.pane)
@@ -155,11 +155,11 @@ struct AgentSourceAnswerTests {
     }
 
     @Test("結果不明後再答一次:提示收掉")
-    func unprovenClearsOnNextAnswer() async {
+    func unprovenClearsOnNextAnswer() async throws {
         let host = Host(features: Self.features)
         host.receipt.withLock { $0 = PermissionAnswerReceipt(outcome: .unconfirmed) }
         host.reread.withLock { $0 = [Self.permission()] }
-        let setup = await Self.observing(host, Self.permission())
+        let setup = try await Self.observing(host, Self.permission())
         defer { setup.task.cancel() }
         _ = await setup.model.answer(.option(0), forPane: Self.pane)
         await setup.model.refreshing?.value
@@ -171,16 +171,16 @@ struct AgentSourceAnswerTests {
     }
 
     @Test("主機的結束通知比回覆早到:仍顯示「別處已答」")
-    func closeBeforeReplyKeepsElsewhere() async {
+    func closeBeforeReplyKeepsElsewhere() async throws {
         let host = Host(features: Self.features)
         host.receipt.withLock { $0 = PermissionAnswerReceipt(outcome: .answeredElsewhere, actualOption: "L1") }
-        let setup = await Self.observing(host, Self.permission())
+        let setup = try await Self.observing(host, Self.permission())
         defer { setup.task.cancel() }
         let model = setup.model
         host.beforeAnswer.withLock {
             $0 = {
                 host.push(.closed(id: "a", outcome: .answeredOnTerminal))
-                await pollWhile { await MainActor.run { model.board.cards.first?.resolution == nil } }
+                try await waitUntil { await MainActor.run { model.board.cards.first?.resolution != nil } }
             }
         }
 
@@ -205,9 +205,9 @@ struct AgentSourceAnswerTests {
     ]
 
     @Test("核准被拒:卡片仍在等,說明是白話、沒有主機原文", arguments: errors)
-    func permissionErrors(_ row: ErrorCase) async {
+    func permissionErrors(_ row: ErrorCase) async throws {
         let host = Host(features: Self.features, answerError: row.error)
-        let setup = await Self.observing(host, Self.permission())
+        let setup = try await Self.observing(host, Self.permission())
         defer { setup.task.cancel() }
 
         let outcome = await setup.model.answer(.option(0), forPane: Self.pane)
@@ -225,7 +225,7 @@ struct AgentSourceAnswerTests {
     @Test("提問被拒:草稿保留", arguments: errors)
     func questionErrors(_ row: ErrorCase) async throws {
         let host = Host(features: Self.features, questionError: row.error)
-        let setup = await Self.observing(host, Self.question())
+        let setup = try await Self.observing(host, Self.question())
         defer { setup.task.cancel() }
         let card = try #require(setup.model.questionCardModel(forRequest: "q"))
 
@@ -265,10 +265,10 @@ struct AgentSourceAnswerTests {
     ]
 
     @Test("提問結果", arguments: questionOutcomes)
-    func questionOutcome(_ row: QuestionCase) async {
+    func questionOutcome(_ row: QuestionCase) async throws {
         let host = Host(features: Self.features, questionOutcome: row.outcome)
         host.reread.withLock { $0 = [Self.question(source: row.source)] }
-        let setup = await Self.observing(host, Self.question(source: row.source))
+        let setup = try await Self.observing(host, Self.question(source: row.source))
         defer { setup.task.cancel() }
 
         let outcome = await setup.model.answerQuestion(.answer, answers: [.init(selected: ["A"])], forRequest: "q")
@@ -284,7 +284,7 @@ struct AgentSourceAnswerTests {
     ])
     func cancelAvailability(_ source: HostServiceProtocol.AgentRequestSource?, _ offers: Bool) async throws {
         let host = Host(features: Self.features)
-        let setup = await Self.observing(host, Self.question(source: source))
+        let setup = try await Self.observing(host, Self.question(source: source))
         defer { setup.task.cancel() }
         let card = try #require(setup.model.questionCardModel(forRequest: "q"))
 
@@ -314,7 +314,7 @@ struct AgentSourceAnswerTests {
     ])
     func draftFollowsTheRequest(_ source: HostServiceProtocol.AgentRequestSource?) async throws {
         let host = Host(features: Self.features)
-        let setup = await Self.observing(host, Self.permission(source: source))
+        let setup = try await Self.observing(host, Self.permission(source: source))
         defer { setup.task.cancel() }
         let model = setup.model
         let old = try #require(model.card(forPane: Self.pane))
@@ -323,7 +323,7 @@ struct AgentSourceAnswerTests {
 
         host.push(.closed(id: "a", outcome: .gone))
         host.push(.opened(Self.newer(source: source)))
-        await pollWhile { model.card(forPane: Self.pane)?.id != "b" }
+        try await pollWhile { model.card(forPane: Self.pane)?.id != "b" }
         let card = try #require(model.card(forPane: Self.pane))
         var stale = model.permissionDraft(for: card)
 
@@ -349,14 +349,14 @@ struct AgentSourceAnswerTests {
     ]
 
     @Test("送出的識別碼對不上目前的卡", arguments: stale)
-    func staleAnswer(_ row: StaleCase) async {
+    func staleAnswer(_ row: StaleCase) async throws {
         let host = Host(features: Self.features)
-        let setup = await Self.observing(host, Self.permission())
+        let setup = try await Self.observing(host, Self.permission())
         defer { setup.task.cancel() }
         let model = setup.model
         if row.closed { host.push(.closed(id: "a", outcome: .gone)) }
         host.push(.opened(Self.newer()))
-        await pollWhile { model.card(forPane: Self.pane)?.id != "b" }
+        try await pollWhile { model.card(forPane: Self.pane)?.id != "b" }
 
         #expect(await model.answer(.option(0), forPane: Self.pane, requestID: "a") == row.expected)
         #expect(host.answers.withLock { $0.map(\.id) } == row.sent)
@@ -365,7 +365,7 @@ struct AgentSourceAnswerTests {
     @Test("送出成功後草稿清掉")
     func draftClearsAfterSending() async throws {
         let host = Host(features: Self.features)
-        let setup = await Self.observing(host, Self.permission())
+        let setup = try await Self.observing(host, Self.permission())
         defer { setup.task.cancel() }
         let model = setup.model
         let old = try #require(model.card(forPane: Self.pane))
@@ -373,7 +373,7 @@ struct AgentSourceAnswerTests {
         _ = await model.answer(.option(0), forPane: Self.pane, requestID: "a")
 
         host.push(.opened(Self.newer()))
-        await pollWhile { model.card(forPane: Self.pane)?.id != "b" }
+        try await pollWhile { model.card(forPane: Self.pane)?.id != "b" }
 
         #expect(model.permissionDraft(for: try #require(model.card(forPane: Self.pane))).reason.isEmpty)
     }
@@ -381,7 +381,7 @@ struct AgentSourceAnswerTests {
     @Test("提問換了版本:舊卡的互動 model 不會送出,新卡沒有舊的選擇")
     func replacedQuestionSendsNothing() async throws {
         let host = Host(features: Self.features)
-        let setup = await Self.observing(host, Self.question())
+        let setup = try await Self.observing(host, Self.question())
         defer { setup.task.cancel() }
         let model = setup.model
         let old = try #require(model.questionCardModel(forRequest: "q"))
@@ -390,7 +390,7 @@ struct AgentSourceAnswerTests {
 
         host.push(.closed(id: "q", outcome: .gone))
         host.push(.opened(next))
-        await pollWhile { model.awaitingQuestionCard(forPane: Self.pane)?.id != "q2" }
+        try await pollWhile { model.awaitingQuestionCard(forPane: Self.pane)?.id != "q2" }
         await old.tapOption(0)
 
         #expect(host.questionAnswers.withLock { $0.isEmpty })
