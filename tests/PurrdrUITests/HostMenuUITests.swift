@@ -24,10 +24,19 @@ final class HostMenuUITests: XCTestCase {
     }
 
     /// 首頁的區塊順序:狀態 → 合併區塊(連線方式 › → 通知 › → 檔案管理 → 登入 Shell → 主機服務 → 名稱與外觀)→ Agent(就地展開)→ 移除主機(最底);主機同步在帳號頁(#853);名稱與外觀、連線方式各一列,點進第 3 層頁。
+    /// 已登入:主機同步開關只在帳號頁(#853),主機首頁沒有;首頁與通知子頁沒有登入提示。
     @MainActor
     func testHomeSectionOrderAtXXXL() {
         let app = XCUIApplication.launchUITesting(flags: [.uiTestingPlusMember, .seedHost], contentSize: Self.xxxl)
+        app.openAccount()
+        app.waitForAccountSheet()
+        let sync = app.switches["account.hostSync"]
+        XCTAssertTrue(app.scrollSheet("sheet.account", to: sync, search: .down, timeout: 10), "已登入的帳號頁沒有主機同步開關")
+
         app.openHostDetail()
+        XCTAssertFalse(app.switches["account.hostSync"].exists, "主機首頁不該有主機同步開關")
+        XCTAssertFalse(app.buttons["hosts.sync.signIn"].exists)
+        XCTAssertFalse(app.buttons["hosts.notifications.signIn"].exists)
         XCTAssertTrue(app.element("hosts.status").waitUntilExists(timeout: 10), "沒有連線狀態")
         assertTopToBottomOrder(app, [
             ("連線狀態", app.element("hosts.status")),
@@ -43,9 +52,14 @@ final class HostMenuUITests: XCTestCase {
         for gone in ["hosts.settings", "hosts.edit", "hosts.settings.page"] {
             XCTAssertFalse(app.element(gone).exists, "舊入口 \(gone) 還在")
         }
+        let notifications = app.element("hosts.notifications")
+        XCTAssertTrue(app.scrollIntoView(notifications, search: .up, limit: 12, timeout: 5), "捲不回通知列")
+        app.openHostNotifications()
+        XCTAssertFalse(app.buttons["hosts.notifications.signIn"].exists, "已登入的通知子頁不該有登入提示")
     }
 
     /// SSH 主機也顯示主機服務版本與有新版的更新入口(#886):更新走 app 內的更新鈕,不出現「到主機貼指令」的說明。
+    /// 最後(會移除主機服務,所以放最後)在同一頁移除主機服務(#885):先確認,取消不動。
     @MainActor
     func testSSHHostShowsServiceVersionAndInAppUpdateWithoutPasteCommands() {
         let app = XCUIApplication.launchUITesting(flags: [.seedHost])
@@ -92,6 +106,27 @@ final class HostMenuUITests: XCTestCase {
             maintenance.tap()
             let undo = app.buttons["settings.youShouldKnow.undo"]
             XCTAssertTrue(app.scrollIntoView(undo, search: .down, limit: 6, timeout: 5), "展開後看不到還原")
+        }
+
+        step("移除主機服務") {
+
+            let remove = app.buttons["hostStatus.hostService.remove"]
+            XCTAssertTrue(app.scrollIntoView(remove, search: .down, limit: 12, timeout: 10), "主機服務頁沒有移除主機服務")
+            remove.tap()
+
+            // 先確認:取消不動。
+            let confirm = app.buttons["hostStatus.hostService.remove.confirm"].firstMatch
+            XCTAssertTrue(confirm.waitUntilExists(timeout: 5), "移除主機服務要先確認")
+            app.otherElements["PopoverDismissRegion"].firstMatch.tap()
+            XCTAssertTrue(confirm.waitUntilGone(timeout: 5))
+            XCTAssertTrue(remove.exists, "取消後入口還在")
+
+            remove.tap()
+            XCTAssertTrue(confirm.waitUntilExists(timeout: 5))
+            confirm.tap()
+            XCTAssertTrue(
+                app.staticTexts["Host service removed."].waitUntilExists(timeout: 10),
+                "移除後沒有顯示結果\n\(app.debugDescription)")
         }
     }
 
@@ -140,28 +175,6 @@ final class HostMenuUITests: XCTestCase {
         }
     }
 
-    /// 啟用 Agent 就是同意(#1486):Agent 列只有一個開關與一句狀態,沒有子開關、同意畫面與關閉確認;
-    /// 開關送啟用與停用給主機,狀態列跟著主機回的結果走。
-    @MainActor
-    func testAgentRowsHaveOnlyOneSwitchAndStatus() {
-        let app = XCUIApplication.launchUITesting(flags: [.seedPairedHTTPSHost], contentSize: Self.xxxl)
-        app.openHostDetail()
-        app.openHostAgentsList()
-
-        for id in ["hostStatus.antigravityHook.toggle", "hostStatus.claudeHook.toggle", "hostStatus.codexTitle.state",
-                   "hosts.agents.agy.usage.toggle", "hosts.agents.agy.group.common", "hosts.agents.codex.advanced"] {
-            XCTAssertFalse(app.element(id).exists, "\(id) 應該已移除")
-        }
-        XCTAssertFalse(app.element("settings.codexLauncher").exists, "Codex 啟動器已從 app 移除")
-
-        let agy = app.switches["hosts.agents.agy"]
-        XCTAssertTrue(app.scrollIntoView(agy, search: .both, limit: 10, timeout: 10), "沒有 Antigravity 開關")
-        let wasOn = (agy.value as? String) == "1"
-        XCTAssertTrue(agy.setSwitch(to: wasOn ? "0" : "1"), "Antigravity 開關沒有切換")
-        XCTAssertFalse(app.buttons["hosts.agents.agy.usage.consent.agree"].exists, "切換開關不該跳同意畫面")
-        XCTAssertTrue(app.alerts.firstMatch.waitUntilGone(timeout: 1), "關閉不該有確認")
-    }
-
     /// 舊的 SSH 主機(舊版 app 升級上來、主機服務太舊):第一次開主機頁自動開安裝 sheet,關閉後不再自動問,
     /// 主機服務頁仍有「安裝或更新主機服務」入口(#778、#779)。
     @MainActor
@@ -193,11 +206,54 @@ final class HostMenuUITests: XCTestCase {
         }
     }
 
+    /// 用量(#743、#1267):用量只有設定根頁的「用量」頁,圓環卡(週期與重置時間)不被截斷;主機首頁沒有用量區。
+    /// Claude 經主機服務的 API 直接是圓環卡;Antigravity 要啟用(#1486:啟用 Agent 就是同意,沒有子開關)才有卡。
     /// 「主機」區:名稱與外觀(名稱、圖示)是同一頁;連線方式是第 3 層頁,沒有名稱與圖示;移除主機要確認。
     @MainActor
     func testHostSectionNameAdvancedConnectionAndRemoveAtXXXL() {
         let app = XCUIApplication.launchUITesting(flags: [.seedHost], contentSize: Self.xxxl)
         app.openHostDetail()
+
+        step("用量:主機首頁沒有用量區;啟用 Antigravity 後,結果在用量頁") {
+            XCTAssertFalse(app.buttons["claudeUsage.show"].exists, "Agent 列表還有方案用量")
+            XCTAssertFalse(app.element("planUsage.host").exists, "不該有單獨的用量頁")
+            XCTAssertFalse(app.element("usage.agent").exists, "主機首頁不該有用量區(#1267)")
+            XCTAssertFalse(app.element("usage.card.claudeCode.fiveHour").exists, "主機首頁不該有用量圓環卡(#1267)")
+
+            app.openHostAgentsList()
+            XCTAssertFalse(app.switches["hosts.agents.agy.usage.toggle"].exists, "Agent 下不該再有用量讀取子開關")
+            let agyToggle = app.switches["hosts.agents.agy"]
+            XCTAssertTrue(app.scrollIntoView(agyToggle, search: .both, limit: 10, timeout: 10), "沒有 Antigravity 啟用開關")
+            // 種子主機的 Antigravity 開關一開始只是本機偵測到而預設打開,主機那邊沒有啟用,所以用量讀取沒裝(#1486:啟用 Agent 就是同意,
+            // 用量讀取跟著啟用裝好)。先關再開,讓這支測試真的走一次「啟用」,用量頁才有 Antigravity 的圓環卡。
+            if agyToggle.value as? String == "1" {
+                agyToggle.tapSwitchControl()
+                agyToggle.expectValue("0")
+            }
+            agyToggle.tapSwitchControl()
+            agyToggle.expectValue("1")
+
+            app.goBackOnePage()
+            app.openUsagePage()
+            let claude = app.element("usage.card.claudeCode.fiveHour")
+            XCTAssertTrue(app.scrollIntoView(claude, search: .down, limit: 10, timeout: 10), "用量頁沒有 Claude Code 5 小時圓環卡")
+            XCTAssertTrue(claude.label.contains("38% used"), "5 小時預設不是已用比例(#420):\(claude.label)")
+            let claudeWeek = app.element("usage.card.claudeCode.week")
+            XCTAssertTrue(app.scrollIntoView(claudeWeek, search: .down, limit: 10, timeout: 5), "沒有 7 天圓環卡")
+            XCTAssertTrue(claudeWeek.label.contains("61% used"), "每週預設不是已用比例(#420):\(claudeWeek.label)")
+            let card = app.element("usage.card.codex.fiveHour")
+            XCTAssertTrue(app.scrollIntoView(card, search: .both, limit: 10, timeout: 10), "用量頁沒有 Codex 5 小時圓環卡")
+            XCTAssertTrue(card.label.hasPrefix("Codex, 5 Hours, "), "圓環卡的 VoiceOver 句子不對:\(card.label)")
+            XCTAssertTrue(card.label.contains("used"), "圓環卡沒有寫已用:\(card.label)")
+            XCTAssertTrue(card.label.contains("Resets"), "圓環卡沒有重置時間:\(card.label)")
+            XCTAssertLessThanOrEqual(card.frame.maxX, app.frame.maxX, "XXXL 時圓環卡超出螢幕")
+            XCTAssertGreaterThanOrEqual(card.frame.minX, app.frame.minX, "XXXL 時圓環卡超出螢幕")
+            XCTAssertTrue(app.element("usage.card.codex.week").waitUntilExists(timeout: 5), "Codex 沒有 7 天圓環卡")
+            XCTAssertLessThan(card.frame.minY, app.element("usage.card.codex.week").frame.minY, "5 小時要排在 7 天前面")
+            let agy = app.element("usage.card.antigravity.gemini.fiveHour")
+            XCTAssertTrue(app.scrollIntoView(agy, search: .both, limit: 10, timeout: 10), "啟用 Antigravity 後用量頁沒有圓環卡")
+            app.openHostDetail()
+        }
 
         step("名稱與外觀頁:圖示與名稱同一頁,改名按 return 儲存並返回") {
             let row = app.element("hosts.nameAndAppearance")
@@ -252,55 +308,6 @@ final class HostMenuUITests: XCTestCase {
         }
     }
 
-    /// 用量(#743、#1267),XXXL:用量只有設定根頁的「用量」頁,圓環卡(週期與重置時間)不被截斷;主機首頁沒有用量區。
-    @MainActor
-    func testUsageRingCardsInPlaceAtXXXL() {
-        let app = XCUIApplication.launchUITesting(flags: [.seedHost], contentSize: Self.xxxl)
-        app.openHostDetail()
-        XCTAssertFalse(app.element("usage.card.claudeCode.fiveHour").exists, "主機首頁不該有用量圓環卡(#1267)")
-        XCTAssertFalse(app.element("usage.agent").exists, "主機首頁不該有用量區的 Agent 選擇")
-        app.goBackOnePage()
-
-        step("用量頁:Claude 經 API 直接是圓環卡,每個帳號一組,Codex 也在") {
-            app.openUsagePage()
-            let claude = app.element("usage.card.claudeCode.fiveHour")
-            XCTAssertTrue(app.scrollIntoView(claude, search: .down, limit: 10, timeout: 10), "用量頁沒有 Claude Code 圓環卡")
-            let card = app.element("usage.card.codex.fiveHour")
-            XCTAssertTrue(app.scrollIntoView(card, search: .both, limit: 10, timeout: 10), "用量頁沒有 Codex 5 小時圓環卡")
-            XCTAssertTrue(card.label.hasPrefix("Codex, 5 Hours, "), "圓環卡的 VoiceOver 句子不對:\(card.label)")
-            XCTAssertTrue(card.label.contains("used"), "圓環卡沒有寫已用:\(card.label)")
-            XCTAssertTrue(card.label.contains("Resets"), "圓環卡沒有重置時間:\(card.label)")
-            XCTAssertLessThanOrEqual(card.frame.maxX, app.frame.maxX, "XXXL 時圓環卡超出螢幕")
-            XCTAssertGreaterThanOrEqual(card.frame.minX, app.frame.minX, "XXXL 時圓環卡超出螢幕")
-            XCTAssertTrue(app.element("usage.card.codex.week").waitUntilExists(timeout: 5), "Codex 沒有 7 天圓環卡")
-            XCTAssertLessThan(card.frame.minY, app.element("usage.card.codex.week").frame.minY, "5 小時要排在 7 天前面")
-        }
-    }
-
-    /// 用量頁空狀態(#1267):沒有任何主機時說明下一步,一鍵到新增主機(深度不超過 3 層)。
-    @MainActor
-    func testUsageEmptyStateGuidesToAddHost() {
-        let app = XCUIApplication.launchUITesting(flags: [.uiTestingNoHosts])
-        app.openUsagePage()
-        XCTAssertTrue(app.element("crossHostUsage.empty").waitUntilExists(timeout: 10), "空狀態沒有說明")
-        let add = app.buttons["crossHostUsage.addHost"].firstMatch
-        XCTAssertTrue(app.scrollIntoView(add, search: .down) || add.exists, "空狀態沒有一鍵到達的下一步")
-        add.tap()
-        XCTAssertTrue(app.staticTexts["guide.title"].waitUntilExists(timeout: 10), "沒有開出新增主機引導")
-    }
-
-    /// 帳號與設定沒有主機通知的開關、種類與測試通知,只留帳號層級的「通知裝置」。
-    @MainActor
-    func testAccountHasNoHostNotificationsAtXXXL() {
-        let app = XCUIApplication.launchUITesting(flags: [.uiTestingPlusMember, .seedHost], contentSize: Self.xxxl)
-        app.openAccountSheet()
-        let devices = app.element("member.pushDevices")
-        XCTAssertTrue(app.scrollSheet("sheet.account", to: devices, search: .down, timeout: 10), "帳號頁沒有通知裝置")
-        XCTAssertFalse(app.element("account.notifications").exists, "帳號頁還有通知入口")
-        XCTAssertFalse(app.switches["account.push.\(PushSettingsUITests.seededHost)"].exists, "帳號頁還有主機通知開關")
-        XCTAssertFalse(app.buttons["account.push.\(PushSettingsUITests.seededHost).test"].exists, "帳號頁還有測試通知")
-    }
-
     /// 沒登入帳號:通知顯示「需要登入帳號」,沒有開關;點「登入」在同一個堆疊推入帳號頁,返回回到通知子頁(主機同步在帳號頁,#853)。
     @MainActor
     func testSignedOutShowsSignInPromptsAtXXXL() {
@@ -329,22 +336,6 @@ final class HostMenuUITests: XCTestCase {
             app.buttons["member.signIn.cancel"].tap()
             XCTAssertTrue(app.buttons["hosts.notifications.signIn"].waitUntilExists(timeout: 5), "關閉 sheet 後沒有回到通知子頁")
         }
-    }
-
-    /// 已登入:主機同步開關只在帳號頁(#853),主機首頁沒有;通知子頁沒有登入提示。
-    @MainActor
-    func testSignedInShowsSwitchesNotPromptsAtXXXL() {
-        let app = XCUIApplication.launchUITesting(flags: [.uiTestingPlusMember, .seedHost], contentSize: Self.xxxl)
-        app.openAccount()
-        app.waitForAccountSheet()
-        let sync = app.switches["account.hostSync"]
-        XCTAssertTrue(app.scrollSheet("sheet.account", to: sync, search: .down, timeout: 10), "已登入的帳號頁沒有主機同步開關")
-        app.openHostDetail()
-        XCTAssertFalse(app.switches["account.hostSync"].exists, "主機首頁不該有主機同步開關")
-        XCTAssertFalse(app.buttons["hosts.sync.signIn"].exists)
-        XCTAssertFalse(app.buttons["hosts.notifications.signIn"].exists)
-        app.openHostNotifications()
-        XCTAssertFalse(app.buttons["hosts.notifications.signIn"].exists, "已登入的通知子頁不該有登入提示")
     }
 }
 

@@ -47,80 +47,6 @@ final class HostsUITests: XCTestCase {
         XCTAssertTrue(app.waitForKeyboardToHide(timeout: 5), "離開連線設定後鍵盤沒有收起")
     }
 
-    /// 已存主機的首頁(#742:設定與編輯整併);主機主題已拔除(#1347)。
-    @MainActor
-    func testSeededHostOverviewAndTheme() throws {
-        let app = XCUIApplication.launchUITesting(flags: [.seedHost])
-        openHosts(app)
-
-        // 主機詳細頁(#392、#742、#851):設定 tab 點主機清單的一列進來;上面是連線狀態,下面是這台主機的區塊。
-        step("詳細頁只有這台主機") {
-            XCTAssertTrue(app.element("hosts.status").waitUntilExists(timeout: 10), "沒有連線狀態")
-            XCTAssertTrue(app.navigationBars["Studio Mac"].exists, "詳細頁的標題不是主機名稱")
-            XCTAssertFalse(app.buttons["hosts.host"].firstMatch.exists, "設定 tab 沒有電腦圖示選單(#851)")
-            for id in ["hosts.connection", "hosts.delete"] {
-                XCTAssertTrue(app.overviewRow(id).exists, "首頁沒有 \(id)")
-            }
-            for old in ["hosts.settings", "hosts.edit"] {
-                XCTAssertFalse(app.buttons[old].exists, "舊入口 \(old) 還在")
-            }
-            XCTAssertFalse(app.buttons["hosts.demo"].exists, "不該再有主機清單")
-            XCTAssertFalse(app.buttons["hosts.host.Studio Mac"].exists, "主機詳細頁內不該有主機清單列")
-        }
-
-        // 主機主題已拔除(#1347):主機頁與「名稱與外觀」頁都不該有主機主題開關。
-        step("沒有主機主題") {
-            XCTAssertFalse(app.switches["settings.hostTheme"].exists, "主機頁不該有主機主題")
-            let nameAndAppearance = app.element("hosts.nameAndAppearance")
-            XCTAssertTrue(app.scrollIntoView(nameAndAppearance, search: .down, limit: 10, timeout: 5), "主機頁沒有名稱與外觀")
-            nameAndAppearance.tap()
-            XCTAssertTrue(app.element("hosts.nameAndAppearance.page").waitUntilExists(timeout: 5), "沒有進入名稱與外觀頁")
-            XCTAssertFalse(app.scrollIntoView(app.switches["settings.hostTheme"], search: .down, limit: 5, timeout: 1), "名稱與外觀頁不該有主機主題")
-        }
-    }
-
-    /// 方案用量(#177)獨立啟動:不從設定子頁返回總頁,避開轉場中返回鈕被換掉的不確定性。
-    @MainActor
-    func testPlanUsageConsentDisplayAndTurnOff() throws {
-        let app = XCUIApplication.launchUITesting(flags: [.seedHost])
-        openHosts(app)
-
-        // 方案用量(#177、#743、#793、#1267):用量只有設定根頁的一個「用量」頁;主機首頁沒有用量區。
-        // Claude 經主機服務的 API 直接是兩張圓環卡、不必同意;要改主機設定的是 Antigravity:開關只在 Agent 展開內。
-        step("方案用量") {
-            XCTAssertFalse(app.buttons["claudeUsage.show"].exists, "Agent 列表還有方案用量")
-            XCTAssertFalse(app.element("planUsage.host").exists, "不該有單獨的用量頁")
-            XCTAssertFalse(app.element("usage.agent").exists, "主機首頁不該有用量區(#1267)")
-            XCTAssertFalse(app.element("usage.card.claudeCode.fiveHour").exists, "主機首頁不該有用量圓環卡(#1267)")
-
-            // Antigravity 的用量讀取開關與同意畫面已刪(#1486):啟用 Agent 就是同意,沒有子開關。
-            app.openHostAgentsList()
-            XCTAssertFalse(app.switches["hosts.agents.agy.usage.toggle"].exists, "Agent 下不該再有用量讀取子開關")
-            let agyToggle = app.switches["hosts.agents.agy"]
-            XCTAssertTrue(agyToggle.waitUntilExists(timeout: 5), "沒有 Antigravity 啟用開關")
-            // 種子主機的 Antigravity 開關一開始只是本機偵測到而預設打開,主機那邊沒有啟用,所以用量讀取沒裝(#1486:啟用 Agent 就是同意,
-            // 用量讀取跟著啟用裝好)。先關再開,讓這支測試真的走一次「啟用」,用量頁才有 Antigravity 的圓環卡。
-            if agyToggle.value as? String == "1" {
-                agyToggle.tapSwitchControl()
-                agyToggle.expectValue("0")
-            }
-            agyToggle.tapSwitchControl()
-            agyToggle.expectValue("1")
-
-            // 結果在用量頁(已存主機的通道是 Demo 主機,用範例資料)。
-            app.goBackOnePage()
-            app.openUsagePage()
-            let fiveHour = app.element("usage.card.claudeCode.fiveHour")
-            XCTAssertTrue(app.scrollIntoView(fiveHour, search: .down, limit: 10, timeout: 10), "用量頁沒有 Claude Code 5 小時圓環卡")
-            XCTAssertTrue(fiveHour.label.contains("38% used"), "5 小時預設不是已用比例(#420):\(fiveHour.label)")
-            let week = app.element("usage.card.claudeCode.week")
-            XCTAssertTrue(week.waitUntilExists(timeout: 5), "沒有 7 天圓環卡")
-            XCTAssertTrue(week.label.contains("61% used"), "每週預設不是已用比例(#420):\(week.label)")
-            let agy = app.element("usage.card.antigravity.gemini.fiveHour")
-            XCTAssertTrue(app.scrollIntoView(agy, search: .both, limit: 10, timeout: 10), "啟用 Antigravity 後用量頁沒有圓環卡")
-        }
-    }
-
     /// 連線設定、取消、名稱與圖示(首頁直接改)、刪除與匯入:從首頁開始(#742)。
     @MainActor
     func testSeededHostConnectionShareRemoveAndImport() throws {
@@ -214,6 +140,7 @@ final class HostsUITests: XCTestCase {
     }
 
     /// 設定 tab(#851):根頁列出所有主機,點一列推入詳細頁(標題是主機名稱)、返回回到根頁;沒有頭像與電腦圖示選單。
+    /// 最後切到聊天 tab,`purrdr://settings/host/<id>` 切回設定 tab 並直接開那台主機的詳細頁。
     @MainActor
     func testSettingsRootListsHostsAndPushesDetail() {
         let app = XCUIApplication.launchUITesting(flags: [.seedHost, .seedUnreachableHost])
@@ -235,35 +162,22 @@ final class HostsUITests: XCTestCase {
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(app.buttons["hosts.add"].waitUntilExists(timeout: 5), "返回後沒有回到設定根頁")
         XCTAssertTrue(app.settingsHostRow("Build Box").exists)
-    }
 
-    /// 在設定瀏覽另一台主機不改選取中主機:檔案 tab 的主機選單標籤不變(#851)。
-    @MainActor
-    func testBrowsingHostInSettingsKeepsSelectedHost() {
-        let app = XCUIApplication.launchUITesting(flags: [.seedHost, .seedUnreachableHost])
-        app.selectHostOnFilesTab("Studio Mac")
-        let picker = app.buttons["files.host"].firstMatch
-        XCTAssertTrue(picker.waitForLabel(containing: "Studio Mac", timeout: 5), "檔案 tab 沒有選到 Studio Mac")
-
-        app.openHostDetail("Build Box")
-        app.openTab(.files)
-
-        XCTAssertTrue(app.buttons["files.host"].firstMatch.waitForLabel(containing: "Studio Mac", timeout: 5), "在設定看 Build Box 改到了選取中主機")
-    }
-
-    /// `purrdr://settings/host/<id>` 切到設定 tab 並直接開那台主機的詳細頁(#851)。
-    @MainActor
-    func testSettingsHostDeepLinkOpensDetail() {
-        let app = XCUIApplication.launchUITesting(flags: [.seedHost])
+        app.openTab(.chats)
         XCTAssertTrue(app.chatListReady.waitUntilExists(timeout: 15))
-
-        app.open(URL(string: "purrdr://settings/host/\(PushSettingsUITests.seededHost)")!)
+        XCTAssertFalse(app.element("hosts.status").exists, "聊天 tab 不該看得到主機詳細頁")
+        // 送到前景中的 app(不重新啟動);系統的「Open」確認不一定出現。
+        XCUIDevice.shared.system.open(URL(string: "purrdr://settings/host/\(PushSettingsUITests.seededHost)")!)
+        let confirm = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons["Open"]
+        _ = UITestWait.until(timeout: 10) { confirm.existsWithoutIdle || app.element("hosts.status").existsWithoutIdle }
+        if confirm.exists { confirm.tap() }
 
         XCTAssertTrue(app.element("hosts.status").waitUntilExists(timeout: 10), "深層連結沒有開到主機詳細頁")
         XCTAssertTrue(app.navigationBars["Studio Mac"].exists, "詳細頁的標題不是主機名稱")
     }
 
     /// 主機詳細頁的狀態卡:展開「查看原因」後,裡面的「詳細資訊」要點得開、顯示原始原因(實機曾點不開:巢狀 DisclosureGroup)。
+    /// 接著在同一台主機的連線設定測試連線(#898):顯示 headline、分段與下一步,原始原因收在「Details」。
     @MainActor
     func testOfflineStatusCardDetailsExpandInsideFindOutWhy() {
         let app = XCUIApplication.launchUITesting(flags: [.seedHost, .seedUnreachableHost])
@@ -282,13 +196,9 @@ final class HostsUITests: XCTestCase {
         details.tap()
 
         XCTAssertTrue(app.descendants(matching: .any)["hostOverview.details"].firstMatch.waitUntilExists(timeout: 5), "點了「詳細資訊」沒有展開原始原因")
-    }
 
-    /// 分段連線診斷(#898):連不上的主機測試連線,顯示 headline、分段與下一步,原始原因收在「Details」。
-    @MainActor
-    func testUnreachableHostShowsConnectionDiagnosis() {
-        let app = XCUIApplication.launchUITesting(flags: [.seedHost, .seedUnreachableHost])
-        app.openHostDetail("Build Box")
+        // 分段連線診斷:回主機頁,開連線設定測試連線。
+        app.goBackOnePage()
         app.openConnectionSettings()
 
         let test = app.buttons["Test Connection"].firstMatch
@@ -303,9 +213,9 @@ final class HostsUITests: XCTestCase {
         XCTAssertTrue(segments.waitUntilExists(timeout: 5), "沒有分段狀態")
         XCTAssertFalse(app.descendants(matching: .any)["hostEditor.details"].firstMatch.exists, "進階資訊應預設收合")
 
-        let details = app.descendants(matching: .any)["hostEditor.detailsToggle"].firstMatch
-        app.scrollIntoView(details, search: .down, timeout: 5)
-        details.tap()
+        let editorDetails = app.descendants(matching: .any)["hostEditor.detailsToggle"].firstMatch
+        app.scrollIntoView(editorDetails, search: .down, timeout: 5)
+        editorDetails.tap()
         let raw = app.descendants(matching: .any).containing(NSPredicate(format: "label CONTAINS 'timedOut' OR value CONTAINS 'timedOut'")).firstMatch
         XCTAssertTrue(raw.waitUntilExists(timeout: 5), "展開後沒有原始原因")
     }

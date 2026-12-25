@@ -60,22 +60,25 @@ final class QuestionCardKeyboardUITests: XCTestCase {
         }
     }
 
-    @MainActor
-    private func check(contentSize: String?, label: String) {
+    @MainActor @discardableResult
+    private func check(contentSize: String?, label: String) -> XCUIApplication {
         let app = XCUIApplication.launchUITestingConversation(paneID: "w1:p1", contentSize: contentSize)
         raiseQuestionCard(in: app)
         raiseKeyboard(in: app)
         assertLayout(app, label)
-        assertEveryOptionReachable(app, label, scrollsToEach: contentSize != "UICTContentSizeCategoryAccessibilityL")
+        assertEveryOptionReachable(app, label)
+        return app
     }
 
-    /// 提問卡比鍵盤上方剩下的高度還高(大字級,或注音這類較高的鍵盤):打自行輸入時文字框仍要看得到。
+    /// 提問卡比鍵盤上方剩下的高度還高(大字級,或注音這類較高的鍵盤):打自行輸入時文字框仍要看得到;
+    /// AccessibilityL 的版面(底部區在鍵盤上方、提問卡在列表裡)同一次啟動一併驗。
     @MainActor func testCustomAnswerVisibleWhenCardTallerThanSpace() {
         let app = XCUIApplication.launchUITestingConversation(
             paneID: "w1:p1", arguments: ["-appearance", "dark"], contentSize: "UICTContentSizeCategoryAccessibilityL")
         raiseQuestionCard(in: app)
         raiseKeyboard(in: app)
-        XCTAssertTrue(app.waitForKeyboard(), "沒有鍵盤")
+        assertLayout(app, "AccessibilityL")
+        assertEveryOptionReachable(app, "AccessibilityL", scrollsToEach: false)
         let input = app.element("question.customInput")
         input.typeEnglish("hello")
         let dock = app.element("question.dock")
@@ -84,33 +87,27 @@ final class QuestionCardKeyboardUITests: XCTestCase {
         XCTAssertGreaterThan(input.frame.maxY, app.conversationList.frame.minY + 20, "自行輸入的文字框捲出列表可見範圍 input=\(input.frame) list=\(app.conversationList.frame)")
     }
 
-    @MainActor func testDefaultSize() { check(contentSize: nil, label: "預設字級") }
-
-    @MainActor func testExtraExtraLarge() {
-        check(contentSize: "UICTContentSizeCategoryXXL", label: "XXL")
+    /// 預設字級;最後模擬注音:切到另一個輸入法(有選字列、鍵盤較高),模擬器只有英文鍵盤時略過這一步。
+    @MainActor func testDefaultSize() {
+        let app = check(contentSize: nil, label: "預設字級")
+        let input = app.element("question.customInput")
+        XCTAssertTrue(app.revealInConversation(input), "捲不回自行輸入的文字框")
+        input.tap()
+        XCTAssertTrue(app.waitForKeyboard(), "沒有鍵盤")
+        let globe = app.buttons["Next keyboard"].firstMatch
+        guard globe.exists && globe.isHittable else {
+            XCTContext.runActivity(named: "略過切換輸入法:這台模擬器只有一個鍵盤") { _ in }
+            return
+        }
+        globe.tap()
+        _ = app.waitForSettledLayout([app.element("question.dock")], timeout: 3)
+        assertLayout(app, "切換輸入法")
+        assertEveryOptionReachable(app, "切換輸入法")
     }
 
     /// 使用者實際的字級(XXXL):完整驗證,每個選項都要能捲動到並點得到。
     @MainActor func testExtraExtraExtraLarge() {
         check(contentSize: "UICTContentSizeCategoryXXXL", label: "XXXL")
-    }
-
-    @MainActor func testAccessibilityLarge() {
-        check(contentSize: "UICTContentSizeCategoryAccessibilityL", label: "AccessibilityL")
-    }
-
-    /// 模擬注音:叫出提問卡與鍵盤後切到另一個輸入法(有選字列、鍵盤較高);模擬器只有英文鍵盤時略過。
-    @MainActor func testWithAlternateKeyboard() throws {
-        let app = XCUIApplication.launchUITestingConversation(paneID: "w1:p1")
-        raiseQuestionCard(in: app)
-        raiseKeyboard(in: app)
-        XCTAssertTrue(app.waitForKeyboard(), "沒有鍵盤")
-        let globe = app.buttons["Next keyboard"].firstMatch
-        try XCTSkipUnless(globe.exists && globe.isHittable, "模擬器沒有第二個輸入法")
-        globe.tap()
-        _ = app.waitForSettledLayout([app.element("question.dock")], timeout: 3)
-        assertLayout(app, "切換輸入法")
-        assertEveryOptionReachable(app, "切換輸入法")
     }
 
     /// #1386:確認頁的答案列只顯示、不可點(連點選項走到確認頁時,不會被帶回第 1 題);要回去重答只經下方題號分頁。

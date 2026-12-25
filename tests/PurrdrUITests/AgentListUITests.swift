@@ -11,7 +11,7 @@ final class AgentListUITests: XCTestCase {
     }
 
     /// 聊天列表頂部(#615):系統導覽列。大標題、右側 [電腦圖示｜＋](由左到右;沒有頭像,#852),系統搜尋欄(平常收起、往下拉才出現);
-    /// 往上滑時系統收合大標題,回到頂端大標題回來。
+    /// 往上滑時系統收合大標題、導覽列不留小標題(#739),回到頂端大標題回來。
     @MainActor
     func testChatListTopBarCollapsesOnScroll() {
         // 字級調大讓列夠高、列表高過畫面才捲得動(Demo 的列不多):XXXL 下 9 列加起來只有約 730pt、比畫面矮(實測捲動範圍不到一個大標題高,
@@ -41,6 +41,9 @@ final class AgentListUITests: XCTestCase {
         XCTAssertTrue(UITestWait.until(timeout: 5) {
             !title.existsWithoutIdle || !title.isHittable || title.frame.minY < expandedTitleMinY - 10
         }, "往下滑後大標題沒有收合 frame=\(title.frame) 展開時=\(expandedTitleMinY)")
+        XCTAssertTrue(
+            UITestWait.until(timeout: 5) { !title.exists },
+            "收合後導覽列還留著標題:\(app.navigationBars.staticTexts.allElementsBoundByIndex.map(\.label))")
 
         // 往下滑回頂端(Demo 模式的結束膠囊與 tab 膠囊疊在列表底部,拖到畫面最下面會落在它們上,所以用輕掃,#741)。
         app.scrollUntil(maxDrags: 4, drag: { list.swipeDown() }, done: { title.exists })

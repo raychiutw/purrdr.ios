@@ -12,12 +12,19 @@ final class AccountUITests: XCTestCase {
     /// 顯示會員 email 與登入方式;刪除會員(#322)按鈕寫「Delete Member」不帶刪節號、按下仍先跳確認(取消);
     /// 登出(#412)先說明會停止這支裝置的通知、確認後才登出(取消);帳號頁沒有主機同步與通知的列或開關(#742);
     /// Plus 卡主按鈕開通,點了推入付費牆;
-    /// 最後(合併後登入方式多了 Google,所以放最後)返回帳號頁、推入「登入與裝置」(#410),新增 Google 發現已屬另一個會員:
-    /// 出合併確認頁、兩邊摘要都在,確認後合併、回到登入方式有兩種。
+    /// 帳號卡推入帳號頁、通知裝置與 Purrdr Plus 都只從帳號頁進,全在設定 tab 的同一個堆疊,tab bar 一直都在(#852);
+    /// 接著返回帳號頁、推入「登入與裝置」(#410),新增 Google 發現已屬另一個會員:出合併確認頁、兩邊摘要都在,
+    /// 確認後合併、回到登入方式有兩種,逐層返回到設定根頁;
+    /// 最後開即時動態頁(`-uiTestingLiveActivityOff`):系統設定關掉時有狀態說明、兩步說明、「打開設定」與停用的「重新顯示」(#987)。
     @MainActor
     func testMemberDeleteSignOutActivationFromPaywallAndLinkMerge() {
-        let app = XCUIApplication.launchUITesting(flags: [.uiTestingLinkMerge])
-        app.openAccountSheet()
+        let app = XCUIApplication.launchUITesting(flags: [.uiTestingLinkMerge, .uiTestingLiveActivityOff])
+        app.openSettingsTab()
+        let card = app.buttons["settings.accountCard"].firstMatch
+        XCTAssertTrue(card.waitUntilExists(timeout: 10), "設定根頁沒有帳號卡")
+        card.tap()
+        XCTAssertTrue(app.element("sheet.account").waitUntilExists(timeout: 10), "帳號卡沒有推入帳號頁")
+        XCTAssertTrue(app.tabBars.firstMatch.isHittable, "帳號頁在設定 tab 的堆疊裡,tab bar 應該還在")
 
         XCTAssertTrue(app.staticTexts["ray@example.com"].firstMatch.waitUntilExists(timeout: 10), "沒有顯示會員")
         XCTAssertTrue(app.staticTexts["Apple"].exists, "沒有顯示登入方式")
@@ -65,10 +72,18 @@ final class AccountUITests: XCTestCase {
         action.tap()
         XCTAssertTrue(app.element("plus.benefits").waitUntilExists(timeout: 10), "沒有推入付費牆")
 
-        // 登入方式與合併(#410):從付費牆返回帳號頁,推入「登入與裝置」。
+        // 從付費牆返回帳號頁,推入通知裝置再返回(#852)。
         app.buttons["BackButton"].firstMatch.tap()
+        let devices = app.element("member.pushDevices")
+        XCTAssertTrue(app.scrollSheet("sheet.account", to: devices, search: .down, timeout: 10), "帳號頁沒有通知裝置")
+        devices.tap()
+        XCTAssertTrue(app.element("account.pushDevices").waitUntilExists(timeout: 10), "沒有推入通知裝置")
+        app.buttons["BackButton"].firstMatch.tap()
+        XCTAssertTrue(app.element("sheet.account").waitUntilExists(timeout: 10), "返回沒有回到帳號頁")
+
+        // 登入方式與合併(#410):推入「登入與裝置」。
         let methods = app.element("member.signInAndDevices")
-        XCTAssertTrue(app.scrollSheet("sheet.account", to: methods, search: .down, timeout: 10), "帳號頁沒有登入方式")
+        XCTAssertTrue(app.scrollSheet("sheet.account", to: methods, search: .both, timeout: 10), "帳號頁沒有登入方式")
         methods.tap()
         XCTAssertTrue(app.element("member.identity.apple").waitUntilExists(timeout: 10), "沒有開出登入方式")
 
@@ -84,35 +99,19 @@ final class AccountUITests: XCTestCase {
 
         XCTAssertTrue(app.element("member.identity.google").waitUntilExists(timeout: 10), "合併後應該有 Google 這種登入方式")
         XCTAssertTrue(app.element("sheet.merge").waitUntilGone(timeout: 5), "合併 sheet 沒有收起")
-    }
 
-    /// 帳號卡 → 帳號頁 → Purrdr Plus → 返回 → 通知裝置 → 逐層返回到設定根頁(#852):全在設定 tab 的同一個堆疊,tab bar 一直都在;
-    /// 通知裝置與 Purrdr Plus 都只從帳號頁進(同一個父頁)。
-    @MainActor
-    func testAccountCardPushesAccountPlusAndPushDevicesThenBacksOut() {
-        let app = XCUIApplication.launchUITesting(flags: [.uiTestingMember])
-
-        app.openSettingsTab()
-        let card = app.buttons["settings.accountCard"].firstMatch
-        XCTAssertTrue(card.waitUntilExists(timeout: 10), "設定根頁沒有帳號卡")
-        card.tap()
-        XCTAssertTrue(app.element("sheet.account").waitUntilExists(timeout: 10), "帳號卡沒有推入帳號頁")
-        XCTAssertTrue(app.tabBars.firstMatch.isHittable, "帳號頁在設定 tab 的堆疊裡,tab bar 應該還在")
-
-        let plusAction = app.buttons["account.plusCard.primary"]
-        XCTAssertTrue(plusAction.waitUntilExists(timeout: 10), "帳號頁沒有開通按鈕")
-        plusAction.tap()
-        XCTAssertTrue(app.element("plus.benefits").waitUntilExists(timeout: 10), "沒有推入 Purrdr Plus")
-        app.buttons["BackButton"].firstMatch.tap()
-
-        let devices = app.element("member.pushDevices")
-        XCTAssertTrue(app.scrollSheet("sheet.account", to: devices, search: .down, timeout: 10), "帳號頁沒有通知裝置")
-        devices.tap()
-        XCTAssertTrue(app.element("account.pushDevices").waitUntilExists(timeout: 10), "沒有推入通知裝置")
-
+        // 逐層返回到設定根頁。
         app.buttons["BackButton"].firstMatch.tap()
         XCTAssertTrue(app.element("sheet.account").waitUntilExists(timeout: 10), "返回沒有回到帳號頁")
         app.buttons["BackButton"].firstMatch.tap()
         XCTAssertTrue(app.buttons["settings.accountCard"].firstMatch.waitUntilExists(timeout: 10), "返回沒有回到設定根頁")
+
+        // 即時動態(#987):系統設定關掉(`-uiTestingLiveActivityOff`)。
+        app.openSettingsPage("liveActivity")
+        XCTAssertTrue(app.element("settings.liveActivity.status").waitUntilExists(timeout: 5), "即時動態沒有狀態列")
+        XCTAssertTrue(app.element("settings.liveActivity.status").label.contains("Off in Settings"), "系統關掉時狀態要說明")
+        XCTAssertTrue(app.element("settings.liveActivity.steps").waitUntilExists(timeout: 5), "系統關掉時要顯示兩步說明")
+        XCTAssertTrue(app.buttons["settings.liveActivity.openSettings"].firstMatch.exists, "沒有「打開設定」")
+        XCTAssertFalse(app.buttons["settings.liveActivity.showAgain"].firstMatch.isEnabled, "系統關掉時「重新顯示」要停用")
     }
 }
