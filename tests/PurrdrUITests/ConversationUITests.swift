@@ -75,6 +75,17 @@ final class ConversationUITests: XCTestCase {
             app.element("conversation.questionResult").waitUntilExists(timeout: 10), "對話裡沒有直接顯示提問的題目與答案")
         XCTAssertTrue(
             app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "How large should the chart be?")).firstMatch.exists, "第 3 題沒有直接顯示")
+        // 送出時已經在電腦上答掉:說明先出現、可以關閉,沒關也會自己消失。
+        field.tap()
+        field.typeEnglish("ask race")
+        app.element("composer.send").tap()
+        let raced = app.element("question.option.0")
+        XCTAssertTrue(raced.waitUntilExists(timeout: 15), "ledger 沒有「ask race」的提問卡")
+        XCTAssertFalse(app.element("question.card.dismiss").exists, "還在等回答的卡不該有關閉鈕")
+        raced.tap()
+        XCTAssertTrue(app.element("question.resolution").waitUntilExists(timeout: 10), "別處先答時沒有說明")
+        XCTAssertTrue(app.element("question.card.dismiss").exists, "說明不能關閉")
+        XCTAssertTrue(app.element("question.card").waitUntilGone(timeout: 15), "說明沒有自動消失")
         field.tap()
         field.typeEnglish("ask terminal")
         app.element("composer.send").tap()

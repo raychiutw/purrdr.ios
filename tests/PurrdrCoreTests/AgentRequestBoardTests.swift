@@ -34,9 +34,10 @@ struct AgentRequestBoardTests {
         #expect(board.cards.first { $0.id == "old" }?.resolution == .gone)
     }
 
-    @Test("被 TUI 先答或自己答完:卡片立刻從對話收掉,但仍記得這個識別碼", arguments: [
+    @Test("被 TUI 先答、自己答完或 Agent 自己不等了:卡片立刻從對話收掉,但仍記得這個識別碼", arguments: [
         HostServiceProtocol.AgentRequestOutcome.answeredOnTerminal,
         .answered,
+        .gone,
     ])
     func answeredCardIsDismissedButRemembered(outcome: HostServiceProtocol.AgentRequestOutcome) {
         var board = AgentRequestBoard()
@@ -49,7 +50,7 @@ struct AgentRequestBoardTests {
     }
 
     @Test("沒生效或沒送到的結果:卡片留著說明", arguments: [
-        HostServiceProtocol.AgentRequestOutcome.timedOut, .gone, .unconfirmed,
+        HostServiceProtocol.AgentRequestOutcome.timedOut, .unconfirmed,
     ])
     func unresolvedOutcomesStayVisible(outcome: HostServiceProtocol.AgentRequestOutcome) {
         var board = AgentRequestBoard()
@@ -104,11 +105,11 @@ struct AgentRequestBoardTests {
         #expect(board.card(forPane: "w1:p6")?.resolution == expected)
     }
 
-    @Test("逾時、Agent 不再等、無法確認:留下說明的卡;已回答的收掉", arguments: [
+    @Test("逾時、無法確認:留下說明的卡;已回答與 Agent 不再等的收掉", arguments: [
         (HostServiceProtocol.AgentRequestOutcome.timedOut, true),
-        (.gone, true),
         (.unconfirmed, true),
-        (.unrecognized, true),
+        (.gone, false),
+        (.unrecognized, false),
         (.answered, false),
         (.answeredOnTerminal, false),
     ])
@@ -119,6 +120,75 @@ struct AgentRequestBoardTests {
         board.apply(.closed(id: "a", outcome: outcome))
 
         #expect(board.cards.first { $0.id == "a" }?.resolution?.showsResult == expected)
+    }
+
+    @Test("這支裝置答了但來不及:先留著說明;主機的結束通知先到或後到都一樣", arguments: [true, false])
+    func missedAnswerIsExplained(closedArrivesFirst: Bool) {
+        var board = AgentRequestBoard()
+        board.apply(.opened(Self.permission("a")))
+
+        if closedArrivesFirst { board.apply(.closed(id: "a", outcome: .gone)) }
+        board.markAnswerMissed("a")
+        if !closedArrivesFirst { board.apply(.closed(id: "a", outcome: .gone)) }
+
+        #expect(board.card(forPane: "w1:p6")?.resolution == .answerMissed)
+    }
+
+    @Test("在電腦上答掉後才發現這支裝置來不及:照樣收掉,不說來不及")
+    func answeredOnTerminalWinsOverMissed() {
+        var board = AgentRequestBoard()
+        board.apply(.opened(Self.permission("a")))
+        board.apply(.closed(id: "a", outcome: .answeredOnTerminal))
+
+        board.markAnswerMissed("a")
+
+        #expect(board.card(forPane: "w1:p6") == nil)
+    }
+
+    @Test("送出後結果不明、主機說 Agent 不等了:這支裝置答過,說明來不及")
+    func unknownOutcomeThenGoneIsExplained() {
+        var board = AgentRequestBoard()
+        board.apply(.opened(Self.permission("a")))
+        board.markOutcomeUnknown("a")
+
+        board.apply(.closed(id: "a", outcome: .gone))
+
+        #expect(board.card(forPane: "w1:p6")?.resolution == .answerMissed)
+    }
+
+    @Test("已經有要說明的結果:晚到的「不再等」不把說明蓋掉")
+    func lateGoneKeepsTheExplanation() {
+        var board = AgentRequestBoard()
+        board.apply(.opened(Self.permission("a")))
+        board.markResolved("a", as: .deniedReasonNotDelivered)
+
+        board.apply(.closed(id: "a", outcome: .gone))
+
+        #expect(board.card(forPane: "w1:p6")?.resolution == .deniedReasonNotDelivered)
+    }
+
+    @Test("主機先說不再等、之後才知道這支裝置的回答結果不明:說明來不及,不能悄悄收掉")
+    func goneBeforeUnknownOutcomeIsExplained() {
+        var board = AgentRequestBoard()
+        board.apply(.opened(Self.permission("a")))
+        board.apply(.closed(id: "a", outcome: .gone))
+
+        board.markOutcomeUnknown("a")
+
+        #expect(board.card(forPane: "w1:p6")?.resolution == .answerMissed)
+    }
+
+    @Test("還不知道結果時就關掉說明:主機仍在等才重新出現", arguments: [true, false])
+    func dismissedUnknownOutcomeReturnsOnlyWhenPending(stillPending: Bool) {
+        var board = AgentRequestBoard()
+        board.apply(.opened(Self.permission("a")))
+        board.markOutcomeUnknown("a")
+
+        board.dismiss("a")
+        #expect(board.card(forPane: "w1:p6") == nil)
+        board.reconcileUnknownOutcomes(pending: stillPending ? [Self.permission("a")] : [])
+
+        #expect(board.card(forPane: "w1:p6")?.isAwaiting == (stillPending ? true : nil))
     }
 
     @Test("不認得的請求結束通知忽略")

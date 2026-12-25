@@ -17,7 +17,10 @@ struct QuestionCard: View {
 
     var body: some View {
         if let content = card.request.question {
-            AgentRequestCardFrame(title: title, symbolName: "questionmark.circle.fill", identifier: "question.card") {
+            AgentRequestCardFrame(
+                title: title, symbolName: "questionmark.circle.fill", identifier: "question.card",
+                dismiss: card.isAwaiting ? nil : { requests.dismiss(card.id) }
+            ) {
                 queueLabel
                 if card.isAwaiting {
                     awaiting(content)
@@ -25,6 +28,7 @@ struct QuestionCard: View {
                     QuestionResolutionView(resolution: resolution, place: sourceName)
                 }
             }
+            .endedCardExpiry(model: requests, card: card)
         }
     }
 
@@ -108,13 +112,13 @@ private struct QuestionResolutionView: View {
         .accessibilityIdentifier("question.resolution")
     }
 
-    /// 已回答的卡片直接收掉、沒有說明(`nil`);別處先答、逾時、不再等、無法確認才留著說明。
+    /// 已回答與沒人回答就不再等的卡片直接收掉、沒有說明(`nil`);別處先答、來不及、逾時、無法確認才顯示說明。
     static func text(for resolution: AgentRequestResolution, at place: String?) -> String? {
         switch resolution {
-        case .answered, .answeredOnTerminal: nil
+        case .answered, .answeredOnTerminal, .gone: nil
         case .answeredElsewhere, .permissionAnsweredElsewhere: String(localized: "Already answered on the host.")
         case .timedOut: ApprovalResolutionText.timedOut(at: place)
-        case .gone: String(localized: "The agent isn’t waiting for this anymore.")
+        case .answerMissed: String(localized: "The agent isn’t waiting for this anymore.")
         // `.deniedReasonNotDelivered` 是權限專屬結果、提問卡不會出現;萬一出現也不說「答案已採用」。
         case .unconfirmed, .deniedReasonNotDelivered: ApprovalResolutionText.unconfirmed(at: place)
         }

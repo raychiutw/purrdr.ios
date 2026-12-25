@@ -311,7 +311,7 @@ public final class AgentRequestsModel {
             confirmSent(card.id)
             return .sent
         } catch AgentRequestError.gone {
-            board.apply(.closed(id: card.id, outcome: .gone))
+            board.markAnswerMissed(card.id)
             return .ended
         } catch AgentRequestError.terminalOnly {
             return .terminalOnly
@@ -383,7 +383,7 @@ public final class AgentRequestsModel {
                 board.markResolved(requestID, as: .answeredElsewhere(actual: actual))
                 return .answeredElsewhere(actual)
             case .gone:
-                board.apply(.closed(id: requestID, outcome: .gone))
+                board.markAnswerMissed(requestID)
                 return .gone
             case .unconfirmed where card.request.source == .agentSource, .unrecognized where card.request.source == .agentSource:
                 // 主機沒有收掉這張請求:重讀清單,還在就能再答(草稿留著)。
@@ -394,7 +394,7 @@ public final class AgentRequestsModel {
                 return .unconfirmed(leftoverInput: result.leftoverInput == true)
             }
         } catch AgentRequestError.gone {
-            board.apply(.closed(id: requestID, outcome: .gone))
+            board.markAnswerMissed(requestID)
             pruneDrafts()
             return .ended
         } catch AgentRequestError.terminalOnly {
@@ -456,6 +456,18 @@ public final class AgentRequestsModel {
     /// 收掉已結束的卡。
     public func dismiss(_ cardID: String) {
         board.dismiss(cardID)
+    }
+
+    /// 結束的說明在畫面上顯示多久後自動消失。
+    package nonisolated static let resultDuration: Duration = .seconds(5)
+
+    /// 結束的說明看過就收掉。畫面在卡片看得到時呼叫;離開畫面會取消,下次看到再重新計時,所以不會沒看到就不見。
+    /// 還在等、或還不知道結果的卡不收。
+    package func dismissAfterShown(_ cardID: String, sleep: Sleep = Sleeping.task) async {
+        func isSettled() -> Bool { board.cards.contains { $0.id == cardID && $0.isSettled } }
+        guard isSettled() else { return }
+        do { try await sleep(Self.resultDuration) } catch { return }
+        if isSettled() { dismiss(cardID) }
     }
 
     private func observeOnce() async -> Bool {
