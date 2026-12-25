@@ -112,8 +112,8 @@ curl -fsSL https://github.com/raychiutw/purrdr.host/releases/latest/download/ins
     <ol>
       <li>在手機把 Purrdr 更新到 0.56.0。</li>
       <li>打開 App，每台舊主機會各問你<strong>一次</strong>。畫面會寫明這台主機會改什麼:主機服務、自動啟動與 Claude Code hook。你同意後，App 會自動完成安裝，不用在電腦上照文件做。SSH 主機登入成功就完成配對，不必掃 QR code;不想設定 Tailscale 也可以安裝。</li>
-      <li>已經裝了主機服務的 HTTPS 主機，版本低於 0.19.0 時一樣會請你同意更新(0.19.0 是 0.56.0 要求的最低版本，比它新就直接可用)。更新前會告知有沒有 Agent 正在工作;更新失敗會自動退回原本的版本。</li>
-      <li>同一台電腦若用兩種連線方式各加過一次，App 會問你要不要合併成一台。</li>
+      <li>已經裝了主機服務的 HTTPS 主機，版本低於 0.19.0 時一樣會請你同意更新(0.19.0 是 0.56.0 要求的最低版本;0.61.0 起最低是 0.29.1)。更新前會告知有沒有 Agent 正在工作;更新失敗會自動退回原本的版本。</li>
+      <li>同一台電腦若用兩種連線方式各加過一次，App 會問你要不要把它加成同一台主機的另一種連線方式。</li>
     </ol>
     <p>不能安裝主機服務的主機(沒有權限、公司規定禁止)在 0.56.0 不能再使用，App 會說明原因。所有修改都可以還原:<code>purrdr uninstall</code> 會把電腦恢復到安裝前的狀態。想先在電腦上自己裝，照上面「安裝」一節執行即可，之後 App 會直接認得。</p>
 
@@ -215,8 +215,8 @@ curl -fsSL https://github.com/raychiutw/purrdr.host/releases/latest/download/ins
     <ol>
       <li>Update Purrdr to 0.56.0 on your phone.</li>
       <li>Open the app. Each existing host asks you <strong>once</strong>. The screen says what will change on that host: the host service, automatic start, and the Claude Code hook. After you agree, the app installs everything for you; you don’t follow instructions on the computer. SSH hosts are paired as soon as login succeeds, with no QR code, and you can install without setting up Tailscale.</li>
-      <li>A host that already has the host service but below 0.19.0 asks for your approval to update too (0.19.0 is the minimum 0.56.0 needs; anything newer works as is). You are told beforehand if an agent is working, and a failed update rolls back to the previous version.</li>
-      <li>If you added the same computer once with each connection method, the app asks whether to merge them into one.</li>
+      <li>A host that already has the host service but below 0.19.0 asks for your approval to update too (0.19.0 is the minimum 0.56.0 needs; from 0.61.0 the minimum is 0.29.1). You are told beforehand if an agent is working, and a failed update rolls back to the previous version.</li>
+      <li>If you added the same computer once with each connection method, the app asks whether to add it to the same host as another connection method.</li>
     </ol>
     <p>A host that can’t run the host service (no permission, or company policy forbids it) can no longer be used with 0.56.0, and the app explains why. Everything can be undone: <code>purrdr uninstall</code> returns the computer to how it was before. To install it yourself first, follow “Installing” above; the app will recognize it.</p>
 
