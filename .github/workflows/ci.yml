@@ -29,7 +29,6 @@ jobs:
       swift-test: ${{ steps.swift-test.outcome }}
       e2e: ${{ steps.e2e.outcome }}
       app: ${{ steps.app.outcome }}
-      import-check: ${{ steps.import-check.outcome }}
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
 
@@ -192,37 +191,6 @@ jobs:
             .derivedData/app/SourcePackages
           key: ${{ steps.cache-app.outputs.cache-primary-key }}
 
-      # ── 依賴方向 ──
-      # 抓「沒宣告依賴卻 import」,例如 Features import Demo、上層功能 import PurrdrSSH(#89)。
-      # 預設的 Swift Build 會忽略這個選項(實測照樣建置成功),只有 native build system 會擋，所以另外以 native 建置一次。
-      - name: 還原建置快取(import-check)
-        id: cache-import-check
-        if: ${{ !cancelled() && steps.metal.outcome == 'success' }}
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            .build-import-check
-          key: spm-import-check-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.key }}-${{ hashFiles('Package.swift') }}
-          restore-keys: |
-            spm-import-check-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.key }}-
-
-      - name: swift build(native,import check)
-        id: import-check
-        if: ${{ !cancelled() && steps.metal.outcome == 'success' }}
-        timeout-minutes: 30
-        run: |
-          rm -rf .derivedData/app
-          swift build --build-system native --build-tests --explicit-target-dependency-import-check error --scratch-path .build-import-check
-
-      - name: 儲存建置快取(import-check)
-        if: ${{ !cancelled() && steps.import-check.outcome == 'success' && github.event_name == 'pull_request' && steps.cache-import-check.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            .build-import-check
-          key: ${{ steps.cache-import-check.outputs.cache-primary-key }}
-
-
   # 各項 Mac 檢查各用自己的名稱回報(master 的必要檢查是這些名稱)。mac 沒跑完、逾時或沒分到主機時結果是空的,一律算失敗;
   # 一定要 always():被略過的必要檢查會被 GitHub 當成通過。
   mac-result:
@@ -238,7 +206,9 @@ jobs:
           - { name: "Package 測試(swift test)", key: swift-test }
           - { name: "Package iOS 編譯與字串表", key: package-ios }
           - { name: "App 編譯(xcodebuild build)", key: app }
-          - { name: "依賴方向(import check)", key: import-check }
+          # 依賴方向由 swift test 裡的 ImportDirectionTests 檢查(#1674),沒有另外的步驟:這個必要檢查回報 swift test 的結果,
+          # 所以其他測試失敗時它也會紅;越界的 import 看 swift test 步驟的 log。
+          - { name: "依賴方向(import check)", key: swift-test }
           - { name: "端到端(固定版本主機服務)", key: e2e }
     steps:
       - name: 回報結果
