@@ -36,8 +36,8 @@ extension EnvironmentValues {
     @Entry var surfaceContext = SurfaceContext.undeclared
 }
 
-/// 大面積填色的 tint:App 綠;增加對比是 `accent-text`。系統 tint(`AccentColor`)是細線與文字用的深綠,
-/// 開關、分頁列這些填色不能跟著它。
+/// 左滑非紅色按鈕的填色 tint:綠底 `accent`;增加對比是 `accent-text`。系統 tint(`AccentColor`)是細線與文字用的,
+/// 填色不能跟著它。
 public struct AccentFillStyle: ShapeStyle {
     public init() {}
 

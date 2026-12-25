@@ -156,6 +156,9 @@ extension Token {
             TokenSpec(
                 source: .fixed(Shade(BrandColor.light, BrandColor.dark, BrandColor.lightHighContrast, BrandColor.lightHighContrast)),
                 role: .surface, usage: "開關開啟時的底色(白色滑鈕)")
+        case .tabSelected:
+            // 圖示與小字,不是綠底:深色不跟著 `accent` 加深(使用者 2026-12-23 決定維持 App 綠)。
+            TokenSpec(source: .fixed(brand), role: .graphic, on: [.page, .surfaceChat], usage: "底部分頁列的選取色")
         case .dataUsageWifi:
             TokenSpec(
                 source: .fixed(Shade(0x3A5687, 0x6181B7, 0x2B4166, 0x96ABCF)),

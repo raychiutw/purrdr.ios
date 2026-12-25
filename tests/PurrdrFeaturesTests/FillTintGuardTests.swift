@@ -14,7 +14,7 @@ struct FillTintGuardTests {
 
     @Test("底部分頁列的選取色是填色角色")
     func tabBarKeepsAppGreen() throws {
-        #expect(try SourceScan.file("TopNavigationView.swift").matches(".tint(AccentFillStyle())").count == 1)
+        #expect(try SourceScan.file("TopNavigationView.swift").matches(".tint(.palette(.tabSelected))").count == 1)
     }
 
     @Test("左滑的非紅色按鈕是填色:各自指定 AccentFillStyle", arguments: [

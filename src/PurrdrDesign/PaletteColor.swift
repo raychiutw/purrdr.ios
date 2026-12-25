@@ -13,7 +13,7 @@ public enum PaletteColor: CaseIterable, Sendable {
     case ink
     /// 次要文字(副標、時間、狀態);停用按鈕的字。
     case inkSecondary
-    /// App 綠:所有綠底填色;不承載小字。
+    /// 所有綠底填色:淺色是 App 綠,深色是同色系較深的綠。
     case accent
     /// 綠底上的字與符號。
     case onAccent
@@ -53,6 +53,8 @@ public enum PaletteColor: CaseIterable, Sendable {
     case avatar5
     /// 頭像底色(白字);中性。
     case avatar6
+    /// 底部分頁列的選取色。
+    case tabSelected
     /// 流量圖 Wi-Fi 與送出(Agent 頭像藍的色相,#1613)。
     case dataUsageWifi
     /// 流量圖行動網路、總計與收到(#1613)。
@@ -143,6 +145,7 @@ public enum PaletteColor: CaseIterable, Sendable {
         case .avatar4: .avatar4
         case .avatar5: .avatar5
         case .avatar6: .avatar6
+        case .tabSelected: .tabSelected
         case .dataUsageWifi: .dataUsageWifi
         case .dataUsageCellular: .dataUsageCellular
         case .dataUsageOther: .dataUsageOther
