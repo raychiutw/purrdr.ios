@@ -50,7 +50,17 @@ struct RemainingColorTests {
         }
         #expect(Self.color(fill, .darkHighContrast) == Self.color(.bubbleUser, .darkHighContrast))
         for appearance in [Appearance.light, .dark] {
-            #expect(Self.color(fill, appearance) == Self.color(.accent, appearance), "一般外觀仍是 App 綠 \(appearance)")
+            #expect(Self.color(fill, appearance) == Self.color(.accent, .light), "一般外觀仍是 App 綠 \(appearance)")
+        }
+    }
+
+    @Test("深色綠底是 App 綠同一個色系加深:色相相同、比淺色暗,在深色底上仍分得出來")
+    func darkAccentIsDeeperInTheSameFamily() {
+        let light = Self.color(.accent, .light), dark = Self.color(.accent, .dark)
+        #expect(abs(Self.hue(light) - Self.hue(dark)) < 1)
+        #expect(dark.contrastRatio(with: Self.black) < light.contrastRatio(with: Self.black))
+        for surface in [Token.page, .surfaceChat, .surfaceCard, .surfaceField, .bubbleAgent] {
+            #expect(dark.contrastRatio(with: Self.color(surface, .dark)) >= 3, "\(surface.rawValue)")
         }
     }
 

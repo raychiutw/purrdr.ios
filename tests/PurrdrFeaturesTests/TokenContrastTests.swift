@@ -40,12 +40,10 @@ struct TokenContrastTests {
     }
 
     static let exceptions: [Exception] = [
-        Exception(token: .onAccent, appearances: [.dark], floors: [.accent: 2.49],
-                  reason: "使用者 2026-12-21 知情決定:深色白字對 App 綠"),
-        Exception(token: .onBubbleUser, appearances: [.dark], floors: [.bubbleUser: 2.49],
-                  reason: "使用者 2026-12-21 知情決定:深色白字對 App 綠"),
         Exception(token: .usageAmple, appearances: [.light], floors: [.surfaceChat: 2.49, .surfaceCard: 2.49, .surfaceRaised: 2.23],
                   reason: "使用者 2026-12-17 對 App 綠的決定(#1416):用量環「充足」沿用 App 綠(百分比另有文字)"),
+        Exception(token: .tabSelected, appearances: [.light], floors: [.surfaceChat: 2.49, .page: 2.23],
+                  reason: "使用者 2026-12-23 決定分頁列維持 App 綠:選取態另有系統的膠囊底,不只靠顏色"),
     ]
 
     /// 用量環的軌道(半透明、疊在底上)另有自己的下限:#1416 的知情取捨,淺色「充足」。

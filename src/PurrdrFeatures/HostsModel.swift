@@ -1584,9 +1584,9 @@ public final class HostsModel {
         host.connections.lazy.compactMap { $0.connection.relay }.first
     }
 
-    public func relayUsageSummary(for id: UUID, now: Date = Date()) -> RelayUsageSummary {
-        RelayUsageSummary(days: relayUsageLog.days(for: id.uuidString), now: now)
-    }
+    /// 中繼服務頁與主機用量頁共用的 model;第一次用到才建立,那時 `relayUsageLog` 已由 composition root 換好。
+    @ObservationIgnored private(set) lazy var relayUsage = RelayUsageModel(
+        sources: { [weak self] in self?.relayUsageSources() ?? [] }, log: relayUsageLog)
 
     /// 有中繼連線方式的已存主機,各自經現有連線讀 `relay.status` 的來源;Demo 模式沒有。
     func relayUsageSources(only hostID: UUID? = nil) -> [RelayUsageModel.Source] {

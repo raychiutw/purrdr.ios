@@ -280,25 +280,18 @@ struct RelayServicesSettingsPage: View {
     @Bindable var model: RelayBindingModel
     var expiry: RelayTokenExpiryModel?
     /// 各主機的中繼用量與免費額度提醒(purrdr.ios#1332);沒給就不顯示。
-    @State private var usage: RelayUsageModel?
-
-    init(model: RelayBindingModel, expiry: RelayTokenExpiryModel? = nil, usage: @autoclosure () -> RelayUsageModel? = nil) {
-        self.model = model
-        self.expiry = expiry
-        _usage = State(wrappedValue: usage())
-    }
+    var usage: RelayUsageModel?
 
     var body: some View {
         List {
             Group {
-                if let usage { RelayUsageSection(model: usage) }
+                if let usage { RelayUsageSections(model: usage) }
                 RelayBindingSection(model: model, expiry: expiry)
             }
             .listRow()
         }
         .appGroupedList()
-        .task { await usage?.load() }
-        .refreshable { await usage?.load() }
+        .loadsRelayUsage(usage)
         .navigationTitle("Relay Services")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)

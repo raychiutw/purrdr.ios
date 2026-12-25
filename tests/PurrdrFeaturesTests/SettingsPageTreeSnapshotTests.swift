@@ -18,7 +18,7 @@ struct SettingsPageTreeSnapshotTests {
     static let layer3: [String] = [
         "agentSource", "connectionMethods", "herdrUpdate", "host.fromUsage", "hostService", "licenses", "nameAndAppearance",
         "notifications", "notifications.viaOpenPairing", "notifications.viaRequestSignIn", "plus",
-        "plus.viaOpenPlus", "pushDevices", "signInAndDevices",
+        "plus.viaOpenPlus", "pushDevices", "relayUsage", "signInAndDevices",
     ]
 
     /// 第 4 層(ADR-0025 補遺,#1375):連線方式頁推入的單組連線編輯。

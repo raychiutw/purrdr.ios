@@ -33,6 +33,7 @@ struct SettingsRouteTests {
             "agentSource": .agentSource(.host(id), "nimbus"),
             "liveActivity": .liveActivity,
             "relayServices": .relayServices,
+            "relayUsage": .relayUsage(id),
             "demoMode": .demoMode,
             "support": .support,
             "about": .about,

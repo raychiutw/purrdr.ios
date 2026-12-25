@@ -50,10 +50,8 @@ public struct HostScreens {
     }
 
     /// 中繼用量(purrdr.ios#1332):有中繼連線方式的已存主機,各自經現有連線讀 `relay.status`;Demo 模式沒有。
-    public func relayUsage() -> RelayUsageModel {
-        let hosts = hosts
-        return RelayUsageModel(sources: { [weak hosts] in hosts?.relayUsageSources() ?? [] }, log: hosts.relayUsageLog)
-    }
+    /// 中繼服務頁與它推入的主機用量頁共用同一個,點進去不必重讀。
+    public func relayUsage() -> RelayUsageModel { hosts.relayUsage }
 
     /// 登入 Shell、檔案的主機挑選鈕(#245):只列支援的主機,預設上次選的電腦或選取中主機。
     /// 檔案只有 SSH 主機;登入 Shell 還包括主機服務有 `login_shell` 的 HTTPS 主機。

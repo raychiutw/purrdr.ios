@@ -172,7 +172,7 @@ struct ChatBubbleLayoutTests {
         }
     }
 
-    @Test("使用者泡泡:App 綠底,淺色黑字、深色白字,指令以粗體標示")
+    @Test("使用者泡泡:綠底(`bubble-user`),淺色黑字、深色白字,指令以粗體標示")
     func userBubble() async throws {
         let mounted = try await mounted(lines: [ConversationLayoutTests.userLine(1, "/deploy keep this")], waitingFor: ["keep"])
         defer { mounted.chat.cancel(); mounted.window.isHidden = true }

@@ -804,7 +804,7 @@ struct HostPathOpenStatus: View {
     }
 }
 
-/// 使用者泡泡：右對齊、App 綠(`chatBubble(.user)`)、左側至少留 44pt;agent 與使用者的區分不只靠顏色(位置)。
+/// 使用者泡泡：右對齊、綠底(`chatBubble(.user)`)、左側至少留 44pt;agent 與使用者的區分不只靠顏色(位置)。
 struct UserBubbleView: View {
     let bubble: UserBubble
     @Environment(\.bubbleImages) private var context

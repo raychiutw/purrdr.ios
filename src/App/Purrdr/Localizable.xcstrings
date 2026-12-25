@@ -275,17 +275,6 @@
         }
       }
     },
-    "%@ received, %@ sent" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "收到 %1$@ 則、送出 %2$@ 則"
-          }
-        }
-      }
-    },
     "%@ renews automatically at %@ unless you cancel at least 24 hours before the end of the current period. Payment is charged to your Apple Account. Manage or cancel anytime in Settings › Apple Account › Subscriptions." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1369,13 +1358,13 @@
         }
       }
     },
-    "About %@ of about %@ free messages today" : {
+    "About %@ of %@ messages · Resets at %@" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "今天約 %1$@ 則，免費額度約 %2$@ 則"
+            "value" : "約 %1$@ / %2$@ 則 · %3$@重設"
           }
         }
       }
@@ -3261,6 +3250,17 @@
         }
       }
     },
+    "Can’t Read This Host’s Usage" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讀不到這台主機的用量"
+          }
+        }
+      }
+    },
     "Can’t Show This Folder" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4086,13 +4086,13 @@
         }
       }
     },
-    "Clear usage history stored on this device?" : {
+    "Clear this host’s usage history on this device?" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "要清除存在這支手機上的用量記錄嗎？"
+            "value" : "要清除這支手機上這台主機的用量記錄嗎？"
           }
         }
       }
@@ -6216,6 +6216,17 @@
         }
       }
     },
+    "Counts only what this device has read from your hosts." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只計算這支手機讀到的用量。"
+          }
+        }
+      }
+    },
     "Create" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6337,13 +6348,13 @@
         }
       }
     },
-    "Daily Usage" : {
+    "Daily Average" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "每日用量"
+            "value" : "每天平均"
           }
         }
       }
@@ -6359,17 +6370,6 @@
         }
       },
       "comment" : "每日通知上限通知標題(後台 APNs payload 的 title-loc-key)"
-    },
-    "Daily numbers are what this device read from each host. Days without a reading show No data." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "每日數字是這支手機從各主機讀到的；沒有讀到的日子顯示「沒有資料」。"
-          }
-        }
-      }
     },
     "Dark" : {
       "extractionState" : "manual",
@@ -7940,6 +7940,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已偵測到"
+          }
+        }
+      }
+    },
+    "Free Quota Today" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天的免費額度"
           }
         }
       }
@@ -9852,45 +9863,6 @@
         }
       }
     },
-    "Last 7 days: about %@ messages on %lld days with data" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Last 7 days: about %1$@ messages on %#@days@"
-          },
-          "substitutions" : {
-            "days" : {
-              "argNum" : 2,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg day with data"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg days with data"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "近 7 天：約 %@ 則訊息（%lld 天有資料）"
-          }
-        }
-      }
-    },
     "Last Synced" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10474,6 +10446,17 @@
         }
       }
     },
+    "Make sure the host is on and connected, then pull down to try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確認主機已開機並連線，再往下拉重試。"
+          }
+        }
+      }
+    },
     "Make sure this iPhone is on the same network as the host." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10694,6 +10677,17 @@
         }
       }
     },
+    "Messages" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "訊息數"
+          }
+        }
+      }
+    },
     "Messages in this chat appear here." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10701,28 +10695,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這段對話的訊息會顯示在這裡。"
-          }
-        }
-      }
-    },
-    "Messages received" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "收到的訊息"
-          }
-        }
-      }
-    },
-    "Messages sent" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "送出的訊息"
           }
         }
       }
@@ -15427,17 +15399,6 @@
         }
       }
     },
-    "Relay Usage Today" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "今日中繼用量"
-          }
-        }
-      }
-    },
     "Relay version" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19699,17 +19660,6 @@
         }
       }
     },
-    "The estimate counts only the hosts this device knows about." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "估算只計入這支裝置上的主機；其他裝置的主機若用同一個中繼服務，實際用量會更高。"
-          }
-        }
-      }
-    },
     "The file changed while it was loading. Try again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -23440,24 +23390,13 @@
         }
       }
     },
-    "Today: No data" : {
+    "Today: %@ messages · Connected apps: %lld" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "今天：沒有資料"
-          }
-        }
-      }
-    },
-    "Today: about %@ messages" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "今天：約 %@ 則訊息"
+            "value" : "今天 %1$@ 則 · 連線中的 App：%2$lld"
           }
         }
       }
@@ -26165,13 +26104,13 @@
         }
       }
     },
-    "Your relay has reached Cloudflare’s free daily limit. Connections may fail until it resets at 00:00 UTC." : {
+    "Your relay has reached Cloudflare’s free daily limit. Connections may fail until it resets at %@." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你的中繼已用滿 Cloudflare 的免費每日額度，連線可能失敗，直到 UTC 00:00 重新計算。"
+            "value" : "你的中繼已用滿 Cloudflare 的免費每日額度，%@重設前連線可能失敗。"
           }
         }
       }
@@ -26749,6 +26688,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "macOS 與 Linux"
+          }
+        }
+      }
+    },
+    "messages" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "則"
           }
         }
       }
