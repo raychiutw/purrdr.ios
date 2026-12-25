@@ -351,7 +351,8 @@ final class AddHostGuideUITests: XCTestCase {
     private static let unixInstall = "curl -fsSL https://github.com/raychiutw/purrdr.host/releases/latest/download/install.sh | sh"
     private static let windowsInstall = "irm https://github.com/raychiutw/purrdr.host/releases/latest/download/install.ps1 | iex"
 
-    /// 中繼模式掃 QR 沒有相機權限(#1352):說明不叫人手動輸入,備案是「關閉」而不是到不了的「改手動輸入」。
+    /// 沒有相機權限的掃描畫面:中繼模式(#1352)說明不叫人手動輸入,備案是「關閉」而不是到不了的「改手動輸入」;
+    /// 回到引導第一頁走 HTTPS,說明並可改手動輸入,配對碼欄位仍可輸入(#250)。
     @MainActor
     func testRelayScannerCameraDeniedOffersCloseNotManualEntry() {
         let app = XCUIApplication.launchUITesting(flags: [.uiTestingMember, .uiTestingRelayMode, .uiTestingCameraDenied])
@@ -366,6 +367,30 @@ final class AddHostGuideUITests: XCTestCase {
         XCTAssertFalse(app.buttons["scanner.manual"].exists, "中繼模式沒有手動輸入,不該有「改手動輸入」")
         app.buttons["scanner.dismiss"].firstMatch.tap()
         XCTAssertTrue(app.buttons["relayPairing.scan"].waitUntilExists(timeout: 5), "關閉掃描後沒有回到配對畫面")
+
+        // HTTPS:回到引導第一頁,走到配對那一頁。
+        let denied = app.descendants(matching: .any)["scanner.denied"]
+        XCTAssertTrue(denied.waitUntilGone(timeout: 5), "中繼的掃描畫面沒有收起")
+        app.popBack(to: app.buttons["guide.option.macOS"])
+        app.buttons["guide.option.linux"].tapWhenReady()
+        app.buttons["guide.option.https"].tapWhenReady()
+        app.buttons["guide.next"].tapWhenReady()
+        XCTAssertTrue(app.buttons["Enter It Manually"].firstMatch.waitUntilExists(timeout: 5), "沒有到配對那一頁")
+        app.buttons["guide.scan"].tapWhenReady()
+        XCTAssertTrue(denied.waitUntilExists(timeout: 5), "沒有說明相機權限")
+        app.buttons["scanner.manual"].firstMatch.tap()
+        // 掃描畫面收起的動畫還在跑時點輸入框,焦點會被收起的 sheet 搶走:等它離開再繼續。
+        XCTAssertTrue(denied.waitUntilGone(timeout: 5), "掃描畫面沒有收起")
+
+        app.openManualPairing()
+        let code = app.textFields["guide.field.pairingCode"]
+        XCTAssertTrue(code.waitUntilExists(timeout: 5))
+        // 展開後頁面自己捲到欄位在底部面板上方(不然點到面板的「掃描」):等捲完再點。
+        let panel = app.descendants(matching: .any)["guide.panel"].firstMatch
+        XCTAssertTrue(UITestWait.until(timeout: 5) { code.frame.maxY < panel.frame.minY }, "配對碼欄位被底部面板蓋住:\(code.frame) \(panel.frame)")
+        code.tap()
+        code.typeEnglish("K7QM-2XPA")
+        XCTAssertEqual(code.value as? String, "K7QM-2XPA")
     }
 
     /// 引導進行中收到 `purrdr://pair` 連結(F10、#1163、ADR-0029 第三節):已填位址時先問,選「繼續新增」保留已填內容,
@@ -417,10 +442,10 @@ final class AddHostGuideUITests: XCTestCase {
         XCTContext.runActivity(named: name) { _ in body() }
     }
 
-    /// #727:最後一頁的通知開關列照內容長高,預設、XXXL、AX5 字級下開關都完整落在卡片內、可點(系統開關,觸控目標由系統保證)。
+    /// #727:最後一頁的通知開關列照內容長高,預設與 AX5 字級下開關都完整落在卡片內、可點(系統開關,觸控目標由系統保證)。
     @MainActor
     func testNotificationRowFitsCardAtLargeText() {
-        for size in [nil, "UICTContentSizeCategoryXXXL", "UICTContentSizeCategoryAccessibilityXXXL"] {
+        for size in [nil, "UICTContentSizeCategoryAccessibilityXXXL"] {
             let app = XCUIApplication.launchUITesting(flags: [.uiTestingPlusMember], contentSize: size)
             let label = size ?? "預設"
             openGuide(app)

@@ -107,6 +107,7 @@ final class DemoModeUITests: XCTestCase {
     }
 
     /// 沒有 Demo 入口:聊天空狀態、新增主機引導;沒進 Demo 就沒有結束膠囊。
+    /// 接著看用量頁空狀態(#1267):沒有任何主機時說明下一步,一鍵到新增主機(深度不超過 3 層)。
     @MainActor
     func testNoLegacyDemoEntryPoints() {
         let app = XCUIApplication.launchUITesting(flags: [.uiTestingNoHosts], contentSize: Self.xxxl)
@@ -116,5 +117,14 @@ final class DemoModeUITests: XCTestCase {
         app.buttons["agentList.addHost"].tap()
         XCTAssertTrue(app.buttons["guide.option.macOS"].waitUntilExists(timeout: 5), "沒有開出新增主機引導")
         XCTAssertFalse(app.buttons["guide.tryDemo"].exists, "新增主機引導不該有 Demo 入口")
+        app.buttons["guide.close"].tapWhenReady()
+        XCTAssertTrue(app.staticTexts["guide.title"].waitUntilGone(timeout: 10), "引導沒有關閉")
+
+        app.openUsagePage()
+        XCTAssertTrue(app.element("crossHostUsage.empty").waitUntilExists(timeout: 10), "空狀態沒有說明")
+        let add = app.buttons["crossHostUsage.addHost"].firstMatch
+        XCTAssertTrue(app.scrollIntoView(add, search: .down) || add.exists, "空狀態沒有一鍵到達的下一步")
+        add.tap()
+        XCTAssertTrue(app.staticTexts["guide.title"].waitUntilExists(timeout: 10), "沒有開出新增主機引導")
     }
 }
