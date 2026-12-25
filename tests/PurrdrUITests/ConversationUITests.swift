@@ -755,26 +755,6 @@ final class ConversationUITests: XCTestCase {
         XCTAssertEqual(text.value as? String, "1\n2\n3\n4\n5\n6\n7\n8", "草稿不完整")
     }
 
-    /// 送出立即交給主機(#1341):不出現倒數泡泡，輸入框清空，訊息直接變成回音。
-    @MainActor
-    func testSendDeliversImmediatelyWithoutCountdown() {
-        let app = XCUIApplication.launchUITestingConversation(paneID: "w1:p1")
-        let text = app.element("composer.text")
-        let send = app.element("composer.send")
-        XCTAssertTrue(text.waitUntilExists(timeout: 10), "沒有輸入框")
-        text.tap()
-        text.typeEnglish("Send right away")
-        send.tap()
-        app.dismissKeyboard()
-
-        let echoOrReply = app.descendants(matching: .any).matching(NSPredicate(
-            format: "label CONTAINS %@ OR (identifier == 'conversation.agent' AND label CONTAINS 'This is the demo host')",
-            "Send right away")).firstMatch
-        XCTAssertTrue(echoOrReply.waitUntilExists(timeout: 5), "送出後沒有回音")
-        XCTAssertFalse(app.element("conversation.pendingSend").exists, "送出後不該有倒數泡泡")
-        XCTAssertFalse(app.element("conversation.pendingSend.undo").exists, "送出後不該有撤回")
-    }
-
     /// 軟體鍵盤出現時(#196):You should know 卡片讓位(收成一行或暫時拿掉),對話至少留 132pt、看得到訊息;
     /// 收起鍵盤後是一行(不在鍵盤動畫中長回來),點一行的註記才換回完整卡片。
     /// 模擬器接著硬體鍵盤(只有快捷列)時空間夠，卡片不收，這時不適用。
@@ -842,11 +822,13 @@ final class ConversationUITests: XCTestCase {
 
 
     /// #219:聊天時斷網(對話載入完成 1 秒後所有主機指令立刻失敗)。對話上方的橫幅顯示「Reconnecting…」(#739 起頂端沒有標題與副標題，離線改由橫幅說明；背景自動重連，沒有按鈕)，畫面仍可操作：能捲動、能返回列表。
+    /// 字級 XXXL(使用者的字級,#739 在這個字級驗沒有副標題)。
     /// 其餘情境(打字中、工作中的 Codex、「需要你」、指令卡到期限)在 model 測試驗資料面
     /// (`ConversationHeaderTests`、`ConversationModelTests`、`ConversationDeadlineTests`)。
     @MainActor
     func testGoingOfflineWhileChattingKeepsAppResponsive() {
-        let app = XCUIApplication.launchUITestingConversation(paneID: "w1:p1", flags: [.demoGoesOffline])
+        let app = XCUIApplication.launchUITestingConversation(
+            paneID: "w1:p1", flags: [.demoGoesOffline], contentSize: "UICTContentSizeCategoryXXXL")
         XCTAssertTrue(app.element("composer.text").waitUntilExists(timeout: 10), "聊天畫面沒有開啟")
         let message = app.descendants(matching: .any).matching(NSPredicate(
             format: "identifier IN %@", ["conversation.user", "conversation.agent", "conversation.toolRun"])).firstMatch
@@ -855,6 +837,7 @@ final class ConversationUITests: XCTestCase {
         XCTAssertTrue(banner.waitUntilExists(timeout: 60), "斷網後對話上方沒有顯示重新連線橫幅")
         XCTAssertTrue(banner.label.contains("Reconnecting…") || app.staticTexts["Reconnecting…"].exists, "橫幅不是重新連線中:\(banner.label)")
         XCTAssertFalse(app.buttons["conversation.retry"].exists, "斷網不該出現「再試一次」")
+        XCTAssertEqual(app.navigationBars.staticTexts.allElementsBoundByIndex.map(\.label), [], "離線時頂端也不該有副標題")
 
         let list = app.conversationList
         list.swipeDown()

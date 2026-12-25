@@ -252,7 +252,11 @@ final class DailySmokeUITests: XCTestCase {
         }
         step("用量環與「⋯」→ 權限模式") {
             XCTAssertTrue(app.conversationBar.waitUntilExists(timeout: 10), "沒有聊天頂列")
-            app.buttons["conversation.usage"].firstMatch.tap()
+            // 用量環的 VoiceOver 句子只取 Context(#1500);要讀到數字(不接受空環的「Usage」)。
+            let ring = app.buttons["conversation.usage"].firstMatch
+            XCTAssertTrue(UITestWait.until(timeout: 15) { ring.label.hasPrefix("Usage: Context ") }, "用量環句子不是 Context:\(ring.label)")
+            XCTAssertFalse(ring.label.contains("Weekly") || ring.label.contains("5 Hours"), "用量環不該取方案用量:\(ring.label)")
+            ring.tap()
             XCTAssertTrue(app.element("conversation.panel").waitUntilExists(timeout: 5), "點用量環沒有開出面板")
             XCTAssertTrue(app.element("usage.sheet.context").waitUntilExists(timeout: 5), "面板沒有 Context 卡片")
             let contextLabel = app.element("usage.sheet.context").label

@@ -28,6 +28,7 @@ final class PaneTerminalUITests: XCTestCase {
 
     /// 按鍵列左右滑(#1119):不論從哪一顆鍵開始、快滑或按著慢拖,按鍵列都要跟著手指捲動,不能卡在半途。
     /// 量法:「end」鍵的 minX 位移(按鍵列是 HStack,畫面外的鍵仍有真實座標)。起手點用視窗座標,不依賴會捲出畫面的鍵。
+    /// 接著(還在 ledger 的終端機)驗每個聊天各自記住上次的模式(#1193)、終端機按返回回到聊天列表。
     @MainActor
     func testKeyBarScrollsFromAnyKeyAndNeverSticks() {
         let app = XCUIApplication.launchUITesting()
@@ -83,6 +84,39 @@ final class PaneTerminalUITests: XCTestCase {
         let before = end.frame.minX
         drag(window.width * 0.45, window.width * 0.2, velocity: .default)
         XCTAssertLessThan(end.frame.minX, before - 40, "長按方向鍵再拖之後,按鍵列沒有捲動(卡住)")
+
+        XCTContext.runActivity(named: "每個聊天記住上次的模式") { _ in rememberedModePerChat(app) }
+    }
+
+    /// 從 ledger 的終端機開始。
+    @MainActor
+    private func rememberedModePerChat(_ app: XCUIApplication) {
+        let ledger = app.element(chatRowID("w1:p1", host: "demo"))
+        let weather = app.element(chatRowID("w2:p1", host: "demo"))
+        let screen = app.descendants(matching: .any)["terminal.screen"].firstMatch
+
+        app.buttons["BackButton"].firstMatch.tap()
+        XCTAssertTrue(app.reveal(ledger), "終端機模式按返回沒有回到聊天列表")
+
+        // 另一個聊天沒有記錄:開聊天。
+        app.openConversation(paneID: "w2:p1")
+        XCTAssertFalse(screen.exists, "沒有記錄的聊天該開聊天,不是終端機")
+        app.buttons["BackButton"].firstMatch.tap()
+        XCTAssertTrue(app.reveal(weather))
+
+        // 回到 ledger:上次是終端機。
+        XCTAssertTrue(app.reveal(ledger))
+        ledger.tap()
+        XCTAssertTrue(screen.waitUntilExists(timeout: 10), "重開 ledger 沒有顯示上次的終端機模式")
+
+        // 切回聊天後返回再開:是聊天。
+        app.tapToolbarItem("chat.open", overflowLabel: "Chat")
+        XCTAssertTrue(app.conversationBar.waitUntilExists(timeout: 10))
+        app.buttons["BackButton"].firstMatch.tap()
+        XCTAssertTrue(app.reveal(ledger))
+        ledger.tap()
+        XCTAssertTrue(app.conversationBar.waitUntilExistsAndSettled(timeout: 15), "切回聊天後重開該顯示聊天")
+        XCTAssertFalse(screen.exists)
     }
 
     /// 隱藏 CLI 自己畫的狀態列(#1378):Demo 的 Claude Code Pane 最底有 11 列(狀態列、agents 窗格),主機判讀回報列數。
@@ -201,40 +235,6 @@ final class PaneTerminalUITests: XCTestCase {
         XCTContext.runActivity(named: "全螢幕終端機沒有聊天元件、沒有標題") { _ in
             fullScreenTerminalHasNoChatChromeAndNoTitle(app)
         }
-    }
-
-    /// 聊天與終端機是同一頁的兩種模式(#1193):終端機模式按返回回聊天列表;每個聊天各記一個模式,換聊天互不影響;
-    /// 切回聊天後再開就是聊天。
-    @MainActor
-    func testModeIsRememberedPerChatAndBackReturnsToList() {
-        let app = XCUIApplication.launchUITesting()
-        let ledger = app.element(chatRowID("w1:p1", host: "demo"))
-        let weather = app.element(chatRowID("w2:p1", host: "demo"))
-        let screen = app.descendants(matching: .any)["terminal.screen"].firstMatch
-
-        _ = openTerminal(app)
-        app.buttons["BackButton"].firstMatch.tap()
-        XCTAssertTrue(app.reveal(ledger), "終端機模式按返回沒有回到聊天列表")
-
-        // 另一個聊天沒有記錄:開聊天。
-        app.openConversation(paneID: "w2:p1")
-        XCTAssertFalse(screen.exists, "沒有記錄的聊天該開聊天,不是終端機")
-        app.buttons["BackButton"].firstMatch.tap()
-        XCTAssertTrue(app.reveal(weather))
-
-        // 回到 ledger:上次是終端機。
-        XCTAssertTrue(app.reveal(ledger))
-        ledger.tap()
-        XCTAssertTrue(screen.waitUntilExists(timeout: 10), "重開 ledger 沒有顯示上次的終端機模式")
-
-        // 切回聊天後返回再開:是聊天。
-        app.tapToolbarItem("chat.open", overflowLabel: "Chat")
-        XCTAssertTrue(app.conversationBar.waitUntilExists(timeout: 10))
-        app.buttons["BackButton"].firstMatch.tap()
-        XCTAssertTrue(app.reveal(ledger))
-        ledger.tap()
-        XCTAssertTrue(app.conversationBar.waitUntilExistsAndSettled(timeout: 15), "切回聊天後重開該顯示聊天")
-        XCTAssertFalse(screen.exists)
     }
 
     @MainActor
