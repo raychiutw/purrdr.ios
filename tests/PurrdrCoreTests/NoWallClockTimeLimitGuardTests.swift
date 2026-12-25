@@ -13,6 +13,9 @@ import Testing
 ///   完全決定性的可以(假時鐘、`hold`／`releaseHeld`、`GatedChannel`、手動推進的 continuation);真競態由外部反覆執行、施加負載。
 /// - **測試本身不做多輪**:不迴圈重複同一斷言、不內部重試。迴圈只用在表格式案例(優先 `arguments:`);
 ///   等明確條件的輪詢(`pollUntil`／`pollWhile`)不在此限。要多輪時由外部重複呼叫 `swift test --filter`。
+/// - **逾時、缺一筆只失敗那一條**(#1681):`pollWhile`／`waitUntil` 到期限丟 `PollTimeoutError`,不往下執行,各檔不要再自寫包裝;
+///   `pollUntil`(回 `Bool`)只用在「等不到也是合法結果」。取陣列元素用 `try x.element(at:)`、改寫用 `x.update(at:)`,
+///   不寫 `陣列[0]`(超出範圍整個測試行程當掉);`NumericSubscriptGuardTests` 守門。
 @Suite("測試牆鐘期限守門")
 struct NoWallClockTimeLimitGuardTests {
     private static var testsRoot: URL {
