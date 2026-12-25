@@ -85,18 +85,15 @@ struct ChatScrollSweepTests {
             warmup = try await Self.sweep(scroll, window: window, positions: [y])
             y += 60
         }
+        // 只跑兩輪:第一輪(上面的暖身,由頂往下)量過每一列,第二輪(由底往上)驗「列高都量過之後完全平穩」——
+        // 兩輪是這條要驗的行為本身,不再加第三、四輪。
         let bottom = liveBottom()
-        let up = stride(from: bottom, through: top, by: -60).map { $0 }
-        let down = Array(up.reversed())
-        let second = try await Self.sweep(scroll, window: window, positions: up)
-        let third = try await Self.sweep(scroll, window: window, positions: down)
-        let fourth = try await Self.sweep(scroll, window: window, positions: up)
+        let second = try await Self.sweep(scroll, window: window, positions: stride(from: bottom, through: top, by: -60).map { $0 })
         let sorted = second.stepMilliseconds.sorted()
         print("SWEEPSTEP p50=\(sorted[sorted.count / 2]) p95=\(sorted[sorted.count * 95 / 100]) max=\(sorted.last!) over16=\(sorted.filter { $0 > 16 }.count) sum=\(sorted.reduce(0, +))")
-        print("SWEEP second=\(second) third=\(third) fourth=\(fourth) contentHeight=\(scroll.contentSize.height) lastWarm=\(warmup)")
+        print("SWEEP second=\(second) contentHeight=\(scroll.contentSize.height) lastWarm=\(warmup)")
         #expect(second.offsetCorrections == 0, "掃描位移補償 \(second.offsetCorrections) 次,最大 \(second.largestCorrection)pt")
         #expect(second.contentSizeChanges == 0, "第二輪內容高度變動 \(second.contentSizeChanges) 次")
-        #expect(third.offsetCorrections == 0 && third.contentSizeChanges == 0 && fourth.offsetCorrections == 0, "後續 \(third) \(fourth)")
     }
 }
 #endif

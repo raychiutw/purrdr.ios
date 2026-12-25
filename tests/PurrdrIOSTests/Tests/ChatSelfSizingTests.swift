@@ -338,37 +338,39 @@ struct ChatSelfSizingTests {
         var samples = OpenSamples()
         var afterCache: Int?
         var scroll: UICollectionView?
-        var released = false
-        var last: [CGFloat] = []
-        var frames = 0
-        let finished = await pollUntil(limit: ChatListStage.limit, interval: .milliseconds(2)) {
+        func sample() -> [String] {
             if scroll == nil { scroll = ConversationLayoutTests.findCollectionView(mounted.window) }
-            guard let list = scroll, list.numberOfItems(inSection: 0) > 0 else { return false }
+            guard let list = scroll, list.numberOfItems(inSection: 0) > 0 else { return [] }
             let distance = Self.distanceFromBottom(list)
             if samples.firstVisibleDistance == nil {
                 samples.firstVisibleDistance = distance
                 samples.firstVisibleOffset = Int(list.contentOffset.y)
-                if hostDelaysPastTimeout {
-                    // 主機還沒回(逾時用快取):等快取畫面穩定、量一次,再放行主機。
-                    if let cachedStage = try? stage(mounted) { await cachedStage.settle() }
-                    mounted.window.layoutIfNeeded()
-                    afterCache = Self.distanceFromBottom(list)
-                    await mounted.connection.releaseTranscripts()
-                    released = true
-                    return false
-                }
             } else {
                 samples.worstAfterFirst = max(samples.worstAfterFirst, abs(distance))
             }
-            // 主機內容接上、追蹤開啟之後,等停穩才結束取樣(停穩途中的畫面照樣取樣)。
-            guard await mounted.connection.transcriptFollowOpenings.count == 1, let current = try? stage(mounted) else { return false }
-            guard current.controller.pendingWorkForTesting.isEmpty else { return false }
-            let now = [list.contentSize.height, list.contentOffset.y, CGFloat(current.rowIDs.count)]
-            defer { last = now }
-            frames = now == last ? frames + 1 : 0
-            return frames >= 20
+            return ["\(list.contentSize.height) \(list.contentOffset.y) \(list.numberOfItems(inSection: 0))"]
         }
-        #expect(finished, "列表到上限仍不穩定")
+        /// 每畫一個畫面取樣一次,直到列表有列、`ready` 成立且停穩。
+        func observe(until ready: @escaping () -> Bool) async {
+            await Settling.wait(window: mounted.window, layout: false, pending: {
+                guard let current = try? stage(mounted), !current.rowIDs.isEmpty, ready() else { return ["內容還沒到"] }
+                return current.controller.pendingWorkForTesting
+            }, snapshot: sample)
+        }
+        if hostDelaysPastTimeout {
+            // 主機還沒回(逾時用快取):等快取畫面停穩、量一次,再放行主機。
+            await observe { true }
+            mounted.window.layoutIfNeeded()
+            afterCache = scroll.map(Self.distanceFromBottom)
+            await mounted.connection.releaseTranscripts()
+        }
+        var followOpened = false
+        let follow = Task { @MainActor in
+            await pollWhile { await mounted.connection.transcriptFollowOpenings.count != 1 }
+            followOpened = true
+        }
+        defer { follow.cancel() }
+        await observe { followOpened }
         _ = try #require(scroll, "列表一直沒有內容")
         let rig = try stage(mounted)
         await rig.settle()

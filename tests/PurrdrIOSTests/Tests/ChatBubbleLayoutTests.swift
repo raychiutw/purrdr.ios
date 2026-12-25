@@ -31,17 +31,14 @@ struct ChatBubbleLayoutTests {
     ) async throws -> ConversationLayoutTests.Mounted {
         let mounted = try await Self.layoutTests.open(window: lines, contentSizeCategory: category, sceneActive: true)
         try await Self.layoutTests.waitForFollow(mounted)
-        // 等文字元件都出現、而且連續兩次排版位置相同。
-        var previous: [CGRect] = []
-        let settled = await pollUntil(interval: .milliseconds(100)) {
-            mounted.window.layoutIfNeeded()
+        // 等文字元件都出現、版面停穩。
+        await Settling.wait(window: mounted.window, pending: {
             let views = Self.find(MarkdownSegmentTextView.self, in: mounted.window)
-            guard needles.allSatisfy({ needle in views.contains { ($0.text ?? "").contains(needle) } }) else { return false }
-            let frames = views.map { $0.convert($0.bounds, to: mounted.window) }
-            defer { previous = frames }
-            return frames == previous
+            let missing = needles.filter { needle in !views.contains { ($0.text ?? "").contains(needle) } }
+            return missing.isEmpty ? [] : ["等不到文字元件:\(missing)"]
+        }) {
+            Self.find(MarkdownSegmentTextView.self, in: mounted.window).map { $0.convert($0.bounds, to: mounted.window).debugDescription }
         }
-        #expect(settled, "等不到文字元件:\(needles)")
         return mounted
     }
 

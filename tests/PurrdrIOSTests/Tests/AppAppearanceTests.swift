@@ -1,6 +1,7 @@
 #if os(iOS)
 import Foundation
 import PurrdrDesign
+import PurrdrTestSupport
 import SwiftUI
 import Testing
 import UIKit
@@ -21,19 +22,13 @@ struct AppAppearanceTests {
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
         window.rootViewController = UIHostingController(rootView: Color.clear.appAppearance())
         window.makeKeyAndVisible()
-        try await Task.sleep(for: .milliseconds(50))
+        await Settling.nextFrame()
         return window
-    }
-
-    private func waitUntil(_ condition: () -> Bool) async throws {
-        for _ in 0..<40 where !condition() {
-            try await Task.sleep(for: .milliseconds(50))
-        }
     }
 
     private func choose(_ preference: AppearancePreference, expecting style: UIUserInterfaceStyle, in windows: [UIWindow]) async throws {
         preference.store(in: defaults)
-        try await waitUntil { windows.allSatisfy { $0.traitCollection.userInterfaceStyle == style } }
+        _ = await pollUntil(limit: ChatListStage.limit) { windows.allSatisfy { $0.traitCollection.userInterfaceStyle == style } }
         for (index, window) in windows.enumerated() {
             let actual = window.traitCollection.userInterfaceStyle
             #expect(actual == style, "選 \(preference) 後第 \(index + 1) 個視窗是 \(actual.rawValue),應為 \(style.rawValue)")

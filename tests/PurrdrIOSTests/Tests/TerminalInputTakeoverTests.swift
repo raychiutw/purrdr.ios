@@ -1,6 +1,7 @@
 #if os(iOS)
 import Foundation
 import PurrdrCore
+import PurrdrTestSupport
 import SwiftTerm
 import Testing
 import UIKit
@@ -25,7 +26,7 @@ struct TerminalInputTakeoverTests {
         controller.view = screen
         window.rootViewController = controller
         window.makeKeyAndVisible()
-        try await Task.sleep(for: .milliseconds(50))
+        window.layoutIfNeeded()
         #expect(screen.textInput.becomeFirstResponder())
         return (window, screen, recorder)
     }
@@ -145,7 +146,7 @@ struct TerminalInputTakeoverTests {
         screen.cursorMayHaveMoved()
         // SwiftTerm 點畫面時在已聚焦的狀態下只處理連結與選取，不會再要焦點。
         _ = screen.terminalView.becomeFirstResponder()
-        try await Task.sleep(for: .milliseconds(50))
+        await Settling.mainQueueTurn()
 
         #expect(screen.textInput.isFirstResponder)
         #expect(screen.textInput.composition.markedText == "ni")
@@ -184,7 +185,8 @@ struct TerminalInputTakeoverTests {
         defer { window.isHidden = true }
 
         screen.terminalView.feed(text: "hello")
-        try await Task.sleep(for: .milliseconds(100))
+        // SwiftTerm 節流後才更新游標位置:等游標離開行首。
+        #expect(await pollUntil(limit: ChatListStage.limit) { screen.terminalView.caretFrame.minX > 0 })
         // 正式畫面由 SwiftTerm 的 rangeChanged(notifyUpdateChanges)呼叫。
         screen.terminalDisplayDidUpdate()
 

@@ -2,6 +2,7 @@
 import CoreText
 import Foundation
 import PurrdrCore
+import PurrdrTestSupport
 import SwiftTerm
 import Testing
 import UIKit
@@ -20,15 +21,23 @@ struct TerminalCompositionOverlayTests {
         controller.view = screen
         window.rootViewController = controller
         window.makeKeyAndVisible()
-        try await Task.sleep(for: .milliseconds(50))
+        window.layoutIfNeeded()
         #expect(screen.textInput.becomeFirstResponder())
         return (window, screen)
     }
 
     /// 餵輸出並等 SwiftTerm 更新畫面(正式畫面由 rangeChanged 呼叫 `terminalDisplayDidUpdate`)。
     private func feed(_ text: String, to screen: TerminalScreenContainer) async throws {
+        let before = screen.terminalView.caretFrame
+        let cursor = screen.terminalView.getTerminal().getCursorLocation()
         screen.terminalView.feed(text: text)
-        try await Task.sleep(for: .milliseconds(100))
+        let moved = screen.terminalView.getTerminal().getCursorLocation() != cursor
+        // SwiftTerm 節流後才更新畫面:游標有移動就等游標框跟上;沒移動(只改底色)等排到主佇列的更新跑完。
+        if moved {
+            #expect(await pollUntil(limit: ChatListStage.limit) { screen.terminalView.caretFrame != before })
+        } else {
+            await Settling.wait(window: screen.window!) { ["\(screen.terminalView.caretFrame)"] }
+        }
         screen.terminalDisplayDidUpdate()
     }
 

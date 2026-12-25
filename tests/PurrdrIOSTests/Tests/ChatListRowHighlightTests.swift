@@ -44,6 +44,13 @@ struct ChatListRowHighlightTests {
         return pixel
     }
 
+    /// 等列出現、而且列底顏色不再變。
+    private func settle(_ window: UIWindow) async {
+        await Settling.wait(window: window, pending: { firstCell(in: window) == nil ? ["列還沒出現"] : [] }) {
+            firstCell(in: window).map { ["\(color(of: $0))"] } ?? []
+        }
+    }
+
     @Test("點按(highlighted)時列底換成看得出來的不透明色", arguments: [Background.systemDefault, .chatList], [UIUserInterfaceStyle.light, .dark])
     func highlightChangesRow(background: Background, style: UIUserInterfaceStyle) async throws {
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 600))
@@ -51,12 +58,12 @@ struct ChatListRowHighlightTests {
         window.rootViewController = UIHostingController(rootView: Rows(background: background))
         window.isHidden = false
         defer { window.isHidden = true }
-        try await chatListPause(.milliseconds(500))
+        await settle(window)
         let cell = try #require(firstCell(in: window))
         let normal = color(of: cell)
         cell.isHighlighted = true
         cell.setNeedsUpdateConfiguration()
-        try await chatListPause(.milliseconds(500))
+        await settle(window)
         let highlighted = color(of: cell)
         print("highlight \(background) \(style.rawValue): normal \(normal) highlighted \(highlighted)")
         #expect(highlighted[3] == 255, "\(background) \(style.rawValue): \(highlighted)")
@@ -87,12 +94,12 @@ struct ChatListRowHighlightTests {
         window.rootViewController = UIHostingController(rootView: Rows(background: look.background))
         window.isHidden = false
         defer { window.isHidden = true }
-        try await chatListPause(.milliseconds(500))
+        await settle(window)
         let cell = try #require(firstCell(in: window))
         let normal = color(of: cell)
         cell.isHighlighted = true
         cell.setNeedsUpdateConfiguration()
-        try await chatListPause(.milliseconds(500))
+        await settle(window)
         let highlighted = color(of: cell)
         print("surface \(look.background) \(look.style.rawValue) hc=\(look.highContrast) elevated=\(look.elevated): \(normal) → \(highlighted)")
         #expect(abs(Int(normal[0]) - Int(look.normal)) <= 1, "\(normal)")

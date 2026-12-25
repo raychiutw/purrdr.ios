@@ -89,7 +89,7 @@ struct ChatListStage {
 @MainActor
 enum Settling {
     static func wait(
-        window: UIWindow, sourceLocation: SourceLocation = #_sourceLocation,
+        window: UIWindow, layout: Bool = true, sourceLocation: SourceLocation = #_sourceLocation,
         pending: () -> [String] = { [] }, snapshot: () -> [String]
     ) async {
         var last: [String]?
@@ -97,7 +97,8 @@ enum Settling {
         var reason: [String] = []
         let settled = await pollUntil(limit: ChatListStage.limit, interval: .zero) {
             await nextFrame()
-            window.layoutIfNeeded()
+            // `layout: false`:量「畫面上實際出現過什麼」時不代列表排版。
+            if layout { window.layoutIfNeeded() }
             reason = pending()
             let now = snapshot()
             unchanged = reason.isEmpty && now == last ? unchanged + 1 : 0

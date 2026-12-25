@@ -22,7 +22,9 @@ struct SwitchTintTests {
         })
         window.isHidden = false
         defer { window.isHidden = true }
-        try await Task.sleep(for: .milliseconds(500))
+        await Settling.wait(window: window, pending: { first(UISwitch.self, in: window) == nil ? ["開關還沒出現"] : [] }) {
+            [first(UISwitch.self, in: window)?.onTintColor?.description ?? ""]
+        }
         let control = try #require(first(UISwitch.self, in: window))
         var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
         let tint = try #require(control.onTintColor).resolvedColor(with: control.traitCollection)
