@@ -90,9 +90,15 @@ private struct RelayHostUsageRow: View {
     var body: some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: row.usage.hostName)
-                Text("Today: \(row.usage.today.estimatedInboundMessages.formatted()) messages · Connected apps: \(row.usage.connectedApps)")
-                    .font(.footnote).foregroundStyle(.palette(.inkSecondary))
+                Text(verbatim: row.hostName)
+                Group {
+                    if let usage = row.usage, let today = row.today {
+                        Text("Today: \(today.total.formatted()) messages · Connected apps: \(usage.connectedApps)")
+                    } else {
+                        Text("Offline")
+                    }
+                }
+                .font(.footnote).foregroundStyle(.palette(.inkSecondary))
             }
             Spacer(minLength: 8)
             RelayUsageSparkline(content: RelayUsageChartContent(history: row.history, period: .week))
@@ -141,9 +147,9 @@ struct RelayHostUsagePage: View {
                         Text("Messages").foregroundStyle(.palette(.inkSecondary))
                     }
                     Section {
-                        LabeledContent("Received") { Text(row.usage.messagesReceived, format: .number) }
-                        LabeledContent("Sent") { Text(row.usage.messagesSent, format: .number) }
-                        LabeledContent("Apps connected") { Text(row.usage.connectedApps, format: .number) }
+                        LabeledContent("Received") { count(row.today?.received) }
+                        LabeledContent("Sent") { count(row.today?.sent) }
+                        LabeledContent("Apps connected") { count(row.usage?.connectedApps) }
                     } header: {
                         Text("Today").foregroundStyle(.palette(.inkSecondary))
                     } footer: { // help:exempt 數字的計算範圍
@@ -164,14 +170,16 @@ struct RelayHostUsagePage: View {
         .appGroupedList()
         .monospacedDigit()
         .overlay { if row == nil && model.isLoading { ProgressView() } }
-        .task { if row == nil { await model.load() } }
-        .refreshable { await model.load() }
+        .loadsRelayUsage(model)
         .navigationTitle(hostName)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
         .accessibilityIdentifier("relayUsage.page")
     }
+
+    /// 今天的一個數字;讀不到寫「沒有資料」,不寫 0。
+    private func count(_ value: Int?) -> Text { value.map { Text($0, format: .number) } ?? Text("No data") }
 
     @ViewBuilder
     private func chart(_ content: RelayUsageChartContent) -> some View {
@@ -247,5 +255,21 @@ struct RelayHostUsagePage: View {
                 }
                 .accessibilityIdentifier("relayUsage.clearConfirm")
             }
+    }
+}
+
+extension View {
+    /// 頁面出現、回前景與下拉時讀一次用量(同時只有一次讀取,`RelayUsageModel.load`)。
+    func loadsRelayUsage(_ model: RelayUsageModel?) -> some View { modifier(RelayUsageLoading(model: model)) }
+}
+
+private struct RelayUsageLoading: ViewModifier {
+    let model: RelayUsageModel?
+    @Environment(\.scenePhase) private var scenePhase
+
+    func body(content: Content) -> some View {
+        content
+            .task(id: scenePhase == .active) { if scenePhase == .active { await model?.load() } }
+            .refreshable { await model?.load() }
     }
 }

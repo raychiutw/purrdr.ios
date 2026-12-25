@@ -220,10 +220,85 @@ struct RelayUsageModelTests {
 
         #expect(model.hostRows.map(\.id) == [cleared.hostID, kept.hostID])
         #expect(model.hostRows[0].history.allSatisfy { $0.usage == nil })
-        #expect(model.hostRows[0].usage.messagesReceived == 1)
+        #expect(model.hostRows[0].usage?.messagesReceived == 1)
         #expect(model.hostRows[1].history.first?.usage?.estimatedInboundMessages == 4)
         #expect(log.days(for: cleared.hostID.uuidString).isEmpty)
         #expect(log.days(for: kept.hostID.uuidString).count == 1)
+    }
+
+    @Test("離線但有記錄的主機照樣列出,今天稍早記下的算進額度;記錄清掉後就不再有資料")
+    func offlineHostKeepsItsHistory() async {
+        let log = Self.makeLog()
+        let offline = RelayUsageModel.Source(
+            hostID: UUID(), hostName: "離線", relayURL: Self.relayA, reader: FakeReader(result: .failure(Unreachable())))
+        log.record(hostID: offline.hostID.uuidString, usage: RelayUsage(date: Self.today, messagesReceived: 3, messagesSent: 4))
+        let model = makeLoggedModel([offline], log: log)
+
+        await model.load()
+
+        #expect(model.hostRows.map(\.hostName) == ["離線"])
+        #expect(model.hostRows.first?.usage == nil)
+        #expect(model.services.first?.estimatedMessages == 7)
+
+        model.clearHistory(of: offline.hostID)
+        #expect(model.hostRows.first?.today == nil)
+        #expect(log.days(for: offline.hostID.uuidString).isEmpty)
+    }
+
+    /// 測試決定什麼時候回應的主機;等待途中被取消就丟錯,和真的連線一樣。
+    actor GatedReader: HostRelayStatusReading {
+        private(set) var reads = 0
+        private var waiting: [CheckedContinuation<Void, Never>] = []
+        private var arrivals: [CheckedContinuation<Void, Never>] = []
+
+        func relayStatus() async throws -> HostRelayStatus {
+            reads += 1
+            arrivals.forEach { $0.resume() }
+            arrivals = []
+            await withCheckedContinuation { waiting.append($0) }
+            try Task.checkCancellation()
+            return await RelayUsageModelTests.status(received: 5, sent: 5)
+        }
+
+        func waitForRead() async {
+            if waiting.isEmpty { await withCheckedContinuation { arrivals.append($0) } }
+        }
+
+        func release() {
+            waiting.forEach { $0.resume() }
+            waiting = []
+        }
+    }
+
+    @Test("讀取途中離開頁面(呼叫端被取消):讀取照樣完成,不會把主機清空")
+    func leavingPageDoesNotDropResult() async {
+        let reader = GatedReader()
+        let source = RelayUsageModel.Source(hostID: UUID(), hostName: "H", relayURL: Self.relayA, reader: reader)
+        let model = makeModel([source])
+        let page = Task { await model.load() }
+        await reader.waitForRead()
+
+        page.cancel()
+        await reader.release()
+        await page.value
+
+        #expect(model.usage(for: source.hostID)?.messagesReceived == 5)
+        #expect(!model.isLoading)
+        #expect(await reader.reads == 1)
+    }
+
+    @Test("主機改名或移除:重讀一開始就換上目前的清單")
+    func rowsFollowCurrentSources() async {
+        let removed = Self.source("移除的", relay: Self.relayA, status: Self.status(received: 1, sent: 1))
+        let sources = Mutable([removed])
+        let model = RelayUsageModel(sources: { sources.value }, now: { Self.now })
+        await model.load()
+
+        sources.value = []
+        await model.load()
+
+        #expect(model.hostRows.isEmpty)
+        #expect(model.services.isEmpty)
     }
 
     @Test("免費額度的重設時刻:下一個 UTC 午夜;剛好午夜時是再下一個")

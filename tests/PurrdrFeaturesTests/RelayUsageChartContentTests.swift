@@ -72,12 +72,11 @@ struct RelayUsageChartContentTests {
         #expect(content.selection(tapping: nil) == nil)
     }
 
-    @Test("日期字串在任何時區都是同一個日曆日", arguments: ["America/Los_Angeles", "Asia/Taipei", "Pacific/Kiritimati"])
+    @Test("日期字串在任何時區都是同一天(西曆)", arguments: ["America/Los_Angeles", "Asia/Taipei", "Pacific/Kiritimati"])
     func displayDateKeepsDay(zone: String) throws {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = try #require(TimeZone(identifier: zone))
-        let date = try #require(RelayUsageChartContent.displayDate("2026-12-25", calendar: calendar))
-        #expect(calendar.dateComponents([.year, .month, .day, .hour], from: date) == DateComponents(year: 2026, month: 12, day: 25, hour: 0))
-        #expect(RelayUsageChartContent.displayDate("壞掉的日期", calendar: calendar) == nil)
+        let timeZone = try #require(TimeZone(identifier: zone))
+        let date = try #require(RelayUsageChartContent.displayDate("2026-12-25", timeZone: timeZone))
+        #expect(date.formatted(Date.ISO8601FormatStyle(timeZone: timeZone).year().month().day()) == "2026-12-25")
+        #expect(RelayUsageChartContent.displayDate("壞掉的日期", timeZone: timeZone) == nil)
     }
 }

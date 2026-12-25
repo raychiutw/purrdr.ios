@@ -291,8 +291,7 @@ struct RelayServicesSettingsPage: View {
             .listRow()
         }
         .appGroupedList()
-        .task { await usage?.load() }
-        .refreshable { await usage?.load() }
+        .loadsRelayUsage(usage)
         .navigationTitle("Relay Services")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)

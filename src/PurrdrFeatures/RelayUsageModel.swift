@@ -76,16 +76,26 @@ public final class RelayUsageModel {
     /// 畫面列出的一台主機。`history` 是近 30 天(今天在前),沒有讀到的日子 `usage` 為 `nil`。
     public struct HostRow: Identifiable, Equatable, Sendable {
         public var id: UUID
-        public var usage: HostUsage
+        public var hostName: String
+        public var relayURL: String?
+        /// 這次讀到的用量;`nil` 是現在讀不到(例如主機離線),仍有先前的記錄可看。
+        public var usage: HostUsage?
         public var history: [DayUsage] = []
+
+        /// 今天的收到與送出:這次讀到的,讀不到就用今天稍早記下的。
+        public var today: RelayUsageChartContent.Counts? {
+            if let usage { return .init(received: usage.messagesReceived, sent: usage.messagesSent) }
+            return history.first?.usage.map { .init(received: $0.messagesReceived, sent: $0.messagesSent) }
+        }
     }
 
-    public private(set) var services: [ServiceUsage] = []
-    /// 讀得到用量的主機,依來源順序。
+    /// 讀得到用量或有記錄的主機,依來源順序。
     public private(set) var hostRows: [HostRow] = []
-    public private(set) var isLoading = false
+    public var services: [ServiceUsage] { Self.aggregate(hostRows) }
+    public var isLoading: Bool { reading != nil }
 
-    private var hostUsages: [UUID: HostUsage] = [:]
+    /// 進行中的讀取:多個頁面共用同一次,離開頁面(呼叫端被取消)不會中斷它。
+    private var reading: Task<Void, Never>?
     private var noUsageHosts: Set<UUID> = []
     private let sources: @MainActor () -> [Source]
     private let now: @MainActor () -> Date
@@ -100,7 +110,8 @@ public final class RelayUsageModel {
     /// 清掉這支手機存的一台主機的每日統計(主機用量頁的「清除」);其他主機不動。
     public func clearHistory(of hostID: UUID) {
         log?.removeHost(hostID.uuidString)
-        hostRows = hostRows.map { $0.id == hostID ? HostRow(id: $0.id, usage: $0.usage, history: history(for: $0.id)) : $0 }
+        guard let index = hostRows.firstIndex(where: { $0.id == hostID }) else { return }
+        hostRows[index].history = history(for: hostID)
     }
 
     /// 免費額度下次重新計算的時刻(UTC 換日),畫面以手機的時區顯示。
@@ -116,18 +127,26 @@ public final class RelayUsageModel {
     public var hasWarning: Bool { services.contains { $0.level != .normal } }
 
     /// 這台主機今日的用量;舊版主機沒有用量欄位或讀不到時是 `nil`。
-    public func usage(for hostID: UUID) -> HostUsage? { hostUsages[hostID] }
+    public func usage(for hostID: UUID) -> HostUsage? { hostRows.first { $0.id == hostID }?.usage }
 
     public func statusReportedNoUsage(for hostID: UUID) -> Bool { noUsageHosts.contains(hostID) }
 
-    /// 讀每台主機的 `relay.status` 並重新加總;讀不到的主機略過。
+    /// 讀每台主機的 `relay.status`;讀不到的主機只列先前的記錄。已經在讀時等同一次的結果。
     public func load() async {
-        guard !isLoading else { return }
-        isLoading = true
-        defer { isLoading = false }
-        let today = RelayUsage.utcDateString(for: now())
-        var readings: [(source: Source, usage: HostUsage)] = []
-        for source in sources() {
+        if let reading { return await reading.value }
+        let task = Task { await read() }
+        reading = task
+        await task.value
+    }
+
+    private func read() async {
+        defer { reading = nil }
+        let sources = sources()
+        // 先丟掉已經不在的主機、換上目前的名稱,不等每台都讀完。
+        let previous = Dictionary(hostRows.map { ($0.id, $0.usage) }, uniquingKeysWith: { first, _ in first })
+        hostRows = rows(for: sources, usages: previous.compactMapValues { $0 })
+        var usages: [UUID: HostUsage] = [:]
+        for source in sources {
             guard let status = try? await source.reader.relayStatus() else { continue }
             guard let usage = status.usage else {
                 noUsageHosts.insert(source.hostID)
@@ -135,25 +154,31 @@ public final class RelayUsageModel {
             }
             noUsageHosts.remove(source.hostID)
             log?.record(hostID: source.hostID.uuidString, usage: usage)
+            let today = RelayUsage.utcDateString(for: now())
             let todayUsage = usage.date == today ? usage : RelayUsage(date: today, messagesReceived: 0, messagesSent: 0)
-            readings.append((source, HostUsage(hostName: source.hostName, today: todayUsage, connectedApps: status.connectedApps)))
+            usages[source.hostID] = HostUsage(hostName: source.hostName, today: todayUsage, connectedApps: status.connectedApps)
         }
-        hostUsages = Dictionary(readings.map { ($0.source.hostID, $0.usage) }, uniquingKeysWith: { _, latest in latest })
-        let rows = readings.map { HostRow(id: $0.source.hostID, usage: $0.usage, history: history(for: $0.source.hostID)) }
-        hostRows = rows
-        services = Self.aggregate(readings.map { ($0.source.relayURL, $0.usage) })
+        hostRows = rows(for: sources, usages: usages)
     }
 
-    private static func aggregate(_ readings: [(relayURL: String?, usage: HostUsage)]) -> [ServiceUsage] {
+    private func rows(for sources: [Source], usages: [UUID: HostUsage]) -> [HostRow] {
+        sources.compactMap { source in
+            let row = HostRow(
+                id: source.hostID, hostName: source.hostName, relayURL: source.relayURL, usage: usages[source.hostID],
+                history: history(for: source.hostID))
+            return row.usage != nil || row.history.contains { $0.usage != nil } ? row : nil
+        }
+    }
+
+    private static func aggregate(_ rows: [HostRow]) -> [ServiceUsage] {
         var services: [ServiceUsage] = []
-        for (relayURL, usage) in readings {
-            guard let relayURL, RelayServiceURL.isValid(relayURL) else { continue }
+        for row in rows {
+            guard let today = row.today, let relayURL = row.relayURL, RelayServiceURL.isValid(relayURL) else { continue }
             if let index = services.firstIndex(where: { RelayServiceURL.isSameService($0.relayURL, relayURL) }) {
-                services[index].hostNames.append(usage.hostName)
-                services[index].estimatedMessages += usage.today.estimatedInboundMessages
+                services[index].hostNames.append(row.hostName)
+                services[index].estimatedMessages += today.total
             } else {
-                services.append(
-                    ServiceUsage(relayURL: relayURL, hostNames: [usage.hostName], estimatedMessages: usage.today.estimatedInboundMessages))
+                services.append(ServiceUsage(relayURL: relayURL, hostNames: [row.hostName], estimatedMessages: today.total))
             }
         }
         return services
@@ -209,10 +234,12 @@ public struct RelayUsageChartContent: Equatable, Sendable {
     /// 點一天:再點同一天取消。
     public func selection(tapping date: String?) -> String? { date == selected?.date ? nil : date }
 
-    /// `YYYY-MM-DD` 換成這個日曆的同一天,圖表與標籤才不會因時區差一天。
-    public static func displayDate(_ date: String, calendar: Calendar = .current) -> Date? {
+    /// `YYYY-MM-DD`(西曆)換成這個時區同一天的開始,圖表與標籤才不會差一天;不看手機設定的曆法(民國曆、佛曆的年份不同)。
+    public static func displayDate(_ date: String, timeZone: TimeZone = .current) -> Date? {
         let parts = date.split(separator: "-").compactMap { Int($0) }
         guard parts.count == 3 else { return nil }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
         return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
     }
 }
