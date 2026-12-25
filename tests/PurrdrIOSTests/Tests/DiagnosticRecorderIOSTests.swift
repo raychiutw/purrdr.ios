@@ -56,7 +56,7 @@ struct DiagnosticRecorderIOSTests {
         let mounted = try await Self.layoutTests.open(window: Self.longLines(10), hitchRecorder: recorder)
         defer { mounted.chat.cancel(); mounted.window.isHidden = true }
         try await Self.layoutTests.waitForFollow(mounted)
-        #expect(await pollUntil(limit: ChatListStage.limit) { mounted.window.layoutIfNeeded(); return recorder.isRunning })
+        #expect(await pollUntil(limit: Settling.limit) { mounted.window.layoutIfNeeded(); return recorder.isRunning })
         let scroll = try #require(ConversationLayoutTests.findCollectionView(mounted.window))
         let controller = try #require(Self.controller(of: scroll))
         #expect(recorder.isRunning)
@@ -67,7 +67,7 @@ struct DiagnosticRecorderIOSTests {
         #expect(recorder.isRunning)
 
         mounted.window.rootViewController = UIViewController()
-        #expect(await pollUntil(limit: ChatListStage.limit) { !recorder.isRunning })
+        #expect(await pollUntil(limit: Settling.limit) { !recorder.isRunning })
     }
 
     @Test("開關關閉時列表不量測:運作條件不成立、沒有任何記錄")

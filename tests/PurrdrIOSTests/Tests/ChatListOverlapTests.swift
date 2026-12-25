@@ -87,7 +87,8 @@ struct ChatListOverlapTests {
 
     /// 停穩後檢查一次(使用者看到的是不重新捲動就一直疊著)。
     func expectNoOverlap(_ rig: ChatSelfSizingTests.Rig, _ name: String) async throws {
-        await rig.settle()
+        // 反向斷言(之後不再重疊):晚幾個畫面的重排也要量得到。
+        await rig.settle(stableFrames: Settling.quietFrames)
         let problems = Self.layoutProblems(rig)
         #expect(problems.isEmpty, "\(name):落定後仍有 \(problems.count) 項版面違規:\(problems.prefix(6).joined(separator: "; "))")
     }
@@ -103,7 +104,7 @@ struct ChatListOverlapTests {
         let rig = try await helper.rig(lines: ConversationLayoutTests.lines + ChatSelfSizingTests.heavyLines(100), paged: true, category: Self.xxxl)
         defer { rig.mounted.chat.cancel(); rig.mounted.window.isHidden = true }
         await rig.settle()
-        var mounted = rig.mounted!
+        var mounted = rig.mounted
         for line in ChatSelfSizingTests.heavyLines(20, firstIndex: 500) {
             let count = rig.rowIDs.count
             await push(line, &mounted)
@@ -117,7 +118,7 @@ struct ChatListOverlapTests {
         let rig = try await helper.rig(lines: ConversationLayoutTests.lines + ChatSelfSizingTests.heavyLines(100), paged: true, category: Self.xxxl)
         defer { rig.mounted.chat.cancel(); rig.mounted.window.isHidden = true }
         await rig.settle()
-        var mounted = rig.mounted!
+        var mounted = rig.mounted
         let count = rig.rowIDs.count
         for line in ChatSelfSizingTests.heavyLines(20, firstIndex: 500) { await push(line, &mounted) }
         await rig.arrive("一次湊進的列") { rig.rowIDs.count >= count + 20 }
@@ -130,7 +131,7 @@ struct ChatListOverlapTests {
         defer { rig.mounted.chat.cancel(); rig.mounted.window.isHidden = true }
         await rig.settle()
         await rig.scrollAsReader(toY: rig.scroll.contentOffset.y - 1300)
-        var mounted = rig.mounted!
+        var mounted = rig.mounted
         for line in ChatSelfSizingTests.heavyLines(20, firstIndex: 500) {
             let count = rig.rowIDs.count
             await push(line, &mounted)

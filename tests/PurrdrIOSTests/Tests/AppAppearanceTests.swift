@@ -28,7 +28,8 @@ struct AppAppearanceTests {
 
     private func choose(_ preference: AppearancePreference, expecting style: UIUserInterfaceStyle, in windows: [UIWindow]) async throws {
         preference.store(in: defaults)
-        _ = await pollUntil(limit: ChatListStage.limit) { windows.allSatisfy { $0.traitCollection.userInterfaceStyle == style } }
+        let applied = await pollUntil(limit: Settling.limit) { windows.allSatisfy { $0.traitCollection.userInterfaceStyle == style } }
+        #expect(applied, "選 \(preference) 後到上限仍有視窗不是 \(style.rawValue)")
         for (index, window) in windows.enumerated() {
             let actual = window.traitCollection.userInterfaceStyle
             #expect(actual == style, "選 \(preference) 後第 \(index + 1) 個視窗是 \(actual.rawValue),應為 \(style.rawValue)")

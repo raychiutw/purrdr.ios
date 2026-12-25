@@ -164,14 +164,15 @@ struct ConversationLayoutTests {
 
     /// 逐畫面量測:從現在起每畫一個畫面量一次,直到列表有列、`changed` 成立,而且列表停穩(不固定畫面數、不靠時間)。
     func observe(
-        _ mounted: Mounted, startIndex: Int = 0, keepImages: Bool = false, until changed: (ChatListStage) -> Bool = { _ in true }
+        _ mounted: Mounted, startIndex: Int = 0, keepImages: Bool = false, until changed: (ChatSelfSizingTests.Rig) -> Bool = { _ in true }
     ) async -> [Frame] {
         var result: [Frame] = []
-        var stage: ChatListStage?
-        await Settling.wait(window: mounted.window, pending: {
-            if stage == nil { stage = try? ChatSelfSizingTests().stage(mounted) }
+        var stage: ChatSelfSizingTests.Rig?
+        // 反向斷言(之後不再空白、跑位):看 `quietFrames` 個畫面。
+        await Settling.wait(window: mounted.window, stableFrames: Settling.quietFrames, pending: {
+            if stage == nil { stage = ChatSelfSizingTests().findStage(mounted) }
             guard let stage, !stage.rowIDs.isEmpty, changed(stage) else { return ["預期的內容還沒進列表"] }
-            return stage.controller.pendingWorkForTesting
+            return stage.controller.pendingWorkForTesting()
         }) {
             let frame = Self.capture(mounted.window, index: startIndex + result.count, keepImage: keepImages)
             result.append(frame)
@@ -181,7 +182,7 @@ struct ConversationLayoutTests {
     }
 
     /// 目前列表的列 id(還沒有列表時是空的)。
-    func rowIDs(_ mounted: Mounted) -> [String] { (try? ChatSelfSizingTests().stage(mounted))?.rowIDs ?? [] }
+    func rowIDs(_ mounted: Mounted) -> [String] { ChatSelfSizingTests().findStage(mounted)?.rowIDs ?? [] }
 
     /// 除錯用:設 `TEST_RUNNER_PURRDR_DUMP_FRAMES=1` 時把逐畫面截圖存到 /tmp/purrdr-418-frames。
     static func dump(_ frames: [Frame], name: String) {

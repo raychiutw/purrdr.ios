@@ -31,10 +31,11 @@ struct ChatOpeningPositionTests {
         let mounted = try await Self.layoutTests.open(
             window: all, contentSizeCategory: category, sceneActive: true, paged: true, cache: cache, holdsTranscripts: true)
         var scroll: UICollectionView?
-        _ = await pollUntil(limit: ChatListStage.limit) {
+        let cached = await pollUntil(limit: Settling.limit) {
             if scroll == nil { scroll = ConversationLayoutTests.findCollectionView(mounted.window) }
             return (scroll?.numberOfItems(inSection: 0) ?? 0) > 0
         }
+        #expect(cached, "到上限快取的內容仍沒進列表")
         let list = try #require(scroll, "列表一直沒有內容")
         let stage = try ChatSelfSizingTests().stage(mounted)
         await stage.settle()

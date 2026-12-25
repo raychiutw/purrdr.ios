@@ -46,14 +46,14 @@ struct ChatListPinnedInsetTests {
 
         await rig.mounted.connection.holdTranscripts()
         let load = Task { await rig.mounted.model.loadOlder() }
-        await rig.arrive("舊頁開始讀取", allowingOlderLoad: true) { rig.mounted.model.older == .loading }
+        await rig.arrive("舊頁開始讀取", allowingLoad: true) { rig.mounted.model.older == .loading }
         try #require(rig.mounted.model.older == .loading)
         try #require(rig.controller.pinnedAnchorForTesting != nil, "讀取中應釘住閱讀錨")
 
-        await apply(change, to: rig, root: root, allowingOlderLoad: true)
+        await apply(change, to: rig, root: root, allowingLoad: true)
         // 讀取中的任何量測(內容尺寸、列高)都會讓定位再維持一次錨點。
         rig.controller.scrollViewDidScroll(rig.scroll)
-        await rig.settle(allowingOlderLoad: true)
+        await rig.settle(allowingLoad: true)
         let during = try #require(rig.controller.screenY(ofRow: before.id))
         #expect(abs(during - before.screenY) <= 1, "讀取中錨點列在螢幕上移了 \(during - before.screenY)pt")
 
@@ -83,12 +83,12 @@ struct ChatListPinnedInsetTests {
     }
 
     /// 改上下 inset 或視窗尺寸,等列表真的收到(經 SwiftUI,晚一步)再等停穩。
-    private func apply(_ change: Change, to rig: ChatListStage, root: UIViewController, allowingOlderLoad: Bool = false) async {
+    private func apply(_ change: Change, to rig: ChatSelfSizingTests.Rig, root: UIViewController, allowingLoad: Bool = false) async {
         let before = (rig.scroll.adjustedContentInset, rig.scroll.bounds.size)
         let changes = change.topDuring != change.topBefore || change.bottomDuring != change.bottomBefore || change.sizeDuring != nil
         root.additionalSafeAreaInsets = UIEdgeInsets(top: change.topDuring, left: 0, bottom: change.bottomDuring, right: 0)
         if let size = change.sizeDuring { rig.mounted.window.frame = CGRect(origin: .zero, size: size) }
-        await rig.arrive("inset 或視窗尺寸改變", allowingOlderLoad: allowingOlderLoad) {
+        await rig.arrive("inset 或視窗尺寸改變", allowingLoad: allowingLoad) {
             !changes || rig.scroll.adjustedContentInset != before.0 || rig.scroll.bounds.size != before.1
         }
     }
@@ -134,7 +134,7 @@ struct ChatListPinnedInsetTests {
             rig.mounted.window.layoutIfNeeded()
             return await rig.mounted.connection.heldCount == 1 && rig.scroll.numberOfItems(inSection: 0) > rows
         }, "重新整理沒有停在套用之後,banner=\(String(describing: rig.mounted.model.banner))")
-        await rig.settle(allowingOlderLoad: true)
+        await rig.settle(allowingLoad: true)
         try #require(spinner.isRefreshing, "前提:轉圈還在")
         try #require(rig.scroll.adjustedContentInset.top > insetBefore + 1, "前提:轉圈仍撐著上方 inset")
         let anchor = try #require(rig.controller.pinnedAnchorForTesting, "前提:套用時量了錨")
@@ -166,7 +166,7 @@ struct ChatListPinnedInsetTests {
         await rig.scrollAsReader(toY: -rig.scroll.adjustedContentInset.top + 2 * rig.scroll.bounds.height)
         await rig.mounted.connection.holdTranscripts()
         let load = Task { await rig.mounted.model.loadOlder() }
-        await rig.arrive("舊頁開始讀取", allowingOlderLoad: true) { rig.mounted.model.older == .loading }
+        await rig.arrive("舊頁開始讀取", allowingLoad: true) { rig.mounted.model.older == .loading }
         try #require(rig.controller.pinnedAnchorForTesting != nil, "讀取中應釘住閱讀錨")
         // 量一次並回傳 value;SwiftUI 更新會把開關設回去,每次量之前重設。
         func measure() -> String {
@@ -181,7 +181,7 @@ struct ChatListPinnedInsetTests {
         rig.controller.tracksReadingDrift = false
         let root = try #require(rig.mounted.window.rootViewController)
         root.additionalSafeAreaInsets = UIEdgeInsets(top: 43, left: 0, bottom: 0, right: 0)
-        await rig.arrive("上方 inset 改變", allowingOlderLoad: true) { rig.scroll.adjustedContentInset.top > insetTop + 1 }
+        await rig.arrive("上方 inset 改變", allowingLoad: true) { rig.scroll.adjustedContentInset.top > insetTop + 1 }
         let value = measure()
         try #require(rig.scroll.adjustedContentInset.top > insetTop + 1)
         try #require(value.contains(String(format: "insetTop=%.1f", rig.scroll.adjustedContentInset.top)), "前提:量到的是 inset 改變之後:\(value)")
@@ -239,7 +239,7 @@ struct ChatListPinnedInsetTests {
             let controller = try #require(DiagnosticRecorderIOSTests.controller(of: scroll))
             try #require(await pollUntil { controller.olderPageChecksForTesting > 0 })
             // 等排版靜下來(上限只防卡死),下面才能手動擺好位移。
-            await ChatListStage(window: mounted.window, scroll: scroll, controller: controller).settle()
+            await ChatListStage(window: mounted.window, scroll: scroll, controller: controller, source: ()).settle()
             #expect(controller.olderPageLoadsForTesting == 0, "定位前不讀舊頁")
             // 已經停在最底(內容短,最底就是最頂):回到前景時定位不必移動,沒有任何捲動事件,只剩收斂後的補查。
             let delegate = scroll.delegate
@@ -276,7 +276,7 @@ struct ChatListPinnedInsetTests {
         let scroll = try #require(ConversationLayoutTests.findCollectionView(mounted.window))
         let controller = try #require(DiagnosticRecorderIOSTests.controller(of: scroll))
         try #require(await pollUntil { controller.olderPageChecksForTesting > 0 })
-        await ChatListStage(window: mounted.window, scroll: scroll, controller: controller).settle()
+        await ChatListStage(window: mounted.window, scroll: scroll, controller: controller, source: ()).settle()
         try #require(!controller.allowsAutomaticOlderPageForTesting, "前提:還沒定位")
         #expect(controller.olderPageLoadsForTesting == 0)
 

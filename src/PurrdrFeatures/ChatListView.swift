@@ -192,6 +192,9 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
     private var lastBoundsWidth: CGFloat = 0
     private var lastFirstVisibleRowID: String?
     private var reportsScheduled = false
+    /// 排了還沒跑的舊頁檢查數、下拉重新整理是否還在讀(`pendingWorkForTesting` 用)。
+    private var scheduledOlderPageChecks = 0
+    private var isReloading = false
     private var lastApplyAt: TimeInterval?
     private var applyTask: Task<Void, Never>?
     #if DEBUG
@@ -663,21 +666,24 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
     private(set) var olderPageLoadsForTesting = 0
     var allowsAutomaticOlderPageForTesting: Bool { positioning.allowsAutomaticOlderPage }
 
-    /// 測試用:列表自己還排著、還沒做完的事(空陣列 = 控制器這邊沒有要做的了);iOS 專用測試用它判斷「停穩」(#1676),
-    /// 不必靠固定時間猜。往上補讀舊頁另看 `isOlderPageLoadingForTesting`(測試扣住讀取時它本來就停在讀取中)。
-    var pendingWorkForTesting: [String] {
+    /// 測試用:列表自己還排著、還沒做完的事(空陣列 = 控制器這邊沒有要做的了);iOS 專用測試用它判斷「停穩」(#1676)。
+    /// 這些都是 private 的排程狀態,畫面上讀不到,只靠版面是否改變會在「排了還沒做」的空檔誤判停穩。
+    /// **控制器新增任何延後執行的工作都要列在這裡。**
+    /// `includingLoads: false`:測試刻意扣住讀取(往上補讀舊頁、下拉重新整理)時,它本來就停在讀取中。
+    func pendingWorkForTesting(includingLoads: Bool = true) -> [String] {
         var pending: [String] = []
         if pendingContent != nil || applyTask != nil { pending.append("有待套用的內容") }
         if positionTask != nil { pending.append("有排程中的定位") }
-        if remeasureTask != nil { pending.append("有排程中的列高重量") }
+        if remeasureTask != nil || !remeasureIDs.isEmpty { pending.append("有待重量的列高") }
         if reportsScheduled { pending.append("有排程中的狀態回報") }
+        if scheduledOlderPageChecks > 0 { pending.append("有排程中的舊頁檢查") }
+        if includingLoads, isOlderPageLoading { pending.append("往上補讀中") }
+        if includingLoads, isReloading { pending.append("下拉重新整理中") }
+        if pendingSelectionPoint != nil { pending.append("有待做的文字選取") }
         if isScrollAnimating { pending.append("捲動動畫中") }
         if isKeyboardAnimating { pending.append("鍵盤動畫中") }
         return pending
     }
-
-    /// 測試用:往上補讀的舊頁還在讀。
-    var isOlderPageLoadingForTesting: Bool { isOlderPageLoading }
 
     /// 測試用:目前釘住的閱讀錨。
     var pinnedAnchorForTesting: ChatListScrollAnchor? { anchorPin.anchor }
@@ -976,8 +982,10 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
     }
 
     private func scheduleOlderPageCheck() {
+        scheduledOlderPageChecks += 1
         Task { [weak self] in
             await Task.yield()
+            self?.scheduledOlderPageChecks -= 1
             guard let self, hasAppliedContent, collectionView != nil else { return }
             checkOlderPage()
         }
@@ -1204,8 +1212,10 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
             collectionView.refreshControl?.endRefreshing()
             return
         }
+        isReloading = true
         Task { [weak self] in
             await model.reload()
+            self?.isReloading = false
             self?.collectionView.refreshControl?.endRefreshing()
         }
     }

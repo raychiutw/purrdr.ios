@@ -29,7 +29,7 @@ struct TerminalKeyBarObscuredIOSTests {
         // 把游標移到最底一列(不捲出 scrollback:Pane 終端機沒有本機 scrollback,游標座標就在視窗內)。
         screen.terminalView.feed(text: "\u{1B}[999;1H$ ")
         // SwiftTerm 節流後才更新游標位置:等游標到下半部。
-        #expect(await pollUntil(limit: ChatListStage.limit) { screen.terminalView.caretFrame.minY > windowHeight / 2 })
+        #expect(await pollUntil(limit: Settling.limit) { screen.terminalView.caretFrame.minY > windowHeight / 2 })
         screen.terminalDisplayDidUpdate()
         screen.layoutIfNeeded()
         return (window, screen)

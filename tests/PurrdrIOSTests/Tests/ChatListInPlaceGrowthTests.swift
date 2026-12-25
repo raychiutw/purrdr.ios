@@ -32,7 +32,7 @@ struct ChatListInPlaceGrowthTests {
         }
     }
 
-    typealias Harness = ChatListStage
+    typealias Harness = ChatListStage<GrowGate>
 
     func makeHarness(category: UIContentSizeCategory) async throws -> Harness {
         let gate = GrowGate()
@@ -49,7 +49,7 @@ struct ChatListInPlaceGrowthTests {
         controller.loadViewIfNeeded()
         window.layoutIfNeeded()
         let scroll = try #require(ConversationLayoutTests.findCollectionView(window))
-        return Harness(window: window, scroll: scroll, controller: controller, gate: gate)
+        return Harness(window: window, scroll: scroll, controller: controller, source: gate)
     }
 
     @ViewBuilder
@@ -139,9 +139,10 @@ struct ChatListInPlaceGrowthTests {
     }
 
     func expectNoOverlap(_ harness: Harness, _ name: String) async throws {
-        await harness.settle()
-        let second = ChatListOverlapTests.layoutProblems(window: harness.window, scroll: harness.scroll)
-        #expect(second.isEmpty, "\(name):落定後仍有 \(second.count) 項版面違規:\(second.prefix(6).joined(separator: "; "))")
+        // 反向斷言(之後不再重疊):晚幾個畫面的重排也要量得到。
+        await harness.settle(stableFrames: Settling.quietFrames)
+        let problems = ChatListOverlapTests.layoutProblems(window: harness.window, scroll: harness.scroll)
+        #expect(problems.isEmpty, "\(name):落定後仍有 \(problems.count) 項版面違規:\(problems.prefix(6).joined(separator: "; "))")
     }
 
     static let totalLines = streamDocument.components(separatedBy: "\n").count
@@ -301,7 +302,8 @@ struct ChatListInPlaceGrowthTests {
         harness.gate.isGrown = true
         let grew = await pollUntil { harness.scroll.contentSize.height > before.1 + 100 }
         #expect(grew, "前提:變高後內容高度要增加")
-        await harness.settle()
+        // 反向斷言(之後不再跳動)。
+        await harness.settle(stableFrames: Settling.quietFrames)
         let readerAfter = try #require(harness.controller.screenY(ofRow: "agent-4"))
         let after = (harness.scroll.contentOffset.y, harness.scroll.contentSize.height)
         #expect(abs(readerAfter - readerBefore) < 1, "讀者看的列從 \(readerBefore) 動到 \(readerAfter);offset/content \(before) -> \(after)")
@@ -343,7 +345,8 @@ struct ChatListInPlaceGrowthTests {
         harness.gate.isGrown = true
         let grew = await pollUntil { harness.scroll.contentSize.height > heightBefore + 100 }
         #expect(grew, "前提:變高後內容高度要增加")
-        await harness.settle()
+        // 反向斷言(之後不再跳動)。
+        await harness.settle(stableFrames: Settling.quietFrames)
         let inset = harness.scroll.adjustedContentInset
         let gap = harness.scroll.contentSize.height + inset.bottom - (harness.scroll.contentOffset.y + harness.scroll.bounds.height)
         #expect(abs(gap) < 1, "變高後離底 \(gap)pt")

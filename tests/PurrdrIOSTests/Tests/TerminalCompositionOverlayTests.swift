@@ -34,7 +34,7 @@ struct TerminalCompositionOverlayTests {
         let moved = screen.terminalView.getTerminal().getCursorLocation() != cursor
         // SwiftTerm 節流後才更新畫面:游標有移動就等游標框跟上;沒移動(只改底色)等排到主佇列的更新跑完。
         if moved {
-            #expect(await pollUntil(limit: ChatListStage.limit) { screen.terminalView.caretFrame != before })
+            #expect(await pollUntil(limit: Settling.limit) { screen.terminalView.caretFrame != before })
         } else {
             await Settling.wait(window: screen.window!) { ["\(screen.terminalView.caretFrame)"] }
         }

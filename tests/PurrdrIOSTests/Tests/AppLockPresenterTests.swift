@@ -58,7 +58,7 @@ struct AppLockPresenterTests {
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
         window.rootViewController = UIHostingController(rootView: Root(content: content, lock: lock, field: field, created: created))
         window.makeKeyAndVisible()
-        #expect(await pollUntil(limit: ChatListStage.limit) { window.layoutIfNeeded(); return field.window != nil })
+        #expect(await pollUntil(limit: Settling.limit) { window.layoutIfNeeded(); return field.window != nil })
         #expect(field.becomeFirstResponder())
         #expect(field.isFirstResponder)
 
@@ -67,7 +67,8 @@ struct AppLockPresenterTests {
         window.rootViewController?.view.layoutIfNeeded()
         #expect(field.isFirstResponder, "updateUIView 同步收起了鍵盤")
 
-        _ = await pollUntil(limit: ChatListStage.limit) { !field.isFirstResponder && created.value > 0 }
+        let applied = await pollUntil(limit: Settling.limit) { !field.isFirstResponder && created.value > 0 }
+        #expect(applied, "遮罩出現後到上限仍沒套用:焦點還在 \(field.isFirstResponder)、鎖定視窗建了 \(created.value) 次")
         // 再過一個畫面:多排的套用(重複建視窗)也已經跑完。
         await Settling.nextFrame()
         #expect(!field.isFirstResponder, "更新結束後應收起鍵盤")

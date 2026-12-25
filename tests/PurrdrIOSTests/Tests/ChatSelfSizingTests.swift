@@ -89,7 +89,7 @@ struct ChatSelfSizingTests {
         }
     }
 
-    typealias Rig = ChatListStage
+    typealias Rig = ChatListStage<ConversationLayoutTests.Mounted>
 
     func rig(lines: [String], paged: Bool = false, category: UIContentSizeCategory = ChatSelfSizingTests.category) async throws -> Rig {
         let mounted = try await Self.layoutTests.open(window: lines, contentSizeCategory: category, sceneActive: true, paged: paged)
@@ -100,9 +100,14 @@ struct ChatSelfSizingTests {
     }
 
     func stage(_ mounted: ConversationLayoutTests.Mounted) throws -> Rig {
-        let scroll = try #require(ConversationLayoutTests.findCollectionView(mounted.window))
-        let controller = try #require(DiagnosticRecorderIOSTests.controller(of: scroll))
-        return Rig(window: mounted.window, scroll: scroll, controller: controller, mounted: mounted)
+        try #require(findStage(mounted), "列表還沒掛上")
+    }
+
+    /// 列表還沒掛上時回 nil(不記失敗;給輪詢用)。
+    func findStage(_ mounted: ConversationLayoutTests.Mounted) -> Rig? {
+        guard let scroll = ConversationLayoutTests.findCollectionView(mounted.window),
+              let controller = DiagnosticRecorderIOSTests.controller(of: scroll) else { return nil }
+        return Rig(window: mounted.window, scroll: scroll, controller: controller, source: mounted)
     }
 
     func measure(_ rig: Rig, _ body: () async throws -> Void) async throws -> Result {
@@ -163,7 +168,7 @@ struct ChatSelfSizingTests {
         defer { rig.mounted.chat.cancel(); rig.mounted.window.isHidden = true }
         await rig.settle()
         let extra = Self.heavyLines(20, firstIndex: 500)
-        var mounted = rig.mounted!
+        var mounted = rig.mounted
         let result = try await measure(rig) {
             for line in extra {
                 let count = rig.rowIDs.count
@@ -184,7 +189,7 @@ struct ChatSelfSizingTests {
         defer { rig.mounted.chat.cancel(); rig.mounted.window.isHidden = true }
         await rig.settle()
         let extra = Self.heavyLines(20, firstIndex: 500)
-        var mounted = rig.mounted!
+        var mounted = rig.mounted
         let count = rig.rowIDs.count
         let result = try await measure(rig) {
             for line in extra { await Self.layoutTests.push(line, to: &mounted) }
@@ -203,7 +208,7 @@ struct ChatSelfSizingTests {
         await rig.settle()
         await rig.scrollAsReader(toY: rig.scroll.contentOffset.y - 1300)
         try #require(!rig.controller.isFollowingLatest)
-        var mounted = rig.mounted!
+        var mounted = rig.mounted
         let before = rig.scroll.contentSize.height
         let count = rig.rowIDs.count
         for line in Self.heavyLines(20, firstIndex: 500) { await Self.layoutTests.push(line, to: &mounted) }
@@ -350,11 +355,11 @@ struct ChatSelfSizingTests {
             }
             return ["\(list.contentSize.height) \(list.contentOffset.y) \(list.numberOfItems(inSection: 0))"]
         }
-        /// 每畫一個畫面取樣一次,直到列表有列、`ready` 成立且停穩。
+        /// 每畫一個畫面取樣一次,直到列表有列、`ready` 成立且停穩。要驗「之後不再補位」,所以看 `quietFrames` 個畫面。
         func observe(until ready: @escaping () -> Bool) async {
-            await Settling.wait(window: mounted.window, layout: false, pending: {
-                guard let current = try? stage(mounted), !current.rowIDs.isEmpty, ready() else { return ["內容還沒到"] }
-                return current.controller.pendingWorkForTesting
+            await Settling.wait(window: mounted.window, layout: false, stableFrames: Settling.quietFrames, pending: {
+                guard let current = findStage(mounted), !current.rowIDs.isEmpty, ready() else { return ["內容還沒到"] }
+                return current.controller.pendingWorkForTesting()
             }, snapshot: sample)
         }
         if hostDelaysPastTimeout {

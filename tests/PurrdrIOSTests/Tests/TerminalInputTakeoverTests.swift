@@ -186,7 +186,7 @@ struct TerminalInputTakeoverTests {
 
         screen.terminalView.feed(text: "hello")
         // SwiftTerm 節流後才更新游標位置:等游標離開行首。
-        #expect(await pollUntil(limit: ChatListStage.limit) { screen.terminalView.caretFrame.minX > 0 })
+        #expect(await pollUntil(limit: Settling.limit) { screen.terminalView.caretFrame.minX > 0 })
         // 正式畫面由 SwiftTerm 的 rangeChanged(notifyUpdateChanges)呼叫。
         screen.terminalDisplayDidUpdate()
 
