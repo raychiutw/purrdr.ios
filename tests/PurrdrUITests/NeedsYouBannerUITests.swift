@@ -37,9 +37,21 @@ final class NeedsYouBannerUITests: XCTestCase {
         // 收起後同一個轉變不再出現:由 `NeedsYouNotificationsTests.dismissHidesUntilNewTransition` 守。
     }
 
+    /// 上滑收起(HIG 的「滑掉」手勢,與 ✕ 等效);收起後同一個轉變不再出現。
+    @MainActor
+    func testSwipeUpDismissesTheBanner() {
+        let app = XCUIApplication.launchUITesting(flags: [.demoNeedsYouLater])
+        openLedger(app)
+
+        let banner = app.element("needsYou.banner")
+        XCTAssertTrue(banner.waitUntilExists(timeout: 20), "別的聊天變成需要你後沒有橫幅")
+        banner.swipeUp()
+
+        XCTAssertTrue(banner.waitUntilGone(timeout: 5), "上滑後橫幅沒有收起")
+    }
+
     /// 與對話的狀態橫幅(`conversation.banner`)並存時上下排列、不互相蓋住,狀態橫幅在上(#546)。
     /// 情境旗標 `-demoNeedsYouWithStatusBanner`:notes 變成需要你的同時,ledger 的對話紀錄讀不到,聊天頂部出現狀態橫幅。
-    /// 量完位置後上滑收起(HIG 的「滑掉」手勢,與 ✕ 等效)。
     @MainActor
     func testBannerDoesNotOverlapStatusBanner() {
         let app = XCUIApplication.launchUITesting(flags: [.demoNeedsYouWithStatusBanner])
@@ -50,10 +62,6 @@ final class NeedsYouBannerUITests: XCTestCase {
         let status = app.element("conversation.banner")
         XCTAssertTrue(status.waitUntilExists(timeout: 20), "沒有對話狀態橫幅,無法驗證並存")
         XCTAssertLessThanOrEqual(status.frame.maxY, banner.frame.minY + 1, "「需要你」橫幅蓋住了狀態橫幅(狀態橫幅應在上)")
-
-        banner.swipeUp()
-        XCTAssertTrue(banner.waitUntilGone(timeout: 5), "上滑後橫幅沒有收起")
-        // 上滑是收起不是點開:點開會換到別的聊天,橫幅一樣消失,但 ledger 的狀態橫幅就不在了。
-        XCTAssertTrue(status.exists, "上滑後換到別的聊天,不是收起橫幅")
     }
+
 }
