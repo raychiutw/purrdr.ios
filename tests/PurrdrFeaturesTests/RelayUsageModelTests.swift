@@ -248,6 +248,8 @@ struct RelayUsageModelTests {
     /// 測試決定什麼時候回應的主機;等待途中被取消就丟錯,和真的連線一樣。
     actor GatedReader: HostRelayStatusReading {
         private(set) var reads = 0
+        /// 放行後的讀取立刻回應:多讀一次時測試會失敗,不會卡住。
+        private var isReleased = false
         private var waiting: [CheckedContinuation<Void, Never>] = []
         private var arrivals: [CheckedContinuation<Void, Never>] = []
 
@@ -255,7 +257,7 @@ struct RelayUsageModelTests {
             reads += 1
             arrivals.forEach { $0.resume() }
             arrivals = []
-            await withCheckedContinuation { waiting.append($0) }
+            if !isReleased { await withCheckedContinuation { waiting.append($0) } }
             try Task.checkCancellation()
             return await RelayUsageModelTests.status(received: 5, sent: 5)
         }
@@ -265,6 +267,7 @@ struct RelayUsageModelTests {
         }
 
         func release() {
+            isReleased = true
             waiting.forEach { $0.resume() }
             waiting = []
         }
