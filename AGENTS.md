@@ -16,7 +16,7 @@
 - 單一 session 做得完的小功能，釐清後可以直接 `/implement`。
 - 步驟 1–3 在同一個 context 完成，不中途 compact；接近上限用 `/handoff`。每個 `/implement` 用新的 context。
 - production code 變更先寫失敗測試，並真的跑出紅燈、留下輸出。
-- 完成定義：`swift test` 與 `xcodebuild test` 全部通過、零 warning。改到畫面的票跑 UI 日常組，發版前一定跑完整組；畫面逐項通過 `DESIGN.md`。
+- 完成定義：`scripts/verify.sh` 全部通過、零 warning（要跑哪些檢查由它依改動決定，`--list` 只列出；整合分支做完與發版前加 `--full`）；畫面逐項通過 `DESIGN.md`。
 
 ### 其他入口
 
