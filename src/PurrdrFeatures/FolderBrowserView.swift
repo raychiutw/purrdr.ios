@@ -412,13 +412,14 @@ struct FolderEntryRow<Route: Hashable>: View {
 /// 資料夾列的內容(圖示、名稱、大小與修改時間);檔案頁與新增聊天的資料夾瀏覽共用。
 struct FolderEntryLabel: View {
     let entry: FolderEntry
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         Label {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: entry.name)
                     .foregroundStyle(.palette(.ink))
-                    .lineLimit(2)
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2) // 輔助使用字級完整換行,不截斷
                     .truncationMode(.middle)
                 if let detail {
                     Text(verbatim: detail)
