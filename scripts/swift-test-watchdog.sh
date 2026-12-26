@@ -21,7 +21,7 @@ descendants() { # pid:它底下的所有程序(不含自己)
 report() {
   echo "=== swift test 超過 ${deadline} 秒還沒結束(#1468) ==="
   found=""
-  for pid in $1; do
+  for pid in $(descendants "$runner"); do
     command="$(ps -ww -o command= -p "$pid")"
     case "$command" in *swiftpm-testing-helper*--event-stream-output-path*) ;; *) continue ;; esac
     found=1
@@ -36,13 +36,18 @@ report() {
 ${SWIFT_TEST_COMMAND:-swift test} --event-stream-output-path "$events/events.jsonl" --event-stream-version 6.3 "$@" &
 runner=$!
 
+stop() { # 結束當下整棵程序樹
+  kill -KILL "$runner" $(descendants "$runner") 2> /dev/null
+  wait "$runner" 2> /dev/null
+}
+trap 'stop; exit 130' INT
+trap 'stop; exit 143' TERM
+
 waited=0
 while kill -0 "$runner" 2> /dev/null; do
   if [ "$waited" -ge "$deadline" ]; then
-    tree="$(descendants "$runner")"
-    report "$tree" 2>&1
-    kill -KILL "$runner" $tree 2> /dev/null
-    wait "$runner" 2> /dev/null
+    report 2>&1
+    stop
     exit 124
   fi
   sleep 1

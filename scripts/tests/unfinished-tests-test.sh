@@ -81,7 +81,19 @@ rc=0; WATCHDOG_DEADLINE=1 SWIFT_TEST_COMMAND="$work/fake-build-hang" sh scripts/
 [ "$rc" -eq 124 ] || bad "編譯階段到期的結束碼應為 124(是 $rc)"
 grep -qF '編譯或載入階段' "$work/build.out" || bad "沒有測試程序時沒說明"
 
-# 8. mutation:名單的守門要真的有效。
+# 8. 執行中被中止(取消、逾時):一樣結束整個 swift test,不留下背景程序。
+rm -f "$work/bin/helper.pid"
+WATCHDOG_DEADLINE=3600 SWIFT_TEST_COMMAND="$work/fake-hang" sh scripts/swift-test-watchdog.sh > "$work/term.out" 2>&1 &
+watchdog=$!
+i=0
+until [ -s "$work/bin/helper.pid" ] || [ "$i" -ge 100 ]; do i=$((i + 1)); sleep 0.1; done
+kill -TERM "$watchdog"
+rc=0; wait "$watchdog" || rc=$?
+[ "$rc" -eq 143 ] || bad "被中止的結束碼應為 143(是 $rc)"
+helper="$(cat "$work/bin/helper.pid")"
+if kill -0 "$helper" 2>/dev/null; then bad "被中止後測試程序還在"; kill -KILL "$helper"; fi
+
+# 9. mutation:名單的守門要真的有效。
 mut() { # 名稱 sed 腳本
   sed_mutation "$1" "$2" scripts/unfinished-tests.sh "$work/mut.sh" || return 0
   if check_list "$work/mut.sh" 2>/dev/null; then bad "mutation 沒被擋下:$1"; fi
