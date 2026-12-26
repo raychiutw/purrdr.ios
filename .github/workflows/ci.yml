@@ -34,7 +34,6 @@ jobs:
 
       # SwiftUI 模組版本：同一版 Swift 編譯器分不出 SDK 27.0／27.1,`canImport(SwiftUI, _version:)` 以它判斷(PaneTerminalView)。
       - name: 工具鏈版本
-        id: toolchain
         run: |
           xcodebuild -version
           swift --version
@@ -44,9 +43,6 @@ jobs:
               | sort -u | sed "s/^/$sdk SwiftUI /"
           done
           df -h /
-          xcode="$(xcodebuild -version | tr '\n' ' ' | tr -c 'A-Za-z0-9.\n' '_')"
-          swift="$(swift --version 2>&1 | head -1 | tr -c 'A-Za-z0-9.\n' '_')"
-          echo "key=$xcode-$swift" >> "$GITHUB_OUTPUT"
 
       # SwiftTerm(1.12 起)帶 Shaders.metal,編譯要 Metal Toolchain;Xcode 27 不內建，要另外下載(約 900 MB)。
       # 先用 -showComponent 檢查，已安裝就不下載。
@@ -60,22 +56,7 @@ jobs:
           fi
           xcodebuild -showComponent MetalToolchain
 
-      # 建置快取(#702):只在 CI 自己跑 PR 時寫入,被 testflight workflow 以 workflow_call 呼叫時只讀不寫,
-      # 且 PR 寫的快取只有該 PR 的 ref 讀得到,不會流進 master 的發版流程。內容是編譯產物與遠端套件原始碼,不含簽章與 secrets。
-
       # ── Package iOS 編譯與字串表 ──
-      - name: 還原建置快取(package-ios)
-        id: cache-package-ios
-        if: ${{ !cancelled() && steps.metal.outcome == 'success' }}
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            .derivedData/package/Build
-            .derivedData/package/SourcePackages
-          key: spm-package-ios-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.key }}-${{ hashFiles('Package.swift') }}
-          restore-keys: |
-            spm-package-ios-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.key }}-
-
       # Xcode 建置 app 時會把 package 的 warning 壓掉，所以另外在 package 根目錄以 iOS 編譯一次。
       # 不能用 SWIFT_TREAT_WARNINGS_AS_ERRORS=YES:它也會套到 SwiftTerm、swift-nio 這類遠端 package,
       # 跟 Xcode 給遠端 package 的 -suppress-warnings 衝突。改用 result bundle 數 warning
@@ -103,18 +84,9 @@ jobs:
           test "$warnings" -eq 0
           scripts/strings.sh check .derivedData/package
 
-      - name: 儲存建置快取(package-ios)
-        if: ${{ !cancelled() && steps.package-ios.outcome == 'success' && github.event_name == 'pull_request' && steps.cache-package-ios.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            .derivedData/package/Build
-            .derivedData/package/SourcePackages
-          key: ${{ steps.cache-package-ios.outputs.cache-primary-key }}
-
       # ── 單元測試與端到端 ──
       # warning 當 error 寫在 Package.swift(只對 macOS 套用)。
-      # watchdog(#1468):卡死時在逾時前每隔一段時間印出「已開始未結束」的測試名;結束碼原樣傳回 swift test 的。
+      # watchdog(#1468、#1687):23 分鐘還沒結束就印出沒結束的測試與堆疊,並結束 swift test,端到端才不會等不到 .build。
       - name: swift test
         id: swift-test
         if: ${{ !cancelled() && steps.metal.outcome == 'success' }}
@@ -145,18 +117,6 @@ jobs:
 
       # ── App 編譯 ──
       # CI 不做 UI 測試(太久);UI 測試在本機跑，只跑有修改到的類別(何時跑哪一組見 scripts/verify.sh 檔頭)。
-      - name: 還原建置快取(app)
-        id: cache-app
-        if: ${{ !cancelled() && steps.metal.outcome == 'success' }}
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            .derivedData/app/Build
-            .derivedData/app/SourcePackages
-          key: spm-app-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.key }}-${{ hashFiles('Package.swift') }}
-          restore-keys: |
-            spm-app-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.key }}-
-
       - name: App 編譯、零 warning
         id: app
         if: ${{ !cancelled() && steps.metal.outcome == 'success' }}
@@ -184,15 +144,6 @@ jobs:
           name: Purrdr.xcresult
           path: .derivedData/app/Purrdr.xcresult
           retention-days: 7
-
-      - name: 儲存建置快取(app)
-        if: ${{ !cancelled() && steps.app.outcome == 'success' && github.event_name == 'pull_request' && steps.cache-app.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            .derivedData/app/Build
-            .derivedData/app/SourcePackages
-          key: ${{ steps.cache-app.outputs.cache-primary-key }}
 
   # 各項 Mac 檢查各用自己的名稱回報(master 的必要檢查是這些名稱)。mac 沒跑完、逾時或沒分到主機時結果是空的,一律算失敗;
   # 一定要 always():被略過的必要檢查會被 GitHub 當成通過。
