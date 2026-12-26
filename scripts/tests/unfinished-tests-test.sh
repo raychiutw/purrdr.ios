@@ -1,7 +1,7 @@
 #!/bin/sh
-# scripts/unfinished-tests.sh 與 scripts/swift-test-watchdog.sh 的測試(#1468)。
-# fixture 是真實的 swift test 輸出:fixtures/swift-test-swifttesting.txt(TerminalKeyKittyTests,Swift Testing)、
-# fixtures/swift-test-xctest.txt(小 package 的 XCTest)。卡死的情境以刪掉結束行造出,不靠真實等待。
+# scripts/unfinished-tests.sh 與 scripts/swift-test-watchdog.sh 的測試(#1468、#1687)。
+# fixture 是真實 swift test 執行到一半時,測試程序的事件檔(流量守門還在跑,其餘已結束;去掉本機路徑與顯示文字)。
+# 卡死的情境用假的 swift test 演出,不靠真實等待。
 set -eu
 cd "$(dirname "$0")/../.."
 . scripts/tests/mutation-helper.sh
@@ -9,92 +9,98 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 fail=0
 bad() { echo "FAIL: $1"; fail=1; }
-fx=scripts/tests/fixtures
-tool=scripts/unfinished-tests.sh
+running=scripts/tests/fixtures/swift-test-events-running.jsonl
+hung='HTTPS:一小時(閒置、工作各半，列表與聊天同時可見)的請求數與估算位元組在上限內'
+hung_id='PurrdrCoreTests.TrafficGuardTests/httpsHourStaysWithinBudget()/TrafficGuardTests.swift:88:6'
 
-# 1. 全部跑完:沒有未結束的測試。
-for f in swift-test-swifttesting swift-test-xctest; do
-  out="$(sh "$tool" "$fx/$f.txt")" || bad "$f 全部跑完時不該失敗"
-  [ -z "$out" ] || bad "$f 全部跑完卻列出未結束的測試:$out"
-done
+event() { printf '{"kind":"event","payload":{"kind":"%s","testID":"%s"},"version":"6.3.0"}\n' "$1" "$2"; }
+{ cat "$running"; event testEnded "$hung_id"; event testEnded PurrdrCoreTests.TrafficGuardTests; } > "$work/finished.jsonl"
+{ cat "$running"; event testSkipped "$hung_id"; event testEnded PurrdrCoreTests.TrafficGuardTests; } > "$work/skipped.jsonl"
+{ cat "$running"; printf '{"kind":"event","payl'; } > "$work/cut.jsonl"
 
-# 2. Swift Testing:刪掉某條測試的結束行,就要被指出;其他的不能被列出。
-hung="Kitty 模式下方向鍵、Page、功能鍵編碼不變,仍依 DECCKM"
-grep -v "^✔ Test \"$hung\"" "$fx/swift-test-swifttesting.txt" | grep -v '^✔ Suite' | grep -v '^✔ Test run' > "$work/st-hung.txt"
-out="$(sh "$tool" "$work/st-hung.txt")"
-echo "$out" | grep -qF "$hung" || bad "Swift Testing:沒指出卡住的測試($out)"
-[ "$(echo "$out" | grep -c '^  測試 ')" -eq 1 ] || bad "Swift Testing:只該列出一條測試($out)"
-echo "$out" | grep -qF 'TerminalKey 的 Kitty 鍵盤協定編碼' || bad "Swift Testing:沒列出未結束的 Suite"
+# 名單的規則;mutation 也跑同一份。
+check_list() { # 腳本
+  # 1. 只列真正沒結束的那一條,帶名稱與位置;已結束的不列。
+  out="$(sh "$1" "$running")" || return 1
+  echo "$out" | grep -qF "$hung" || return 1
+  echo "$out" | grep -qF 'PurrdrCoreTests/TrafficGuardTests.swift:88' || return 1
+  [ "$(echo "$out" | grep -c '^  測試 ')" -eq 1 ] || return 1
+  [ "$(echo "$out" | grep -c '^  Suite ')" -eq 1 ] || return 1
+  # 2. 補上結束事件就什麼都不印。
+  out="$(sh "$1" "$work/finished.jsonl")" && [ -z "$out" ] || return 1
+  # 3. 略過的測試不算沒結束。
+  out="$(sh "$1" "$work/skipped.jsonl")" && [ -z "$out" ] || return 1
+  # 4. 最後一行只寫到一半:前面的照樣判讀。
+  sh "$1" "$work/cut.jsonl" | grep -qF "$hung" || return 1
+}
+check_list scripts/unfinished-tests.sh || bad "未結束名單不符"
 
-# 3. Swift Testing:失敗的測試(✘ ... failed)也算結束。
-sed 's/^✔ Test "\(沒有 Kitty 旗標:既有.*\)" passed after .*/✘ Test "\1" failed after 0.002 seconds with 1 issue./' "$fx/swift-test-swifttesting.txt" > "$work/st-failed.txt"
-cmp -s "$fx/swift-test-swifttesting.txt" "$work/st-failed.txt" && bad "失敗情境沒改到 fixture"
-out="$(sh "$tool" "$work/st-failed.txt")"
-[ -z "$out" ] || bad "失敗的測試被當成未結束:$out"
-
-# 4. XCTest:刪掉 testTwo 的結束行。
-grep -v "testTwo\]' failed" "$fx/swift-test-xctest.txt" > "$work/xc-hung.txt"
-out="$(sh "$tool" "$work/xc-hung.txt")"
-echo "$out" | grep -qF "XT.SampleXCTests testTwo" || bad "XCTest:沒指出卡住的測試($out)"
-echo "$out" | grep -qF "testOne" && bad "XCTest:已通過的 testOne 被列出"
-
-# 5. 同名測試(參數化或不同 suite)以次數相抵:開始 2 次、結束 1 次還是未結束。
-printf '◇ Test "dup" started.\n◇ Test "dup" started.\n✔ Test "dup" passed after 0.1 seconds.\n' > "$work/dup.txt"
-sh "$tool" "$work/dup.txt" | grep -qF 'dup' || bad "同名測試沒以次數相抵"
-
-# 6. 從 stdin 讀。
-sh "$tool" < "$work/xc-hung.txt" | grep -qF testTwo || bad "不能從 stdin 讀"
-
-# 7. watchdog:swift test 的結束碼要原樣傳回(不吞掉失敗),輸出要原樣透出。
+# 5. watchdog:結束碼原樣傳回,輸出原樣透出,通過時不印卡死報告。
+mkdir "$work/bin"
 cat > "$work/fake-pass" <<'F'
 #!/bin/sh
-echo "◇ Test \"a\" started."; echo "✔ Test \"a\" passed after 0.1 seconds."; exit 0
+echo "測試輸出"; exit 0
 F
 cat > "$work/fake-fail" <<'F'
 #!/bin/sh
-echo "◇ Test \"a\" started."; echo "✘ Test \"a\" failed after 0.1 seconds with 1 issue."; exit 7
+echo "測試輸出"; exit 7
 F
-chmod +x "$work/fake-pass" "$work/fake-fail"
+# 假的 swift test:像 SwiftPM 一樣把即時事件檔的路徑交給測試程序,然後一直不結束。
+cat > "$work/fake-hang" <<'F'
+#!/bin/sh
+"$FAKE_BIN/swiftpm-testing-helper" --test-bundle-path X --event-stream-version 6.3 --event-stream-output-path "$FAKE_EVENTS" X --testing-library swift-testing &
+echo $! > "$FAKE_BIN/helper.pid"
+wait
+F
+# 讀一個沒人寫的 FIFO:一直等,不用計時。
+cat > "$work/bin/swiftpm-testing-helper" <<'F'
+#!/bin/sh
+exec 3<> "$FAKE_BIN/never"; read -r _ <&3
+F
+# 還沒跑到測試(例如卡在編譯):沒有測試程序。
+cp "$work/bin/swiftpm-testing-helper" "$work/fake-build-hang"
+mkfifo "$work/bin/never"
+chmod +x "$work"/fake-* "$work/bin/swiftpm-testing-helper"
+export FAKE_BIN="$work/bin" FAKE_EVENTS="$PWD/$running"
+
 rc=0; WATCHDOG_DEADLINE=3600 SWIFT_TEST_COMMAND="$work/fake-pass" sh scripts/swift-test-watchdog.sh > "$work/pass.out" 2>&1 || rc=$?
 [ "$rc" -eq 0 ] || bad "swift test 成功時 watchdog 結束碼應為 0(是 $rc)"
-grep -qF 'passed after' "$work/pass.out" || bad "watchdog 沒透出 swift test 輸出"
-grep -qF '尚未結束' "$work/pass.out" && bad "正常通過不該印卡死報告"
+grep -qF '測試輸出' "$work/pass.out" || bad "watchdog 沒透出 swift test 輸出"
+grep -qF '還沒結束' "$work/pass.out" && bad "正常通過不該印卡死報告"
 rc=0; WATCHDOG_DEADLINE=3600 SWIFT_TEST_COMMAND="$work/fake-fail" sh scripts/swift-test-watchdog.sh > "$work/fail.out" 2>&1 || rc=$?
 [ "$rc" -eq 7 ] || bad "swift test 失敗時結束碼要原樣傳回 7(是 $rc)"
 
-# 8. watchdog 到期時印出未結束的測試:假 swift test 開始一條測試後不結束,
-#    直到報告出現在輸出才收尾(有迴圈上限,不會真的卡住)。期限 0 秒,不依賴真實時間長短。
-cat > "$work/fake-hang" <<'F'
-#!/bin/sh
-echo "◇ Test \"stuck-one\" started."
-i=0
-until grep -qF '尚未結束' "$WATCHDOG_TEST_OUT" 2>/dev/null; do
-  i=$((i + 1)); [ "$i" -le 300 ] || { echo "GAVE-UP"; exit 99; }
-  sleep 0.1
-done
-exit 0
-F
-chmod +x "$work/fake-hang"
-: > "$work/hang.out"
-rc=0; WATCHDOG_TEST_OUT="$work/hang.out" WATCHDOG_DEADLINE=0 WATCHDOG_INTERVAL=1 SWIFT_TEST_COMMAND="$work/fake-hang" sh scripts/swift-test-watchdog.sh > "$work/hang.out" 2>&1 || rc=$?
-[ "$rc" -eq 0 ] || bad "卡住情境結束碼(是 $rc)"
-grep -qF 'stuck-one' "$work/hang.out" && grep -qF '尚未結束' "$work/hang.out" || bad "watchdog 到期沒印出未結束的測試"
-grep -qF GAVE-UP "$work/hang.out" && bad "watchdog 沒有觸發"
+# 6. 到期:印出沒結束的測試,結束整個 swift test(後面的步驟才不會被它佔住),以 124 結束。
+rc=0; WATCHDOG_DEADLINE=1 SWIFT_TEST_COMMAND="$work/fake-hang" sh scripts/swift-test-watchdog.sh > "$work/hang.out" 2>&1 || rc=$?
+[ "$rc" -eq 124 ] || bad "到期的結束碼應為 124(是 $rc)"
+grep -qF "$hung" "$work/hang.out" || bad "到期沒印出沒結束的測試:$(cat "$work/hang.out")"
+kill -0 "$(cat "$work/bin/helper.pid")" 2>/dev/null && bad "到期後測試程序還在"
 
-# 9. mutation:守門要真的有效。
-mut() { # 名稱 sed 腳本 檔案 [fixture]
+# 7. 到期時還沒有測試程序:說明不是卡在測試。
+rc=0; WATCHDOG_DEADLINE=1 SWIFT_TEST_COMMAND="$work/fake-build-hang" sh scripts/swift-test-watchdog.sh > "$work/build.out" 2>&1 || rc=$?
+[ "$rc" -eq 124 ] || bad "編譯階段到期的結束碼應為 124(是 $rc)"
+grep -qF '編譯或載入階段' "$work/build.out" || bad "沒有測試程序時沒說明"
+
+# 8. 執行中被中止(取消、逾時):一樣結束整個 swift test,不留下背景程序。
+rm -f "$work/bin/helper.pid"
+WATCHDOG_DEADLINE=3600 SWIFT_TEST_COMMAND="$work/fake-hang" sh scripts/swift-test-watchdog.sh > "$work/term.out" 2>&1 &
+watchdog=$!
+i=0
+until [ -s "$work/bin/helper.pid" ] || [ "$i" -ge 100 ]; do i=$((i + 1)); sleep 0.1; done
+kill -TERM "$watchdog"
+rc=0; wait "$watchdog" || rc=$?
+[ "$rc" -eq 143 ] || bad "被中止的結束碼應為 143(是 $rc)"
+helper="$(cat "$work/bin/helper.pid")"
+if kill -0 "$helper" 2>/dev/null; then bad "被中止後測試程序還在"; kill -KILL "$helper"; fi
+
+# 9. mutation:名單的守門要真的有效。
+mut() { # 名稱 sed 腳本
   sed_mutation "$1" "$2" scripts/unfinished-tests.sh "$work/mut.sh" || return 0
-  if [ -z "$(sh "$work/mut.sh" "$fx/swift-test-swifttesting.txt" 2>&1)" ] &&
-     [ -z "$(sh "$work/mut.sh" "$work/st-failed.txt" 2>&1)" ] &&
-     out="$(sh "$work/mut.sh" "$work/st-hung.txt")" && echo "$out" | grep -qF "$hung" &&
-     [ -z "$(sh "$work/mut.sh" "$fx/swift-test-xctest.txt")" ] &&
-     sh "$work/mut.sh" "$work/xc-hung.txt" | grep -qF testTwo; then
-    bad "mutation 沒被擋下:$1"
-  fi
+  if check_list "$work/mut.sh" 2>/dev/null; then bad "mutation 沒被擋下:$1"; fi
 }
-mut "Swift Testing 不認得通過" 's/(passed|failed) after/(failed) after/g'
-mut "XCTest 不認得開始" 's/\^Test Case/^Test Kase/'
-mut "不認得失敗" 's/(passed|failed) after/(passed) after/g'
-mut "XCTest 不認得結束" 's/(started\\.|passed|failed)/(started\\.)/'
+mut "不認得結束" 's/"testEnded"/"testEnde"/'
+mut "不認得略過" 's/"testSkipped"/"testSkippe"/'
+mut "不認得開始" 's/"testStarted"/"testStarte"/'
+mut "半行就整份失敗" 's/fromjson?/fromjson/'
 [ "$fail" -eq 0 ] && echo "OK"
 exit "$fail"
