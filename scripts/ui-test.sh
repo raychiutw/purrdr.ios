@@ -68,8 +68,8 @@ if [[ $reset_keyboard -eq 1 ]]; then
   echo "已重設「${sim}」的鍵盤偏好"
 fi
 
-# pipefail:結束碼是 xcodebuild 的。
-xcodebuild test -project src/App/Purrdr.xcodeproj -scheme Purrdr \
+# pipefail:結束碼是 xcodebuild 的。NSUnbufferedIO:輸出接管線時也即時寫出,擷取才趕得上。
+NSUnbufferedIO=YES xcodebuild test -project src/App/Purrdr.xcodeproj -scheme Purrdr \
   -destination "platform=iOS Simulator,name=$sim" \
   -derivedDataPath .derivedData -parallel-testing-enabled NO -disable-concurrent-destination-testing \
   -skipPackagePluginValidation -collect-test-diagnostics never \

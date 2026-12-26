@@ -72,6 +72,7 @@ case "$*" in *"list devices"*) echo '{"devices":{"iOS":[{"name":"iPhone 17","udi
 F
 cat > "$work/bin/xcodebuild" <<'F'
 #!/bin/sh
+[ "${NSUnbufferedIO:-}" = YES ] || exit 99
 cat "$FAKE_OUTPUT"; exit "$FAKE_RC"
 F
 chmod +x "$work"/bin/*
