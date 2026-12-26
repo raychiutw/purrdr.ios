@@ -230,17 +230,9 @@ public struct NewChatView: View {
                         model.selectWorkspace(workspace.id)
                     } label: {
                         HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(verbatim: workspace.name ?? String(localized: "Untitled Workspace"))
-                                    .lineLimit(1)
-                                if let folder = workspace.folder {
-                                    Text(verbatim: folder)
-                                        .font(.purrdr(.identifier))
-                                        .foregroundStyle(.palette(.inkSecondary))
-                                        .lineLimit(1)
-                                        .truncationMode(.head)
-                                }
-                            }
+                            NewChatRowLabel(
+                                title: Text(verbatim: workspace.name ?? String(localized: "Untitled Workspace")),
+                                detail: workspace.folder.map { .init(text: $0, font: .purrdr(.identifier)) })
                             Spacer(minLength: 8)
                             if model.placement == .existing(workspace.id) {
                                 // iconColor:exempt 勾選列尾的選中打勾
@@ -258,17 +250,13 @@ public struct NewChatView: View {
                     FolderPickerRoot(model: model)
                 } label: {
                     HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Choose Another Folder…")
-                            if model.hasChosenOtherFolder {
-                                Text(verbatim: model.folder.trimmingCharacters(in: .whitespacesAndNewlines))
-                                    .font(.purrdr(.identifier))
-                                    .foregroundStyle(.palette(.inkSecondary))
-                                    .lineLimit(1)
-                                    .truncationMode(.head)
-                                    .accessibilityIdentifier("newChat.chosenFolder")
-                            }
-                        }
+                        NewChatRowLabel(
+                            title: Text("Choose Another Folder…"), titleLines: 2,
+                            detail: model.hasChosenOtherFolder
+                                ? .init(
+                                    text: model.folder.trimmingCharacters(in: .whitespacesAndNewlines), font: .purrdr(.identifier),
+                                    identifier: "newChat.chosenFolder")
+                                : nil)
                         Spacer(minLength: 8)
                         // iconColor:exempt 勾選列尾的選中打勾
                         if model.hasChosenOtherFolder { Image(systemName: "checkmark").foregroundStyle(.tint) }
@@ -422,15 +410,9 @@ public struct NewChatView: View {
                 }
                 Picker("Old Session", selection: $model.selectedSessionID) {
                     ForEach(sessions) { session in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(verbatim: session.summary ?? String(session.id.prefix(8)))
-                                .lineLimit(2)
-                            Text(verbatim: Self.subtitle(for: session))
-                                .font(.footnote)
-                                .foregroundStyle(.palette(.inkSecondary))
-                                .lineLimit(1)
-                                .truncationMode(.head)
-                        }
+                        NewChatRowLabel(
+                            title: Text(verbatim: session.summary ?? String(session.id.prefix(8))), titleLines: 2,
+                            detail: .init(text: Self.subtitle(for: session), font: .footnote))
                         .tag(Optional(session.id))
                         .accessibilityIdentifier("newChat.session.\(session.id)")
                     }
@@ -514,6 +496,35 @@ public struct NewChatView: View {
         lastConfirmedPermission = confirmedPermission
         Task {
             if let created = await model.start(confirmedPermission: confirmedPermission) { onStarted(created, model.unsentMessage) }
+        }
+    }
+}
+
+/// 新增聊天勾選列的文字:標題與一行說明(資料夾位置,或 session 的 Agent、資料夾、時間)。
+/// 一般字級限制行數;輔助使用字級完整換行、不截斷(#1555)。
+struct NewChatRowLabel: View {
+    struct Detail {
+        let text: String
+        let font: Font
+        var identifier = ""
+    }
+
+    let title: Text
+    var titleLines = 1
+    let detail: Detail?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            title.lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : titleLines)
+            if let detail {
+                Text(verbatim: detail.text)
+                    .font(detail.font)
+                    .foregroundStyle(.palette(.inkSecondary))
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+                    .truncationMode(.head)
+                    .accessibilityIdentifier(detail.identifier)
+            }
         }
     }
 }
