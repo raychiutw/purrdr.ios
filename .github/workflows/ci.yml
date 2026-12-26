@@ -257,6 +257,9 @@ jobs:
       - name: swift test 卡死定位腳本的測試(#1468)
         run: sh scripts/tests/unfinished-tests-test.sh
 
+      - name: UI 測試卡住時擷取堆疊的測試(#1690)
+        run: sh scripts/tests/ui-hang-sample-test.sh
+
       - name: 驗證指令的測試(#1679)
         run: sh scripts/tests/verify-test.sh
 

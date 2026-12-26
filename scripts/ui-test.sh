@@ -17,6 +17,7 @@
 #     KeyboardsCurrentAndNext 改回英文
 #   - 全域 AppleKeyboards 改回英文(注音、手寫等輸入法排第一會讓 typeEnglish 失敗)
 # 重設只在持有鎖之後做,不會動到別人正在跑的測試。
+# app 卡住時自動擷取主執行緒堆疊,印在輸出並存到 .tdd-logs/ui-hang/(scripts/ui-hang-sample.sh;PURRDR_HANG_DIR 可改位置)。
 set -euo pipefail
 
 reset_keyboard=1
@@ -47,8 +48,7 @@ if [[ "${PURRDR_UITEST_LOCKED:-}" != 1 ]]; then
   exec lockf /tmp/purrdr-uitest.lock "${relock[@]}" "${args[@]}"
 fi
 
-if [[ $reset_keyboard -eq 1 ]]; then
-  udid="$(xcrun simctl list devices available -j | python3 -I -c '
+udid="$(xcrun simctl list devices available -j | python3 -I -c '
 import json,sys
 name=sys.argv[1]
 for rt,ds in json.load(sys.stdin)["devices"].items():
@@ -56,7 +56,9 @@ for rt,ds in json.load(sys.stdin)["devices"].items():
         if d["name"]==name:
             print(d["udid"]); sys.exit()
 ' "$sim")"
-  if [[ -z "$udid" ]]; then echo "找不到模擬器「${sim}」" >&2; exit 1; fi
+if [[ -z "$udid" ]]; then echo "找不到模擬器「${sim}」" >&2; exit 1; fi
+
+if [[ $reset_keyboard -eq 1 ]]; then
   xcrun simctl bootstatus "$udid" -b >/dev/null
   d() { xcrun simctl spawn "$udid" defaults "$@"; }
   d delete com.apple.keyboard.preferences HardwareKeyboardLastSeen 2>/dev/null || true
@@ -66,9 +68,10 @@ for rt,ds in json.load(sys.stdin)["devices"].items():
   echo "已重設「${sim}」的鍵盤偏好"
 fi
 
-exec xcodebuild test -project src/App/Purrdr.xcodeproj -scheme Purrdr \
+# pipefail:結束碼是 xcodebuild 的。
+xcodebuild test -project src/App/Purrdr.xcodeproj -scheme Purrdr \
   -destination "platform=iOS Simulator,name=$sim" \
   -derivedDataPath .derivedData -parallel-testing-enabled NO -disable-concurrent-destination-testing \
   -skipPackagePluginValidation -collect-test-diagnostics never \
   -clonedSourcePackagesDirPath ~/Library/Caches/purrdr-spm \
-  "${args[@]}"
+  "${args[@]}" 2>&1 | scripts/ui-hang-sample.sh "$udid" "${PURRDR_HANG_DIR:-.tdd-logs/ui-hang}"
