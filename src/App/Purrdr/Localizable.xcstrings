@@ -20881,6 +20881,28 @@
         }
       }
     },
+    "This QR code is for Purrdr Beta. Scan it with Purrdr Beta, or enter the address and pairing code yourself." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這是 Purrdr Beta 用的 QR code。請改用 Purrdr Beta 掃描，或手動輸入位址和配對碼。"
+          }
+        }
+      }
+    },
+    "This QR code is for Purrdr Beta. Scan it with Purrdr Beta." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這是 Purrdr Beta 用的 QR code。請改用 Purrdr Beta 掃描。"
+          }
+        }
+      }
+    },
     "This QR code is no longer valid" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -20888,6 +20910,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這個 QR code 已失效"
+          }
+        }
+      }
+    },
+    "This QR code only works with Relay Mode. Go back and choose Relay Mode." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個 QR code 只能用在中繼模式。請返回，改選「中繼模式」。"
           }
         }
       }
@@ -22499,6 +22532,17 @@
         }
       }
     },
+    "This isn’t a Purrdr pairing QR code." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這不是 Purrdr 的配對 QR code。"
+          }
+        }
+      }
+    },
     "This isn’t a file." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -22814,6 +22858,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這一頁會自己更新。"
+          }
+        }
+      }
+    },
+    "This pairing QR code can’t be used. Show a new one on your host, then scan it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個配對 QR code 不能用。請在主機上重新顯示一個，再掃描一次。"
           }
         }
       }

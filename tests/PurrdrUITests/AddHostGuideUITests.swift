@@ -351,6 +351,24 @@ final class AddHostGuideUITests: XCTestCase {
     private static let unixInstall = "curl -fsSL https://github.com/raychiutw/purrdr.host/releases/latest/download/install.sh | sh"
     private static let windowsInstall = "irm https://github.com/raychiutw/purrdr.host/releases/latest/download/install.ps1 | iex"
 
+    /// 正式版掃到 Purrdr Beta 用的 QR code(#1695):說明原因、留在掃描畫面,可以改手動輸入。
+    @MainActor
+    func testScanningABetaCodeExplainsAndOffersManualEntry() {
+        let app = XCUIApplication.launchUITesting(flags: [.uiTestingPairingScanForBeta])
+        openGuide(app)
+        app.buttons["guide.option.macOS"].tap()
+        app.buttons["guide.option.https"].tapWhenReady()
+        app.buttons["guide.next"].tapWhenReady()
+        app.buttons["guide.scan"].tapWhenReady(timeout: 10)
+        let problem = app.descendants(matching: .any)["scanner.problem"].firstMatch
+        XCTAssertTrue(problem.waitUntilExists(timeout: 10), "沒有說明 QR code 為什麼不能用")
+        XCTAssertTrue(problem.label.contains("Purrdr Beta"), problem.label)
+        XCTAssertTrue(app.descendants(matching: .any)["scanner.viewfinder"].firstMatch.exists, "說明出現後不該離開掃描畫面")
+        app.buttons["scanner.manual"].firstMatch.tap()
+        XCTAssertTrue(problem.waitUntilGone(timeout: 5), "掃描畫面沒有收起")
+        XCTAssertTrue(app.buttons["guide.scan"].waitUntilExists(timeout: 5), "沒有回到配對那一頁")
+    }
+
     /// 沒有相機權限的掃描畫面:中繼模式(#1352)說明不叫人手動輸入,備案是「關閉」而不是到不了的「改手動輸入」;
     /// 回到引導第一頁走 HTTPS,說明並可改手動輸入,配對碼欄位仍可輸入(#250)。
     @MainActor
