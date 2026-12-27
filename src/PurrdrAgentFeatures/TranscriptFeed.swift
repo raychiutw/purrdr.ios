@@ -134,7 +134,7 @@ package final class TranscriptFeed {
     /// 游標只放記憶體、原樣帶回、不解讀、不寫入快取檔。
     private var channelCursor: String?
     /// 目前載入的最前面往前翻用的游標,與開啟視窗最前面的游標(跟隨時修剪往上翻的舊頁後回到它)。
-    private var olderCursor: String?
+    package private(set) var olderCursor: String?
     private var windowOlderCursor: String?
     private var channelFollow: ActiveChannelFollow?
 
@@ -786,9 +786,9 @@ package final class TranscriptFeed {
         }
     }
 
-    /// 快取的訊息組出的畫面有可讀訊息(或根本沒有訊息)才值得還原:尾端只有工具步驟的快取會讓開啟時看到一片空白的步驟串(#473)。
+    /// 快取的訊息組出的畫面有可讀訊息才值得還原。空的快取不還原:它不能證明現在還是空的,還原會讓畫面以為已經知道內容。尾端只有工具步驟的快取會讓開啟時看到一片空白的步驟串(#473)。
     package static func isWorthRestoring(_ cached: CachedConversation) -> Bool {
-        cached.messages.isEmpty || hasReadableMessage(in: cached.messages)
+        hasReadableMessage(in: cached.messages)
     }
 
     // MARK: - 交出增量

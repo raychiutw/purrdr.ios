@@ -404,7 +404,7 @@ public struct ConversationView: View {
 
     @ViewBuilder
     private var placeholder: some View {
-        if model.isHoldingForOpen {
+        if model.showsOpenSkeleton {
             openSkeleton
         } else {
             phasePlaceholder
@@ -458,7 +458,7 @@ public struct ConversationView: View {
             .emptyStateLabels()
         case .missingSession:
             ContentUnavailableView {
-                Label(model.missingSessionCommand == nil ? "Can’t Identify This Chat" : "No Messages Yet", systemImage: "questionmark.bubble")
+                Label("Can’t Identify This Chat", systemImage: "questionmark.bubble")
             } description: {
                 if let command = model.missingSessionCommand {
                     VStack(spacing: 12) {
@@ -528,6 +528,10 @@ public struct ConversationView: View {
             }
             .emptyStateLabels()
             .accessibilityIdentifier("conversation.new")
+        case .ready where model.emptyHistory == .unavailable:
+            // 原因在橫幅。
+            ContentUnavailableView("Chat History Isn’t Available", systemImage: "bubble.left.and.bubble.right")
+                .emptyStateLabels()
         case .ready:
             ContentUnavailableView {
                 Label("No Messages Yet", systemImage: "bubble.left.and.bubble.right")
