@@ -72,7 +72,7 @@ package final class ConversationPrefetcher {
         let result = await feed.read(candidate.target, savesCache: false)
         defer { feed.unbind(keepingDisplay: false) }
         guard result == .caughtUp, let snapshot = feed.cacheSnapshot() else { return false }
-        guard TranscriptFeed.isWorthRestoring(snapshot), !snapshot.messages.isEmpty else { return false }
+        guard TranscriptFeed.isWorthRestoring(snapshot) else { return false }
         await feed.saveCache()
         return true
     }

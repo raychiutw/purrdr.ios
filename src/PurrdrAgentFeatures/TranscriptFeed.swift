@@ -786,9 +786,9 @@ package final class TranscriptFeed {
         }
     }
 
-    /// 快取的訊息組出的畫面有可讀訊息(或根本沒有訊息)才值得還原:尾端只有工具步驟的快取會讓開啟時看到一片空白的步驟串(#473)。
+    /// 快取的訊息組出的畫面有可讀訊息才值得還原。空的快取不還原:它不能證明現在還是空的,還原會讓畫面以為已經知道內容。尾端只有工具步驟的快取會讓開啟時看到一片空白的步驟串(#473)。
     package static func isWorthRestoring(_ cached: CachedConversation) -> Bool {
-        cached.messages.isEmpty || hasReadableMessage(in: cached.messages)
+        hasReadableMessage(in: cached.messages)
     }
 
     // MARK: - 交出增量

@@ -458,7 +458,7 @@ public struct ConversationView: View {
             .emptyStateLabels()
         case .missingSession:
             ContentUnavailableView {
-                Label(model.missingSessionCommand == nil ? "Can’t Identify This Chat" : "No Messages Yet", systemImage: "questionmark.bubble")
+                Label("Can’t Identify This Chat", systemImage: "questionmark.bubble")
             } description: {
                 if let command = model.missingSessionCommand {
                     VStack(spacing: 12) {

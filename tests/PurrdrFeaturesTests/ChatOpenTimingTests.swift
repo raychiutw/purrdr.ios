@@ -52,12 +52,13 @@ struct ChatOpenTimingTests {
         let connection = FakeHostConnection()
         let cache = InMemoryConversationCache()
         await cache.save(CachedConversation(
-            sessionID: W.sessionID, messages: [], metadata: TranscriptMetadata(), path: W.path, cursor: W.size, windowStart: 0), chatKey: W.paneID)
+            sessionID: W.sessionID, messages: ConversationOpenGateTests.cachedMessages, metadata: TranscriptMetadata(), path: W.path,
+            cursor: W.size, windowStart: 0), chatKey: W.paneID)
         let collector = ChatOpenTimingCollector()
         let model = Self.model(connection, cache: cache, timings: collector.sink)
         await model.restoreFromCache()
 
-        #expect(collector.names == ["chatOpen.cache hit", "chatOpen.cache used"])
+        #expect(collector.names == ["chatOpen.cache hit", "chatOpen.cache used", "chatOpen.firstReadable"])
     }
 
     @Test("快取命中但 session 戳記不符:記 hit 與 rejected session")

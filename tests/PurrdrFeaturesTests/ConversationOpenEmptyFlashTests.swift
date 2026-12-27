@@ -43,10 +43,20 @@ struct ConversationOpenEmptyFlashTests {
     static func rig(
         opens: @escaping @Sendable (Int) -> OpenReply,
         older: @escaping @Sendable (Int) -> OpenReply = { _ in .page(.init(reset: false, messages: [])) },
-        lists: @escaping @Sendable (Int) -> Bool = { _ in true }
+        lists: @escaping @Sendable (Int) -> Bool = { _ in true }, hasSession: Bool = true, cachesEmptyChat: Bool = false
     ) async throws -> Rig {
         let seed = await InMemoryHostService.serving(recordedSnapshots: [Fixtures.data("session.snapshot.ndjson")])
-        let snapshot = try await HerdrClient(connection: seed.connection()).snapshot()
+        var recorded = try await HerdrClient(connection: seed.connection()).snapshot()
+        if !hasSession {
+            for index in recorded.agents.indices where recorded.agents[index].paneID == W.paneID { recorded.agents[index].session = nil }
+        }
+        let snapshot = recorded
+        let cache = InMemoryConversationCache()
+        if cachesEmptyChat {
+            await cache.save(
+                CachedConversation(sessionID: W.sessionID, messages: [], metadata: TranscriptMetadata(), path: W.path, cursor: 0, windowStart: 0),
+                chatKey: W.paneID)
+        }
         let counts = Mutex((opens: 0, older: 0, lists: 0))
         let service = InMemoryHostService(herdrVersion: snapshot.version, features: ["conversation_channel"]) { message in
             switch message {
@@ -78,7 +88,7 @@ struct ConversationOpenEmptyFlashTests {
         let clock = TestClock()
         let model = ConversationModel(
             client: HerdrClient(connection: connection), transcripts: TranscriptReader(connection: connection), paneID: W.paneID,
-            knownSessionID: W.sessionID, cache: InMemoryConversationCache(), clock: clock.clock, sleep: RecordingSleeper().sleep)
+            knownSessionID: W.sessionID, cache: cache, clock: clock.clock, sleep: RecordingSleeper().sleep)
         return Rig(model: model, clock: clock)
     }
 
@@ -160,5 +170,20 @@ struct ConversationOpenEmptyFlashTests {
         #expect(rig.model.emptyHistory == .unavailable)
         #expect(!rig.showsSkeleton)
         #expect(!rig.saysNoMessages)
+    }
+
+    @Test("手機只存了空的快取、主機還沒回報 session:說正在準備,骨架不會一直留著")
+    func emptyCacheDoesNotKeepSkeletonForever() async throws {
+        let rig = try await Self.rig(opens: { _ in .page(Self.full) }, hasSession: false, cachesEmptyChat: true)
+        await rig.open()
+        #expect(rig.model.phase == .waitingForSession)
+        #expect(!rig.showsSkeleton)
+    }
+
+    @Test("手機只存了空的快取、第一次讀失敗:保持骨架")
+    func emptyCacheIsNotConfirmation() async throws {
+        let rig = try await Self.rig(opens: { _ in .error(.herdrUnavailable) }, cachesEmptyChat: true)
+        await rig.open()
+        #expect(rig.showsSkeleton)
     }
 }

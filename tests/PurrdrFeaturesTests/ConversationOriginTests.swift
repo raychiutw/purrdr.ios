@@ -41,7 +41,8 @@ struct ConversationOriginTests {
 
     private static func cached(_ source: ConversationSource?) -> CachedConversation {
         CachedConversation(
-            sessionID: "s-1", messages: [], metadata: TranscriptMetadata(), path: nil, cursor: 0, windowStart: 0, source: source)
+            sessionID: "s-1", messages: ConversationOpenGateTests.cachedMessages, metadata: TranscriptMetadata(), path: nil, cursor: 0,
+            windowStart: 0, source: source)
     }
 
     private static func model(

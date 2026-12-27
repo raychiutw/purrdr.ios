@@ -95,6 +95,8 @@ public final class ConversationModel {
         case .unreadable, .ambiguous, .compressed, .tooLarge: return .unavailable
         case nil, .offline, .sourceUnavailable, .readFailed, .refreshFailed: break
         }
+        // 已讀滿往上翻的上限還是沒有可顯示的內容:不會再往前讀,不能一直畫骨架。
+        if older == .scrollbackLimitReached { return .unavailable }
         return hasReadHistory && older == .reachedStart ? .confirmed : .unknown
     }
     /// 畫面沒有內容時要畫骨架:進入聊天的準備中,或還不知道有沒有訊息。
