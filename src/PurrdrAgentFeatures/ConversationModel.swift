@@ -45,6 +45,16 @@ public final class ConversationModel {
         case newConversation
     }
 
+    /// 沒有內容可顯示時,對這段對話紀錄知道多少。畫面只有在 `confirmed` 才說「沒有訊息」。
+    public enum EmptyHistory: Equatable {
+        /// 還不知道有沒有訊息(還沒讀到、讀取失敗會重試、前面還有沒讀的):保持骨架。
+        case unknown
+        /// 成功讀過,而且已經讀到對話最前面:真的沒有訊息。
+        case confirmed
+        /// 讀不了,重試也不會變(沒權限、不只一個、壓縮、太大、主機服務太舊);原因在橫幅。
+        case unavailable
+    }
+
     /// 對話內的非干擾式標示(HIG 20.5:不在進入畫面時跳 alert)。
     public enum Banner: Equatable {
         /// 主機上的對話紀錄讀不到(權限)。
@@ -76,6 +86,21 @@ public final class ConversationModel {
     public private(set) var phase: Phase = .loading
     /// 重新載入、換 session 的讀取進行中:畫面保留舊訊息，只顯示不遮擋的更新指示(#329)。
     public private(set) var isRefreshing = false
+    /// 目前綁定的對話紀錄成功讀過(換 session、解除綁定就重來)。
+    private var hasReadHistory = false
+    /// 沒有內容時的原因;由讀取結果與「往上還有沒有」推導,不另外存。
+    public var emptyHistory: EmptyHistory {
+        if transcriptUpdateRequiredMessage != nil { return .unavailable }
+        switch banner {
+        case .unreadable, .ambiguous, .compressed, .tooLarge: return .unavailable
+        case nil, .offline, .sourceUnavailable, .readFailed, .refreshFailed: break
+        }
+        return hasReadHistory && older == .reachedStart ? .confirmed : .unknown
+    }
+    /// 畫面沒有內容時要畫骨架:進入聊天的準備中,或還不知道有沒有訊息。
+    public var showsOpenSkeleton: Bool {
+        isHoldingForOpen || phase == .ready && emptyHistory == .unknown
+    }
     /// 載入超過這麼久才出現系統進度指示(HIG〈Loading〉:內容理想上立刻出現，等待超過一兩秒才用進度指示)。
     nonisolated public static let loadingIndicatorDelay: Duration = .seconds(1.5)
     private var loadingIndicatorArmed = false
@@ -1098,7 +1123,7 @@ public final class ConversationModel {
     public var showsOpenProgress: Bool { isHoldingForOpen && openPrepare.showsProgress }
 
     /// 沒快取且主機失敗:骨架加錯誤與重試(不渲染空畫面)。
-    public var showsOpenFailure: Bool { openPrepare.phase == .failed }
+    public var showsOpenFailure: Bool { openPrepare.phase == .failed || isOffline && showsOpenSkeleton && items.isEmpty && !isHoldingForOpen }
 
     /// 骨架上的「再試一次」:立刻重讀主機。
     public func retryOpen() {
@@ -1334,6 +1359,7 @@ public final class ConversationModel {
         // 新的 session(輪替，或回收 slot 中的新聊天):來源丟掉舊對話、游標與快取(F5.1 第 4 點),畫面留著舊內容到新內容讀回來(#329)。
         if await feed.bind(to: target) {
             workflowModels = [:]
+            hasReadHistory = false
             isRefreshing = true
         }
         await read(target)
@@ -1356,6 +1382,7 @@ public final class ConversationModel {
         waitingSince = nil
         if await feed.bind(to: target) {
             workflowModels = [:]
+            hasReadHistory = false
             isRefreshing = true
         }
         await read(target)
@@ -1562,13 +1589,26 @@ public final class ConversationModel {
         case .caughtUp:
             banner = nil
             transcriptUpdateRequiredMessage = nil
+            hasReadHistory = true
             phase = .ready
+            await loadOlderUntilFirstMessage()
         case .failed(let error):
             // 主機不認得手上的參照(連線重建):列表的快照可能還是舊的,下一輪先重讀清單拿新參照。
             if target.location == nil, error as? TranscriptReferenceFailure == .notLocated { needsFreshAgents = true }
             showReadFailure(error)
         }
         isRefreshing = false
+    }
+
+    /// 讀到的視窗沒有任何內容、但前面還有:往前讀到有內容或到頂,不靠畫面觸發。
+    /// 一頁讀不到(失敗,或列表正在讀)就停,下一輪輪詢再接著讀;每輪有頁數上限。
+    private func loadOlderUntilFirstMessage() async {
+        for _ in 0..<Self.maximumAutoLoadPages {
+            guard items.isEmpty, feed.older == .available, !Task.isCancelled else { return }
+            let cursor = feed.olderCursor
+            await feed.loadOlder()
+            if feed.olderCursor == cursor { return }
+        }
     }
 
     // MARK: - 離開中(返回列表的轉場)
@@ -2792,6 +2832,7 @@ public final class ConversationModel {
     /// 解除目前的對話綁定。`keepingDisplay` 時畫面上的訊息留到新內容讀回來(#329),`isRefreshing` 標示讀取中。
     private func unbind(keepingDisplay: Bool = false) {
         workflowModels = [:]
+        hasReadHistory = false
         feed.unbind(keepingDisplay: keepingDisplay)
         isRefreshing = keepingDisplay
     }

@@ -134,7 +134,7 @@ package final class TranscriptFeed {
     /// 游標只放記憶體、原樣帶回、不解讀、不寫入快取檔。
     private var channelCursor: String?
     /// 目前載入的最前面往前翻用的游標,與開啟視窗最前面的游標(跟隨時修剪往上翻的舊頁後回到它)。
-    private var olderCursor: String?
+    package private(set) var olderCursor: String?
     private var windowOlderCursor: String?
     private var channelFollow: ActiveChannelFollow?
 
