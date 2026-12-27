@@ -270,6 +270,8 @@ enum UITestingEnvironment {
             .simulatedSequence(SimulatedScans(["PEND-0002", "PEND-0001", "PEND-0002"].map {
                 "purrdr://pair?address=https%3A%2F%2F192.168.1.20%3A47821&code=\($0)"
             }))
+        case .simulatedForBeta:
+            .simulated(payload: "purrdr-beta://pair?address=https%3A%2F%2Fstudio.tail1234.ts.net&code=K7QM-2XPA")
         case .simulated:
             .simulated(
                 payload: relayMode

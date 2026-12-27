@@ -94,7 +94,7 @@ enum PairingScanFallback: Sendable, Equatable {
 
 /// 全螢幕掃描配對 QR code(VisionKit 資料掃描器，只認 QR code):對準框、手電筒、取消、改手動輸入。
 ///
-/// `onScan` 回 `true` 表示採用(是配對連結),這時震動回饋並關閉;否則繼續掃。
+/// `onScan` 回 `true` 表示採用(是配對連結),這時震動回饋並關閉;否則說明原因(`PairingScanProblem`)並繼續掃。
 struct PairingCodeScannerView: View {
     let source: PairingCodeScanSource
     var fallback: PairingScanFallback = .manualEntry
@@ -102,6 +102,7 @@ struct PairingCodeScannerView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var permission: CameraPermission = .checking
     @State private var torchOn = false
+    @State private var feedback = PairingScanFeedback()
 
     var body: some View {
         NavigationStack {
@@ -126,10 +127,18 @@ struct PairingCodeScannerView: View {
             VStack(spacing: 0) {
                 viewfinder
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                Text("Point the camera at the QR code shown by purrdr pair --wait, and leave that screen open.")
-                    .font(.subheadline)
-                    .multilineTextAlignment(.center)
-                    .padding()
+                Group {
+                    if let problem = feedback.problem {
+                        ErrorLabel(problem.text, area: "PairingCodeScanner", error: problem.descriptor)
+                            .accessibilityElement(children: .combine)
+                            .accessibilityIdentifier("scanner.problem")
+                    } else {
+                        Text("Point the camera at the QR code shown by purrdr pair --wait, and leave that screen open.")
+                            .multilineTextAlignment(.center)
+                    }
+                }
+                .font(.subheadline)
+                .padding()
                 HStack(spacing: 16) {
                     if hasTorch {
                         Button {
@@ -209,13 +218,17 @@ struct PairingCodeScannerView: View {
             }
     }
 
-    /// 是配對連結才採用：震動回饋後關閉。
+    /// 是配對連結才採用：震動回饋後關閉;不能用的說明原因、繼續掃。
     private func deliver(_ payload: String) {
-        guard onScan(payload) else { return }
-        #if os(iOS)
-        SystemHaptics().play(.success)
-        #endif
-        dismiss()
+        switch feedback.receive(payload, fallback: fallback, onScan: onScan) {
+        case .unchanged: break
+        case .problem(let problem): AccessibilityNotification.Announcement(problem.text).post()
+        case .accepted:
+            #if os(iOS)
+            SystemHaptics().play(.success)
+            #endif
+            dismiss()
+        }
     }
 
     private var hasTorch: Bool {

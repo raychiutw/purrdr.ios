@@ -111,6 +111,7 @@ struct LaunchConfigurationLegacyParityTests {
         #expect(parse(seeds.map(\.0)).seededHosts == seeds.reduce(into: LaunchConfiguration.SeededHosts()) { $0.formUnion($1.1) })
         #expect(parse(["-uiTestingPairingScan"]).pairingScan == .simulated)
         #expect(parse(["-uiTestingPairingScanAtHome"]).pairingScan == .simulatedAtHome)
+        #expect(parse(["-uiTestingPairingScanForBeta"]).pairingScan == .simulatedForBeta)
         #expect(parse(["-uiTestingCameraDenied"]).pairingScan == .cameraDenied)
         #expect(parse(["-uiTestingPairingScan", "-uiTestingCameraDenied"]).pairingScan == .cameraDenied)
         #expect(parse(["-uiTestingRecentPhotos"]).recentPhotos == .few)
@@ -124,7 +125,7 @@ struct LaunchConfigurationLegacyParityTests {
             .union(Self.booleans.map(\.flag))
             .union([
                 "-seedHost", "-seedUnreachableHost", "-seedUnpairedHTTPSHost", "-seedPairedHTTPSHost", "-demoFailover",
-                "-uiTestingPairingScan", "-uiTestingPairingScanAtHome", "-uiTestingCameraDenied", "-uiTestingRecentPhotos", "-uiTestingAnimations",
+                "-uiTestingPairingScan", "-uiTestingPairingScanAtHome", "-uiTestingPairingScanForBeta", "-uiTestingCameraDenied", "-uiTestingRecentPhotos", "-uiTestingAnimations",
             ])
         let legacyAll = Set(LaunchFlag.allCases.map(\.rawValue))
         #expect(legacyAll.subtracting(covered).isEmpty, "\(legacyAll.subtracting(covered).sorted())")
