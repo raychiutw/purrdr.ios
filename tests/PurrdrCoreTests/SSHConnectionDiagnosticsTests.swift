@@ -1,3 +1,4 @@
+import PurrdrTestSupport
 import Foundation
 import NIOCore
 import NIOPosix
@@ -48,9 +49,9 @@ struct SSHConnectionDiagnosticsTests {
         // 第一個間隔有 first 的回應(跳過),下一個安靜的間隔才送。
         await clock.advance(by: .milliseconds(100))
         await clock.advance(by: .milliseconds(100))
-        try await eventually { server.snapshot.keepalives == 1 }
+        try await waitUntil { server.snapshot.keepalives == 1 }
         await clock.advance(by: .milliseconds(200))
-        try await eventually { !events.dropReasons.isEmpty }
+        try await waitUntil { !events.dropReasons.isEmpty }
 
         #expect(events.dropReasons == [.keepaliveTimeout])
         await channel.disconnect()
@@ -68,10 +69,10 @@ struct SSHConnectionDiagnosticsTests {
 
         _ = try await collect(channel.execute("first"))
         let stuck = Task { _ = try await channel.execute("stuck") }
-        try await eventually { server.snapshot.commands == ["first", "stuck"] }
+        try await waitUntil { server.snapshot.commands == ["first", "stuck"] }
         await clock.advance(by: .seconds(20))
         await #expect(throws: SSHConnectionError.timedOut) { try await stuck.value }
-        try await eventually { !events.dropReasons.isEmpty }
+        try await waitUntil { !events.dropReasons.isEmpty }
 
         #expect(events.dropReasons == [.channelOpenTimeout])
         await channel.disconnect()
@@ -85,7 +86,7 @@ struct SSHConnectionDiagnosticsTests {
         let channel = SSHHostChannel(endpoint: server.endpoint, hostKeyPin: server.fingerprint, diagnostics: events.observer)
 
         _ = try? await collect(channel.execute("send"))
-        try await eventually { !events.dropReasons.isEmpty }
+        try await waitUntil { !events.dropReasons.isEmpty }
 
         #expect(events.dropReasons == [.closedByPeer])
         await channel.disconnect()
@@ -105,7 +106,7 @@ struct SSHConnectionDiagnosticsTests {
             })
 
         _ = try? await collect(channel.execute("send"))
-        try await eventually { all.withLock { $0 } >= 2 }  // connected + dropped
+        try await waitUntil { all.withLock { $0 } >= 2 }  // connected + dropped
 
         #expect(onLoop.withLock { $0 }.isEmpty, "event loop 上呼叫了注入的診斷:\(onLoop.withLock { $0 })")
         await channel.disconnect()
@@ -120,7 +121,7 @@ struct SSHConnectionDiagnosticsTests {
 
         _ = try await collect(channel.execute("first"))
         await channel.disconnect()
-        try await eventually { !events.dropReasons.isEmpty }
+        try await waitUntil { !events.dropReasons.isEmpty }
         await channel.disconnect()
 
         #expect(events.dropReasons == [.disconnectRequested])

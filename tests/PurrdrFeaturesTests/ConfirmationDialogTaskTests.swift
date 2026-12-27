@@ -96,7 +96,7 @@ struct ConfirmationDialogTaskTests {
     }
 
     @Test("掃描:豁免註記放在 Task 那行或緊接的上一行才算,並帶出指定的測試名")
-    func exemptionNeedsCommentAndNamesTest() {
+    func exemptionNeedsCommentAndNamesTest() throws {
         let file = SourceFile(name: "E.swift", text: """
         content.confirmationDialog("Sure?", isPresented: $p) {
             // dialogTask:exempt 對象由參數帶著 test:someTest
@@ -106,8 +106,8 @@ struct ConfirmationDialogTaskTests {
         """)
         let found = Self.findings(in: file)
         #expect(found.count == 2)
-        #expect(found[0].exemptTest == "someTest")
-        #expect(found[1].exemptTest == nil)
+        #expect(try found.element(at: 0).exemptTest == "someTest")
+        #expect(try found.element(at: 1).exemptTest == nil)
         #expect(Self.violations(in: file).count == 1)
     }
 }

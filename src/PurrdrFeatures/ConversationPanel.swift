@@ -1,11 +1,12 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 聊天頂列用量環開的面板(#617,spec #612;合併原本的用量 sheet 與 iPad 右側 Inspector):
 /// iPad／寬視窗是錨在用量環下方的 popover(系統寬度),iPhone(compact)是 sheet(medium／large、左上 X)。
 ///
-/// 內容只有方案用量與這個 session 的 Context(#712);模型與思考深度、權限模式、做完再送、待辦、背景子 Agent
+/// 內容只有方案用量與這個 session 的 Context(#712);模型與推理強度、權限模式、做完再送、待辦、背景子 Agent
 /// 只從「⋯」選單進入,不在面板重複。
 struct ConversationPanelView: View {
     let model: ConversationModel
@@ -20,6 +21,7 @@ struct ConversationPanelView: View {
         NavigationStack {
             List {
                 UsageContentView(model: model, section: usageSection, display: display)
+                    .listRow()
             }
             .appSheetList()
             .navigationTitle("Usage & Context")
@@ -65,6 +67,7 @@ extension View {
                 // (內容全被擠掉,g1 傾印)。明確給寬度與理想高度,內容多時 List 自己捲動。
                 .frame(minWidth: 360, idealWidth: 400, maxWidth: 440, minHeight: 400, idealHeight: 600)
                 .presentationSizing(.form)
+                .appContainer(.sheet)
         }
     }
 

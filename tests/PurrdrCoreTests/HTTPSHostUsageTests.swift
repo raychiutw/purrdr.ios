@@ -65,11 +65,11 @@ struct HTTPSHostUsageTests {
         await #expect(throws: expected) { try await connection.codexUsage() }
     }
 
-    // MARK: - 方案用量走 API(0.19.0,ADR-0023)
+    // MARK: - 方案用量走 API(0.29.1,ADR-0023)
 
     @Test("手動重新整理:Claude 與 Codex 帶 refresh:true;自動查詢不帶欄位", arguments: ["usage.claude", "usage.codex"])
     func manualRefreshSendsRefresh(type: String) async throws {
-        let service = try await Self.start(version: "0.19.0")
+        let service = try await Self.start(version: "0.29.1")
         defer { Task { await service.stop() } }
         let connection = Self.connection(service)
 
@@ -83,14 +83,14 @@ struct HTTPSHostUsageTests {
 
         let sent = service.messages(ofType: type)
         #expect(sent.count == 2)
-        #expect(sent[0]["refresh"] == nil)
-        #expect(sent[1]["refresh"] as? Bool == true)
+        #expect(try sent.element(at: 0)["refresh"] == nil)
+        #expect(try sent.element(at: 1)["refresh"] as? Bool == true)
     }
 
     @Test("Claude 方案用量帶帳號與 stale")
     func claudeUsageAccountAndStale() async throws {
         let reply = #"{"type":"usage.claude.result","installed":true,"captured_at":"2026-12-01T03:00:00Z","periods":[{"kind":"week","used_percentage":41.0}],"account_email":"user@example.com","account_workspace":"Example Team","stale":true}"#
-        let service = try await Self.start(["usage.claude": [reply]], version: "0.19.0")
+        let service = try await Self.start(["usage.claude": [reply]], version: "0.29.1")
         defer { Task { await service.stop() } }
 
         let usage = try await Self.connection(service).claudeUsage()
@@ -102,7 +102,7 @@ struct HTTPSHostUsageTests {
 
     @Test("Antigravity 方案用量:送 usage.antigravity,回四個週期的群組")
     func antigravityUsage() async throws {
-        let service = try await Self.start(version: "0.19.0")
+        let service = try await Self.start(version: "0.29.1")
         defer { Task { await service.stop() } }
 
         let usage = try await Self.connection(service).antigravityUsage()
@@ -112,13 +112,13 @@ struct HTTPSHostUsageTests {
         #expect(service.messages(ofType: "usage.antigravity").count == 1)
     }
 
-    @Test("Antigravity 方案用量需要主機服務 0.19.0")
+    @Test("Antigravity 方案用量需要主機服務 0.29.1")
     func antigravityUsageNeedsNewHost() async throws {
-        let service = try await Self.start(version: "0.18.2")
+        let service = try await Self.start(version: "0.29.0")
         defer { Task { await service.stop() } }
         let connection = Self.connection(service)
 
-        await #expect(throws: HostServiceError.hostServiceUpdateRequired(.planUsageAPI, installedVersion: "0.18.2")) {
+        await #expect(throws: HostServiceError.hostServiceUpdateRequired(.planUsageAPI, installedVersion: "0.29.0")) {
             try await connection.antigravityUsage()
         }
         #expect(service.messages(ofType: "usage.antigravity").isEmpty)
@@ -130,7 +130,7 @@ struct HTTPSHostUsageTests {
         ("claude_usage_failed", .claudeUsageFailed("failed")),
     ])
     func claudeUsageErrors(code: String, expected: PlanUsageError) async throws {
-        let service = try await Self.start(["usage.claude": [Self.errorReply(code)]], version: "0.19.0")
+        let service = try await Self.start(["usage.claude": [Self.errorReply(code)]], version: "0.29.1")
         defer { Task { await service.stop() } }
         let connection = Self.connection(service)
 
@@ -139,7 +139,7 @@ struct HTTPSHostUsageTests {
 
     @Test("Antigravity 包裝的狀態、安裝、還原各送對應訊息")
     func antigravityUsageSetup() async throws {
-        let service = try await Self.start(version: "0.19.0")
+        let service = try await Self.start(version: "0.29.1")
         defer { Task { await service.stop() } }
         let connection = Self.connection(service)
 
@@ -162,7 +162,7 @@ struct HTTPSHostUsageTests {
         ("host_write_failed", .hostWriteFailed("failed")),
     ])
     func antigravityInstallErrors(code: String, expected: PlanUsageError) async throws {
-        let service = try await Self.start(["antigravity_usage.install": [Self.errorReply(code)]], version: "0.19.0")
+        let service = try await Self.start(["antigravity_usage.install": [Self.errorReply(code)]], version: "0.29.1")
         defer { Task { await service.stop() } }
         let connection = Self.connection(service)
 
@@ -171,7 +171,7 @@ struct HTTPSHostUsageTests {
 
     @Test("唯讀裝置:Antigravity 包裝的狀態可讀,安裝與還原被拒")
     func readOnlyDeviceCannotInstallAntigravity() async throws {
-        let service = try await Self.start(version: "0.19.0", readOnly: true)
+        let service = try await Self.start(version: "0.29.1", readOnly: true)
         defer { Task { await service.stop() } }
         let connection = Self.connection(service)
 
@@ -289,9 +289,9 @@ struct HTTPSHostUsageTests {
 
         #expect(try #require(service.messages(ofType: "directory.list").first)["include_files"] as? Bool == true)
         #expect(listing.entries?.map(\.name) == ["src", "a.md", "cur"])
-        #expect(listing.entries?[1].size == 2048)
-        #expect(listing.entries?[1].modifiedAt == 1_767_225_601_234)
-        #expect(listing.entries?[2].isSymlink == true)
+        #expect(try listing.entries?.element(at: 1).size == 2048)
+        #expect(try listing.entries?.element(at: 1).modifiedAt == 1_767_225_601_234)
+        #expect(try listing.entries?.element(at: 2).isSymlink == true)
     }
 
     @Test("沒帶 include_files 時不送旗標(舊行為不變)")

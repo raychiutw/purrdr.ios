@@ -20,7 +20,7 @@ struct ConversationTimelineTests {
     }
 
     @Test("工具串多一個步驟，最後一列身分不變")
-    func toolRunIdentityStaysWhenStepAppended() {
+    func toolRunIdentityStaysWhenStepAppended() throws {
         var timeline = ConversationTimeline()
         _ = timeline.append([Self.userMessage("u1", "hi"), Self.toolStep("t1")])
         let identityBefore = timeline.items.last?.id
@@ -30,7 +30,7 @@ struct ConversationTimelineTests {
         #expect(timeline.items.last?.id == identityBefore)
         #expect(timeline.items.count == 2)
         #expect(update.changes.count == 1)
-        guard case .updated(let updatedRow, let position) = update.changes[0], case .toolRun(let run)? = updatedRow.item else {
+        guard case .updated(let updatedRow, let position) = try update.changes.element(at: 0), case .toolRun(let run)? = updatedRow.item else {
             Issue.record("預期原地更新工具串")
             return
         }
@@ -57,7 +57,7 @@ struct ConversationTimelineTests {
     }
 
     @Test("往上補舊訊息併進最前面的工具串，列身分不變")
-    func prependingOlderStepsKeepsRunIdentity() {
+    func prependingOlderStepsKeepsRunIdentity() throws {
         var timeline = ConversationTimeline()
         _ = timeline.append([Self.toolStep("t5"), Self.agentText("a1", "done")])
         let identityBefore = timeline.items.first?.id
@@ -66,7 +66,7 @@ struct ConversationTimelineTests {
 
         #expect(update.cause == .olderLoaded)
         #expect(timeline.items.count == 3)
-        guard case .toolRun(let run) = timeline.items[1] else {
+        guard case .toolRun(let run) = try timeline.items.element(at: 1) else {
             Issue.record("預期第二列是工具串")
             return
         }
@@ -75,7 +75,7 @@ struct ConversationTimelineTests {
     }
 
     @Test("捨棄過舊訊息後，留下的列身分不變")
-    func droppingOldestKeepsRemainingIdentities() {
+    func droppingOldestKeepsRemainingIdentities() throws {
         var timeline = ConversationTimeline()
         _ = timeline.append([
             Self.userMessage("u1", "first"), Self.toolStep("t1"), Self.toolStep("t2"),
@@ -88,7 +88,7 @@ struct ConversationTimelineTests {
 
         // 丟掉 u1 與 t1:工具串剩 t2,仍用原本的列身分;後面兩列不變。
         #expect(timeline.items.map(\.id) == Array(identitiesBefore.dropFirst()))
-        #expect(update.changes.contains { if case .removed(let id) = $0 { id == identitiesBefore[0] } else { false } })
+        #expect(try update.changes.contains { if case .removed(let id) = $0 { try id == identitiesBefore.element(at: 0) } else { false } })
     }
 
     @Test("新訊息的原因：使用者訊息為 userSent,其餘為 agentReply")

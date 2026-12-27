@@ -50,7 +50,7 @@ struct SubagentModelTests {
         func setSubagent(_ result: SubagentResult) { subagent = result }
         func setIncrements(_ pages: [Page]) { increments = pages }
 
-        func openConversation(path: String, limit: Int, maxBytes: Int?, cursor: String?) async throws -> ConversationStream {
+        func openConversation(_ location: ConversationLocation, limit: Int, maxBytes: Int?, cursor: String?) async throws -> ConversationStream {
             openedCursors.append(cursor)
             let page = cursor == nil ? snapshot : (increments.isEmpty ? Page(reset: false, messages: [], cursor: cursor) : increments.removeFirst())
             let (updates, _) = AsyncThrowingStream<HostServiceProtocol.ConversationUpdate, any Error>.makeStream()
@@ -59,7 +59,7 @@ struct SubagentModelTests {
 
         func closeConversation(streamID: String) async { closedStreams.append(streamID) }
 
-        func readOlderConversation(path: String, cursor: String, limit: Int, maxBytes: Int?) async throws -> Page {
+        func readOlderConversation(_ location: ConversationLocation, cursor: String, limit: Int, maxBytes: Int?) async throws -> Page {
             throw FakeHostConnectionError.unsupported
         }
 

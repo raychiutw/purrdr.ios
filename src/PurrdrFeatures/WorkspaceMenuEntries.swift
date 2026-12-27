@@ -19,9 +19,13 @@ enum WorkspaceMenuLevel {
     /// 單一列表(#1224)的列把原本 Workspace 標題上的動作搬進來:`canStartChat` 加「在此新增聊天」,`includesWorkspaceActions` 加改名、新 worktree、關閉 Workspace。
     case tab(hasNewWindow: Bool, hasChats: Bool, hasTab: Bool, canStartChat: Bool = false, includesWorkspaceActions: Bool = false,
         hasLiveActivity: Bool = false)
+    /// 沒有 Workspace 與 Tab 的對話(其他來源):沒有版面圖、改名、關閉、在此新增聊天與即時動態。
+    case tabless(hasNewWindow: Bool, hasChats: Bool)
 
     var entries: [WorkspaceMenuEntry] {
         switch self {
+        case .tabless(let hasNewWindow, let hasChats):
+            return (hasNewWindow ? [.openInNewWindow] : []) + (hasChats ? [.pin, .mute] : [])
         case .tab(let hasNewWindow, let hasChats, let hasTab, let canStartChat, let includesWorkspaceActions, let hasLiveActivity):
             var result: [WorkspaceMenuEntry] = []
             if canStartChat { result.append(.newChatHere) }

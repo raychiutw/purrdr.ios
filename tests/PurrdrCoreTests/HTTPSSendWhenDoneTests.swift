@@ -8,6 +8,19 @@ import Testing
 struct HTTPSSendWhenDoneTests {
     static let listReply = #"{"type":"queue.list.result","queues":[{"pane_id":"w1:p1","items":[{"item_id":"q1","text":"跑一次全部測試","expected_session":"sess-1"},{"item_id":"q2","text":"再整理 commit","expected_session":"sess-1"}],"paused":"session_changed"},{"pane_id":"w2:p1","items":[]}]}"#
 
+    @Test(
+        "佇列暫停原因:三種值都照主機回報,不把沒送達當成對話換了",
+        arguments: [("session_changed", SendWhenDonePause.sessionChanged), ("unconfirmed", .unconfirmed), ("brand_new", .other)])
+    func pauseReason(wire: String, expected: SendWhenDonePause) async throws {
+        let reply = #"{"type":"queue.list.result","queues":[{"pane_id":"w1:p1","items":[],"paused":"\#(wire)"}]}"#
+        let service = try await Self.start(["queue.list": [reply]])
+        defer { Task { await service.stop() } }
+
+        let queues = try await Self.connection(service).sendWhenDoneQueues()
+
+        #expect(queues.map(\.pause) == [expected])
+    }
+
     private static func start(
         _ replies: [String: [String]] = [:], hostServiceVersion: String = FakeHostService.currentVersion, readOnly: Bool = false
     ) async throws -> FakeHostService {

@@ -8,8 +8,10 @@ import Testing
 struct HTTPSPairedDevicesTests {
     static let listReply = #"{"type":"devices.list.result","devices":[{"device_id":"3f9a1c0e7b2d4a58","name":"Ray 的 iPhone","read_only":false,"paired_at":"2026-11-01T08:30:00Z","current":true},{"device_id":"a07c55e19d3b6f21","name":"Ray 的 iPad","read_only":true,"paired_at":"2026-11-10T12:00:05Z","current":false}]}"#
 
-    private static func start(_ replies: [String: [String]], hostServiceVersion: String = FakeHostService.currentVersion) async throws -> FakeHostService {
-        try await FakeHostService.start(.init(deviceReplies: replies, hostServiceVersion: hostServiceVersion))
+    private static func start(
+        _ replies: [String: [String]], hostServiceVersion: String = FakeHostService.currentVersion, features: [String]? = nil
+    ) async throws -> FakeHostService {
+        try await FakeHostService.start(.init(deviceReplies: replies, hostServiceVersion: hostServiceVersion, features: features))
     }
 
     private static func connection(_ service: FakeHostService) -> HTTPSHostConnection {
@@ -49,6 +51,32 @@ struct HTTPSPairedDevicesTests {
         #expect(try await devices(multiple).map(\.connectedTransports) == [[.https, .relay, .ssh]])
         let unknown = #"{"type":"devices.list.result","devices":[{"device_id":"a","name":"A","read_only":false,"paired_at":"2026-11-01T08:30:00Z","current":true,"connected_transports":["quic","ssh"]}]}"#
         #expect(try await devices(unknown).map(\.connectedTransports) == [[.unknown("quic"), .ssh]])
+    }
+
+    @Test("主機有 paired_device_details:最後連線時間、從未連線、授權時的傳輸都解出來;不認得的授權傳輸當作不知道(purrdr.host#480)",
+          arguments: HostServiceTransportContractTests.Route.allCases)
+    func decodesLastConnectionAndAuthorizedTransport(route: HostServiceTransportContractTests.Route) async throws {
+        let json = #"{"type":"devices.list.result","devices":[{"device_id":"a","name":"iPhone 17 · Purrdr","read_only":false,"paired_at":"2026-11-01T08:30:00Z","current":true,"connected_transports":["relay"],"last_connected_at":"2026-11-10T12:00:05Z","authorized_transport":"relay"},{"device_id":"b","name":"B","read_only":false,"paired_at":"2026-11-01T08:30:00Z","current":false,"connected_transports":[],"authorized_transport":"https"},{"device_id":"c","name":"C","read_only":false,"paired_at":"2026-11-01T08:30:00Z","current":false,"authorized_transport":"ssh"},{"device_id":"d","name":"D","read_only":false,"paired_at":"2026-11-01T08:30:00Z","current":false,"authorized_transport":"quic"},{"device_id":"e","name":"E","read_only":false,"paired_at":"2026-11-01T08:30:00Z","current":false}]}"#
+        let service = try await Self.start(["devices.list": [json]], features: ["paired_device_details"])
+        defer { Task { await service.stop() } }
+        let connected = try await HostServiceTransportContractTests.connect(route, to: service)
+
+        let devices = try await connected.connection.pairedDevices()
+        await connected.finish()
+
+        #expect(devices.map(\.lastConnection) == [.at(Date(timeIntervalSince1970: 1_794_312_005)), .never, .never, .never, .never])
+        #expect(devices.map(\.authorizedTransport) == [.relay, .https, .ssh, nil, nil])
+    }
+
+    @Test("主機沒宣告 paired_device_details:最後連線是不知道,不當成從未連線")
+    func olderHostLeavesLastConnectionUnknown() async throws {
+        let service = try await Self.start(["devices.list": [Self.listReply]], features: [])
+        defer { Task { await service.stop() } }
+
+        let devices = try await Self.connection(service).pairedDevices()
+
+        #expect(devices.map(\.lastConnection) == [.unknown, .unknown])
+        #expect(devices.map(\.authorizedTransport) == [nil, nil])
     }
 
     @Test("ConnectedTransport 由 wire 字串轉出:認得 https／ssh／relay,其餘保留原字串")

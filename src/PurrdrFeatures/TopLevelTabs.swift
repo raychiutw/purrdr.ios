@@ -51,6 +51,7 @@ struct TabUnavailableView: View {
         ContentUnavailableView(title, systemImage: systemImage, description: Text(message))
             .emptyStateLabels()
             .accessibilityIdentifier(identifier)
+            .scrollableEmptyState()
     }
 }
 
@@ -153,6 +154,7 @@ private struct FileManagementGateView<Available: View>: View {
                 }
                 .emptyStateLabels()
                 .accessibilityIdentifier("files.unsupported")
+                .scrollableEmptyState()
                 .topBarPage(unavailableContent())
             case .switchedOff:
                 ContentUnavailableView {
@@ -166,6 +168,7 @@ private struct FileManagementGateView<Available: View>: View {
                         .accessibilityIdentifier("files.switchedOff.enable")
                 }
                 .emptyStateLabels()
+                .scrollableEmptyState()
                 .topBarPage(unavailableContent())
             case .offline:
                 TabUnavailableView(

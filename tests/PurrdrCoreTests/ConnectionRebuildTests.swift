@@ -85,7 +85,7 @@ struct ConnectionRebuildTests {
         await #expect(throws: HostServiceError.unreachable) { _ = try await connection.hostServiceInfo() }
         let first = try #require(recorder.first("welcome_timeout"))
         #expect(first.fields["consecutive"] == 1)
-        try await waitUntil { relay.wires[0].isClosed }
+        try await waitUntil { try relay.wires.element(at: 0).isClosed }
 
         // 第一次逾時:立刻可重建;第二個 session 也卡住 → 第二次逾時。
         await #expect(throws: HostServiceError.unreachable) { _ = try await connection.hostServiceInfo() }

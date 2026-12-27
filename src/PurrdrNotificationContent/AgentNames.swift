@@ -36,6 +36,12 @@ public enum AgentNames {
     /// 別名換成正式名稱;已經是正式名稱或不認得的原樣回傳。
     public static func canonical(_ name: String) -> String { canonicalByAlias[name] ?? name }
 
+    /// 原始 Agent 代號(含別名)→ 全名;不認得是 `nil`。
+    public static func fullName(raw: String) -> String? {
+        let name = canonical(raw)
+        return displayNames[name] ?? shortNames[name]
+    }
+
     /// 即時動態顯示用的名稱(以正式名稱為鍵)。
     static let displayNames: [String: String] = ["claude": "Claude Code", "codex": "Codex", "agy": "Antigravity"]
 

@@ -18,6 +18,13 @@ public struct RelayUsage: Equatable, Sendable {
     /// 估算的 Cloudflare 入站 WebSocket 訊息數:主機送出的與 app 送出的都進中繼服務(Worker),所以兩個方向相加。
     public var estimatedInboundMessages: Int { messagesReceived + messagesSent }
 
+    /// 下一次換日(UTC 午夜),主機的計數與 Cloudflare 免費額度都在這時重新計算。
+    public static func nextReset(after date: Date) -> Date {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC") ?? .gmt
+        return calendar.startOfDay(for: date).addingTimeInterval(86_400)
+    }
+
     /// 日期字串用 UTC(與主機歸零的時區一致)。
     public static func utcDateString(for date: Date) -> String {
         var calendar = Calendar(identifier: .gregorian)

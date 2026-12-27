@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import PurrdrCore
 
 // MARK: - 硬體鍵盤
@@ -246,21 +247,35 @@ public enum ComposerPaste {
 /// 輸入列草稿(行為規格 F6.2):只在記憶體，key = chat key;離開聊天保留、重開 app 不保留。
 ///
 /// 每份草稿記住打字時的 session;兩邊都知道 session 且不同(pane 被回收成另一個聊天)時顯示空白。
-@MainActor
+/// 「扣住、不當一般訊息送出」(#1648 拒絕理由結果不明)是草稿的一部分,跟著它保存、還原與清掉。
+@MainActor @Observable
 public final class DraftStore {
-    private var drafts: [String: (text: String, session: String?)] = [:]
+    private var drafts: [String: (text: String, session: String?, isHeld: Bool)] = [:]
 
     public init() {}
 
     public func text(chatKey: String, session: String?) -> String {
-        guard let draft = drafts[chatKey] else { return "" }
-        if let session, let typed = draft.session, session != typed { return "" }
-        return draft.text
+        draft(chatKey: chatKey, session: session)?.text ?? ""
+    }
+
+    public func isHeld(chatKey: String, session: String?) -> Bool {
+        draft(chatKey: chatKey, session: session)?.isHeld ?? false
+    }
+
+    /// 扣住或放開目前的草稿;沒有草稿就沒有東西可扣。
+    public func setHeld(_ held: Bool, chatKey: String) {
+        drafts[chatKey]?.isHeld = held
+    }
+
+    private func draft(chatKey: String, session: String?) -> (text: String, session: String?, isHeld: Bool)? {
+        guard let draft = drafts[chatKey] else { return nil }
+        if let session, let typed = draft.session, session != typed { return nil }
+        return draft
     }
 
     /// 存空字串即刪除。
     public func save(_ text: String, chatKey: String, session: String?) {
-        drafts[chatKey] = text.isEmpty ? nil : (text, session)
+        drafts[chatKey] = text.isEmpty ? nil : (text, session, drafts[chatKey]?.isHeld ?? false)
     }
 
     private var attachments: [String: [ComposerAttachment]] = [:]

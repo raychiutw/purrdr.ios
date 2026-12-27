@@ -49,7 +49,7 @@ struct HostServiceFolderListingTests {
         let notes = try #require(listing.entries.last)
         #expect(notes.size == 2048)
         #expect(notes.modified == DateComponents(year: 2026, month: 1, day: 1, hour: 0, minute: 0))
-        #expect(listing.entries[0].modified == nil, "主機沒給修改時間")
+        #expect(try listing.entries.element(at: 0).modified == nil, "主機沒給修改時間")
     }
 
     @Test("指定路徑原樣送出;找不到、不允許、讀不了都是「打不開這個資料夾」")

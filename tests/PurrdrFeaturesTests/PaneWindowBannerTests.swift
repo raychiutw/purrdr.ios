@@ -40,10 +40,10 @@ struct PaneWindowBannerTests {
         notifications.drive(observing: merged, isActive: true)
         #expect(notifications.isRunning)
 
-        await pollWhile(interval: .milliseconds(20)) { notifications.others.isEmpty }
+        try await pollWhile(interval: .milliseconds(20)) { notifications.others.isEmpty }
         #expect(notifications.others.map(\.route.paneID) == ["w1:pB"])
         merged.chatAppeared(ChatRoute(host: Self.studio, paneID: "w1:pB"))
-        await pollWhile(interval: .milliseconds(20)) { !notifications.others.isEmpty }
+        try await pollWhile(interval: .milliseconds(20)) { !notifications.others.isEmpty }
         #expect(notifications.others.isEmpty)
 
         notifications.drive(observing: merged, isActive: false)
@@ -56,12 +56,12 @@ struct PaneWindowBannerTests {
         let notifications = NeedsYouNotifications()
         notifications.drive(observing: merged, isActive: true)
         notifications.drive(observing: merged, isActive: true)
-        await pollWhile(interval: .milliseconds(20)) { notifications.applyCount == 0 }
-        try await Task.sleep(for: .milliseconds(100))
+        try await pollWhile(interval: .milliseconds(20)) { notifications.applyCount == 0 }
+        await mainActorSentinel()
         #expect(notifications.applyCount == 1)
         merged.chatAppeared(ChatRoute(host: Self.studio, paneID: "w1:pB"))
-        await pollWhile(interval: .milliseconds(20)) { notifications.applyCount < 2 }
-        try await Task.sleep(for: .milliseconds(100))
+        try await pollWhile(interval: .milliseconds(20)) { notifications.applyCount < 2 }
+        await mainActorSentinel()
         #expect(notifications.applyCount == 2)
         notifications.drive(observing: merged, isActive: false)
     }

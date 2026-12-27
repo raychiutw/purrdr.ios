@@ -27,7 +27,7 @@ swift test --filter RealHostServiceEndToEndTests
 
 ## 觸發時機
 
-- `pull_request` 只對**往 `master` 的 PR** 觸發(與 `ci.yml` 一致):往整合分支的 ticket PR 不跑 E2E,整合分支往 `master` 的 PR 仍跑。目的是省 macOS runner(免費方案同時只有 5 個 job),見 raychiutw/purrdr.host#305。`workflow_dispatch` 與每日排程不變。
+- PR 的固定版本端到端在 `ci.yml` 的 `mac` job 跑,只對**往 `master` 的 PR**:所有 Mac 檢查在同一台主機依序做,只排一次隊,端到端直接用單元測試編好的測試。各項結果由 `mac-result` 以原本的檢查名稱回報。`e2e-host-service.yml` 留著假 herdr 自測、手動的固定版本與每日的主機端主線(見 raychiutw/purrdr.host#305)。
 - **E2E 目前不是 `master` 的 required check**(master 分支保護的 required checks 只有 CI 的六項)。若日後改為 required,被 `branches` 過濾而跳過的 workflow 不會回報 check,在 required 下會停在 Pending,擋住往整合分支的 PR;屆時要另外處理(例如改成永遠觸發、在 job 層以條件跳過)。參考:[Troubleshooting required status checks](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/collaborating-on-repositories-with-code-quality-features/troubleshooting-required-status-checks)。
 
 ## 主機端版本策略

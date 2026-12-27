@@ -14,9 +14,10 @@ final class PushSettingsUITests: XCTestCase {
 
     /// 通知種類照後台的清單畫(ADR-0016、#705):名稱與說明來自後台,「每日上限已達」可以開關,
     /// 只給 HTTPS 的種類在 SSH 主機上停用並說明原因。種類是通知子頁裡的勾選列,不用展開。
+    /// 最後傳測試通知(`-uiTestingPushTestFails`):失敗原因顯示在通知子頁的列上,不彈 alert。
     @MainActor
     func testKindSwitchesFollowBackendCatalog() {
-        let app = XCUIApplication.launchUITesting(flags: [.uiTestingPlusMember, .seedHost])
+        let app = XCUIApplication.launchUITesting(flags: [.uiTestingPlusMember, .seedHost, .uiTestingPushTestFails])
         app.openHostDetail()
         app.openHostNotifications()
 
@@ -63,24 +64,10 @@ final class PushSettingsUITests: XCTestCase {
         preview.expectValue("Message Preview On")
         preview.tapSwitchControl()
         preview.expectValue("Message Preview Off")
-    }
 
-    /// 測試通知失敗時,原因顯示在通知子頁的列上,不彈 alert。
-    @MainActor
-    func testTestNotificationFailureShowsOnPage() {
-        let app = XCUIApplication.launchUITesting(flags: [.uiTestingPlusMember, .seedHost, .uiTestingPushTestFails])
-        app.openHostDetail()
-        app.openHostNotifications()
-        let toggle = app.switches["hosts.notifications.toggle"]
-        XCTAssertTrue(app.scrollIntoView(toggle, search: .down, limit: 10, timeout: 10), "通知子頁沒有主機通知開關")
-        toggle.tapSwitchControl()
-        let install = app.alerts.buttons["settings.push.install"].firstMatch
-        XCTAssertTrue(install.waitUntilExists(timeout: 10), "沒有先確認安裝外掛")
-        install.tap()
-        toggle.expectValue("Notifications On")
 
         let test = app.buttons["hosts.push.\(Self.seededHost).test"].firstMatch
-        XCTAssertTrue(app.scrollIntoView(test, search: .down, limit: 6, timeout: 10), "開啟後沒有「Send Test Notification」")
+        XCTAssertTrue(app.scrollIntoView(test, search: .both, limit: 10, timeout: 10), "開啟後沒有「Send Test Notification」")
         test.tap()
         XCTAssertTrue(app.element("hosts.push.\(Self.seededHost).test.result").waitUntilExists(timeout: 10), "測試通知沒有頁內結果")
         XCTAssertFalse(app.alerts.firstMatch.exists, "測試通知結果不該彈 alert")

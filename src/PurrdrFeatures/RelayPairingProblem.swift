@@ -4,7 +4,7 @@ import PurrdrHTTPS
 
 /// 純中繼配對(#1045、#1046、purrdr.host ADR-0030、ADR-0032)沒成功時,要對使用者說的話。
 ///
-/// 一種原因一則文案:標題一句話加一到兩步「接下來做什麼」,不寫技術名詞、不解釋原理(AGENTS.md「畫面文字給不熟悉技術的人看」)。
+/// 一種原因一則文案:標題一句話加一到兩步「接下來做什麼」,不寫技術名詞、不解釋原理(DESIGN.md「畫面文字」)。
 /// 英文用 host,繁中用「主機」。`suggestsOtherMethods` 為真時畫面多放「改用 HTTPS 或 SSH 配對」的出口(#1046)。
 public enum RelayPairingProblem: Equatable, Sendable {
     /// 操作記錄用的錯誤碼(只有案例名,不含秒數等值)。
@@ -30,6 +30,8 @@ public enum RelayPairingProblem: Equatable, Sendable {
     // QR 與主機的條件(#1046):不送配對請求,引導改用 HTTPS 或 SSH。
     case qrLacksRelay
     case hostCannotPairViaRelay
+    /// 主機服務太舊,沒辦法安全地核對驗證碼:一定要先更新,沒有其他出口。
+    case hostServiceOutdated
     // 其他。
     case wrongHost
     /// 重新配對時掃到的是另一台主機(主機公鑰與這組原本釘住的不同,#1375)。
@@ -72,6 +74,7 @@ public enum RelayPairingProblem: Equatable, Sendable {
         case .hostPublicKeyMissing: return .hostCannotPairViaRelay
         case .hostPublicKeyInvalid, .unexpectedMessage: return .somethingWentWrong
         case .connectionLost: return .connectionLost
+        case .hostServiceOutdated: return .hostServiceOutdated
         }
     }
 
@@ -131,6 +134,7 @@ public enum RelayPairingProblem: Equatable, Sendable {
         case .pairingInvalid: return String(localized: "This QR code is no longer valid")
         case .qrLacksRelay: return String(localized: "This QR code doesn’t work with Relay Mode")
         case .hostCannotPairViaRelay: return String(localized: "This host can’t pair through Relay Mode yet")
+        case .hostServiceOutdated: return String(localized: "Purrdr on the host is out of date")
         case .wrongHost: return String(localized: "This QR code doesn’t match the host")
         case .differentHost: return String(localized: "This isn’t the same host")
         case .approvalIncomplete: return String(localized: "Approved, but the pairing didn’t finish")
@@ -151,7 +155,7 @@ public enum RelayPairingProblem: Equatable, Sendable {
             return [String(localized: "Wait a moment, then scan the QR code again.")]
         case .noApprovedDevice:
             return [
-                String(localized: "On the host, run purrdr pair in a terminal and leave it open."),
+                String(localized: "On the host, run purrdr pair --wait in a terminal and leave it open."),
                 String(localized: "Then scan the QR code it shows."),
             ]
         case .noApproverAvailable:
@@ -187,6 +191,11 @@ public enum RelayPairingProblem: Equatable, Sendable {
             return [
                 String(localized: "Update the Purrdr host service on the host, then try again."),
                 String(localized: "Or pair with HTTPS or SSH instead."),
+            ]
+        case .hostServiceOutdated:
+            return [
+                String(localized: "Update the Purrdr host service on the host."),
+                String(localized: "Then scan the new QR code."),
             ]
         case .wrongHost:
             return [String(localized: "Create a new QR code on the host you want to add, then scan it again.")]

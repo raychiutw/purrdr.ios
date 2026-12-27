@@ -98,14 +98,14 @@ struct PinnedChatsTests {
     }
 
     @Test("列內容帶釘選旗標,VoiceOver 念出「已釘選」")
-    func rowAnnouncesPinned() async {
+    func rowAnnouncesPinned() async throws {
         let clock = MarkerClock(Fixture.t0)
         let studio = await Fixture.host(Fixture.studio, clock: clock)
         let model = Fixture.merged([studio])
         await model.load()
         studio.source.actions.togglePin(sessionID: Fixture.sessionA)
 
-        let pinned = model.pinnedTabs[0]
+        let pinned = try model.pinnedTabs.element(at: 0)
         #expect(ChatRowContent(tab: pinned).isPinned)
         #expect(ChatRowView.accessibilityText(pinned).contains("Pinned"))
         let other = model.spacesSections.flatMap(\.tabs).first { $0.pinnedAt == nil }!

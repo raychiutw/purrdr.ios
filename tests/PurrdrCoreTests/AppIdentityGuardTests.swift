@@ -1,4 +1,5 @@
 import Foundation
+import PurrdrTestSupport
 import Testing
 
 /// 守門(ADR-0035、#1320):程式碼不得再寫死 bundle id 與 App Group,一律經 `AppIdentity` 衍生。
@@ -17,8 +18,9 @@ struct AppIdentityGuardTests {
             .compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" && !Self.exempt.contains($0.lastPathComponent) } ?? []
         var violations: [String] = []
         for file in files {
-            let lines = try String(contentsOf: file, encoding: .utf8).split(separator: "\n", omittingEmptySubsequences: false)
-            for (index, line) in lines.enumerated() {
+            let source = try String(contentsOf: file, encoding: .utf8)
+            guard source.containsBytes("com.raychiu.purrdr") else { continue }
+            for (index, line) in source.byteLines.enumerated() where line.containsBytes("com.raychiu.purrdr") {
                 let code = line.split(separator: "//", maxSplits: 1, omittingEmptySubsequences: false).first.map(String.init) ?? ""
                 if code.contains("com.raychiu.purrdr") { violations.append("\(file.lastPathComponent):\(index + 1)") }
             }

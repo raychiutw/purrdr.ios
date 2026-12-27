@@ -1,3 +1,4 @@
+import PurrdrDesign
 import SwiftUI
 
 /// 「主機同步」列(#30、#463、#853):帳號頁的開關與狀態,同步失敗時可再試一次。
@@ -32,7 +33,7 @@ struct HostSyncRows: View {
         case .failed(let message):
             VStack(alignment: .leading, spacing: 4) {
                 Text(verbatim: message)
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                 Button("Try Again") { Task { await model.sync() } }
                     .listAction()
                     .accessibilityIdentifier(idPrefix + ".retry")

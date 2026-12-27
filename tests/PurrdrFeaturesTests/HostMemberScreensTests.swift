@@ -97,7 +97,10 @@ struct HostMemberScreensTests {
     @Test("Pane 終端機、登入 Shell、檔案瀏覽:標題與主機名來自成員與環境")
     func terminalShellAndFolders() {
         let member = Self.member()
-        #expect(member.terminal(paneID: "w1:p1", title: "ledger").title == "ledger")
+        let pane = member.terminal(paneID: "w1:p1", title: "ledger", sizing: .deviceOwned)
+        #expect(pane.title == "ledger")
+        #expect(!pane.watchesSourceAgent)
+        #expect(member.terminal(paneID: "nimbus:1", title: "plan", sizing: .sourceOwned).watchesSourceAgent)
         #expect(member.loginShell().title == "Studio Mac")
         #expect(member.folderBrowser().hostName == "Studio Mac")
     }

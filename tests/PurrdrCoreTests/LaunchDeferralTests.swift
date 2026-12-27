@@ -34,16 +34,17 @@ struct LaunchDeferralTests {
     }
 
     @Test("開閘前累計的流量不寫檔,開閘後才寫")
-    func savesOnlyAfterGateOpens() async {
+    func savesOnlyAfterGateOpens() {
         let store = CountingStore()
         let gate = LaunchGate()
-        let meter = TrafficMeter(store: store, launchGate: gate)
+        let jobs = Mutex<[@Sendable () -> Void]>([])
+        let meter = TrafficMeter(store: store, scheduler: { _, work in jobs.withLock { $0.append(work) } }, launchGate: gate)
         meter.record(hostID: "h", direction: .sent, bytes: 10)
         _ = meter.days()  // 同步彙總,排出存檔
-        try? await Task.sleep(for: .milliseconds(200))
+        #expect(jobs.withLock { $0.isEmpty })  // 開閘前連排程器都沒收到
         #expect(store.saves == 0)
         gate.open()
-        try? await waitUntil { store.saves > 0 }
+        jobs.withLock { $0 }.forEach { $0() }
         #expect(store.saves == 1)
     }
 

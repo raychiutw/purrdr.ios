@@ -10,11 +10,9 @@ import PurrdrCore
 public struct HostServiceUpdates {
 
     /// 在主機上更新(或安裝)主機服務的一行指令：macOS、Linux。
-    nonisolated public static let posixInstallCommand =
-        "curl -fsSL https://github.com/raychiutw/purrdr.host/releases/latest/download/install.sh | sh"
+    nonisolated public static let posixInstallCommand = HostServiceCommand.userInstall(on: .linux)
     /// Windows(PowerShell)。
-    nonisolated public static let windowsInstallCommand =
-        "irm https://github.com/raychiutw/purrdr.host/releases/latest/download/install.ps1 | iex"
+    nonisolated public static let windowsInstallCommand = HostServiceCommand.userInstall(on: .windows)
 
     /// 主機服務能自己更新(`purrdr-host-service update`、自動更新)的第一個版本;更舊的要重跑一行安裝指令。
     nonisolated public static let selfUpdatingVersion = HostServiceVersion(0, 5, 0)

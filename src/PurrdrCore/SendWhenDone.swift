@@ -18,6 +18,10 @@ public struct SendWhenDoneItem: Equatable, Sendable, Identifiable {
 public enum SendWhenDonePause: Equatable, Sendable {
     /// 要送出時 Agent 的 session 已不是第一則排入時的 session:沒有送出，移除或重排第一則後解除。
     case sessionChanged
+    /// 第一則送出了但無法證明有沒有送達(其他來源):留在佇列、不自動重送。
+    case unconfirmed
+    /// 較新的主機才有的原因。
+    case other
 }
 
 /// 一個 pane 的 Send When Done 佇列，依送出順序。

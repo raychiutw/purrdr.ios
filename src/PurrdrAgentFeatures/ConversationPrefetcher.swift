@@ -66,7 +66,7 @@ package final class ConversationPrefetcher {
         limits: TranscriptReadLimits = .conservative
     ) async -> Bool {
         let feed = TranscriptFeed(
-            reader: reader, cache: cache, chatKey: candidate.route.paneID, knownSessionID: candidate.target.sessionKey, clock: ConversationClock(),
+            reader: reader, cache: cache, chatKey: candidate.route.paneID, knownKey: candidate.target.key, clock: ConversationClock(),
             readLimits: { limits }, pageLines: 200, timings: nil)
         _ = await feed.bind(to: candidate.target)
         let result = await feed.read(candidate.target, savesCache: false)

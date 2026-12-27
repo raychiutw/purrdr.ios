@@ -101,6 +101,11 @@ public struct HerdrChannelConnection: ForwardingHostConnection {
     public func readSnapshot() async throws -> HostSnapshot { try await client.snapshot() }
     public func herdrVersion() async throws -> String { try await client.ping() }
     public func listIntegrations() async throws -> [AgentIntegration] { try await client.integrations() }
+    /// 只有 herdr wire 的替身沒有主機服務的停止:當成舊版主機。
+    public func stopAgent(paneID: String, target: AgentStopTarget, expecting: SendExpectation) async throws -> AgentStopReport {
+        throw HostServiceError.hostServiceUpdateRequired(.agentStop, installedVersion: nil)
+    }
+
     public func switchAgentControl(paneID: String, control: AgentControlKind, value: String, expecting: SendExpectation) async throws -> AgentControlSwitchResult {
         guard let host = channel as? any AgentControlsStubbing else { throw HostServiceError.unsupported("agent.controls.switch") }
         return try await host.agentControlsStub.respondSwitch(paneID: paneID, control: control, value: value, session: expecting.session)
@@ -114,6 +119,9 @@ public struct HerdrChannelConnection: ForwardingHostConnection {
         }
         if feature == .agentControlsUltracode, let host = channel as? any AgentControlsStubbing {
             return await host.agentControlsStub.advertisesUltracode
+        }
+        if feature == .agentControlsSwitchWorking, let host = channel as? any AgentControlsStubbing {
+            return await host.agentControlsStub.advertisesSwitchWorking
         }
         guard feature == .agentControlsSwitch, let host = channel as? any AgentControlsStubbing else { return nil }
         return await host.agentControlsStub.advertisesSwitch

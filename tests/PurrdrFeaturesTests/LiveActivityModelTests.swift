@@ -235,10 +235,10 @@ struct LiveActivityModelTests {
             hostName: { $0 == Self.studio ? "書房" : nil },
             pairings: ["11111111-1111-4111-8111-111111111111": "keyhash1"])
         #expect(agents.map(\.paneID) == ["p1", "p2"])
-        #expect(agents[0].pairing == "keyhash1")
-        #expect(agents[0].hostName == "書房")
-        #expect(agents[1].pairing == LiveActivityRules.localPairing(hostID: "22222222-2222-4222-8222-222222222222"))
-        #expect(agents[1].hostName == nil)
+        #expect(try agents.element(at: 0).pairing == "keyhash1")
+        #expect(try agents.element(at: 0).hostName == "書房")
+        #expect(try agents.element(at: 1).pairing == LiveActivityRules.localPairing(hostID: "22222222-2222-4222-8222-222222222222"))
+        #expect(try agents.element(at: 1).hostName == nil)
     }
 
     @Test("小工具沒有 Agent 時的連結 purrdr://chats:只開聊天列表,收起 sheet")

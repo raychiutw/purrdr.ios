@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 對話內搜尋(#781):搜尋欄加上命中訊息的清單;範圍是已載入的訊息(離線時是手機上快取的內容)。
@@ -44,10 +45,13 @@ private struct ConversationSearchResults: View {
                 Text(verbatim: match.snippet)
                     .font(.callout)
                     .lineLimit(3)
+                    .foregroundStyle(.palette(.ink))
                     .multilineTextAlignment(.leading)
             }
                 .buttonStyle(.plain)
+                .listRow()
         }
+            .appGroupedList()
             .accessibilityIdentifier("conversation.searchResults")
             .overlay {
                 if matches.isEmpty {
@@ -68,7 +72,7 @@ struct SearchHighlight: ViewModifier {
         content
             .background {
                 RoundedRectangle(cornerRadius: 12)
-                    .fill(.softAccentFill(opacity: isHighlighted ? 0.18 : 0))
+                    .fill(isHighlighted ? Color.palette(.searchHighlight) : .clear)
                     .animation(.easeOut(duration: 0.3), value: isHighlighted)
             }
     }

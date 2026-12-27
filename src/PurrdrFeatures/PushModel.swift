@@ -290,6 +290,8 @@ public final class PushService {
     /// 撤銷失敗待重送的配對(#691;正式實作存 Keychain)。
     let pendingRevocations: any PendingPushRevocations
     private var latestHostNames: [String: String] = [:]
+    /// 主機 id → 這次執行讀到的來源 id → 名稱(#1604);沒讀到的主機沿用上次寫的。
+    private var latestSourceNames: [String: [String: String]] = [:]
     /// 通知設定(#705):後台的種類清單與配對。
     public private(set) lazy var settings = PushSettingsModel(service: self)
 
@@ -317,6 +319,13 @@ public final class PushService {
     /// 主機名稱(主機 id → 顯示名稱)有變時由 `HostsModel` 呼叫(#431);連同目前的配對寫成「配對雜湊 → 名稱」。
     public func updateHostNames(_ names: [String: String]) {
         latestHostNames = names
+        publishHostNames()
+    }
+
+    /// 某台主機回報的來源(id → 顯示名稱)有變時由 `HostsModel` 呼叫;空的代表沒有來源了。
+    public func updateSourceNames(_ names: [String: String], forHost hostID: String) {
+        guard latestSourceNames[hostID] != names else { return }
+        latestSourceNames[hostID] = names
         publishHostNames()
     }
 
@@ -420,7 +429,14 @@ public final class PushService {
     }
 
     private func writeHostNames() {
-        hostNameSharing?.save(PushHostNameMap.make(pairings: store.pairings, hostNames: latestHostNames))
+        guard let hostNameSharing else { return }
+        let pairings = store.pairings
+        hostNameSharing.save(PushHostNameMap.make(pairings: pairings, hostNames: latestHostNames))
+        var sources = hostNameSharing.loadSources().filter { pairings.values.contains($0.key) }
+        for (host, names) in latestSourceNames {
+            if let keyHash = pairings[host] { sources[keyHash] = names.isEmpty ? nil : names }
+        }
+        hostNameSharing.saveSources(sources)
     }
 
     /// 這支裝置已知時(測試、UI 測試)。
@@ -1200,6 +1216,13 @@ public final class PushModel {
             problem = .mutedSyncFailed(DisplayedError(
                 String(localized: "Couldn’t update muted chats on this host: \(error.localizedDescription)"), error: error))
         }
+    }
+
+    /// 主機要知道這支裝置的推播 id 才會送其他來源的推播(舊配對沒登記過):重寫一次靜音清單,主機因此記下。
+    /// 不動畫面狀態,失敗下次連線再試。
+    func registerForSourcePushes() async {
+        guard state == .on, let installer else { return }
+        try? await installer.updateMuted(muted())
     }
 
     public func openSystemSettings() {

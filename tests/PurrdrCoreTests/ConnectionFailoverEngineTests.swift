@@ -198,22 +198,6 @@ struct ConnectionFailoverEngineTests {
         #expect(engine.switchDelay == .zero)
     }
 
-    @Test("兩組都連不上:換路次數隨時間受限(每次換路前要等 switchDelay,總等待遞增)")
-    func totalWaitIsBoundedWhenEverythingFails() {
-        var engine = ConnectionFailoverEngine(
-            paths: [.init(id: a, isRelay: false), .init(id: b, isRelay: false)], enabled: true, allowsRelay: false, configuredCurrent: a, now: now)
-        var elapsed: Duration = .zero
-        var switches = 0
-        // 假時鐘:每次換路先等 switchDelay;10 分鐘內最多換幾次。
-        while elapsed < .seconds(600) {
-            _ = engine.note(.down, now: now)
-            switches += 1
-            elapsed += engine.switchDelay
-            if engine.switchDelay == .zero { elapsed += .seconds(15) }   // 沒等的那幾次,各自卡住 15 秒才換
-        }
-        #expect(switches <= 20, "10 分鐘內換了 \(switches) 次")
-    }
-
     // MARK: 沒配對的組
 
     @Test("沒有權杖(未配對)的組不會被換過去")

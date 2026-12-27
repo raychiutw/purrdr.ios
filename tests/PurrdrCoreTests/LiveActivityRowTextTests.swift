@@ -26,11 +26,11 @@ struct LiveActivityRowTextTests {
     }
 
     @Test("多台主機:副標題帶主機(超過 8 字縮成 7 字加刪節號)")
-    func multipleHostsShowHost() {
+    func multipleHostsShowHost() throws {
         let rows = [Self.row("p1", host: "Studio Mac Pro Max", pairing: "k1"), Self.row("p2", host: "書房", pairing: "k2")]
         #expect(LiveActivityRules.showsHost(in: rows))
-        #expect(LiveActivityRules.text(for: rows[0], showsHost: true).detail == "Studio… · ledger · Claude")
-        #expect(LiveActivityRules.text(for: rows[1], showsHost: true).detail == "書房 · ledger · Claude")
+        #expect(try LiveActivityRules.text(for: rows.element(at: 0), showsHost: true).detail == "Studio… · ledger · Claude")
+        #expect(try LiveActivityRules.text(for: rows.element(at: 1), showsHost: true).detail == "書房 · ledger · Claude")
     }
 
     @Test("同一台主機的多列不算多台主機")
@@ -56,9 +56,9 @@ struct LiveActivityRowTextTests {
     func decodesWithAndWithoutNewFields() throws {
         let old = #"{"rows":[{"id":"p1","agent":"claude","state":"waiting","host":null,"pairing":"k1","approvalId":"a1","updatedAt":1}],"hidden":0,"needsYou":1}"#
         let decoded = try JSONDecoder().decode(LiveActivityContentState.self, from: Data(old.utf8))
-        #expect(decoded.rows[0].workspace == nil && decoded.rows[0].tab == nil)
+        #expect(try decoded.rows.element(at: 0).workspace == nil && decoded.rows.element(at: 0).tab == nil)
         let new = #"{"rows":[{"id":"p1","agent":"claude","state":"running","host":"書房","pairing":"k1","approvalId":null,"updatedAt":1,"workspace":"ledger","tab":"修 bug"}],"hidden":0,"needsYou":0}"#
-        let row = try JSONDecoder().decode(LiveActivityContentState.self, from: Data(new.utf8)).rows[0]
+        let row = try JSONDecoder().decode(LiveActivityContentState.self, from: Data(new.utf8)).rows.element(at: 0)
         #expect(row.workspace == "ledger" && row.tab == "修 bug")
     }
 
@@ -85,9 +85,9 @@ struct LiveActivityRowTextTests {
         ]
         let urls = rows.map { LiveActivityLink(row: $0).url }
         #expect(Set(urls).count == 3)
-        #expect(LiveActivityLink(url: urls[0]) == LiveActivityLink(pairing: "kA", agentID: "w1", approvalId: "ap1"))
-        #expect(LiveActivityLink(url: urls[1]) == LiveActivityLink(pairing: "kB", agentID: "r1", approvalId: nil))
-        #expect(LiveActivityLink(url: urls[2])?.approvalId == nil)
+        #expect(try LiveActivityLink(url: urls.element(at: 0)) == LiveActivityLink(pairing: "kA", agentID: "w1", approvalId: "ap1"))
+        #expect(try LiveActivityLink(url: urls.element(at: 1)) == LiveActivityLink(pairing: "kB", agentID: "r1", approvalId: nil))
+        #expect(try LiveActivityLink(url: urls.element(at: 2))?.approvalId == nil)
         #expect(LiveActivityLink.overviewURL.absoluteString == "purrdr://chats")
     }
 

@@ -63,14 +63,35 @@ public final class HostEditorModel {
     public var addressNeedsHTTPS: Bool {
         connectionMethod?.usesHostService == true && HostServiceAddress.isRejected(address.trimmingCharacters(in: .whitespaces), by: addressPolicy)
     }
-    /// 使用者改過就不再跟著連線方式換預設值。
-    public var port: String {
-        get { portText }
-        set {
-            portText = newValue
-            isPortEdited = true
+    public var worksOnSameNetworkOnly: Bool {
+        let typed = address.trimmingCharacters(in: .whitespaces)
+        switch connectionMethod {
+        case .https?: return HostReach(host: HostServiceAddress(typed, policy: addressPolicy)?.hostName ?? typed) == .sameNetwork
+        case .openSSH?: return HostReach(host: typed) == .sameNetwork
+        case .tailscaleSSH?, .relay?, nil: return false
         }
     }
+    package var pairingInstructions: [AddHostGuideInstruction] {
+        HostServiceInstallGuide.pairingSteps(
+            for: hostOperatingSystem, address: enteredHostServiceAddress, loaded: loadedHostService, route: pairingRoute)
+    }
+    /// 使用者改過就不再跟著連線方式換預設值。
+    public var port: String {
+        get { portSource.value(or: String(automaticPort)) }
+        set { portSource.type(newValue, showing: port) }
+    }
+    private var automaticPort: Int {
+        guard chosenMethod == .https else { return chosenMethod?.defaultPort ?? 22 }
+        let typed = address.trimmingCharacters(in: .whitespaces)
+        return PairingFieldSource.defaultHTTPSPort(
+            host: HostServiceAddress(typed, policy: addressPolicy)?.hostName ?? typed, route: pairingRoute)
+    }
+    /// 配對步驟的二選一。
+    public var pairingRoute = HostPairingRoute.tailscale
+
+    /// 位址還沒填時才問用哪一種;填了就由位址種類決定。
+    var showsPairingRoute: Bool { address.trimmingCharacters(in: .whitespaces).isEmpty }
+
     public var username = ""
     /// 空白為 `herdr`。
     public var herdrPath = ""
@@ -78,14 +99,12 @@ public final class HostEditorModel {
     public var herdrSession = ""
     /// 「詳細資訊」(指紋、herdr Path、Session)一打開是否展開:預設收合，主機已有自訂 herdr 設定才展開(#359)。
     public var detailsExpandedInitially: Bool { !(herdrPath.isEmpty && herdrSession.isEmpty) }
-    /// HTTPS 主機要使用者在電腦上執行的配對指令(畫面給拷貝鈕)。
-    public static let hostServicePairCommand = "purrdr pair"
     /// 新主機還沒選是 `nil`,這時不出現連線欄位。換方式時，沒手動改過的 Port 換成新方式的預設。
     public var connectionMethod: HostConfiguration.ConnectionMethod? {
         get { chosenMethod }
         set {
             chosenMethod = newValue
-            if let newValue, !isPortEdited { portText = String(newValue.defaultPort) }
+            if let newValue { followLoadedPort(to: newValue) }
             if let newValue { applyPreviousConnection(for: newValue) }
         }
     }
@@ -244,8 +263,9 @@ public final class HostEditorModel {
     }
 
     private var chosenMethod: HostConfiguration.ConnectionMethod?
-    private var portText = ""
-    private var isPortEdited = false
+    private var portSource = PairingFieldSource.automatic
+    /// 帶入的 Port 是那個連線方式的預設(HTTPS 443、SSH 22)時記在這裡:只有換到另一類連線方式才讓開,換回來照舊。
+    private var loadedDefaultPort: (value: String, usesHostService: Bool)?
     private let store: any HostStore
     private let existing: HostConfiguration?
     /// 連線測試、主機身分確認、herdr 版本檢查與儲存:與新增主機引導共用(#340)。
@@ -335,7 +355,33 @@ public final class HostEditorModel {
         guard let url = URL(string: text.trimmingCharacters(in: .whitespacesAndNewlines)),
               let link = try? HostServicePairingLink(url: url, policy: addressPolicy) else { return false }
         apply(link)
+        hasUntestedScan = true
         return true
+    }
+
+    public private(set) var showsTestPage = false
+    @ObservationIgnored private var hasUntestedScan = false
+    package var failureNeedsNewCode: Bool { flow.failureNeedsNewCode }
+
+    public func scannerClosed() async {
+        guard hasUntestedScan else { return }
+        hasUntestedScan = false
+        await test()
+    }
+
+    public func leaveTestPage() {
+        guard showsTestPage else { return }
+        showsTestPage = false
+        if phase.isConfirmingTLSFingerprint { return declinePresentedTLSFingerprint() }
+        if phase == .testing || phase.isAwaitingApproval { cancelTest() }
+    }
+
+    package func testPageClosed() {
+        if showsTestPage { screenClosed() }
+    }
+
+    package func formClosed() {
+        if !showsTestPage { screenClosed() }
     }
 
     private func apply(_ link: HostServicePairingLink) {
@@ -356,8 +402,16 @@ public final class HostEditorModel {
 
     /// 帶入已有的 Port;與連線方式的預設不同時視為使用者指定，換方式不覆蓋。
     private func loadPort(_ value: Int) {
-        portText = String(value)
-        isPortEdited = value != chosenMethod?.defaultPort
+        portSource = .loaded(String(value))
+        loadedDefaultPort = chosenMethod.flatMap { method in
+            value == method.defaultPort ? (String(value), method.usesHostService) : nil
+        }
+    }
+
+    private func followLoadedPort(to method: HostConfiguration.ConnectionMethod) {
+        if case .typed = portSource { return }
+        guard let loadedDefaultPort else { return }
+        portSource = method.usesHostService == loadedDefaultPort.usesHostService ? .loaded(loadedDefaultPort.value) : .automatic
     }
 
     // MARK: - 狀態
@@ -437,7 +491,14 @@ public final class HostEditorModel {
     /// 連線測試：主機 OS、herdr 版本、snapshot、agent 整合。
     public func test() async {
         guard let draft else { return }
+        guard connectionMethod == .https else { return await flow.test(draft) }
+        showsTestPage = true
         await flow.test(draft)
+        // 指紋確認也在這一頁做:收掉等待頁、同時讓表單另外彈畫面,兩個轉場會互相蓋掉。
+        switch phase {
+        case .testing, .confirmTLSFingerprint, .awaitingApproval, .failed: break
+        default: showsTestPage = false
+        }
     }
 
     /// 配對拿到的權杖沒存下來(取消、離開編輯器):請主機撤銷，主機不留沒用的權杖。
@@ -451,6 +512,7 @@ public final class HostEditorModel {
 
     public func screenClosed() {
         guard !keepsPairingWhenClosed else { return }
+        if connectionMethod == .https, phase == .testing || phase.isAwaitingApproval { cancelTest() }
         discardUnsavedPairing()
     }
 
@@ -522,6 +584,10 @@ public final class HostEditorModel {
 
     /// 使用者確認後在主機上更新 herdr(macOS／Linux 是 `herdr update --handoff`),再重新測試。
     /// Windows 的伺服器不會交接到新版：先請使用者在主機上重啟伺服器，不馬上重測(重測只會再看到舊版)。
+    /// 主機清單交給連線流程的「herdr 剛更新完」通知。
+    package func setOnHerdrUpdated(_ notify: @escaping @MainActor () -> Void) { flow.onHerdrUpdated = notify }
+    package func herdrUpdated() { flow.onHerdrUpdated?() }
+
     public func updateHerdr() async {
         guard let draft else { return }
         _ = await flow.updateOutdatedHerdr(draft)

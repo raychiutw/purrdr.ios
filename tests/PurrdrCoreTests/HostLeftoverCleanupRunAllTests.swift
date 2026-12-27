@@ -34,12 +34,12 @@ struct HostLeftoverCleanupRunAllTests {
     }
 
     @Test("一個清理卡住:另一個仍會執行")
-    func stuckCleanupDoesNotBlockTheOther() async {
+    func stuckCleanupDoesNotBlockTheOther() async throws {
         let stuck = Leftover(installed: true, hangsOnStatus: true)
         let other = Leftover(installed: true)
 
         let run = Task { await HostLeftoverCleanup.runAll([stuck, other], isReadOnly: { false }) }
-        #expect(await pollUntil { other.removeCount == 1 }, "另一個清理沒有被卡住的清理擋住")
+        try await waitUntil(waitingFor: "另一個清理沒有被卡住的清理擋住") { other.removeCount == 1 }
 
         #expect(stuck.removeCount == 0)
         run.cancel()

@@ -275,11 +275,6 @@ struct SubscriptionModelTests {
         #expect(backend.requests.isEmpty)
     }
 
-    /// 等到條件成立(上限 `asyncWaitLimit`;條件一成立就返回)。
-    private func waitUntil(_ condition: @MainActor () -> Bool) async throws {
-        await pollWhile(interval: .milliseconds(10)) { !condition() }
-        #expect(condition())
-    }
 }
 
 enum SubscriptionReplies {

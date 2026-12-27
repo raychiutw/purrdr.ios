@@ -85,16 +85,16 @@ struct ChatListOverlapTests {
         return found
     }
 
-    /// 落定後檢查一次,再多等 1 秒檢查第二次(排除「還在補量」的暫態;使用者看到的是不重新捲動就一直疊著)。
+    /// 停穩後檢查一次(使用者看到的是不重新捲動就一直疊著)。
     func expectNoOverlap(_ rig: ChatSelfSizingTests.Rig, _ name: String) async throws {
-        try await helper.settle(rig)
-        try await chatListPause(.seconds(1))
-        let second = Self.layoutProblems(rig)
-        #expect(second.isEmpty, "\(name):落定後仍有 \(second.count) 項版面違規:\(second.prefix(6).joined(separator: "; "))")
+        // 反向斷言(之後不再重疊):晚幾個畫面的重排也要量得到。
+        await rig.settle(stableFrames: Settling.quietFrames)
+        let problems = Self.layoutProblems(rig)
+        #expect(problems.isEmpty, "\(name):落定後仍有 \(problems.count) 項版面違規:\(problems.prefix(6).joined(separator: "; "))")
     }
 
-    func push(_ line: String, _ mounted: inout ConversationLayoutTests.Mounted) async {
-        await ChatSelfSizingTests.layoutTests.push(line, to: &mounted)
+    func push(_ line: String, _ mounted: inout ConversationLayoutTests.Mounted) async throws {
+        try await ChatSelfSizingTests.layoutTests.push(line, to: &mounted)
     }
 
     // MARK: - (c) Agent 工作中持續追加(跟隨最新)
@@ -103,11 +103,12 @@ struct ChatListOverlapTests {
     func followingAppendsDoNotOverlap() async throws {
         let rig = try await helper.rig(lines: ConversationLayoutTests.lines + ChatSelfSizingTests.heavyLines(100), paged: true, category: Self.xxxl)
         defer { rig.mounted.chat.cancel(); rig.mounted.window.isHidden = true }
-        try await helper.settle(rig)
+        await rig.settle()
         var mounted = rig.mounted
         for line in ChatSelfSizingTests.heavyLines(20, firstIndex: 500) {
-            await push(line, &mounted)
-            try await chatListPause(.milliseconds(120))
+            let count = rig.rowIDs.count
+            try await push(line, &mounted)
+            await rig.arrive("追加的列") { rig.rowIDs.count > count }
         }
         try await expectNoOverlap(rig, "followingAppends")
     }
@@ -116,9 +117,11 @@ struct ChatListOverlapTests {
     func followingBurstDoesNotOverlap() async throws {
         let rig = try await helper.rig(lines: ConversationLayoutTests.lines + ChatSelfSizingTests.heavyLines(100), paged: true, category: Self.xxxl)
         defer { rig.mounted.chat.cancel(); rig.mounted.window.isHidden = true }
-        try await helper.settle(rig)
+        await rig.settle()
         var mounted = rig.mounted
-        for line in ChatSelfSizingTests.heavyLines(20, firstIndex: 500) { await push(line, &mounted) }
+        let count = rig.rowIDs.count
+        for line in ChatSelfSizingTests.heavyLines(20, firstIndex: 500) { try await push(line, &mounted) }
+        await rig.arrive("一次湊進的列") { rig.rowIDs.count >= count + 20 }
         try await expectNoOverlap(rig, "followingBurst")
     }
 
@@ -126,12 +129,13 @@ struct ChatListOverlapTests {
     func readingAppendsDoNotOverlap() async throws {
         let rig = try await helper.rig(lines: ConversationLayoutTests.lines + ChatSelfSizingTests.heavyLines(100), paged: true, category: Self.xxxl)
         defer { rig.mounted.chat.cancel(); rig.mounted.window.isHidden = true }
-        try await helper.settle(rig)
-        try await helper.scrollAsReader(rig, toY: rig.scroll.contentOffset.y - 1300)
+        await rig.settle()
+        await rig.scrollAsReader(toY: rig.scroll.contentOffset.y - 1300)
         var mounted = rig.mounted
         for line in ChatSelfSizingTests.heavyLines(20, firstIndex: 500) {
-            await push(line, &mounted)
-            try await chatListPause(.milliseconds(120))
+            let count = rig.rowIDs.count
+            try await push(line, &mounted)
+            await rig.arrive("追加的列") { rig.rowIDs.count > count }
         }
         try await expectNoOverlap(rig, "readingAppends")
     }
@@ -142,9 +146,11 @@ struct ChatListOverlapTests {
     func loadOlderAtTopDoesNotOverlap() async throws {
         let rig = try await helper.rig(lines: ConversationLayoutTests.lines + ChatSelfSizingTests.heavyLines(400), paged: true, category: Self.xxxl)
         defer { rig.mounted.chat.cancel(); rig.mounted.window.isHidden = true }
-        try await helper.settle(rig)
-        try await helper.scrollAsReader(rig, toY: -rig.scroll.adjustedContentInset.top)
+        await rig.settle()
+        await rig.scrollAsReader(toY: -rig.scroll.adjustedContentInset.top)
+        let ids = rig.rowIDs
         await rig.mounted.model.loadOlder()
+        await rig.arrive("舊頁併入") { rig.rowIDs != ids }
         try await expectNoOverlap(rig, "loadOlderTop")
     }
 
@@ -152,10 +158,12 @@ struct ChatListOverlapTests {
     func loadOlderNearTopDoesNotOverlap() async throws {
         let rig = try await helper.rig(lines: ConversationLayoutTests.lines + ChatSelfSizingTests.heavyLines(400), paged: true, category: Self.xxxl)
         defer { rig.mounted.chat.cancel(); rig.mounted.window.isHidden = true }
-        try await helper.settle(rig)
+        await rig.settle()
         let top = -rig.scroll.adjustedContentInset.top
-        try await helper.scrollAsReader(rig, toY: top + 2 * rig.scroll.bounds.height)
+        await rig.scrollAsReader(toY: top + 2 * rig.scroll.bounds.height)
+        let ids = rig.rowIDs
         await rig.mounted.model.loadOlder()
+        await rig.arrive("舊頁併入") { rig.rowIDs != ids }
         try await expectNoOverlap(rig, "loadOlderNearTop")
     }
 

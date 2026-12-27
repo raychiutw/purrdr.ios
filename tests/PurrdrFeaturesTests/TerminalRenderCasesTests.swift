@@ -63,11 +63,11 @@ struct TerminalRenderCasesTests {
         #expect(cells.prefix(7).map(\.0) == ["中", "文", " ", "🐱", " ", "é", " "], "\(cells)")
         #expect(cells.prefix(4).map(\.1) == [2, 2, 1, 2], "全形、emoji 寬度:\(cells)")
         let line = try #require(screen.terminal.getLine(row: 6))
-        #expect(screen.terminal.getCharacter(for: line[0]) == "中")
-        #expect(screen.terminal.getCharacter(for: line[2]) == "文")
-        #expect(screen.terminal.getCharacter(for: line[5]) == "🐱")
-        #expect(screen.terminal.getCharacter(for: line[8]) == "é")
-        #expect(screen.terminal.getCharacter(for: line[10]) == "x")
+        #expect(screen.terminal.getCharacter(for: line[0]) == "中")  // index:exempt BufferLine 固定是終端機欄寬
+        #expect(screen.terminal.getCharacter(for: line[2]) == "文")  // index:exempt BufferLine 固定是終端機欄寬
+        #expect(screen.terminal.getCharacter(for: line[5]) == "🐱")  // index:exempt BufferLine 固定是終端機欄寬
+        #expect(screen.terminal.getCharacter(for: line[8]) == "é")  // index:exempt BufferLine 固定是終端機欄寬
+        #expect(screen.terminal.getCharacter(for: line[10]) == "x")  // index:exempt BufferLine 固定是終端機欄寬
         #expect(screen.text(row: 6) == "中文 🐱 é x")
     }
 
@@ -83,14 +83,14 @@ struct TerminalRenderCasesTests {
     }
 
     @Test("日文與全形標點:寬度與中文一樣是 2 格(直接餵,補錄製檔沒有的字)")
-    func japaneseAndFullwidthPunctuation() {
+    func japaneseAndFullwidthPunctuation() throws {
         let screen = Screen()
         screen.feed("\u{1B}[2J\u{1B}[1;1Hこんにちは、世界！ｱ")
         let cells = screen.cells(row: 0)
         #expect(cells.prefix(5).map(\.1) == [2, 2, 2, 2, 2])
-        #expect(cells[5].0 == "、" && cells[5].1 == 2)
-        #expect(cells[8].0 == "\u{FF01}" && cells[8].1 == 2)
-        #expect(cells[9].1 == 1, "半形片假名 1 格:\(cells)")
+        #expect(try cells.element(at: 5).0 == "、" && cells.element(at: 5).1 == 2)
+        #expect(try cells.element(at: 8).0 == "\u{FF01}" && cells.element(at: 8).1 == 2)
+        #expect(try cells.element(at: 9).1 == 1, "半形片假名 1 格:\(cells)")
         #expect(screen.terminal.buffer.x == 19)
     }
 }

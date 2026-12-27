@@ -30,12 +30,12 @@ struct MemberSessionSignInDevicesTests {
         let devices = try await session.signInDevices()
 
         #expect(devices.map(\.id) == ["s-1", "s-2"])
-        #expect(devices[0].name == "Ray’s iPhone")
-        #expect(devices[0].model == "iPhone")
-        #expect(devices[0].isCurrent)
-        #expect(devices[1].name == nil)
-        #expect(!devices[1].isCurrent)
-        #expect(devices[0].lastActiveAt == Date(timeIntervalSince1970: 1_795_248_000))
+        #expect(try devices.element(at: 0).name == "Ray’s iPhone")
+        #expect(try devices.element(at: 0).model == "iPhone")
+        #expect(try devices.element(at: 0).isCurrent)
+        #expect(try devices.element(at: 1).name == nil)
+        #expect(try !devices.element(at: 1).isCurrent)
+        #expect(try devices.element(at: 0).lastActiveAt == Date(timeIntervalSince1970: 1_795_248_000))
     }
 
     @Test("撤銷另一支裝置:DELETE 工作階段 id")

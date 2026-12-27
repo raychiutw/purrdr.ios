@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-/// 一般圖示不被系統主色染色(#1366);清單列前圖示改為固定的 brandSolid(#1376,`BrandSolidUsageTests`),其餘(工具列純圖示鈕等)仍黑白。原始碼守門,prior art:`ListActionColorUsageTests`。
+/// 一般圖示不被系統主色染色(#1366);清單列前圖示改為 accent-text(#1376,`BrandSolidUsageTests`),其餘(工具列純圖示鈕等)仍黑白。原始碼守門,prior art:`ListActionColorUsageTests`。
 /// 語意色(Agent 頭像與狀態點、需要你、破壞性紅、錯誤與警告、成功打勾、篩選中、選取範圍與游標)保留;
 /// 例外在該行附近寫 `// iconColor:exempt <原因>`。
 @Suite("圖示色彩用法")
@@ -63,9 +63,9 @@ struct IconColorUsageTests {
         #expect(list.contains("moreMenu.iconMonochrome()"), "聊天頂列「⋯」要去色")
     }
 
-    @Test("清單共用修飾器把 Label 圖示上 brandSolid")
+    @Test("清單共用修飾器把 Label 圖示上主色")
     func sharedListModifiersUseMonochromeLabels() throws {
-        let surface = try SourceScan.file("AppSurface.swift")
+        let surface = try SourceScan.file("AppContainers.swift")
         for name in ["appGroupedList", "appSheetList"] {
             let body = try #require(surface.declaration("func", name), "找不到 \(name)")
             #expect(body.contains(".labelStyle(.brandIcon)"), "\(name) 要套 .labelStyle(.brandIcon)")

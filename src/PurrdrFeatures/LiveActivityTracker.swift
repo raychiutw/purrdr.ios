@@ -91,7 +91,8 @@ public final class LiveActivityTracker {
         rows: [AgentRow], hostName: (HostSelection) -> String?, pairings: [String: String]
     ) -> [LiveActivityAgent] {
         rows.compactMap { row in
-            guard case .host(let id) = row.host else { return nil }
+            // 沒有 Tab 的對話不支援即時動態(選擇綁「主機加 Tab」)。
+            guard !row.isStandalone, case .host(let id) = row.host else { return nil }
             return LiveActivityAgent(row: row, hostName: hostName(row.host), pairing: pairings[id.uuidString])
         }
     }

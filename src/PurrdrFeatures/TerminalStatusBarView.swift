@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 終端機底部的 Claude Code 狀態列(#931):預設收起成一行摘要,點了展開成卡片原樣逐行顯示(等寬字型,不重排),
@@ -18,7 +19,7 @@ struct TerminalStatusBarView: View {
                 collapsed
             }
         }
-        .background(AppSurface.groupedRow)
+        .background(.surfaceMark(.bar))
     }
 
     private var collapsed: some View {
@@ -26,19 +27,19 @@ struct TerminalStatusBarView: View {
             HStack(spacing: 8) {
                 if bar.hasWarning {
                     Image(systemName: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(.palette(.statusNeedsYou))
                         .accessibilityHidden(true)
                 }
                 // 一行摘要:XXXL 字級也只截斷、不換行撐高。
                 Text(verbatim: bar.summary)
                     .font(.purrdr(.command))
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(.palette(.ink))
                     .lineLimit(1)
                     .truncationMode(.tail)
                 Spacer(minLength: 8)
                 Image(systemName: "chevron.up")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .accessibilityHidden(true)
             }
             .padding(.horizontal, 14)
@@ -71,7 +72,7 @@ struct TerminalStatusBarView: View {
             ScrollView([.horizontal, .vertical]) {
                 Text(verbatim: bar.lines.joined(separator: "\n"))
                     .font(.purrdr(.command))
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(.palette(.ink))
                     .fixedSize(horizontal: true, vertical: true)
                     .padding(.horizontal, 14)
                     .padding(.bottom, 10)

@@ -1,4 +1,5 @@
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 設定「關於」的「第三方授權」頁(#802):清單與授權全文由 `ThirdPartyLicenseCatalog` 從 bundle 讀出,和 NOTICE 同一份來源。
@@ -27,22 +28,25 @@ struct ThirdPartyLicensesView: View {
 
     var body: some View {
         List {
-            switch loaded {
-            case .success(let entries):
-                ForEach(entries) { entry in
-                    Button {
-                        presented = entry
-                    } label: {
-                        LabeledContent(entry.package.name, value: entry.package.license)
+            Group {
+                switch loaded {
+                case .success(let entries):
+                    ForEach(entries) { entry in
+                        Button {
+                            presented = entry
+                        } label: {
+                            LabeledContent(entry.package.name, value: entry.package.license)
+                        }
+                        .listAction()
+                        .accessibilityIdentifier("licenses.row.\(entry.package.id)")
                     }
-                    .listAction()
-                    .accessibilityIdentifier("licenses.row.\(entry.package.id)")
+                case .failure:
+                    Text("Couldn’t Load Licenses")
+                        .foregroundStyle(.palette(.inkSecondary))
+                        .accessibilityIdentifier("licenses.error")
                 }
-            case .failure:
-                Text("Couldn’t Load Licenses")
-                    .foregroundStyle(.secondaryText)
-                    .accessibilityIdentifier("licenses.error")
             }
+            .listRow()
         }
         .appGroupedList()
         .navigationTitle("Third-Party Licenses")
@@ -66,19 +70,23 @@ private struct ThirdPartyLicenseDetailView: View {
 
     var body: some View {
         List {
-            Section {
-                LabeledContent("Version", value: entry.package.version)
-                LabeledContent("License", value: entry.package.license)
-                if let url = URL(string: entry.package.sourceURL) {
-                    Link("Source", destination: url)
+            Group {
+                Section {
+                    LabeledContent("Version", value: entry.package.version)
+                    LabeledContent("License", value: entry.package.license)
+                    if let url = URL(string: entry.package.sourceURL) {
+                        Link("Source", destination: url)
+                            .foregroundStyle(.palette(.accentText))
+                    }
+                }
+                Section {
+                    Text(entry.text)
+                        .font(.purrdr(.command))
+                        .textSelection(.enabled)
+                        .accessibilityIdentifier("licenses.text.\(entry.package.id)")
                 }
             }
-            Section {
-                Text(entry.text)
-                    .font(.purrdr(.command))
-                    .textSelection(.enabled)
-                    .accessibilityIdentifier("licenses.text.\(entry.package.id)")
-            }
+            .listRow()
         }
         .appGroupedList()
         .navigationTitle(entry.package.name)

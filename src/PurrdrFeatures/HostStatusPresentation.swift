@@ -8,8 +8,10 @@ struct HostStatusPresentation: Equatable {
         case accent
         /// 連線中。
         case progress
-        /// 有問題:離線、需要配對、需要重新確認、herdr 太舊。
+        /// 有問題:離線、需要配對、需要重新確認。
         case problem
+        /// 連得上,還有事要做:herdr 沒裝、沒啟動或太舊。
+        case todo
     }
 
     var indicator: Indicator
@@ -51,8 +53,11 @@ struct HostStatusPresentation: Equatable {
         case .needsReconfirmation:
             indicator = .problem
             title = String(localized: "Check This Host Again")
+        case .herdrNotReady(let reason):
+            indicator = .todo
+            title = reason.connectedTitle
         case .herdrTooOld(let version):
-            indicator = .problem
+            indicator = .todo
             title = String(localized: "herdr \(version) Is Too Old")
         }
     }
@@ -92,8 +97,13 @@ extension HostOverview {
     package var connectionNeedsAttention: Bool {
         switch status {
         case .needsPairing, .needsReconfirmation, .offline: true
-        case .demo, .connecting, .online, .readOnly, .herdrTooOld: false
+        case .demo, .connecting, .online, .readOnly, .herdrTooOld, .herdrNotReady: false
         }
+    }
+
+    /// herdr 還沒準備好:「ADE」列點進去安裝或啟動(#1580)。
+    package var needsHerdrSetup: Bool {
+        if case .herdrNotReady = status { true } else { false }
     }
 
     /// herdr 太舊:「ADE」列照樣顯示且可點,進去是更新 herdr。

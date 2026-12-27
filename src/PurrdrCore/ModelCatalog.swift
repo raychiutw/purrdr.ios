@@ -150,7 +150,9 @@ public enum ModelCatalogParser {
 extension ModelCatalog {
     /// 內建對照表(第三層):只有名稱與層級識別,不含徽章與描述——核心不放顯示字串,描述由畫面端依模型 id 提供(英文與繁中)。
     public static let builtIn = ModelCatalog(models: [
+        builtInEntry("claude-opus-5-6", "Opus 5.6", "Opus"),
         builtInEntry("claude-opus-5-5", "Opus 5.5", "Opus"),
+        builtInEntry("claude-sonnet-5-6", "Sonnet 5.6", "Sonnet"),
         builtInEntry("claude-sonnet-5-5", "Sonnet 5.5", "Sonnet"),
         builtInEntry("claude-fable-5-2", "Fable 5.2", "Fable"),
         builtInEntry("claude-haiku-5-5", "Haiku 5.5", "Haiku"),

@@ -2,6 +2,7 @@ import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
 @testable import PurrdrFeatures
+import PurrdrTestSupport
 import Testing
 
 /// HTTPS 主機服務回的方案用量錯誤(核心的 `PlanUsageError`)要和 SSH 的錯誤顯示同樣的說明，
@@ -23,7 +24,7 @@ struct HostServicePlanUsageErrorTests {
         let source = PlanUsageSource(cost: .free) { throw PlanUsageError.codexNotFound }
         let model = UsageSectionModel(
             hostName: "Ray PC", agents: [.codex], display: UsageDisplaySetting(), now: Date.init,
-            sleep: { _ in try await Task.sleep(for: .seconds(3600)) }
+            sleep: { _ in try await suspendUntilCancelled() }
         ) { $0 == .codex ? source : nil }
 
         model.appeared()

@@ -238,7 +238,7 @@ struct ConversationFastLoadTests {
         let run = Task { await model.run(sleep: sleeper.sleep) }
         defer { run.cancel() }
         try await waitUntil { await connection.heldCount == 1 }
-        try await Task.sleep(for: .milliseconds(100))
+        await mainActorSentinel()
 
         #expect(model.items.isEmpty == false)
         #expect(model.showsLoadingIndicator == false)

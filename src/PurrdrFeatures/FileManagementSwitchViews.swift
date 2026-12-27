@@ -1,3 +1,4 @@
+import PurrdrDesign
 import SwiftUI
 
 /// 主機頁「工具」區的檔案管理開關(#1136):預設關;第一次開啟先出同意畫面,同意前維持關閉。
@@ -27,31 +28,34 @@ struct FileManagementConsentSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                Section {
-                    Text("Turn this on to see and manage the files on this host from this device.")
-                        .accessibilityIdentifier("fileManagement.consent.summary")
-                }
-                Section("This device will be able to") {
-                    Label("Look through the folders you allow on the host", systemImage: "folder")
-                    Label("Download and upload files", systemImage: "arrow.up.arrow.down")
-                    if model.isReadOnly {
-                        Label("This device can only look, so it can only browse and download.", systemImage: "eye")
-                            .accessibilityIdentifier("fileManagement.consent.readOnly")
-                    } else {
-                        Label("Rename, move, copy and delete files", systemImage: "pencil")
-                        Label("Deleted files are gone for good.", systemImage: "trash")
+                Group {
+                    Section {
+                        Text("Turn this on to see and manage the files on this host from this device.")
+                            .accessibilityIdentifier("fileManagement.consent.summary")
                     }
-                    Label("Keys, passwords and other private files are never shown.", systemImage: "lock")
+                    Section("This device will be able to") {
+                        Label("Look through the folders you allow on the host", systemImage: "folder")
+                        Label("Download and upload files", systemImage: "arrow.up.arrow.down")
+                        if model.isReadOnly {
+                            Label("This device can only look, so it can only browse and download.", systemImage: "eye")
+                                .accessibilityIdentifier("fileManagement.consent.readOnly")
+                        } else {
+                            Label("Rename, move, copy and delete files", systemImage: "pencil")
+                            Label("Deleted files are gone for good.", systemImage: "trash")
+                        }
+                        Label("Keys, passwords and other private files are never shown.", systemImage: "lock")
+                    }
+                    .accessibilityIdentifier("fileManagement.consent.abilities")
+                    Section {
+                        Button("Agree and Turn On") { model.confirmConsent() }
+                            .listAction()
+                            .accessibilityIdentifier("fileManagement.consent.agree")
+                        Button("Not Now") { model.deferForLater() }
+                            .listAction()
+                            .accessibilityIdentifier("fileManagement.consent.later")
+                    }
                 }
-                .accessibilityIdentifier("fileManagement.consent.abilities")
-                Section {
-                    Button("Agree and Turn On") { model.confirmConsent() }
-                        .listAction()
-                        .accessibilityIdentifier("fileManagement.consent.agree")
-                    Button("Not Now") { model.deferForLater() }
-                        .listAction()
-                        .accessibilityIdentifier("fileManagement.consent.later")
-                }
+                .listRow()
             }
             .appGroupedList()
             .navigationTitle("Turn On File Management")

@@ -236,3 +236,40 @@ struct HostConnectionFlowTests {
         guard case .failed = result else { Issue.record("預期 failed,實際 \(result)"); return }
     }
 }
+
+/// 「Purrdr 剛更新了 herdr」的通知:只有更新指令成功交接時才發。
+@MainActor
+@Suite("連線流程:更新 herdr 後通知")
+struct HerdrUpdatedNoticeTests {
+    @Test("更新成功才通知")
+    func notifiesAfterHandoff() async {
+        let herdr = HerdrInstallation()
+        let updater = FakeHost()
+        await updater.expect(HerdrCommand.operatingSystem, reply: FakeReply(stdout: Data("Darwin\n".utf8)))
+        await updater.expect(HerdrCommand.update(herdr), reply: FakeReply(stdout: Data("installed 0.9.5\n".utf8)))
+        let factory = ChannelFactory(await HostConnectionFlowTests.oldHerdrHost(herdr), updater, await HostEditorModelTests.healthyHost())
+        let flow = HostConnectionFlowTests.flow(factory: factory)
+        var notices = 0
+        flow.onHerdrUpdated = { notices += 1 }
+
+        _ = await flow.ensureHerdrUpToDate(HostConnectionFlowTests.sshDraft(pin: HostConnectionFlowTests.fingerprint))
+
+        #expect(notices == 1)
+    }
+
+    @Test("更新指令失敗不通知")
+    func staysQuietOnFailure() async {
+        let herdr = HerdrInstallation()
+        let updater = FakeHost()
+        await updater.expect(HerdrCommand.operatingSystem, reply: FakeReply(stdout: Data("Darwin\n".utf8)))
+        await updater.expect(HerdrCommand.update(herdr), reply: FakeReply(stderr: Data("no space left\n".utf8), exitCode: 1))
+        let factory = ChannelFactory(await HostConnectionFlowTests.oldHerdrHost(herdr), updater)
+        let flow = HostConnectionFlowTests.flow(factory: factory)
+        var notices = 0
+        flow.onHerdrUpdated = { notices += 1 }
+
+        _ = await flow.ensureHerdrUpToDate(HostConnectionFlowTests.sshDraft(pin: HostConnectionFlowTests.fingerprint))
+
+        #expect(notices == 0)
+    }
+}

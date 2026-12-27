@@ -16,7 +16,7 @@ struct SettingsErrorAndDestructiveRowUsageTests {
         ErrorPlacement(file: "SettingsTab.swift", errorPattern: #"ErrorLabel(message.text, area: "Settings""#, firstContentPattern: "AccountCardRow("),
         ErrorPlacement(file: "MemberView.swift", errorPattern: #"ErrorLabel(problem.text, area: "MemberView""#, firstContentPattern: "SignInDeviceRow("),
         ErrorPlacement(file: "PushDevicesSection.swift", errorPattern: "ErrorLabel(problem.text", firstContentPattern: "PushDeviceRow("),
-        ErrorPlacement(file: "PairedDevicesSection.swift", errorPattern: "ErrorLabel(error.text", firstContentPattern: "ForEach(devices)"),
+        ErrorPlacement(file: "PairedDevicesSection.swift", errorPattern: "PairedDeviceFailures(model", firstContentPattern: "ForEach(devices)"),
     ]
 
     @Test("設定頁的錯誤在該頁第一區,不在內容之後")
@@ -82,7 +82,7 @@ struct SettingsErrorAndDestructiveRowUsageTests {
     }
 
     private static let confirmButtons: [(file: String, button: String)] = [
-        ("HostOverviewView.swift", #"Button("Remove Host", systemImage: "trash", role: .destructive) { confirmRemoval"#),
+        ("HostRemovalConfirmation.swift", #"Button("Remove Host", systemImage: "trash", role: .destructive) { confirm"#),
         ("MemberView.swift", #"Button("Delete Member", systemImage: "trash", role: .destructive) { Task"#),
         ("MemberView.swift", #"Button("Sign Out", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { Task"#),
         ("DataUsageView.swift", #"Button("Reset Statistics", systemImage: "trash", role: .destructive) { model.reset"#),

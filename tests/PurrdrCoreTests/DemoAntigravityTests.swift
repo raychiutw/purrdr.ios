@@ -11,7 +11,7 @@ import Testing
 struct DemoAntigravityTests {
     static let conversationID = "d3m0a9a9-0000-4000-8000-000000000004"
     static let target = TranscriptTarget(
-        dialect: .antigravity, location: TranscriptLocation(locator: .antigravity, reference: .id(conversationID)), sessionKey: conversationID)
+        dialect: .antigravity, location: TranscriptLocation(locator: .antigravity, reference: .id(conversationID)), key: .session(conversationID))
 
     @Test("預設的 Demo 沒有 Antigravity;情境多一個 agy Agent,帶 session id")
     func scenarioAddsAnAntigravityAgent() async throws {
@@ -28,7 +28,7 @@ struct DemoAntigravityTests {
 
     private static func openedPage(_ host: DemoHost) async throws -> HostServiceProtocol.ConversationPage {
         let connection = DemoConversationReader(host: host).connection
-        let file = try await connection.locateTranscript(Self.target.location)
+        let file = try await connection.locateTranscript(#require(Self.target.location))
         #expect(file.path == "/Users/demo/.gemini/antigravity-cli/brain/\(Self.conversationID)/.system_generated/logs/transcript.jsonl")
         let stream = try await connection.openConversation(path: file.path, limit: 300, maxBytes: nil, cursor: nil)
         await connection.closeConversation(streamID: stream.streamID)

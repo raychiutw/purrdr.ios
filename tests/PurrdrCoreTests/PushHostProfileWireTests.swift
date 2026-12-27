@@ -37,7 +37,7 @@ struct PushHostProfileWireTests {
 
     @Test("圖示:symbol 要 [A-Za-z0-9.]{1,64},color 要 #RRGGBB 或字母開頭最長 32 的短名稱;不合就沒有圖示")
     func iconLimits() {
-        #expect(PushHostIcon(symbol: "server.rack", color: "#6DB19A") != nil)
+        #expect(PushHostIcon(symbol: "server.rack", color: "#3366CC") != nil)
         #expect(PushHostIcon(symbol: "desktopcomputer", color: "blue") != nil)
         #expect(PushHostIcon(symbol: "", color: "blue") == nil)
         #expect(PushHostIcon(symbol: "bad symbol", color: "blue") == nil)
@@ -57,16 +57,16 @@ struct PushHostProfileWireTests {
         let backend = Backend(["POST /v1/members/me/push-pairings": MemberSessionPushDevicesTests.json(201, #"{"registered":true}"#)])
         let session = try makeSession(backend)
         let identity = PushDeviceIdentity(id: Self.device, name: "iPhone", model: .iPhone)
-        let profile = PushHostProfile(name: "Studio Mac", icon: PushHostIcon(symbol: "desktopcomputer", color: "#6DB19A"))
+        let profile = PushHostProfile(name: "Studio Mac", icon: PushHostIcon(symbol: "desktopcomputer", color: "#3366CC"))
 
         try await session.registerPushPairing(keyHash: "h1", deviceToken: "aa", environment: .production, device: identity, profile: profile)
         try await session.registerPushPairing(keyHash: "h2", deviceToken: "aa", environment: .production, device: identity)
 
-        let first = try Self.json(backend.requests[0].body)
+        let first = try Self.json(backend.requests.element(at: 0).body)
         #expect(first["name"] as? String == "Studio Mac")
         let icon = try #require(first["icon"] as? [String: String])
-        #expect(icon == ["symbol": "desktopcomputer", "color": "#6DB19A"])
-        let second = try Self.json(backend.requests[1].body)
+        #expect(icon == ["symbol": "desktopcomputer", "color": "#3366CC"])
+        let second = try Self.json(backend.requests.element(at: 1).body)
         #expect(second["name"] == nil)
         #expect(second["icon"] == nil)
     }
@@ -76,16 +76,16 @@ struct PushHostProfileWireTests {
     @Test("PATCH 名稱與圖示:兩者都帶,icon 兩個欄位都在;不帶 kinds")
     func patchesNameAndIcon() async throws {
         let backend = Backend(["PATCH /v1/members/me/push-pairings/h1": MemberSessionPushDevicesTests.json(
-            200, ##"{"pairing":{"keyHash":"h1","name":"Studio","icon":{"symbol":"cpu","color":"#6DB19A"},"kinds":["blocked"]}}"##)])
-        let profile = PushHostProfile(name: "Studio", icon: PushHostIcon(symbol: "cpu", color: "#6DB19A"))
+            200, ##"{"pairing":{"keyHash":"h1","name":"Studio","icon":{"symbol":"cpu","color":"#3366CC"},"kinds":["blocked"]}}"##)])
+        let profile = PushHostProfile(name: "Studio", icon: PushHostIcon(symbol: "cpu", color: "#3366CC"))
 
         let saved = try await makeSession(backend).updatePushPairing(keyHash: "h1", profile: profile)
 
         #expect(saved.name == "Studio")
-        #expect(saved.icon == PushHostIcon(symbol: "cpu", color: "#6DB19A"))
-        let body = try Self.json(backend.requests[0].body)
+        #expect(saved.icon == PushHostIcon(symbol: "cpu", color: "#3366CC"))
+        let body = try Self.json(backend.requests.element(at: 0).body)
         #expect(body["name"] as? String == "Studio")
-        #expect((body["icon"] as? [String: String]) == ["symbol": "cpu", "color": "#6DB19A"])
+        #expect((body["icon"] as? [String: String]) == ["symbol": "cpu", "color": "#3366CC"])
         #expect(body["kinds"] == nil)
     }
 
@@ -96,7 +96,7 @@ struct PushHostProfileWireTests {
 
         try await makeSession(backend).updatePushPairing(keyHash: "h1", profile: PushHostProfile(name: nil, icon: nil))
 
-        let body = try Self.json(backend.requests[0].body)
+        let body = try Self.json(backend.requests.element(at: 0).body)
         #expect(body["icon"] is NSNull)
         #expect(body["name"] == nil)
     }
@@ -111,8 +111,8 @@ struct PushHostProfileWireTests {
         let pairings = try await makeSession(backend).pushPairings(deviceID: Self.device)
 
         #expect(pairings.map(\.name) == ["A", "B"])
-        #expect(pairings[0].icon == nil)
-        #expect(pairings[1].icon == PushHostIcon(symbol: "cpu", color: "blue"))
+        #expect(try pairings.element(at: 0).icon == nil)
+        #expect(try pairings.element(at: 1).icon == PushHostIcon(symbol: "cpu", color: "blue"))
     }
 
     // MARK: - 通知裝置的主機
@@ -132,9 +132,9 @@ struct PushHostProfileWireTests {
 
         let devices = try await makeSession(backend).pushDevices(currentDeviceID: "d2")
 
-        #expect(devices[0].hosts.map(\.name) == ["Studio Mac", nil])
-        #expect(devices[0].hosts[0].icon == PushHostIcon(symbol: "desktopcomputer", color: "blue"))
-        #expect(devices[0].hosts[1].icon == nil)
-        #expect(devices[1].hosts.isEmpty)
+        #expect(try devices.element(at: 0).hosts.map(\.name) == ["Studio Mac", nil])
+        #expect(try devices.element(at: 0).hosts.element(at: 0).icon == PushHostIcon(symbol: "desktopcomputer", color: "blue"))
+        #expect(try devices.element(at: 0).hosts.element(at: 1).icon == nil)
+        #expect(try devices.element(at: 1).hosts.isEmpty)
     }
 }

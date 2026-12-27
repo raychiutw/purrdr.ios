@@ -35,17 +35,17 @@ struct StateAndSwipeUsageTests {
     }
 
     @Test("掃描器:辨識 swipeActions 區塊與裡面的 destructive")
-    func scannerFindsDestructiveInSwipe() {
+    func scannerFindsDestructiveInSwipe() throws {
         let bad = SourceFile(name: "Bad.swift", text: """
         Row().swipeActions { Button("X", role: .destructive) { go() } }
         Other()
         """).all.blocks(after: ".swipeActions")
-        #expect(bad.count == 1 && bad[0].contains("role: .destructive"))
+        #expect(try bad.count == 1 && bad.element(at: 0).contains("role: .destructive"))
         let good = SourceFile(name: "Good.swift", text: """
         Row().swipeActions(edge: .trailing, allowsFullSwipe: false) { if a { Button("X") { go() }.tint(.red) } }
         .contextMenu { Button("Y", role: .destructive) { go() } }
         """).all.blocks(after: ".swipeActions")
-        #expect(good.count == 1 && !good[0].contains("destructive"))
+        #expect(try good.count == 1 && !good.element(at: 0).contains("destructive"))
     }
 
     // MARK: - 空狀態與載入

@@ -1,6 +1,7 @@
 #if os(iOS)
 import Foundation
 import PurrdrCore
+import PurrdrTestSupport
 import SwiftTerm
 import Testing
 import UIKit
@@ -24,10 +25,11 @@ struct TerminalKeyBarObscuredIOSTests {
         controller.view = screen
         window.rootViewController = controller
         window.makeKeyAndVisible()
-        try await Task.sleep(for: .milliseconds(50))
+        window.layoutIfNeeded()
         // 把游標移到最底一列(不捲出 scrollback:Pane 終端機沒有本機 scrollback,游標座標就在視窗內)。
         screen.terminalView.feed(text: "\u{1B}[999;1H$ ")
-        try await Task.sleep(for: .milliseconds(150))
+        // SwiftTerm 節流後才更新游標位置:等游標到下半部。
+        #expect(await pollUntil(limit: Settling.limit) { screen.terminalView.caretFrame.minY > windowHeight / 2 })
         screen.terminalDisplayDidUpdate()
         screen.layoutIfNeeded()
         return (window, screen)

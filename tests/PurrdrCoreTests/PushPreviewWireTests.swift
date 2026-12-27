@@ -24,8 +24,8 @@ struct PushPreviewWireTests {
         try await session.registerPushPairing(keyHash: "h1", deviceToken: "aa", environment: .production, device: identity)
         try await session.registerPushPairing(keyHash: "h2", deviceToken: "aa", environment: .production, device: identity, includePreview: true)
 
-        #expect(try PushHostProfileWireTests.json(backend.requests[0].body)["includePreview"] == nil)
-        #expect(try PushHostProfileWireTests.json(backend.requests[1].body)["includePreview"] as? Bool == true)
+        #expect(try PushHostProfileWireTests.json(backend.requests.element(at: 0).body)["includePreview"] == nil)
+        #expect(try PushHostProfileWireTests.json(backend.requests.element(at: 1).body)["includePreview"] as? Bool == true)
     }
 
     @Test("PATCH 旗標:只帶 includePreview,不動 kinds、name、icon")
@@ -36,7 +36,7 @@ struct PushPreviewWireTests {
         let saved = try await makeSession(backend).updatePushPairing(keyHash: "h1", includePreview: true)
 
         #expect(saved.includePreview)
-        let body = try PushHostProfileWireTests.json(backend.requests[0].body)
+        let body = try PushHostProfileWireTests.json(backend.requests.element(at: 0).body)
         #expect(body["includePreview"] as? Bool == true)
         #expect(body["kinds"] == nil)
         #expect(body["name"] == nil)

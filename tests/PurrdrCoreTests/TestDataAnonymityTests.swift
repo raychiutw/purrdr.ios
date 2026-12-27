@@ -1,4 +1,5 @@
 import Foundation
+import PurrdrTestSupport
 import Testing
 
 /// 公開 repo 的測試資料去識別化(#693):原始碼、測試與錄製檔裡只能出現假的 tailnet 名稱與保留網域的 email。
@@ -25,25 +26,58 @@ struct TestDataAnonymityTests {
 
     /// 回傳這段文字裡不合規的種類(不帶命中的內容,避免真實值進到 log)。
     static func violations(in text: String) -> [String] {
-        let range = NSRange(text.startIndex..., in: text)
         var found: [String] = []
-        // 快篩:兩種規則都需要固定的字面片段(`.ts.net`、`@`),沒有就不必跑正規式。
-        // 整個 src／tests 每個檔案都跑兩輪 NSRegularExpression 在 Debug 要十幾秒,佔住 cooperative 執行緒(同 #1478)。
-        let mayHaveTailnet = text.contains(".ts.net")
-        let mayHaveEmail = text.contains("@")
-        for match in mayHaveTailnet ? tailnetPattern.matches(in: text, range: range) : [] {
-            let labels = text[Range(match.range(at: 1), in: text)!].lowercased().split(separator: ".")
+        // 快篩(#1478、#1625):整個檔案跑 NSRegularExpression 要好幾秒,佔住 cooperative 執行緒。
+        // 兩種規則都不跨行,只對可能命中的行跑正規式。
+        for (line, match) in matches(tailnetPattern, in: lines(of: text, containing: ".ts.net")) {
+            let labels = line[Range(match.range(at: 1), in: line)!].lowercased().split(separator: ".")
             if labels.count >= 2, let tailnet = labels.last, !allowedTailnetLabels.contains(String(tailnet)) {
                 found.append("tailnet 名稱")
             }
         }
-        for match in mayHaveEmail ? emailPattern.matches(in: text, range: range) : [] {
-            let domain = text[Range(match.range(at: 1), in: text)!].lowercased()
+        for (line, match) in matches(emailPattern, in: emailCandidateLines(of: text)) {
+            let domain = line[Range(match.range(at: 1), in: line)!].lowercased()
             // ssh 的 `user@主機`:IP 位址與 `*.ts.net`(由 tailnet 規則檢查)不是信箱。
             if domain.hasSuffix(".ts.net") || domain.allSatisfy({ $0.isNumber || $0 == "." }) { continue }
             if !allowedEmailDomains.contains(domain) { found.append("email 網域") }
         }
         return found
+    }
+
+    private static func matches(_ pattern: NSRegularExpression, in lines: [String]) -> [(String, NSTextCheckingResult)] {
+        lines.flatMap { line in pattern.matches(in: line, range: NSRange(line.startIndex..., in: line)).map { (line, $0) } }
+    }
+
+    private static func lines(of text: String, containing literal: String) -> [String] {
+        text.containsBytes(literal) ? text.byteLines.filter { $0.containsBytes(literal) } : []
+    }
+
+    /// 有「本機部分字元 `@` 網域字元」的行(`@Test`、`@MainActor` 前面是空白或行首,不算)。
+    /// 以 `memchr` 跳到下一個 `@`:Debug 建置下逐位元組跑整個 repo 要好幾秒。
+    private static func emailCandidateLines(of text: String) -> [String] {
+        func isAlphanumeric(_ byte: UInt8) -> Bool {
+            (byte >= 0x30 && byte <= 0x39) || (byte | 0x20 >= 0x61 && byte | 0x20 <= 0x7A)
+        }
+        var text = text
+        return text.withUTF8 { bytes in
+            guard let base = bytes.baseAddress else { return [] }
+            var lines: [String] = []
+            var index = 0
+            while index < bytes.count, let found = memchr(base + index, 0x40, bytes.count - index) {
+                let at = base.distance(to: found.assumingMemoryBound(to: UInt8.self))
+                index = at + 1
+                guard at > 0, at + 1 < bytes.count else { continue }
+                let before = bytes[at - 1], after = bytes[at + 1]
+                guard isAlphanumeric(before) || before == 0x2E || before == 0x5F || before == 0x25 || before == 0x2B || before == 0x2A || before == 0x2D,
+                      isAlphanumeric(after) || after == 0x2D else { continue }
+                var start = at, end = at
+                while start > 0, bytes[start - 1] != 0x0A { start -= 1 }
+                while end < bytes.count, bytes[end] != 0x0A { end += 1 }
+                lines.append(String(decoding: bytes[start ..< end], as: UTF8.self))
+                index = end
+            }
+            return lines
+        }
     }
 
     @Test("src、tests、scripts 與 CI 設定裡沒有真實的 tailnet 名稱或 email")

@@ -1,3 +1,4 @@
+import PurrdrDesign
 import SwiftUI
 
 /// 帳號與設定的 Demo 模式開關需要的東西(#741):狀態、開啟與結束(確認後才呼叫)。
@@ -26,7 +27,7 @@ struct DemoModeSettingsSection: View {
                     Text("Demo Mode")
                     Text("Look around with sample hosts")
                         .font(.subheadline)
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                 }
             }
             .accessibilityIdentifier("settings.demoMode")
@@ -47,7 +48,7 @@ struct DemoModeSettingsSection: View {
             }
         } header: {
             Text("General")
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
         }
     }
 }
@@ -72,7 +73,7 @@ struct DemoExitAccessory: View {
     private var label: some View {
         Text("Demo Mode · End Demo")
             .fontWeight(.semibold)
-            .foregroundStyle(.primary)
+            .foregroundStyle(.palette(.ink))
     }
 
     var body: some View {

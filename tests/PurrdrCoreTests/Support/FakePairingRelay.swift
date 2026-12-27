@@ -5,7 +5,7 @@ import PurrdrHTTPS
 import Synchronization
 
 /// 假的中繼,給純中繼配對(#1044、ADR-0030)用:行程內、不連網路。主機端是獨立照 ADR-0027 寫的響應端
-/// (重用 `FakeRelayWire` 與 `NoiseNKpsk0Responder`),握手後只認種類 11,依腳本回種類 12。
+/// (重用 `FakeRelayWire` 與 `NoiseNKpsk0Responder`),握手後只認種類 11,依腳本回種類 12;待核准之後等種類 13 揭露、核對承諾才繼續。
 /// 記錄 app 做了什麼(連線用的網址、房間與 app 金鑰、主機解開的第一個訊息、連線與主動關閉次數),測試以這些記錄守門。
 final class FakePairingRelay: RelayWireConnecting, Sendable {
     /// 主機收到配對請求後的行為。
@@ -20,6 +20,15 @@ final class FakePairingRelay: RelayWireConnecting, Sendable {
         case unexpectedKind
         /// 先送 ping,收到 pong 才送狀態。
         case pingThenStatuses([RelayPairingStatus])
+        /// 收到請求後依序照做,可以指定不合規則的回應。
+        case steps([Step])
+    }
+
+    enum Step: Sendable {
+        /// 送一則種類 12,內容是這段 JSON。
+        case status(String)
+        /// 等 app 揭露(種類 13)。
+        case awaitReveal
     }
 
     /// 主機明文回覆裡的 `host_public_key`。
@@ -44,6 +53,50 @@ final class FakePairingRelay: RelayWireConnecting, Sendable {
         var plaintexts: [Data] = []
         var closedByApp = 0
         var pongs = 0
+        var handshakeHash: Data?
+        /// 種類 11 帶的承諾。
+        var commitment: String?
+        /// 種類 13 揭露的亂數與它對不對得上承諾。
+        var deviceNonce: String?
+        var revealMatchesCommitment: Bool?
+        /// 主機算出、要在主機終端機輸入的驗證碼;app 顯示的要是同一個。
+        var verificationCode: String?
+    }
+
+    /// 主機的亂數。
+    static let hostNonce = PairingNonce(bytes: Data((0..<32).map { UInt8(0xc0 + $0) }))!
+
+    /// 守規則的待核准;`code` 是主機另外多給的驗證碼(app 一律不看)。
+    static func pending(hostNonce: PairingNonce? = hostNonce, code: String? = nil, expiresAt: String = "2026-12-07T10:10:00Z", approvalID: String? = nil) -> String {
+        var json = #"{"v":1,"status":"pending""#
+        if let code { json += #","verification_code":"\#(code)""# }
+        if let hostNonce { json += #","host_nonce":"\#(hostNonce.hex)""# }
+        json += #","expires_at":"\#(expiresAt)""#
+        if let approvalID { json += #","approval_id":"\#(approvalID)""# }
+        return json + "}"
+    }
+
+    static func approved(deviceToken: String?, appKey: String? = nil) -> String {
+        var json = #"{"v":1,"status":"approved""#
+        if let deviceToken { json += #","device_token":"\#(deviceToken)""# }
+        if let appKey { json += #","app_key":"\#(appKey)""# }
+        return json + "}"
+    }
+
+    private static func json(_ status: RelayPairingStatus) -> String {
+        switch status {
+        case .pending(_, let expiresAt, let approvalID): return pending(expiresAt: expiresAt, approvalID: approvalID)
+        case .approved(let deviceToken, let appKey): return approved(deviceToken: deviceToken, appKey: appKey)
+        case .denied: return #"{"v":1,"status":"denied"}"#
+        case .expired: return #"{"v":1,"status":"expired"}"#
+        case .failed(let reason, let retryAfterMs):
+            let retry = retryAfterMs.map { #","retry_after_ms":\#($0)"# } ?? ""
+            return #"{"v":1,"status":"failed","reason":"\#(reason.rawValue)"\#(retry)}"#
+        }
+    }
+
+    private static func object(_ plaintext: Data) -> [String: Any] {
+        (try? JSONSerialization.jsonObject(with: plaintext.dropFirst()) as? [String: Any]) ?? [:]
     }
 
     let hostStaticSecret: Data
@@ -119,7 +172,10 @@ final class FakePairingRelay: RelayWireConnecting, Sendable {
             return
         }
         wire.deliver(.binary(message2))
-        let box = ChannelBox(RelaySecureChannel(transport: transport))
+        let secure = RelaySecureChannel(transport: transport)
+        let handshakeHash = secure.handshakeHash
+        record { $0.handshakeHash = handshakeHash }
+        let box = ChannelBox(secure)
 
         func send(_ plaintext: Data) {
             if let sealed = box.channel.withLock({ try? $0.sealPlaintext(plaintext) }) { wire.deliver(.binary(sealed)) }
@@ -134,12 +190,36 @@ final class FakePairingRelay: RelayWireConnecting, Sendable {
             return nil
         }
 
-        guard let first = await next(), first.first == RelayPairingCodec.requestKind else { return }
+        guard let first = await next(), first.first == 11 else { return }
+        let commitment = object(first)["commitment"] as? String
+        record { $0.commitment = commitment }
+
+        func awaitReveal() async -> Bool {
+            guard let reveal = await next(), reveal.first == 13, let hex = object(reveal)["device_nonce"] as? String,
+                  let deviceNonce = PairingNonce(hex: hex)
+            else { return false }
+            let matches = RelayPairingCode.commitment(handshakeHash: handshakeHash, deviceNonce: deviceNonce)
+                .map { String(format: "%02x", $0) }.joined() == commitment
+            let code = RelayPairingCode.verificationCode(handshakeHash: handshakeHash, deviceNonce: deviceNonce, hostNonce: hostNonce)
+            record {
+                $0.deviceNonce = hex
+                $0.revealMatchesCommitment = matches
+                $0.verificationCode = matches ? code : nil
+            }
+            return matches
+        }
+        func send(_ statuses: [RelayPairingStatus]) async -> Bool {
+            for status in statuses {
+                send(Data([12]) + Data(json(status).utf8))
+                if !status.isTerminal, await !awaitReveal() { return false }
+            }
+            return true
+        }
         switch script {
         case .statuses(let statuses):
-            for status in statuses { send(RelayPairingCodec.encode(status)) }
+            guard await send(statuses) else { return }
         case .statusesThenClose(let statuses):
-            for status in statuses { send(RelayPairingCodec.encode(status)) }
+            guard await send(statuses) else { return }
             send(Data([4, 0x03, 0xE8]))
         case .closeImmediately:
             send(Data([4, 0x03, 0xE8]))
@@ -148,7 +228,14 @@ final class FakePairingRelay: RelayWireConnecting, Sendable {
         case .pingThenStatuses(let statuses):
             send(Data([2]))
             if let reply = await next(), reply.first == 3 { record { $0.pongs += 1 } }
-            for status in statuses { send(RelayPairingCodec.encode(status)) }
+            guard await send(statuses) else { return }
+        case .steps(let steps):
+            for step in steps {
+                switch step {
+                case .status(let json): send(Data([12]) + Data(json.utf8))
+                case .awaitReveal: guard await awaitReveal() else { return }
+                }
+            }
         }
         // 保持連線,等 app 關閉(串流結束)。
         while await next() != nil {}

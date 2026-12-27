@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+@testable import PurrdrDesign
 
 /// 第一階頂列一律用系統元件(#615、spec #612):不隱藏系統導覽列改自繪頂列,不自畫漸層遮罩、搜尋欄或膠囊,
 /// 工具列項目不自加寬度。守門原始碼,擋這些做法長回來。
@@ -46,12 +47,12 @@ struct SystemTopBarUsageTests {
         #expect(!topBar.contains("ToolbarSpacer"), "頂列沒有頭像(帳號搬進設定 tab,#852),不需要 ToolbarSpacer")
     }
 
-    @Test("頂列按鈕一律系統單色:電腦圖示、＋都明確 .tint(.primary),不吃 tab 內容的主色 tint")
+    @Test("頂列按鈕一律系統單色:電腦圖示、＋都明確 .tint(.palette(.ink)),不吃 tab 內容的主色 tint")
     func toolbarItemsAreMonochrome() throws {
         let topBar = try SourceScan.file("TopBarViews.swift")
         let toolbar = try #require(topBar.declaration("struct", "TopBarToolbar"))
-        // 每個 tab 的內容都套了 .tint(ProminentFillStyle()),工具列項目不自己指定就會變成主色(0.52 TestFlight 截圖)。
-        #expect(toolbar.count(".tint(.primary)") >= 2, "電腦圖示與「＋」都要 .tint(.primary)")
+        // 每個 tab 的內容都套了 .tint(AccentTintStyle()),工具列項目不自己指定就會變成主色(0.52 TestFlight 截圖)。
+        #expect(toolbar.count(".tint(.palette(.ink))") >= 2, "電腦圖示與「＋」都要 .tint(.palette(.ink))")
     }
 
     @Test("標題樣式交給系統:不強制 .large(iPad 列表欄照 iPadOS 預設 inline)")
@@ -132,14 +133,24 @@ struct NewChatPushUsageTests {
         #expect(!(try SourceScan.file("TopNavigationModel.swift")).contains("case newChat"), "TopLevelSheet 沒有 newChat")
     }
 
-    @Test("新增聊天的資料夾瀏覽每往下一層是 push,頁面用 appGroupedList")
+    @Test("新增聊天的資料夾瀏覽是推進來的一頁(原地換資料夾,選定只退一次),頁面用 appGroupedList")
     func folderPickerIsPushed() throws {
         let view = try SourceScan.file("NewChatView.swift")
         #expect(view.contains("FolderPickerRoot(model: model)"))
-        #expect(view.contains("FolderPickerLevelView"))
+        #expect(!view.contains("FolderPickerLevelView") && !view.contains("FolderPickerFlow"), "不逐層 push,也沒有逐層退出的流程(#1554)")
         #expect(!view.contains("NavigationLink(value:"), "新增聊天本身是 isPresented 的 push,裡面不用「值的導覽」(會讓系統把新增聊天又推一次)")
         #expect(!view.contains("navigationDestination(item:") && !view.contains("navigationDestination(for:"))
         #expect(!view.contains(".appSheetList()"), "pushed 頁面用 appGroupedList")
+    }
+
+    @Test("新增聊天選資料夾只靠瀏覽點選:瀏覽頁沒有手動輸入欄,後備輸入欄也不放 ~/ 之類會誤解的範例(使用者決定)")
+    func folderPickerHasNoTypedPath() throws {
+        let view = try SourceScan.file("NewChatView.swift")
+        // 字串字面值是單一 token:pattern 要寫成字串字面值(含引號)才命中。
+        #expect(!view.contains(#""folderPicker.path""#), "瀏覽頁不放輸入路徑欄")
+        #expect(!view.contains(#""Type a Location""#))
+        #expect(!view.contains(#""~/*""#), "不放 ~/ 開頭的範例")
+        #expect(!(try SourceScan.file("NewChatModel.swift")).contains("func goTo("), "沒有手輸路徑的入口")
     }
 
     @Test("資料夾列是系統 NavigationLink,不自放 chevron、不用 plain 按鈕(#621)")

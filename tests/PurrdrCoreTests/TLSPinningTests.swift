@@ -50,11 +50,12 @@ struct TLSPinningTests {
         #expect(pinned != plain)
     }
 
-    @Test("連結的 tf 不合規:整個連結視為格式錯誤,不退回系統 CA(不降級)")
-    func malformedTLSPinFailsClosed() throws {
-        let url = try #require(URL(string: "purrdr://pair?address=https%3A%2F%2F203.0.113.5%3A47821&code=K7QM-2XPA&tf=short"))
+    @Test("連結的 tf 不合規、是空的或沒有值:整個連結視為格式錯誤,不退回系統 CA(不降級)", arguments: ["&tf=short", "&tf=", "&tf"])
+    func malformedTLSPinFailsClosed(field: String) throws {
+        let url = try #require(URL(string: "purrdr://pair?address=https%3A%2F%2F203.0.113.5%3A47821&code=K7QM-2XPA\(field)"))
 
         #expect(throws: HostServicePairingLinkError.malformed) { try HostServicePairingLink(url: url) }
+        #expect(RelayPairingInvitation(link: url) == nil)
     }
 
     @Test("指紋存在那一組連線方式上:存檔再讀回,其他連線方式不受影響")

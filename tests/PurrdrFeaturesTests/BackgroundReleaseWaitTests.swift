@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrTestSupport
 import Synchronization
 import Testing
 
@@ -7,13 +8,13 @@ import Testing
 @MainActor
 @Suite("進背景放開控制的等待上限")
 struct BackgroundReleaseWaitTests {
-    private static let forever: Sleep = { _ in try await Task.sleep(for: .seconds(3600)) }
+    private static let forever: Sleep = { _ in try await suspendUntilCancelled() }
     private static let immediately: Sleep = { _ in }
 
     @Test("放開控制卡住時，到上限就返回")
     func givesUpWhenReleaseHangs() async {
         let started = Mutex(false)
-        await BackgroundReleaseWait.wait(for: { started.withLock { $0 = true }; try? await Task.sleep(for: .seconds(3600)) }, sleep: Self.immediately)
+        await BackgroundReleaseWait.wait(for: { started.withLock { $0 = true }; try? await suspendUntilCancelled() }, sleep: Self.immediately)
         #expect(started.withLock { $0 }, "放開控制沒有開始")
     }
 
@@ -27,7 +28,7 @@ struct BackgroundReleaseWaitTests {
     @Test("上限是 3 秒，並傳給注入的等待")
     func limitIsThreeSeconds() async {
         let requested = Mutex<Duration?>(nil)
-        await BackgroundReleaseWait.wait(for: { try? await Task.sleep(for: .seconds(3600)) }, sleep: { limit in requested.withLock { $0 = limit } })
+        await BackgroundReleaseWait.wait(for: { try? await suspendUntilCancelled() }, sleep: { limit in requested.withLock { $0 = limit } })
         #expect(requested.withLock { $0 } == .seconds(3))
     }
 }

@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 使用者送出、手機上沒有副本的圖片(#428):經主機取檔從上傳資料夾讀回縮圖。規則與快取同 Agent 圖片卡片
@@ -27,14 +28,10 @@ struct HostSentImageView: View {
         return AgentImageDecoder.cachedThumbnail(path: path, state: state, maxPixels: AgentImageDecoder.thumbnailPixels, in: context.loads)
     }
     private var isLoading: Bool { display.isLoading }
-    /// 佔位的大小:尺寸已知(解碼過或對話紀錄帶的)就用最終高度,否則固定比例。
-    private var placeholderSize: CGSize {
-        if layout.isGrid { return CGSize(width: BubbleImageLayout.tile, height: BubbleImageLayout.tile) }
-        if let known = context.loads?.thumbnails.size(forPath: path, version: loadedVersion) {
-            return layout.size(forImage: CGSize(width: known.width, height: known.height))
-        }
-        return CGSize(width: BubbleImageLayout.longEdge, height: BubbleImageLayout.longEdge * 2 / 3)
-    }
+    /// 這張圖占的框:載入前就是最終高度,載入完只換內容、不改列高(ADR-0014 更新 2026-12-22:手指拖動時畫面上的列顯示後才變高補償不了位移)。
+    /// 不看解碼後才知道的尺寸(那會讓列在顯示後才變高),一律是固定框(單張 220pt 方塊、多張 124pt 方塊格子),
+    /// 載入後的圖在框內等比縮放。
+    private var box: CGSize { layout.reservedSize }
 
     var body: some View {
         content
@@ -45,12 +42,12 @@ struct HostSentImageView: View {
     @ViewBuilder
     private var content: some View {
         if let thumbnail {
-            let size = layout.size(forImage: CGSize(width: thumbnail.image.width, height: thumbnail.image.height))
             Button(action: open) {
                 Image(decorative: thumbnail.image, scale: 1)
                     .resizable()
-                    .scaledToFill()
-                    .frame(width: size.width, height: size.height)
+                    .modifier(SentImageFit(isGrid: layout.isGrid))
+                    .frame(width: box.width, height: box.height)
+                    .card(cornerRadius: BubbleImageLayout.cornerRadius)
                     .clipShape(RoundedRectangle(cornerRadius: BubbleImageLayout.cornerRadius))
             }
             .buttonStyle(.pressableThumbnail(cornerRadius: BubbleImageLayout.cornerRadius))
@@ -58,34 +55,47 @@ struct HostSentImageView: View {
             .accessibilityHint(Text("Opens the sent image full screen."))
             .accessibilityIdentifier("conversation.sentImage.thumbnail")
         } else if let note = display.note {
-            VStack(alignment: .trailing, spacing: 4) {
-                Label("Image", systemImage: "photo")
-                    .font(.caption)
-                    .foregroundStyle(.secondaryText)
-                    .keepsIconColor()
-                Text(note)
-                    .font(.caption2)
-                    .foregroundStyle(.secondaryText)
-                    .multilineTextAlignment(.trailing)
-                    .accessibilityIdentifier("conversation.sentImage.note")
-                if display.offersLoad {
-                    Button { Task { await load(userRequested: true) } } label: { HitTarget("Load Image") }
-                        .accessibilityIdentifier("conversation.sentImage.load")
-                }
-                if display.offersRetry {
-                    Button { Task { await retry() } } label: { HitTarget("Try Again") }
-                        .accessibilityIdentifier("conversation.sentImage.retry")
-                }
-            }
-            .accessibilityElement(children: .contain)
+            noteContent(note)
+                .frame(width: box.width, height: box.height)
+                .accessibilityElement(children: .contain)
         } else if isLoading {
             ProgressView()
-                .frame(width: placeholderSize.width, height: placeholderSize.height)
-                .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: BubbleImageLayout.cornerRadius))
+                .frame(width: box.width, height: box.height)
+                .card(cornerRadius: BubbleImageLayout.cornerRadius)
                 .accessibilityLabel(Text("Loading image"))
                 .accessibilityIdentifier("conversation.sentImage.loading")
         } else {
             UnavailableImageView()
+        }
+    }
+
+    /// 失敗、超過上限等說明:與載入中、載入完成同一個固定框(列高不變)。文字照 Dynamic Type 放大、不縮字;
+    /// 文字不截斷(DESIGN):放得下就直接顯示,放不下時框內可捲動並顯示捲軸,按鈕仍點得到。
+    @ViewBuilder
+    private func noteContent(_ note: String) -> some View {
+        let body = VStack(alignment: .trailing, spacing: 4) {
+            Label("Image", systemImage: "photo")
+                .font(.caption)
+                .foregroundStyle(.palette(.inkSecondary))
+                .keepsIconColor()
+            Text(note)
+                .font(.caption2)
+                .foregroundStyle(.palette(.inkSecondary))
+                .multilineTextAlignment(.trailing)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("conversation.sentImage.note")
+            if display.offersLoad {
+                Button { Task { await load(userRequested: true) } } label: { HitTarget("Load Image") }
+                    .accessibilityIdentifier("conversation.sentImage.load")
+            }
+            if display.offersRetry {
+                Button { Task { await retry() } } label: { HitTarget("Try Again") }
+                    .accessibilityIdentifier("conversation.sentImage.retry")
+            }
+        }
+        ViewThatFits(in: .vertical) {
+            body.frame(maxWidth: .infinity, alignment: .trailing)
+            ScrollView(.vertical) { body.frame(maxWidth: .infinity, alignment: .trailing) }
         }
     }
 
@@ -116,14 +126,23 @@ struct UnavailableImageView: View {
         VStack(alignment: .trailing, spacing: 4) {
             Label("Image", systemImage: "photo")
                 .font(.caption)
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
                 .keepsIconColor()
             Text(UnavailableImageNote.text)
                 .font(.caption2)
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
                 .multilineTextAlignment(.trailing)
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("conversation.image.unavailable")
+    }
+}
+
+/// 載入後的圖在固定框內:格子填滿(裁切)、單張等比縮放(留邊)。
+private struct SentImageFit: ViewModifier {
+    let isGrid: Bool
+
+    func body(content: Content) -> some View {
+        if isGrid { content.scaledToFill() } else { content.scaledToFit() }
     }
 }

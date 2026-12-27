@@ -128,18 +128,18 @@ struct TerminalStatusBarTimingTests {
         let connection = FakeHostConnection()
         await connection.setScreenState(.claude(statusBar: .sample))
         let model = TerminalStatusBarTests.model(connection)
-        await Task.yield()
+        await mainActorSentinel()
         #expect(model.statusBarReadCount == 0)
         #expect(await connection.screenStateReads.isEmpty)
     }
 
     @MainActor
     @Test("收到 frame:向主機問狀態列並顯示")
-    func frameTriggersRead() async {
+    func frameTriggersRead() async throws {
         let connection = FakeHostConnection()
         await connection.setScreenState(.claude(statusBar: .sample))
-        let model = await PaneTerminalModelTests.connectedForScroll(connection, clock: PaneTerminalModelTests.ScrollClock())
-        await PaneTerminalModelTests.eventually { model.statusBar != nil }
+        let model = try await PaneTerminalModelTests.connectedForScroll(connection, clock: PaneTerminalModelTests.ScrollClock())
+        try await waitUntil { model.statusBar != nil }
         #expect(model.statusBarReadCount >= 1)
         #expect(await connection.screenStateReads.allSatisfy { $0.want == [.statusBar] })
     }
@@ -150,37 +150,38 @@ struct TerminalStatusBarTimingTests {
 struct TerminalStatusBarCoalescingTests {
     @MainActor
     @Test("frame 突發:只送一次,在途期間的 frame 合併成一次尾端讀取")
-    func burstSendsOneReadPlusOneTrailing() async {
+    func burstSendsOneReadPlusOneTrailing() async throws {
         let connection = FakeHostConnection()
         await connection.setScreenState(.claude(statusBar: .sample))
         await connection.hold("pane.screen_state")
         // 握手回放帶 3 個 frame:第一個啟動讀取(被擋住),其餘合併。
-        let model = await PaneTerminalModelTests.connectedForScroll(connection, clock: PaneTerminalModelTests.ScrollClock())
-        await PaneTerminalModelTests.eventually { await connection.heldCount == 1 }
+        let model = try await PaneTerminalModelTests.connectedForScroll(connection, clock: PaneTerminalModelTests.ScrollClock())
+        try await waitUntil { await connection.heldCount == 1 }
         #expect(model.statusBarReadCount == 1)
         #expect(await connection.screenStateReads.isEmpty)
 
         await connection.releaseHeld()
-        await PaneTerminalModelTests.eventually { await connection.screenStateReads.count == 2 }
-        await PaneTerminalModelTests.eventually { model.statusBar != nil }
-        await Task.yield()
+        try await waitUntil { await connection.screenStateReads.count == 2 }
+        await model.statusBarReading?.wait()
+        try await waitUntil { model.statusBar != nil }
         #expect(model.statusBarReadCount == 2)
         #expect(await connection.screenStateReads.count == 2)
     }
 
     @MainActor
     @Test("hangUp 後才回來的在途結果不寫入,也不再有尾端讀取")
-    func inFlightResultAfterHangUpIsDropped() async {
+    func inFlightResultAfterHangUpIsDropped() async throws {
         let connection = FakeHostConnection()
         await connection.setScreenState(.claude(statusBar: .sample))
         await connection.hold("pane.screen_state")
-        let model = await PaneTerminalModelTests.connectedForScroll(connection, clock: PaneTerminalModelTests.ScrollClock())
-        await PaneTerminalModelTests.eventually { await connection.heldCount == 1 }
+        let model = try await PaneTerminalModelTests.connectedForScroll(connection, clock: PaneTerminalModelTests.ScrollClock())
+        try await waitUntil { await connection.heldCount == 1 }
 
+        let reading = try #require(model.statusBarReading)
         model.hangUp()
         await connection.releaseHeld()
-        await PaneTerminalModelTests.eventually { await connection.screenStateReads.count == 1 }
-        for _ in 0..<5 { await Task.yield() }
+        try await waitUntil { await connection.screenStateReads.count == 1 }
+        await reading.wait()
 
         #expect(model.statusBar == nil)
         #expect(model.statusBarReadCount == 1)

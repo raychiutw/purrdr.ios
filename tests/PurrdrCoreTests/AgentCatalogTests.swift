@@ -77,10 +77,10 @@ struct AgentCatalogTests {
     func avatar() {
         func avatar(_ raw: String) -> AgentAvatar { AgentCatalog.profile(for: AgentID(herdrName: raw)).presentation.avatar }
         #expect(avatar("claude").letter == "C")
-        #expect(avatar("claude").normal == AgentAvatar.Color(red: 0x8A, green: 0x5A, blue: 0x48))
+        #expect(avatar("claude").paletteSlot == .slot1)
         #expect(avatar("copilot").letter == "P")
         #expect(avatar("mystery") == AgentAvatar.neutral)
         #expect(avatar("agy").letter == "A")
-        #expect(avatar("codex").normal == AgentAvatar.Color(red: 0x6B, green: 0x62, blue: 0x58))
+        #expect(avatar("codex").paletteSlot == .slot4)
     }
 }

@@ -42,4 +42,19 @@ struct DemoRichContentTests {
     func otherPromptsKeepTheFixedReply() {
         #expect(codeBlocks(of: "Add a header row too?").isEmpty)
     }
+
+    @Test("HTML 範例的品牌色用注入的值;注入品牌色時與改動前逐字相同")
+    func previewColorsAreInjected() {
+        let injected = DemoTranscripts.previewReply(DemoPreviewColors(light: "#3366CC", dark: "#3366CC"))
+        #expect(injected.contains("<style>body { font: 17px -apple-system; padding: 16px } b { color: #3366CC } @media (prefers-color-scheme: dark) { b { color: #3366CC } }</style>"))
+        #expect(!DemoTranscripts.previewReply(nil).contains("color:"))
+    }
+
+    @Test("DemoHost 把注入的顏色帶到「show preview」的回覆")
+    func replyCarriesInjectedColors() {
+        let reply = DemoTranscripts.reply(
+            to: "show preview", number: 1, at: Date(timeIntervalSince1970: 0),
+            previewColors: DemoPreviewColors(light: "#112233", dark: "#445566"))
+        #expect(reply.flatMap(\.parts).contains { if case .text(let text) = $0 { text.contains("#112233") && text.contains("#445566") } else { false } })
+    }
 }

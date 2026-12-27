@@ -316,9 +316,7 @@ struct ConversationHeaderTests {
         #expect(setup.model.agentStatus == .idle)
         #expect(!setup.model.canStop)
         // 「已停止」2 秒後自動收起(這裡的 2 秒立刻到)。
-        for _ in 0..<2000 where setup.model.stopPhase != nil {
-            await Task.yield()
-        }
+        try await waitUntil { setup.model.stopPhase == nil }
         #expect(setup.model.stopPhase == nil)
         #expect(!setup.model.showsStopBar)
     }
@@ -334,9 +332,7 @@ struct ConversationHeaderTests {
         await setup.host.bridge.expect(Self.bridge, reply: PromptReplies.keysAccepted)
         await setup.host.bridge.expect(Self.bridge, reply: Self.snapshot(status: "done"))
         let stopping = Task { await setup.model.stop() }
-        for _ in 0..<2000 where setup.model.stopPhase != .stopped {
-            await Task.yield()
-        }
+        try await waitUntil { setup.model.stopPhase == .stopped }
         #expect(setup.model.stopPhase == .stopped)
 
         await Self.expectWorkingPoll(setup, screen: Self.writingScreen)
@@ -397,21 +393,16 @@ struct ConversationHeaderTests {
         await setup.host.bridge.expect(Self.bridge, reply: Self.snapshot(status: "working"))
         await setup.host.bridge.expect(Self.bridge, reply: PromptReplies.keysAccepted)
         await setup.host.bridge.expect(Self.bridge, reply: Self.snapshot(status: "done"))
-        let stopping = Task { await setup.model.stop() }
-        var phases: [StopPhase?] = []
-        for _ in 0..<2000 where setup.model.stopPhase != .stopped {
-            if phases.last != setup.model.stopPhase { phases.append(setup.model.stopPhase) }
-            if setup.model.stopPhase == .stopping { #expect(!setup.model.canStop) }
-            await Task.yield()
-        }
-        #expect(phases.contains(.stopping))
+        // immediate:同步跑到第一個暫停點,此時一定是停止中。
+        let stopping = Task.immediate { await setup.model.stop() }
+        #expect(setup.model.stopPhase == .stopping)
+        #expect(!setup.model.canStop)
+        try await waitUntil { setup.model.stopPhase == .stopped }
         #expect(setup.model.stopPhase == .stopped)
         #expect(setup.model.showsStopBar)
         await stopping.value
         // 收起在另一個 task 等 2 秒(可被再次工作取消)。
-        for _ in 0..<2000 where await !sleeper.requested.contains(.seconds(2)) {
-            await Task.yield()
-        }
+        try await waitUntil { await sleeper.requested.contains(.seconds(2)) }
         #expect(await sleeper.requested.contains(.seconds(2)))
         #expect(setup.model.stopPhase == .stopped)
     }

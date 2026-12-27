@@ -72,14 +72,14 @@ struct PageTitleUsageTests {
     }
 
     @Test("掃描:每個 navigationTitle 只看自己的修飾鏈,不借用下一個的設定")
-    func chainDetectionStopsAtNextTitle() {
+    func chainDetectionStopsAtNextTitle() throws {
         let text = """
         a.navigationTitle("A")
         b.navigationTitle("B").hidesCollapsedTitle()
         """
         let chains = Self.chains(in: SourceFile(name: "S.swift", text: text))
         #expect(chains.count == 2)
-        #expect(!Self.isCovered(chains[0].tokens))
-        #expect(Self.isCovered(chains[1].tokens))
+        #expect(try !Self.isCovered(chains.element(at: 0).tokens))
+        #expect(try Self.isCovered(chains.element(at: 1).tokens))
     }
 }

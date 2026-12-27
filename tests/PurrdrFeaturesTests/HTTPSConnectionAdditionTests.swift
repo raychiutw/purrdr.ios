@@ -34,7 +34,7 @@ struct HTTPSConnectionAdditionTests {
             http = ApprovalHTTP(pairApproval: pairApproval, statuses: statuses)
             let connection = await InMemoryHostService.serving(recordedSnapshots: [Fixtures.data("session.snapshot.ndjson")]).connection()
             let access = HostServiceAccess.ungated(
-                tokens: tokens, pairing: HostServicePairing(http: http), deviceName: "iPhone"
+                tokens: tokens, pairing: HostServicePairing.untimed(http: http), deviceName: "iPhone"
             ) { _, _ in connection }
             let gate = PollGate()
             self.gate = gate
@@ -58,17 +58,17 @@ struct HTTPSConnectionAdditionTests {
         let form = try #require(addition.httpsForm)
         Self.fill(form)
         let testing = Task { await form.test() }
-        await pollWhile(interval: .milliseconds(5)) { addition.phase != .waitingForApproval(verificationCode: "482913", expiresAt: nil) }
+        try await pollWhile(interval: .milliseconds(5)) { !ConnectionAdditionTableTests.isWaiting(addition.phase) }
         return testing
     }
 
-    func watchApprovals(_ rig: Rig) async -> (ConnectionAdditionClaimsTests.ApprovalHost, DeviceApprovalsModel, Task<Void, Never>) {
+    func watchApprovals(_ rig: Rig) async throws -> (ConnectionAdditionClaimsTests.ApprovalHost, DeviceApprovalsModel, Task<Void, Never>) {
         let approvalHost = ConnectionAdditionClaimsTests.ApprovalHost()
         let approvals = DeviceApprovalsModel(host: approvalHost, claims: rig.model.connectionAdditions.approvalClaims(forHost: host.id))
         let task = Task { await approvals.observe() }
-        await pollWhile(interval: .milliseconds(10)) { approvalHost.subscriptions.withLock { $0 } == 0 }
+        try await pollWhile(interval: .milliseconds(10)) { approvalHost.subscriptions.withLock { $0 } == 0 }
         approvalHost.push(.snapshot([]))
-        await RelayPairingModelTests.waitUntil { approvals.isLive }
+        try await waitUntil { approvals.isLive }
         return (approvalHost, approvals, task)
     }
 
@@ -89,13 +89,13 @@ struct HTTPSConnectionAdditionTests {
     @Test("帶核准配對碼:等核准時顯示驗證碼,這台主機新到的請求被認領、不在可處理清單")
     func ownRequestIsClaimedWhileWaitingForApproval() async throws {
         let rig = try await Rig(host: host, statuses: [Self.approved])
-        let (approvalHost, approvals, watching) = await watchApprovals(rig)
+        let (approvalHost, approvals, watching) = try await watchApprovals(rig)
         defer { watching.cancel() }
         let addition = try #require(rig.model.connectionAdditions.begin(.https, on: host))
         let testing = try await waitForApproval(addition)
 
         approvalHost.push(.opened(ConnectionAdditionClaimsTests.request("own")))
-        await pollWhile { approvals.pending.count != 1 }
+        try await pollWhile { approvals.pending.count != 1 }
 
         #expect(approvals.pending.map(\.id) == ["own"])
         #expect(approvals.actionable.isEmpty)
@@ -109,14 +109,14 @@ struct HTTPSConnectionAdditionTests {
     @Test("配對回應帶 approval_id:只排除自己那一筆,別台裝置的請求立刻可處理")
     func approvalIDExcludesOnlyTheOwnRequest() async throws {
         let rig = try await Rig(host: host, pairApproval: Self.pendingOwn, statuses: [Self.pendingOwn])
-        let (approvalHost, approvals, watching) = await watchApprovals(rig)
+        let (approvalHost, approvals, watching) = try await watchApprovals(rig)
         defer { watching.cancel() }
         let addition = try #require(rig.model.connectionAdditions.begin(.https, on: host))
         let testing = try await waitForApproval(addition)
 
         approvalHost.push(.opened(ConnectionAdditionClaimsTests.request("own")))
         approvalHost.push(.opened(ConnectionAdditionClaimsTests.request("ipad", name: "Ray 的 iPad")))
-        await pollWhile { approvals.pending.count != 2 }
+        try await pollWhile { approvals.pending.count != 2 }
 
         #expect(addition.approvalID == "own")
         #expect(approvals.actionable.map(\.id) == ["ipad"])
@@ -128,14 +128,14 @@ struct HTTPSConnectionAdditionTests {
     @Test("配對回應沒帶、狀態查詢才帶 approval_id:先暫緩,拿到後只留自己那一筆")
     func approvalIDFromStatusPollReleasesOthers() async throws {
         let rig = try await Rig(host: host, statuses: [Self.pendingOwn, Self.approved])
-        let (approvalHost, approvals, watching) = await watchApprovals(rig)
+        let (approvalHost, approvals, watching) = try await watchApprovals(rig)
         defer { watching.cancel() }
         let addition = try #require(rig.model.connectionAdditions.begin(.https, on: host))
         let testing = try await waitForApproval(addition)
 
         approvalHost.push(.opened(ConnectionAdditionClaimsTests.request("own")))
         approvalHost.push(.opened(ConnectionAdditionClaimsTests.request("ipad", name: "Ray 的 iPad")))
-        await pollWhile { approvals.pending.count != 2 }
+        try await pollWhile { approvals.pending.count != 2 }
         #expect(addition.approvalID == nil)
         #expect(approvals.actionable.isEmpty)
 
@@ -149,14 +149,14 @@ struct HTTPSConnectionAdditionTests {
     @Test("舊主機(沒有 approval_id):等核准期間到的請求全部暫緩,新增結束後放行")
     func legacyHostHoldsEverythingThatArrivesWhileWaiting() async throws {
         let rig = try await Rig(host: host, statuses: [HostConnectionFlowApprovalTests.pending])
-        let (approvalHost, approvals, watching) = await watchApprovals(rig)
+        let (approvalHost, approvals, watching) = try await watchApprovals(rig)
         defer { watching.cancel() }
         let addition = try #require(rig.model.connectionAdditions.begin(.https, on: host))
         let testing = try await waitForApproval(addition)
 
         approvalHost.push(.opened(ConnectionAdditionClaimsTests.request("own")))
         approvalHost.push(.opened(ConnectionAdditionClaimsTests.request("ipad", name: "Ray 的 iPad")))
-        await pollWhile { approvals.pending.count != 2 }
+        try await pollWhile { approvals.pending.count != 2 }
         #expect(addition.approvalID == nil)
         #expect(approvals.actionable.isEmpty)
 
@@ -195,19 +195,19 @@ struct HTTPSConnectionAdditionTests {
         let rig = try await Rig(host: host, statuses: [Self.pendingOwn]) { duration in
             if duration == HostConnectionFlow.approvalPollInterval { await steps.pass() } else { try await suspendUntilCancelled() }
         }
-        let (approvalHost, approvals, watching) = await watchApprovals(rig)
+        let (approvalHost, approvals, watching) = try await watchApprovals(rig)
         defer { watching.cancel() }
         let addition = try #require(rig.model.connectionAdditions.begin(.https, on: host))
         let testing = try await waitForApproval(addition)
         approvalHost.push(.opened(ConnectionAdditionClaimsTests.request("own")))
         approvalHost.push(.opened(ConnectionAdditionClaimsTests.request("ipad", name: "Ray 的 iPad")))
-        await pollWhile { approvals.pending.count != 2 }
+        try await pollWhile { approvals.pending.count != 2 }
         #expect(approvals.actionable.isEmpty)
         let changed = Flag()
         withObservationTracking { _ = approvals.actionable } onChange: { changed.set() }
 
         await steps.allowOne()
-        await pollWhile { addition.approvalID != "own" }
+        try await pollWhile { addition.approvalID != "own" }
 
         #expect(changed.isSet)
         #expect(approvals.actionable.map(\.id) == ["ipad"])
@@ -229,11 +229,11 @@ struct HTTPSConnectionAdditionTests {
         let saved = try #require(addition.save())
 
         #expect(saved.connections.count == 2)
-        #expect(saved.connections[0] == host.connections[0])
-        #expect(saved.connections[1].connection.hostService == HostServiceAddress("studio.tail1234.ts.net"))
+        #expect(try saved.connections.element(at: 0) == host.connections.element(at: 0))
+        #expect(try saved.connections.element(at: 1).connection.hostService == HostServiceAddress("studio.tail1234.ts.net"))
         #expect(saved.currentConnectionID == host.currentConnectionID)
         #expect(rig.store.hosts == [saved])
-        #expect(try rig.tokens.deviceToken(for: host.id, connection: saved.connections[1].id) == "token-new")
+        #expect(try rig.tokens.deviceToken(for: host.id, connection: saved.connections.element(at: 1).id) == "token-new")
         #expect(try rig.tokens.deviceToken(for: host.id, connection: host.currentConnectionID) == "token-office")
         #expect(rig.http.revokeCount == 0)
         #expect(addition.phase == .completed)
@@ -254,16 +254,20 @@ struct HTTPSConnectionAdditionTests {
         #expect(rig.store.hosts == [host])
     }
 
-    @Test("等核准時明確取消:流程結束、不存任何東西、其他組的權杖不變")
+    @Test("等核准時明確取消:流程結束、請主機作廢待核准的權杖(先前只是收起畫面不送)、不存任何東西、其他組的權杖不變")
     func cancelWhileWaitingEndsWithoutSaving() async throws {
         let rig = try await Rig(host: host, statuses: [Self.approved])
         let addition = try #require(rig.model.connectionAdditions.begin(.https, on: host))
         let testing = try await waitForApproval(addition)
 
+        try #require(addition.httpsForm).screenClosed()
+        #expect(rig.http.revokeCount == 0)
         addition.cancel()
+        try await pollWhile { rig.http.revokeCount < 1 }
         await rig.gate.open()
         await testing.value
 
+        #expect(rig.http.revokedTokens == ["token-new"])
         #expect(addition.phase == .cancelled)
         #expect(addition.save() == nil)
         #expect(rig.store.hosts == [host])
@@ -283,5 +287,38 @@ struct HTTPSConnectionAdditionTests {
 
         #expect(addition.phase == .cancelled)
         #expect(rig.model.connectionAdditions.inProgress(for: host.id) == nil)
+    }
+}
+
+/// 編輯既有的 HTTPS 連線時離開畫面:進行中的配對中止。
+@MainActor
+@Suite("編輯既有 HTTPS 連線:離開畫面")
+struct HostEditorLeavingWhilePairingTests {
+    @Test("配對請求還沒回來就離開:回應到了不揭露、不輪詢,拿到的權杖請主機作廢")
+    func leavingStopsPairing() async throws {
+        let gate = PollGate()
+        let http = ApprovalHTTP(
+            pairApproval: HostConnectionFlowApprovalTests.pending, statuses: [HostConnectionFlowApprovalTests.pending], gates: ["/v1/pair": gate])
+        let host = HostConfiguration(name: "Studio", hostService: HostServiceAddress("studio.tail1234.ts.net")!)
+        let store = MemoryHostStore()
+        store.hosts = [host]
+        let model = HostEditorModel(
+            store: store, editing: host,
+            hostService: .ungated(
+                tokens: InMemoryDeviceTokenStore(tokens: [host.id: "token-saved"]), pairing: HostServicePairing.untimed(http: http)
+            ) { _, _ in FailingHostConnection(error: HostServiceError.unreachable) },
+            makeChannel: ChannelFactory().make)
+        model.pairingCode = "K7QM-2XPA"
+        let testing = Task { await model.test() }
+        try await pollWhile { !http.hasReceived("/v1/pair") }
+
+        model.screenClosed()
+        await gate.open()
+        await testing.value
+
+        #expect(http.arrivals == ["/v1/pair"])
+        try await pollWhile { http.revokeCount < 1 }
+        #expect(http.revokedTokens == ["token-new"])
+        #expect(store.hosts == [host])
     }
 }

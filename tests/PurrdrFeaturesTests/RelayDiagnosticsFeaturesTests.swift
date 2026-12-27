@@ -24,7 +24,7 @@ struct RelayDiagnosticsFeaturesTests {
     // MARK: - 對應到診斷檔
 
     @Test("中繼事件寫進診斷檔:category relay、代碼、階段、原因、連線序號、毫秒與數字欄位;主機只有匿名序號")
-    func eventIsRecordedWithFixedFields() async {
+    func eventIsRecordedWithFixedFields() async throws {
         let sink = RecordingDiagnosticSink()
         let events = DiagnosticEvents(sink: sink, isEnabled: { true }, console: { _ in }, clock: { Date(timeIntervalSince1970: 1_800_000_000) })
         let keyHash = String(repeating: "ab", count: 32)
@@ -38,7 +38,7 @@ struct RelayDiagnosticsFeaturesTests {
                 at: Date(timeIntervalSince1970: 1_800_000_000), category: "relay", code: "closed", reason: "replaced", host: 1, dial: 2,
                 value: 1500, fields: ["live": 0, "code": 4000])
         ])
-        let line = DiagnosticLogEncoder.line(.event(records[0]))
+        let line = try DiagnosticLogEncoder.line(.event(records.element(at: 0)))
         #expect(!line.contains(keyHash))
         #expect(line.contains("\"category\":\"relay\""))
         #expect(line.contains("\"fields\":{"))

@@ -11,6 +11,16 @@ struct ConversationPresenter {
     var open: @MainActor (DelegationRoute) -> Void
 }
 
+/// 非同步載入完成後把預覽檔案交出去的唯一規則:有對話呈現者就直接交給它,沒有(其他畫面)才寫進本地狀態。
+/// 列在 UICollectionView 的 cell 裡,載入期間 cell 可能被重用或重建,寫進已失效的 `@State` 不會觸發呈現;
+/// 所以所有「載入完才開預覽」的呼叫點(Agent 訊息、檔案卡片、使用者檔案卡片)都經這裡。
+enum PreviewDelivery {
+    @MainActor
+    static func deliver(_ file: URL, via presenter: ConversationPresenter?, fallback: (URL) -> Void) {
+        if let presenter { presenter.previewFile(file) } else { fallback(file) }
+    }
+}
+
 /// 列的展開狀態(工具串、思考、呼叫結果、折疊區塊):存在對話時間軸，列被重用或捲出畫面再回來也維持。
 /// 參數是列 id 與列內子項 id(整列為 `nil`)。
 struct RowExpansion {

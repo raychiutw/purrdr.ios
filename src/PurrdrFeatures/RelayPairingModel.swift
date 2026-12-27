@@ -62,7 +62,7 @@ public final class RelayPairingModel {
     @ObservationIgnored private var attempt: (invitation: RelayPairingInvitation, approval: IdentityApproval?)?
     /// 目前這次嘗試對主機身分的決定(沒有釘住身分、或還沒開始時 `nil`)。
     public var identityApproval: IdentityApproval? { attempt?.approval }
-    /// 核准後才發現不是同一台主機(備援):剛拿到、不會存下的裝置權杖要撤銷再丟棄。參數:這次的中繼位址、權杖、這次的 app 金鑰。
+    /// 核准後才發現不是同一台主機(備援)或存檔失敗:剛拿到、不會存下的裝置權杖要撤銷再丟棄。參數:這次的中繼位址、權杖、這次的 app 金鑰。
     @ObservationIgnored public var unwantedTokenDiscarder: (@MainActor (RelayAddress, String, String) -> Void)?
     /// 這次是更新既有那組中繼連線(重新配對、換中繼服務),不是新增:完成文字不同。
     @ObservationIgnored public var updatesExistingConnection = false
@@ -287,6 +287,7 @@ public final class RelayPairingModel {
             unwantedTokenDiscarder?(address, token, appKey)
             phase = .problem(.differentHost)
         } catch {
+            unwantedTokenDiscarder?(address, token, appKey)
             phase = .problem(.saveFailed)
         }
     }

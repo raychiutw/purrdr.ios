@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import PurrdrSSH
 import QuickLook
 import SwiftUI
@@ -60,7 +61,7 @@ struct FolderBrowserView: View {
             @Bindable var model = model
             content
                 .appPageContentWidth()
-                .background(AppSurface.groupedPage)
+                .background(.surfaceMark(.pageMargin))
                 .navigationTitle(Text(verbatim: model.title))
                 .hidesCollapsedTitle()
                 #if os(iOS)
@@ -122,12 +123,14 @@ struct FolderBrowserView: View {
         }
     }
 
-    /// 路徑麵包屑(#273):列表最上面、第一個區段的標頭,每段可點跳到那一層(退回已經 push 的那一層,或推入沒走過的那一層)。
+    /// 路徑列(#273,上一層與麵包屑):列表最上面、第一個區段的標頭,每段可點跳到那一層(退回已經 push 的那一層,或推入沒走過的那一層)。
     @ViewBuilder
     private var breadcrumbBar: some View {
         if !model.breadcrumbs.isEmpty {
-            FolderBreadcrumbBar(crumbs: model.breadcrumbs) { crumb in jump(to: crumb) }
-                .frame(height: 44)
+            FolderPathBar(
+                crumbs: model.breadcrumbs, identifierPrefix: "files",
+                goUp: model.breadcrumbs.dropLast().last.map { parent in { jump(to: parent) } }
+            ) { crumb in jump(to: crumb) }
                 .textCase(nil)
                 .listRowInsets(EdgeInsets())
         }
@@ -149,114 +152,129 @@ struct FolderBrowserView: View {
     private var content: some View {
         switch model.phase {
         case .loading:
-            // 第一次列這個資料夾:同形狀的列骨架,列數取上次的數量(#496)。
             List {
-                Section {
-                    FolderSkeletonRows(count: model.loadingRowCount, identifier: "files.loading")
-                } header: { breadcrumbBar }
+                Group {
+                    Section {
+                        FolderLoadingRow(identifier: "files.loading")
+                    } header: { breadcrumbBar }
+            
+                }
+                .listRow()
             }
             .appGroupedList()
         case .failed(let message):
             List {
-                Section { EmptyView() } header: { breadcrumbBar }
-                ContentUnavailableView {
-                    Label("Can’t Show This Folder", systemImage: "exclamationmark.triangle")
-                } description: {
-                    Text(message.text)
-                } actions: {
-                    Button("Try Again") { Task { await model.load() } }
-                        .primaryInlineButton()
-                        .accessibilityIdentifier("files.retry")
+                Group {
+                    Section { EmptyView() } header: { breadcrumbBar }
+                    ContentUnavailableView {
+                        Label("Can’t Show This Folder", systemImage: "exclamationmark.triangle")
+                    } description: {
+                        Text(message.text)
+                    } actions: {
+                        Button("Try Again") { Task { await model.load() } }
+                            .primaryInlineButton()
+                            .accessibilityIdentifier("files.retry")
+                    }
+                    .emptyStateLabels()
+                    .accessibilityIdentifier("files.error")
+                    .frame(maxWidth: .infinity)
+                    .clearRow()
+                    .listRowSeparator(.hidden)
+            
                 }
-                .emptyStateLabels()
-                .accessibilityIdentifier("files.error")
-                .frame(maxWidth: .infinity)
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
+                .listRow()
             }
             .appGroupedList()
         case .outOfScope:
             List {
-                Section { EmptyView() } header: { breadcrumbBar }
-                ContentUnavailableView {
-                    Label("Can’t Open This Folder", systemImage: "lock")
-                } description: {
-                    Text("This folder is outside the folders you allowed for file management.")
-                } actions: {
-                    if model.offersAllowedFolders {
-                        Button("Show Allowed Folders") { showsAllowedFolders = true }
-                            .primaryInlineButton()
-                            .accessibilityIdentifier("files.outOfScope.showAllowed")
+                Group {
+                    Section { EmptyView() } header: { breadcrumbBar }
+                    ContentUnavailableView {
+                        Label("Can’t Open This Folder", systemImage: "lock")
+                    } description: {
+                        Text("This folder is outside the folders you allowed for file management.")
+                    } actions: {
+                        if model.offersAllowedFolders {
+                            Button("Show Allowed Folders") { showsAllowedFolders = true }
+                                .primaryInlineButton()
+                                .accessibilityIdentifier("files.outOfScope.showAllowed")
+                        }
                     }
+                    .emptyStateLabels()
+                    .accessibilityIdentifier("files.outOfScope")
+                    .frame(maxWidth: .infinity)
+                    .clearRow()
+                    .listRowSeparator(.hidden)
+            
                 }
-                .emptyStateLabels()
-                .accessibilityIdentifier("files.outOfScope")
-                .frame(maxWidth: .infinity)
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
+                .listRow()
             }
             .appGroupedList()
         case .loaded(let listing):
             List {
-                if let notice = model.notice {
-                    // 上傳失敗不彈 alert(#625):顯示在列表最上面,可關閉。
-                    Section {
-                        HStack {
-                            ErrorLabel(notice.text, area: "FolderBrowser", error: notice.descriptor)
-                            Spacer(minLength: 8)
-                            Button("Dismiss") { model.notice = nil }
-                                .listAction()
-                                .buttonStyle(.borderless)
+                Group {
+                    if let notice = model.notice {
+                        // 上傳失敗不彈 alert(#625):顯示在列表最上面,可關閉。
+                        Section {
+                            HStack {
+                                ErrorLabel(notice.text, area: "FolderBrowser", error: notice.descriptor)
+                                Spacer(minLength: 8)
+                                Button("Dismiss") { model.notice = nil }
+                                    .listAction()
+                                    .buttonStyle(.borderless)
+                            }
+                            .accessibilityIdentifier("files.uploadNotice")
                         }
-                        .accessibilityIdentifier("files.uploadNotice")
                     }
-                }
-                if let renamed = model.renamedUpload {
-                    Section {
-                        HStack {
-                            Text("Saved as “\(renamed)” because a file with the same name was already there.")
-                            Spacer(minLength: 8)
-                            Button("Dismiss") { model.renamedUpload = nil }
-                                .listAction()
-                                .buttonStyle(.borderless)
+                    if let renamed = model.renamedUpload {
+                        Section {
+                            HStack {
+                                Text("Saved as “\(renamed)” because a file with the same name was already there.")
+                                Spacer(minLength: 8)
+                                Button("Dismiss") { model.renamedUpload = nil }
+                                    .listAction()
+                                    .buttonStyle(.borderless)
+                            }
+                            .accessibilityIdentifier("files.renamedNotice")
                         }
-                        .accessibilityIdentifier("files.renamedNotice")
                     }
-                }
-                Section { controls }
-                if let operations = model.fileOperations {
-                    FileOperationsSection(operations: operations, visibleNames: model.visibleEntries.map(\.name))
-                }
-                if let name = model.previewing {
-                    Section { previewProgress(name: name) }
-                }
-                Section {
-                    ForEach(model.visibleEntries, id: \.name) { entry in
-                        FolderEntryRow(
-                            entry: entry, route: model.childPath(for: entry).map { FolderRoute(path: $0) },
-                            onSelect: model.canPreview(entry) ? { model.startPreview(entry) } : nil,
-                            isBusy: model.previewing == entry.name)
-                            // 長按選單只能有一個 `contextMenu`:文字編輯的「Edit」(#1140)併進寫入動作的選單。
-                            .fileRowOperations(model.fileOperations, entry: entry, edit: model.editAction(for: entry))
-                            .fileDownloadAction(model, entry: entry)
+                    Section { controls }
+                    if let operations = model.fileOperations {
+                        FileOperationsSection(operations: operations, visibleNames: model.visibleEntries.map(\.name))
                     }
-                } header: { breadcrumbBar }
-                if model.hasMore { loadMoreSection }
-                if listing.entries.isEmpty {
-                    ContentUnavailableView("This Folder Is Empty", systemImage: "folder")
-                        .emptyStateLabels()
-                        .accessibilityIdentifier("files.empty")
-                        .frame(maxWidth: .infinity)
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-                } else if model.visibleEntries.isEmpty {
-                    ContentUnavailableView.search(text: model.query)
-                        .emptyStateLabels()
-                        .accessibilityIdentifier("files.noResults")
-                        .frame(maxWidth: .infinity)
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
+                    if let name = model.previewing {
+                        Section { previewProgress(name: name) }
+                    }
+                    Section {
+                        ForEach(model.visibleEntries, id: \.name) { entry in
+                            FolderEntryRow(
+                                entry: entry, route: model.childPath(for: entry).map { FolderRoute(path: $0) },
+                                onSelect: model.canPreview(entry) ? { model.startPreview(entry) } : nil,
+                                isBusy: model.previewing == entry.name)
+                                // 長按選單只能有一個 `contextMenu`:文字編輯的「Edit」(#1140)併進寫入動作的選單。
+                                .fileRowOperations(model.fileOperations, entry: entry, edit: model.editAction(for: entry))
+                                .fileDownloadAction(model, entry: entry)
+                        }
+                    } header: { breadcrumbBar }
+                    if model.hasMore { loadMoreSection }
+                    if listing.entries.isEmpty {
+                        ContentUnavailableView("This Folder Is Empty", systemImage: "folder")
+                            .emptyStateLabels()
+                            .accessibilityIdentifier("files.empty")
+                            .frame(maxWidth: .infinity)
+                            .clearRow()
+                            .listRowSeparator(.hidden)
+                    } else if model.visibleEntries.isEmpty {
+                        ContentUnavailableView.search(text: model.query)
+                            .emptyStateLabels()
+                            .accessibilityIdentifier("files.noResults")
+                            .frame(maxWidth: .infinity)
+                            .clearRow()
+                            .listRowSeparator(.hidden)
+                    }
+            
                 }
+                .listRow()
             }
             .appGroupedList()
             .refreshable { await model.load() }
@@ -394,23 +412,24 @@ struct FolderEntryRow<Route: Hashable>: View {
 /// 資料夾列的內容(圖示、名稱、大小與修改時間);檔案頁與新增聊天的資料夾瀏覽共用。
 struct FolderEntryLabel: View {
     let entry: FolderEntry
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         Label {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: entry.name)
-                    .foregroundStyle(.primary)
-                    .lineLimit(2)
+                    .foregroundStyle(.palette(.ink))
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2) // 輔助使用字級完整換行,不截斷
                     .truncationMode(.middle)
                 if let detail {
                     Text(verbatim: detail)
                         .font(.subheadline)
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                 }
             }
         } icon: {
             Image(systemName: symbol)
-                .foregroundStyle(entry.kind == .folder ? AnyShapeStyle(Color.brandSolid) : AnyShapeStyle(.secondary))
+                .foregroundStyle(entry.kind == .folder ? AnyShapeStyle(.palette(.accentText)) : AnyShapeStyle(.palette(.inkSecondary)))
                 .accessibilityLabel(kindLabel)
         }
         .frame(minHeight: 44)
@@ -453,8 +472,8 @@ struct FolderEntryLabel: View {
 /// 每段是以資料夾命名的按鈕(VoiceOver 可以逐層往上);最後一段是目前的資料夾，不能點。
 struct FolderBreadcrumbBar: View {
     let crumbs: [FolderBreadcrumb]
-    /// UI 測試的識別字開頭(檔案頁 `files.crumb.`、資料夾瀏覽 `folderPicker.crumb.`)。
-    var identifierPrefix = "files.crumb."
+    /// UI 測試的識別字開頭(由 `FolderPathBar` 給)。
+    let identifierPrefix: String
     let go: (FolderBreadcrumb) -> Void
 
     var body: some View {
@@ -465,14 +484,14 @@ struct FolderBreadcrumbBar: View {
                         if index > 0 {
                             Image(systemName: "chevron.forward")
                                 .font(.caption2.weight(.semibold))
-                                .foregroundStyle(.secondaryText)
+                                .foregroundStyle(.palette(.inkSecondary))
                                 .accessibilityHidden(true)
                         }
                         let isCurrent = index == crumbs.count - 1
                         Button { go(crumb) } label: {
                             Text(verbatim: crumb.title)
                                 .fontWeight(isCurrent ? .semibold : .regular)
-                                .foregroundStyle(isCurrent ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondaryText))
+                                .foregroundStyle(isCurrent ? AnyShapeStyle(.palette(.ink)) : AnyShapeStyle(.palette(.inkSecondary)))
                                 .frame(minHeight: 44)
                                 .padding(.horizontal, 4)
                                 .contentShape(Rectangle())
@@ -485,36 +504,11 @@ struct FolderBreadcrumbBar: View {
                     }
                 }
                 .font(.subheadline)
-                .padding(.horizontal, 16)
             }
             .onChange(of: crumbs, initial: true) { _, crumbs in proxy.scrollTo(crumbs.count - 1, anchor: .trailing) }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("files.breadcrumbs")
-    }
-}
-
-extension FolderEntry {
-    /// 列表骨架的佔位項目(`redacted` 畫成灰條)。
-    static func skeletonPlaceholder(_ index: Int) -> FolderEntry {
-        FolderEntry(name: "Folder name placeholder", kind: .folder, size: 1024, modified: nil)
-    }
-}
-
-/// 資料夾列骨架(#496):檔案頁與新增聊天的資料夾挑選共用,整區一個「載入中」。
-struct FolderSkeletonRows: View {
-    let count: Int
-    let identifier: String
-    var label: LocalizedStringKey = "Loading…"
-
-    var body: some View {
-        VStack(spacing: 0) {
-            ForEach(0..<count, id: \.self) { index in
-                FolderEntryRow<FolderRoute>(entry: .skeletonPlaceholder(index), route: nil)
-                    .padding(.vertical, 10)
-            }
-        }
-        .skeleton(identifier: identifier, label: label)
     }
 }
 

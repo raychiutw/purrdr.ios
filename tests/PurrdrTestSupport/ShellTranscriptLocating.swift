@@ -53,9 +53,9 @@ enum ShellTranscriptLocating {
         }
         func exactlyOne(_ candidates: [String]) throws -> String {
             let unique = Set(candidates)
-            if unique.isEmpty { throw TranscriptReadError.absent }
+            guard let only = unique.first else { throw TranscriptReadError.absent }
             if unique.count > 1 { throw TranscriptReadError.ambiguous }
-            return unique.first!
+            return only
         }
         switch location.locator {
         case .claude:

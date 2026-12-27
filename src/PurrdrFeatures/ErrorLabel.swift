@@ -1,4 +1,5 @@
 import PurrdrAgentFeatures
+import PurrdrDesign
 import SwiftUI
 
 /// 錯誤訊息：文字用主要色(或外層指定的字色),系統紅只上在圖示(#240,HIG 盤點 3.4)。
@@ -30,7 +31,7 @@ struct ErrorLabel: View {
             Text(message)
         } icon: {
             Image(systemName: Self.symbolName)
-                .foregroundStyle(.red)
+                .foregroundStyle(.palette(.destructive))
         }
         .reportsErrorDisplay(fingerprint: message.hashValue, descriptor: descriptor, area: area)
     }

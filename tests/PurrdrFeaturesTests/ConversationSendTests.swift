@@ -58,7 +58,7 @@ struct ConversationSendTests {
 
     /// 主機收下 prompt 後，對話紀錄出現一行新的使用者訊息(以 fixture 第 6 行為底換 uuid)。
     static func appendTypedLine(to setup: Setup, uuid: String = "00000000-0000-4000-8000-0000000000f8") throws {
-        let line = ConversationModelTests.fixtureLines[6].replacingOccurrences(of: "00000000-0000-4000-8000-000000000008", with: uuid)
+        let line = try ConversationModelTests.fixtureLines.element(at: 6).replacingOccurrences(of: "00000000-0000-4000-8000-000000000008", with: uuid)
         try setup.shell.append(Data((line + "\n").utf8), to: ConversationModelTests.transcriptPath)
     }
 
@@ -79,8 +79,8 @@ struct ConversationSendTests {
 
         let requests = await setup.host.bridge.executions.map(\.stdinText)
         #expect(requests.count == 3)
-        #expect(requests[1].contains(#""method":"session.snapshot""#))
-        #expect(requests[2].contains(#""params":{"target":"w1:p6","text":"多行\n第二行","wait":"#))
+        #expect(try requests.element(at: 1).contains(#""method":"session.snapshot""#))
+        #expect(try requests.element(at: 2).contains(#""params":{"target":"w1:p6","text":"多行\n第二行","wait":"#))
         #expect(setup.model.draft == "")
         #expect(setup.model.echoes.map(\.text) == ["多行\n第二行"])
         #expect(setup.model.echoes.first?.state == .sent)
@@ -181,10 +181,11 @@ struct ConversationSendTests {
 
     @Test("連線在送出時斷了：回音標示無法確認，草稿不放回(避免一鍵重送兩次);重試送同樣文字一次")
     func connectionLostKeepsEchoForRetry() async throws {
-        let sleeper = RecordingSleeper { $0 == .seconds(28) }
+        // 只讓第一次重送的退避等待到期:app 若自己重送,下面的斷言會看到,而不是卡在等待。
+        let sleeper = RecordingSleeper { $0 == .seconds(1) }
         let setup = try await Self.opened(sleeper: sleeper)
         await setup.host.bridge.expect(Self.bridge, reply: Self.snapshot())
-        await setup.host.bridge.expect(Self.bridge, reply: PromptReplies.silent)
+        await setup.host.bridge.expect(Self.bridge, reply: PromptReplies.disconnected)
         setup.model.draft = "做完了嗎"
 
         await setup.model.send()
@@ -194,9 +195,11 @@ struct ConversationSendTests {
         #expect(echo.state == .failed(.unconfirmed(.connectionLost)))
         #expect(setup.model.notice == .unconfirmed(.connectionLost))
         #expect(await Self.promptRequests(setup).count == 1)
+        #expect(await !sleeper.requested.contains(.seconds(1)))
 
-        // 連點兩次重試：同一則訊息同時只能有一個重試在途(#100)。這次主機有回應，期限不再先到。
-        await sleeper.stopFiring()
+        // 連點兩次重試：同一則訊息同時只能有一個重試在途(#100)。多備一組回應:若真的送了兩次,第二次也記得到。
+        await setup.host.bridge.expect(Self.bridge, reply: Self.snapshot())
+        await setup.host.bridge.expect(Self.bridge, reply: Self.delivered)
         await setup.host.bridge.expect(Self.bridge, reply: Self.snapshot())
         await setup.host.bridge.expect(Self.bridge, reply: Self.delivered)
         async let first: Void = setup.model.retry(echoID: echo.id)
@@ -226,12 +229,14 @@ struct ConversationSendTests {
     /// R-P11:送出警告 2 秒就消失會誘發重送(#82)。
     @Test("送出警告：輪詢成功不清掉;對話紀錄確認任一回音時清掉;也可手動關閉")
     func noticeSurvivesPollingUntilConfirmed() async throws {
-        let sleeper = RecordingSleeper { $0 == .seconds(28) }
+        // 同上:app 若自己重送,要紅在下面的斷言,不是卡在退避等待。
+        let sleeper = RecordingSleeper { $0 == .seconds(1) }
         let setup = try await Self.opened(sleeper: sleeper)
         await setup.host.bridge.expect(Self.bridge, reply: Self.snapshot())
-        await setup.host.bridge.expect(Self.bridge, reply: PromptReplies.silent)
+        await setup.host.bridge.expect(Self.bridge, reply: PromptReplies.disconnected)
         setup.model.draft = Self.typed
         await setup.model.send()
+        #expect(await !sleeper.requested.contains(.seconds(1)))
 
         await setup.host.bridge.expect(Self.bridge, reply: Self.snapshot())
         await setup.model.poll()

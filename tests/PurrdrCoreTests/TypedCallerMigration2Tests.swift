@@ -32,8 +32,8 @@ struct TypedCallerMigration2Tests {
         try await client.closeWorkspace("w1")
 
         try #require(service.requests.count == 4)
-        guard case .workspaceRename(let workspaceRename) = service.requests[0], case .tabRename(let tabRename) = service.requests[1],
-            case .tabClose(let tabClose) = service.requests[2], case .workspaceClose(let workspaceClose) = service.requests[3]
+        guard case .workspaceRename(let workspaceRename) = try service.requests.element(at: 0), case .tabRename(let tabRename) = try service.requests.element(at: 1),
+            case .tabClose(let tabClose) = try service.requests.element(at: 2), case .workspaceClose(let workspaceClose) = try service.requests.element(at: 3)
         else {
             Issue.record("預期依序送出 workspace.rename、tab.rename、tab.close、workspace.close,實際是 \(service.requests)")
             return
@@ -79,8 +79,8 @@ struct TypedCallerMigration2Tests {
         #expect(!ready)
         #expect(sessions.map(\.id) == ["s1"])
         try #require(service.requests.count == 3)
-        guard case .agentPrompt(let prompt) = service.requests[0], case .agentStart(let start) = service.requests[1],
-            case .sessionsList(let list) = service.requests[2]
+        guard case .agentPrompt(let prompt) = try service.requests.element(at: 0), case .agentStart(let start) = try service.requests.element(at: 1),
+            case .sessionsList(let list) = try service.requests.element(at: 2)
         else {
             Issue.record("預期依序送出 agent.prompt、agent.start、sessions.list,實際是 \(service.requests)")
             return

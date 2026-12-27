@@ -50,10 +50,8 @@ public struct HostScreens {
     }
 
     /// 中繼用量(purrdr.ios#1332):有中繼連線方式的已存主機,各自經現有連線讀 `relay.status`;Demo 模式沒有。
-    public func relayUsage() -> RelayUsageModel {
-        let hosts = hosts
-        return RelayUsageModel(sources: { [weak hosts] in hosts?.relayUsageSources() ?? [] }, log: hosts.relayUsageLog)
-    }
+    /// 中繼服務頁與它推入的主機用量頁共用同一個,點進去不必重讀。
+    public func relayUsage() -> RelayUsageModel { hosts.relayUsage }
 
     /// 登入 Shell、檔案的主機挑選鈕(#245):只列支援的主機,預設上次選的電腦或選取中主機。
     /// 檔案只有 SSH 主機;登入 Shell 還包括主機服務有 `login_shell` 的 HTTPS 主機。
@@ -88,6 +86,7 @@ public struct HostScreens {
             renameHost: { [weak hosts] id, name in try hosts?.rename(id, to: name) }, connectionTarget: connectionTarget, sleep: sleep)
         if let method, editing == nil || editor.isAddingConnection { editor.connectionMethod = method }
         editor.attachTraffic(hosts.trafficProvider)
+        if let id = editing?.id { editor.setOnHerdrUpdated { [weak hosts] in Task { await hosts?.rereadSnapshot(of: id) } } }
         return editor
     }
 
@@ -98,6 +97,7 @@ public struct HostScreens {
         guide.attachTraffic(hosts.trafficProvider)
         guide.attachHostServiceInstaller { [hosts] in hosts.hostServiceInstaller(for: $0) }
         guide.attachAgentIntegration { [hosts] in hosts.agentIntegrationOffer(for: $0) }
+        guide.attachHerdrSetup { [hosts] in hosts.member(for: .host($0.id)).herdrSetupModel() }
         guide.attachRelaySetup(makeRelaySetup())
         return guide
     }
@@ -139,7 +139,16 @@ public struct HostScreens {
                 throw error
             }
         }
-        return RelayPairingModel(deviceName: hosts.hostService.deviceName, pair: pair, saveHost: customSave ?? newHostSave)
+        let model = RelayPairingModel(deviceName: hosts.hostService.deviceName, pair: pair, saveHost: customSave ?? newHostSave)
+        discardUnwantedToken(of: model, host: UUID(), connection: ConnectionID(UUID()))
+        return model
+    }
+
+    /// 剛拿到、不會存下的權杖(不是同一台主機、存檔失敗)經這次的中繼位址與 app 金鑰撤銷後丟棄(#1383)。
+    private func discardUnwantedToken(of model: RelayPairingModel, host: UUID, connection: ConnectionID) {
+        model.unwantedTokenDiscarder = { [weak hosts] address, token, appKey in
+            hosts?.discardUnwantedRelayToken(host: host, connection: connection, address: address, token: token, appKey: appKey)
+        }
     }
 
     /// 第一台主機的中繼引導(#1330):選中繼服務、設定碼、掃 QR、終端機核准。沒有配對入口或中繼服務清單(Demo、測試)時 `nil`。
@@ -167,17 +176,15 @@ public struct HostScreens {
         }
         let setup = makeRelaySetup(saveHost: saveIntoThisHost)
         setup?.hostName = host.name
+        if let system = host.operatingSystem { setup?.system = system }
         // 完成畫面與回呼拿到的是這台既有主機(不是配對時暫時產生的那筆)。
         setup?.pairing.savedHostResolver = { [weak hosts] _ in hosts?.hosts.first { $0.id == hostID } ?? host }
         setup?.pairing.updatesExistingConnection = replacing != nil
         // 重新配對與換服務:只能是同一台主機,公鑰要等於這組原本釘住的(只比這組自己的,不比其他連線方式)。
         if let replacing, let pinned = host.connections.first(where: { $0.id == replacing })?.connection.relay?.hostPublicKey {
             setup?.pairing.requireHostPublicKey(pinned, allowingIdentityChange: true)
-            setup?.pairing.unwantedTokenDiscarder = { [weak hosts] address, token, appKey in
-                // 配對到不是同一台主機:剛拿到、不會存下的權杖經那組自己的中繼連線(新位址、新 app 金鑰)撤銷後丟棄(#1383)。
-                hosts?.discardUnwantedRelayToken(host: hostID, connection: replacing, address: address, token: token, appKey: appKey)
-            }
         }
+        if let setup { discardUnwantedToken(of: setup.pairing, host: hostID, connection: replacing ?? ConnectionID(UUID())) }
         return setup
     }
 
@@ -210,6 +217,8 @@ public struct HostScreens {
         guide.attachTraffic(hosts.trafficProvider)
         guide.attachHostServiceInstaller { [hosts] in hosts.hostServiceInstaller(for: $0) }
         guide.attachAgentIntegration { [hosts] in hosts.agentIntegrationOffer(for: $0) }
+        guide.attachHerdrSetup { [hosts] in hosts.member(for: .host($0.id)).herdrSetupModel() }
+        guide.attachRelaySetup(makeRelaySetup())
         return guide
     }
 

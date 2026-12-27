@@ -146,9 +146,9 @@ public actor FakeHost: HostChannel {
         }
     }
 
-    /// 等到 app 開了 `count` 個 PTY。逾時則回傳目前數量。
-    public func waitForPTYs(_ count: Int, timeout: Duration = asyncWaitLimit) async -> Int {
-        _ = await pollUntil(limit: timeout) { ptys.count >= count }
+    /// 等到 app 開了 `count` 個 PTY。逾時丟 `PollTimeoutError`。
+    public func waitForPTYs(_ count: Int, timeout: Duration = asyncWaitLimit) async throws -> Int {
+        try await waitUntil(waitingFor: "開了 \(count) 個 PTY", limit: timeout) { ptys.count >= count }
         return ptys.count
     }
 
@@ -157,22 +157,24 @@ public actor FakeHost: HostChannel {
         open[index]?.yield(output)
     }
 
-    /// 等到 app 執行了 `count` 個指令(測試與 app 的非同步工作對齊用)。逾時則回傳目前數量。
-    public func waitForExecutions(_ count: Int, timeout: Duration = asyncWaitLimit) async -> Int {
-        _ = await pollUntil(limit: timeout) { executions.count >= count }
+    /// 等到 app 執行了 `count` 個指令(測試與 app 的非同步工作對齊用)。逾時丟 `PollTimeoutError`。
+    public func waitForExecutions(_ count: Int, timeout: Duration = asyncWaitLimit) async throws -> Int {
+        try await waitUntil(waitingFor: "執行了 \(count) 個指令", limit: timeout) { executions.count >= count }
         return executions.count
     }
 
-    /// 等到第 `index` 個執行的 stdin 滿足 `condition`。逾時則回傳 `false`。
+    /// 等到第 `index` 個執行的 stdin 滿足 `condition`。逾時丟 `PollTimeoutError`。
     public func waitForStdin(
         ofExecution index: Int, timeout: Duration = asyncWaitLimit, until condition: @Sendable (Execution) -> Bool
-    ) async -> Bool {
-        await pollUntil(limit: timeout) { index < executions.count && condition(executions[index]) }
+    ) async throws -> Bool {
+        try await waitUntil(waitingFor: "第 \(index) 個執行的 stdin", limit: timeout) { index < executions.count && condition(executions[index]) }
+        return true
     }
 
-    /// 等到 app 關閉第 `index` 個執行的通道。逾時則回傳 `false`。
-    public func waitUntilClosed(execution index: Int, timeout: Duration = asyncWaitLimit) async -> Bool {
-        await pollUntil(limit: timeout) { index < executions.count && executions[index].closed }
+    /// 等到 app 關閉第 `index` 個執行的通道。逾時丟 `PollTimeoutError`。
+    public func waitUntilClosed(execution index: Int, timeout: Duration = asyncWaitLimit) async throws -> Bool {
+        try await waitUntil(waitingFor: "關閉第 \(index) 個執行的通道", limit: timeout) { index < executions.count && executions[index].closed }
+        return true
     }
 
     // MARK: - 給 session 回報

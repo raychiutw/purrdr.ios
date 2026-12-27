@@ -57,7 +57,7 @@ struct HostMergeTests {
     }
 
     @Test("加為連線方式:保留原主機的身分與設定,被加的連線附成第二組、兩組都在")
-    func addingKeepsBothConnections() {
+    func addingKeepsBothConnections() throws {
         let existing = Self.sshHost(agents: [AgentID(herdrName: "claude")])
         let added = Self.httpsHost()
 
@@ -70,13 +70,13 @@ struct HostMergeTests {
         #expect(result.host.connections.map(\.connection) == [existing.connection, added.connection])
         #expect(result.host.alternateConnections.isEmpty)
         #expect(result.retiredID == added.id)
-        #expect(result.addedConnectionID == result.host.connections[1].id)
+        #expect(try result.addedConnectionID == result.host.connections.element(at: 1).id)
         #expect(result.addedConnectionID == ConnectionID.legacy(for: added.id))
         #expect(result.host.hostServiceID == Self.sharedHostID)
     }
 
     @Test("加為連線方式不比對身分:兩邊身分不同也照加,各組帶著自己的(J1、J4)")
-    func addingDoesNotCompareIdentities() {
+    func addingDoesNotCompareIdentities() throws {
         let kept = HostKeyFingerprint(rawPublicKey: Data(repeating: 1, count: 32))
         let other = HostKeyFingerprint(rawPublicKey: Data(repeating: 2, count: 32))
         var existing = Self.httpsHost()
@@ -87,17 +87,17 @@ struct HostMergeTests {
         let result = HostMerge.adding(added, to: existing).host
 
         #expect(result.connections.count == 2)
-        #expect(result.identityPin(of: result.connections[0].id) == kept)
-        #expect(result.identityPin(of: result.connections[1].id) == other)
+        #expect(try result.identityPin(of: result.connections.element(at: 0).id) == kept)
+        #expect(try result.identityPin(of: result.connections.element(at: 1).id) == other)
     }
 
     @Test("加為連線方式:被加那組沒有身分時不沿用別組的(身分只屬於那一組)")
-    func addedGroupDoesNotInheritIdentity() {
+    func addedGroupDoesNotInheritIdentity() throws {
         let kept = HostKeyFingerprint(rawPublicKey: Data(repeating: 1, count: 32))
         var existing = Self.httpsHost()
         existing = existing.settingIdentityPin(kept, for: existing.currentConnectionID)
         let result = HostMerge.adding(Self.sshHost(), to: existing).host
-        #expect(result.identityPin(of: result.connections[1].id) == nil)
+        #expect(try result.identityPin(of: result.connections.element(at: 1).id) == nil)
     }
 
     @Test("身分跟著那一組:舊格式的主機層級身分搬到目前使用那組,新格式往返保留每組的身分,舊版讀得到舊欄位(J5)")
@@ -112,10 +112,10 @@ struct HostMergeTests {
         let pinA = HostKeyFingerprint(rawPublicKey: Data(repeating: 4, count: 32))
         let pinB = HostKeyFingerprint(rawPublicKey: Data(repeating: 5, count: 32))
         var host = migrated.addingConnection(.https(HostServiceAddress("b.tail1234.ts.net")!), identityPin: pinB)
-        host = host.settingIdentityPin(pinA, for: host.connections[0].id)
+        host = try host.settingIdentityPin(pinA, for: host.connections.element(at: 0).id)
         let decoded = try JSONDecoder().decode(HostConfiguration.self, from: JSONEncoder().encode(host))
-        #expect(decoded.identityPin(of: decoded.connections[0].id) == pinA)
-        #expect(decoded.identityPin(of: decoded.connections[1].id) == pinB)
+        #expect(try decoded.identityPin(of: decoded.connections.element(at: 0).id) == pinA)
+        #expect(try decoded.identityPin(of: decoded.connections.element(at: 1).id) == pinB)
         // 舊版 app 讀主機層級欄位:是舊式識別那組的身分。
         let object = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(host)) as? [String: Any])
         #expect(object["hostIdentityPin"] as? String == pinA.stored)

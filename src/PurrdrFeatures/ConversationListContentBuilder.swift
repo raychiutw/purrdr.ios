@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 對話列表內容的計算(#584):只讀列表自己需要的狀態(列、待送項目、離開摘要、工作中指示…),
@@ -10,7 +11,8 @@ enum ConversationListContentBuilder {
     /// 認不出 session(#400)時,工作中指示不蓋掉說明:沒有對話可顯示,使用者需要知道原因與解法。
     static func isEmptyState(_ model: ConversationModel) -> Bool {
         model.isHoldingForOpen || model.phase == .missingSession || model.phase == .needsIntegration
-            || model.entries.isEmpty && model.pendingItems.isEmpty && model.lastAnswer == nil && model.approvalCard == nil && !model.needsHostServiceUpdateToAnswer
+            || model.entries.isEmpty && model.pendingItems.isEmpty && model.approvalCard == nil && !model.needsHostServiceUpdateToAnswer
+            && model.answerAtSourceName == nil && !model.isReadingSourceRequest
             && !model.showsWorkingIndicator
     }
 
@@ -44,7 +46,8 @@ enum ConversationListContentBuilder {
         let turnHeader = agentTurnHeader(model)
         let pendingItems = model.pendingItems.filter { rendersPendingRow($0, model: model) }
         let noticeText = model.sendWhenDone?.notice
-        let showsPrompt = model.lastAnswer != nil || model.approvalCard != nil || model.needsHostServiceUpdateToAnswer
+        let sourceHint = model.answerAtSourceName != nil || model.isReadingSourceRequest
+        let showsPrompt = model.approvalCard != nil || model.needsHostServiceUpdateToAnswer || sourceHint
         let showsWorking = model.showsWorkingIndicator && model.workingSince != nil
         let showsOlder = !isEmptyState
 
@@ -60,7 +63,7 @@ enum ConversationListContentBuilder {
         if let noticeText { rowContents[ChatListRowPlan.noticeID] = .notice(noticeText) }
         if showsPrompt { rowContents[ChatListRowPlan.promptID] = .prompt(
             cardID: model.approvalCard?.id, isAwaiting: model.approvalCard?.isAwaiting == true,
-            needsUpdate: model.needsHostServiceUpdateToAnswer, answered: model.lastAnswer) }
+            needsUpdate: model.needsHostServiceUpdateToAnswer, sourceHint: model.answerAtSourceName ?? (model.isReadingSourceRequest ? "" : nil)) }
         if showsWorking { rowContents[ChatListRowPlan.workingID] = .working }
 
         let ids = ChatListRowPlan.ids(
@@ -132,11 +135,11 @@ struct ConversationBannerView: View {
                     Image(systemName: kind.symbol)
                 }
                     .font(.footnote)
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                 if model.isOffline, let updatedAt = model.offlineUpdatedAt {
                     Text("Last updated \(updatedAt, format: .dateTime.month().day().hour().minute())")
                         .font(.caption)
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                         .accessibilityIdentifier("conversation.lastUpdated")
                 }
             }

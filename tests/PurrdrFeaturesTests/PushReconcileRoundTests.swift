@@ -138,8 +138,7 @@ struct PushReconcileRoundTests {
         let removal = Task { await service.removeActivityToken() }
         await gate.waitForArrival()
         // 移除還在路上時,另一個對帳(例如活動權杖變更觸發的)開始。
-        let round = Task { await service.reconcile() }
-        for _ in 0..<50 { await Task.yield() }
+        let round = Task.immediate { await service.reconcile() }
         gate.release()
         await removal.value
         await round.value
@@ -158,8 +157,7 @@ struct PushReconcileRoundTests {
         let round = Task { await service.reconcile() }
         await gate.waitForArrival()
 
-        let removal = Task { await service.removeActivityToken() }
-        for _ in 0..<50 { await Task.yield() }
+        let removal = Task.immediate { await service.removeActivityToken() }
         gate.release()
         await removal.value
         await round.value

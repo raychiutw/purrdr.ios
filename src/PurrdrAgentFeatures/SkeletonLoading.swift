@@ -31,7 +31,6 @@ public enum SkeletonLoading {
 /// 哪一個清單的列數要記住。
 public enum SkeletonList: String, Sendable {
     case agentList
-    case files
     case newChatSessions
 }
 

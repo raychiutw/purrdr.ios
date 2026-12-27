@@ -135,7 +135,7 @@ struct InMemoryHostServiceTests {
         guard reads.count == 2 else { Issue.record("pane.read 請求數:\(reads.count)"); return }
         #expect(service.requests(of: "pane.send_keys").isEmpty)
         #expect(service.requests(of: "hello").isEmpty)
-        if case .paneRead(let first) = reads[0], case .paneRead(let second) = reads[1] {
+        if case .paneRead(let first) = try reads.element(at: 0), case .paneRead(let second) = try reads.element(at: 1) {
             #expect(first.paneId == "w1:p1")
             #expect(second.paneId == "w1:p2")
         } else {

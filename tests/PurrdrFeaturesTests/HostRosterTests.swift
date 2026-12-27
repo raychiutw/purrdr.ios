@@ -77,7 +77,7 @@ struct HostRosterTests {
 struct HostMemberEnvironmentClosureTests {
     static let appWideSettings: Set<String> = [
         "haptics", "trafficMeter", "operationTimings", "diagnosticEvents", "reviewPrompt",
-        "questionDrafts",
+        "questionDrafts", "announce",
     ]
 
     @Test("環境的閉包欄位只剩全 app 設定;名稱、啟用 Agent、離線佇列等清單的事走名冊物件")

@@ -57,10 +57,10 @@ struct NewChatLaunchTests {
         let executions = await host.executions
         #expect(executions.map(\.command) == [Self.bridge, Self.bridge])
         // 先解析資料夾(herdr 對不存在的資料夾會默默改用家目錄),以絕對路徑建立;focus:false 不搶桌機焦點。
-        #expect(executions[0].stdinText == Self.createLine(cwd: "/Users/demo/ledger"))
-        // agent 名稱是資料夾名的 slug;herdr 等 60 秒;沒有 args。
-        #expect(executions[1].stdinText ==
-            #"{"id":"purrdr:agent.start","method":"agent.start","params":{"kind":"claude","name":"ledger","pane_id":"w4:p1","timeout_ms":60000}}"# + "\n")
+        #expect(try executions.element(at: 0).stdinText == Self.createLine(cwd: "/Users/demo/ledger"))
+        // agent 名稱是資料夾名的 slug 加 pane 編號(同一個資料夾可以同時有好幾個聊天);herdr 等 60 秒;沒有 args。
+        #expect(try executions.element(at: 1).stdinText ==
+            #"{"id":"purrdr:agent.start","method":"agent.start","params":{"kind":"claude","name":"ledger-w4-p1","pane_id":"w4:p1","timeout_ms":60000}}"# + "\n")
         #expect(executions.allSatisfy { !$0.stdinText.contains("bypassPermissions") && !$0.stdinText.contains("permission-mode") })
     }
 
@@ -77,8 +77,8 @@ struct NewChatLaunchTests {
 
         let executions = await host.executions
         #expect(executions.map(\.command) == [Self.bridge, Self.bridge, Self.bridge])
-        #expect(executions[0].stdinText == Self.createLine(cwd: "/Users/demo/ledger", label: "Tax"))
-        #expect(executions[1].stdinText == #"{"id":"purrdr:tab.rename","method":"tab.rename","params":{"label":"Draft","tab_id":"w4:t1"}}"# + "\n")
+        #expect(try executions.element(at: 0).stdinText == Self.createLine(cwd: "/Users/demo/ledger", label: "Tax"))
+        #expect(try executions.element(at: 1).stdinText == #"{"id":"purrdr:tab.rename","method":"tab.rename","params":{"label":"Draft","tab_id":"w4:t1"}}"# + "\n")
     }
 
     @Test("選了權限模式：Claude 在 args 帶 --permission-mode;名稱用自訂名稱的 slug,label 照原樣")
@@ -91,9 +91,9 @@ struct NewChatLaunchTests {
             NewChatRequest(folder: "/Users/demo/ledger", label: "Tax Report 2026", agent: .claude, permissionMode: .acceptEdits))
 
         let executions = await host.executions
-        #expect(executions[0].stdinText == Self.createLine(cwd: "/Users/demo/ledger", label: "Tax Report 2026"))
-        #expect(executions[1].stdinText ==
-            #"{"id":"purrdr:agent.start","method":"agent.start","params":{"args":["--permission-mode","acceptEdits"],"kind":"claude","name":"tax-report-2026","pane_id":"w4:p1","timeout_ms":60000}}"# + "\n")
+        #expect(try executions.element(at: 0).stdinText == Self.createLine(cwd: "/Users/demo/ledger", label: "Tax Report 2026"))
+        #expect(try executions.element(at: 1).stdinText ==
+            #"{"id":"purrdr:agent.start","method":"agent.start","params":{"args":["--permission-mode","acceptEdits"],"kind":"claude","name":"tax-report-2026-w4-p1","pane_id":"w4:p1","timeout_ms":60000}}"# + "\n")
     }
 
     /// #400:herdr 的 Codex 整合與 Codex 共用 daemon 不相容(herdr#4649),Purrdr 啟動的 Codex 帶 `--no-daemon` 才回報得出 session。
@@ -104,29 +104,6 @@ struct NewChatLaunchTests {
         #expect(NewChatRequest(folder: "~/x", agent: .agy).agentArguments == [])
     }
 
-    /// #446:Antigravity 新聊天 `--kind agy`;恢復用啟動旗標 `--conversation <id>`、接續最近一次用 `-c`(agy 1.5.14 的 `--help`)。
-    /// herdr 本身沒有 resume 參數,所以旗標放在 args、不帶主機服務的 `resume_session`。
-    @Test("Antigravity:新聊天 kind 是 agy、不帶 args;恢復帶 --conversation <id>;接續帶 -c")
-    func antigravityNewChatAndResume() async throws {
-        #expect(NewChatRequest(folder: "~/x", agent: .agy).agentArguments == [])
-        #expect(NewChatRequest(folder: "~/x", agent: .agy, resumeSession: "00000000-0000-4000-8000-000000000000").agentArguments
-            == ["--conversation", "00000000-0000-4000-8000-000000000000"])
-        #expect(NewChatRequest(folder: "~/x", agent: .agy, continuesLastSession: true).agentArguments == ["-c"])
-        // 沒有旗標的種類不會被塞旗標。
-        #expect(NewChatRequest(folder: "~/x", agent: .claude, continuesLastSession: true).agentArguments == [])
-        #expect(NewChatRequest(folder: "~/x", agent: .codex, resumeSession: "abc").agentArguments == ["--no-daemon"])
-
-        let host = FakeHost()
-        await host.expect(Self.bridge, reply: Self.workspaceCreated())
-        await host.expect(Self.bridge, reply: Self.agentStarted(kind: "agy"))
-
-        _ = try await Self.launcher(host).start(NewChatRequest(
-            folder: "/Users/demo/ledger", agent: .agy, resumeSession: "00000000-0000-4000-8000-000000000000"))
-
-        #expect(await host.executions[1].stdinText ==
-            #"{"id":"purrdr:agent.start","method":"agent.start","params":{"args":["--conversation","00000000-0000-4000-8000-000000000000"],"kind":"agy","name":"ledger","pane_id":"w4:p1","timeout_ms":60000}}"# + "\n")
-    }
-
     @Test("權限模式只給 Claude:Codex 只帶 --no-daemon、不帶權限模式,kind 用 herdr 的名稱")
     func permissionModeOnlyForClaude() async throws {
         let host = FakeHost()
@@ -135,8 +112,8 @@ struct NewChatLaunchTests {
 
         _ = try await Self.launcher(host).start(NewChatRequest(folder: "~/notes", agent: .codex, permissionMode: .bypassPermissions))
 
-        #expect(await host.executions[1].stdinText ==
-            #"{"id":"purrdr:agent.start","method":"agent.start","params":{"args":["--no-daemon"],"kind":"codex","name":"notes","pane_id":"w4:p1","timeout_ms":60000}}"# + "\n")
+        #expect(try await host.executions.element(at: 1).stdinText ==
+            #"{"id":"purrdr:agent.start","method":"agent.start","params":{"args":["--no-daemon"],"kind":"codex","name":"notes-w4-p1","pane_id":"w4:p1","timeout_ms":60000}}"# + "\n")
     }
 
     @Test("資料夾不存在：不建立 workspace")
@@ -434,6 +411,22 @@ struct NewChatLaunchTests {
         #expect(await host.unmetExpectations.isEmpty)
     }
 
+    @Test("同一個資料夾開兩個新的聊天:agent 名稱不同,herdr 不會以同名拒絕")
+    func sameFolderTwiceUsesDifferentNames() async throws {
+        let host = FakeHost()
+        let launcher = Self.launcher(host)
+        for id in ["w4", "wA"] {
+            await host.expect(Self.bridge, reply: Self.workspaceCreated(id))
+            await host.expect(Self.bridge, reply: Self.agentStarted(pane: "\(id):p1"))
+            _ = try await launcher.start(NewChatRequest(folder: "~/ledger", agent: .claude))
+        }
+
+        let executions = await host.executions
+        try #require(executions.count == 4)
+        #expect(try executions.element(at: 1).stdinText.contains(#""name":"ledger-w4-p1""#))
+        #expect(try executions.element(at: 3).stdinText.contains(#""name":"ledger-wa-p1""#), "herdr 只收小寫")
+    }
+
     @Test("重試：同一個資料夾沿用上次建立的 workspace,只重跑 agent.start;換資料夾先關掉上次的 workspace")
     func retryReusesOrClosesTheCreatedWorkspace() async throws {
         let host = FakeHost()
@@ -446,7 +439,7 @@ struct NewChatLaunchTests {
         await host.expect(Self.bridge, reply: Self.error("agent.start", code: "agent_start_failed"))
         await #expect(throws: HerdrError.self) { try await launcher.start(NewChatRequest(folder: "~/ledger", agent: .claude)) }
         #expect(await host.executions.count == 3)
-        #expect(await host.executions[2].stdinText.contains(#""pane_id":"w4:p1""#))
+        #expect(try await host.executions.element(at: 2).stdinText.contains(#""pane_id":"w4:p1""#))
 
         // 換資料夾：先關掉 w4,再建立新的。
         await host.expect(Self.bridge, reply: FakeReply(stdout: Data(#"{"id":"purrdr:workspace.close","result":{"type":"ok"}}"#.utf8) + [0x0A], trigger: .afterStdinLine))
@@ -457,8 +450,8 @@ struct NewChatLaunchTests {
         #expect(created == NewChatStarted(workspace: CreatedWorkspace(workspaceID: "w5", rootPaneID: "w5:p1"), sentMessage: false))
         let executions = await host.executions
         try #require(executions.count == 6)
-        #expect(executions[3].stdinText == #"{"id":"purrdr:workspace.close","method":"workspace.close","params":{"workspace_id":"w4"}}"# + "\n")
-        #expect(executions[4].stdinText == Self.createLine(cwd: "/Users/demo/notes"))
+        #expect(try executions.element(at: 3).stdinText == #"{"id":"purrdr:workspace.close","method":"workspace.close","params":{"workspace_id":"w4"}}"# + "\n")
+        #expect(try executions.element(at: 4).stdinText == Self.createLine(cwd: "/Users/demo/notes"))
     }
 
     @Test("agent 名稱:NFKD 去掉組合符號、小寫、非英數變 -、最長 32 字(herdr 的規則);空的用 chat")

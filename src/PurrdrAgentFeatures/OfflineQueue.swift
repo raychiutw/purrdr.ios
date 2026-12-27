@@ -221,9 +221,13 @@ public final class OfflineQueue {
         let deliver = deliver
         switch await lane.run(pane: entry.paneID, attempt: SendAttempt(source: .offline, idempotencyKey: key, text: entry.text), { await deliver(entry.text, destination) }) {
         case .delivered, .submittedCommand: return nil
-        case .noResponse, .unconfirmed: return .mayHaveBeenSent
+        case .unconfirmed(let reason) where reason.hostDidNotReply: return .mayHaveBeenSent
+        case .noResponse, .unconfirmed:
+            // 主機回覆過:放回輸入框再送時不能沿用這個識別碼。
+            if let index = entries.firstIndex(where: { $0.id == entry.id }) { entries[index].idempotencyKey = nil }
+            return .mayHaveBeenSent
         case .notSent(.needsAnswer): return .needsAnswer
-        case .notSent(.rejected), .notSent(.readOnlyDevice): return .notDelivered
+        case .notSent(.rejected), .notSent(.sourceUnavailable), .notSent(.actionRefused), .notSent(.readOnlyDevice): return .notDelivered
         case .notSent(.conversationChanged), .notSent(.agentGone): return .conversationChanged
         }
     }

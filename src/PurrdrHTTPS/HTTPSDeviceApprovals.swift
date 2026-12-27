@@ -50,14 +50,12 @@ extension HTTPSHostConnection: DeviceApprovalHosting {
         return updates
     }
 
-    /// 核准或拒絕。驗證碼不符丟 `DeviceApprovalError.codeMismatch`(請求仍在等);請求已結束丟 `.closed`;唯讀裝置丟 `HostServiceError.readOnlyDevice`。
+    /// 核准或拒絕。驗證碼不符丟 `DeviceApprovalError.codeMismatch`(請求仍在等);請求已結束丟 `.closed`;唯讀裝置丟 `HostServiceError.readOnlyDevice`;寫出後沒收到回覆丟 `HostRequestOutcomeUnknown`。
     public func answerDeviceApproval(
         id: String, approve: Bool, verificationCode: String?
     ) async throws -> HostServiceProtocol.DeviceApprovalStatus {
-        let reply = try await withDeadline(HostCommandDeadline.standard) {
-            try await self.sendKeepingErrors {
-                .deviceApprovalAnswer(.init(requestId: $0, approvalId: id, approve: approve, verificationCode: approve ? verificationCode : nil))
-            }
+        let reply = try await sendConfirmingOutcomeKeepingErrors(deadline: HostCommandDeadline.standard) {
+            .deviceApprovalAnswer(.init(requestId: $0, approvalId: id, approve: approve, verificationCode: approve ? verificationCode : nil))
         }
         switch reply {
         case .deviceApprovalAnswerResult(let result):

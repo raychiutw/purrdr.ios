@@ -72,7 +72,7 @@ struct SettingsHelpCopyGuardTests {
             let cells = line.split(separator: "|", omittingEmptySubsequences: false).dropFirst().dropLast().map { $0.trimmingCharacters(in: .whitespaces) }
             #expect(cells.count == 4, "欄數不對:\(line)")
             guard cells.count == 4 else { continue }
-            let action = cells[3]
+            let action = try cells.element(at: 3)
             if action == "刪除" { continue }
             let topic = action.replacingOccurrences(of: "進說明頁:", with: "")
             #expect(action.hasPrefix("進說明頁:") && topics.contains(topic), "處置要是「刪除」或「進說明頁:<HelpTopic>」:\(line)")

@@ -359,10 +359,11 @@ struct HostSyncModelTests {
     @Test("沒開啟同步：改主機不送任何請求")
     func disabledSendsNothing() async throws {
         try subscribe()
-        let (_, hosts) = makeModels()
+        let (sync, hosts) = makeModels()
 
         try hosts.rename(Self.studio.id, to: "Studio")
-        try await Task.sleep(for: .milliseconds(100))
+        await mainActorSentinel()
+        await sync.sync()
 
         #expect(backend.requests.isEmpty)
     }

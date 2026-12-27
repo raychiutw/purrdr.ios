@@ -159,7 +159,7 @@ struct HTTPSHostConnectionTests {
     @Test(
         "主機服務的錯誤碼對應到使用者可見的錯誤種類;herdr 自己的錯誤保留 herdr 的碼",
         arguments: [
-            (FakeHostService.AgentsReply.error(code: "herdr_unavailable"), HostServiceError.herdrUnavailable as any Error),
+            (FakeHostService.AgentsReply.error(code: "herdr_unavailable"), HostServiceError.herdrUnavailable(.undetermined) as any Error),
             (.error(code: "herdr_capability_missing"), HostServiceError.herdrCapabilityMissing),
             (.error(code: "herdr_error", message: "pane w9:pZ not found", herdrCode: "pane_not_found"),
              HerdrError.herdr(code: "pane_not_found", message: "pane w9:pZ not found")),
@@ -181,7 +181,7 @@ struct HTTPSHostConnectionTests {
         // 其他計時(心跳、歡迎逾時)一律不到,不依賴真實時間與機器負載。
         let sleep: Sleep = { duration in
             guard duration == HostCommandDeadline.standard else { try await suspendUntilCancelled(); return }
-            await pollWhile { service.messages(ofType: "agents.list").isEmpty }
+            try await pollWhile { service.messages(ofType: "agents.list").isEmpty }
         }
         let connection = HTTPSHostConnection(
             transport: WebSocketHostServiceTransport(address: service.address, connecting: URLSessionHostServiceTransport()),

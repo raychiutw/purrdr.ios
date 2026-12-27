@@ -16,12 +16,6 @@ struct SecretCheckTests {
         SendPipelineTests.prompt(text)
     }
 
-    /// 等到步驟開出確認(畫面這時會開 sheet);等不到時讓後面的斷言失敗，不卡住。
-    static func waitForReview(_ check: SecretCheck) async {
-        for _ in 0..<1_000 where check.review == nil { await Task.yield() }
-        #expect(check.review != nil)
-    }
-
     @Test("沒有像密鑰的內容：原樣通過，不開確認")
     func cleanPromptPasses() async {
         let check = SecretCheck()
@@ -31,10 +25,10 @@ struct SecretCheckTests {
     }
 
     @Test("偵測到時列出類別與行號；返回編輯：擋下並放回草稿，確認關閉")
-    func returnToEditingHalts() async {
+    func returnToEditingHalts() async throws {
         let check = SecretCheck()
         let pending = Task { await check.process(Self.prompt(Self.secretText), clock: SendPipelineTests.clock()) }
-        await Self.waitForReview(check)
+        try await waitUntil(waitingFor: "機密偵測的確認畫面") { check.review != nil }
         #expect(check.review?.findings == [SecretFinding(kind: .gitHubToken, line: 2)])
 
         check.returnToEditing()
@@ -44,10 +38,10 @@ struct SecretCheckTests {
     }
 
     @Test("仍要送出：原樣交給下一步")
-    func sendAnywayProceeds() async {
+    func sendAnywayProceeds() async throws {
         let check = SecretCheck()
         let pending = Task { await check.process(Self.prompt(Self.secretText), clock: SendPipelineTests.clock()) }
-        await Self.waitForReview(check)
+        try await waitUntil(waitingFor: "機密偵測的確認畫面") { check.review != nil }
 
         check.sendAnyway()
 
@@ -56,10 +50,10 @@ struct SecretCheckTests {
     }
 
     @Test("等待中被取消(離開聊天):當作返回編輯")
-    func cancellationReturnsToEditing() async {
+    func cancellationReturnsToEditing() async throws {
         let check = SecretCheck()
         let pending = Task { await check.process(Self.prompt(Self.secretText), clock: SendPipelineTests.clock()) }
-        await Self.waitForReview(check)
+        try await waitUntil(waitingFor: "機密偵測的確認畫面") { check.review != nil }
 
         pending.cancel()
 
@@ -88,7 +82,7 @@ struct SecretCheckTests {
         setup.model.draft = Self.secretText
 
         let sending = Task { await setup.model.send() }
-        await Self.waitForReview(check)
+        try await waitUntil(waitingFor: "機密偵測的確認畫面") { check.review != nil }
         #expect(await setup.host.bridge.executions.count == before)
         #expect(setup.model.echoes.isEmpty)
 
@@ -109,7 +103,7 @@ struct SecretCheckTests {
         setup.model.draft = Self.secretText
 
         let sending = Task { await setup.model.send() }
-        await Self.waitForReview(check)
+        try await waitUntil(waitingFor: "機密偵測的確認畫面") { check.review != nil }
         check.sendAnyway()
         await sending.value
 

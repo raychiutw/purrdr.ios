@@ -1,4 +1,5 @@
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 #if canImport(UIKit)
 import UIKit
@@ -65,7 +66,10 @@ struct MarkdownView: View {
                     MarkdownTextSegmentView(
                         document: MarkdownTextDocument(blocks: textBlocks, mathFailure: MathTypesetting.failureReason),
                         authorPrefix: index == 0 ? authorPrefix : nil,
-                        accessibilityIdentifier: paragraphIdentifier)
+                        accessibilityIdentifier: paragraphIdentifier,
+                        inBubble: true)
+                        .chatBubble(.agent)
+                        .bubbleWidthLimit(.agent)
                 case .block(let block):
                     BlockView(block: block)
                 }
@@ -77,6 +81,8 @@ struct MarkdownView: View {
             #endif
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        // 表格、引用裡的連結與按鈕:綠色字用 `accent-text`。
+        .tint(.palette(.accentText))
     }
 }
 
@@ -133,7 +139,7 @@ private struct BlockView: View {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text(ordered ? "\(start + index)." : "•")
                             .monospacedDigit()
-                            .foregroundStyle(.secondaryText)
+                            .foregroundStyle(.palette(.inkSecondary))
                         InlineText(item)
                     }
                 }
@@ -141,14 +147,14 @@ private struct BlockView: View {
         case .quote(let blocks):
             HStack(alignment: .top, spacing: 8) {
                 RoundedRectangle(cornerRadius: 1.5)
-                    .fill(.tertiary)
+                    .fill(.palette(.quoteBar))
                     .frame(width: 3)
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
                         BlockView(block: block)
                     }
                 }
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
             }
         case .rule:
             Divider()
@@ -209,7 +215,7 @@ private struct ParagraphText: View {
         #if canImport(UIKit)
         MarkdownTextSegmentView(
             document: MarkdownTextDocument(blocks: [.paragraph(inlines)], mathFailure: MathTypesetting.failureReason),
-            authorPrefix: nil, accessibilityIdentifier: nil)
+            authorPrefix: nil, accessibilityIdentifier: nil, inBubble: false)
         #else
         InlineText(inlines)
         #endif
@@ -247,7 +253,7 @@ struct InlineText: View {
             case .code(let code):
                 var run = AttributedString(code)
                 run.inlinePresentationIntent = intent(bold: bold, italic: italic).union(.code)
-                run.backgroundColor = Color.primary.opacity(0.08)
+                run.backgroundColor = .surfaceMark(.well)
                 result += run
             case .strong(let children):
                 result += attributed(children, bold: true, italic: italic)
@@ -301,7 +307,7 @@ struct CodeBlockView: View {
             HStack {
                 Text(language ?? String(localized: "Code"))
                     .font(.caption)
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                 Spacer()
                 #if canImport(UIKit)
                 if HTMLPreviewEligibility.canPreview(language: language, code: code) {
@@ -327,7 +333,7 @@ struct CodeBlockView: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .accessibilityIdentifier("conversation.code.copy")
                 }
             }
@@ -350,9 +356,9 @@ struct CodeBlockView: View {
                 highlighted = HighlightedCode(code: code, text: Self.attributed(segments))
             }
         }
-        .background(.fill.quaternary, in: ContentFrame.shape)
+        .card(ContentFrame.shape)
         .clipShape(ContentFrame.shape)
-        .overlay(ContentFrame.shape.strokeBorder(.separator))
+        .overlay(ContentFrame.shape.strokeBorder(.palette(.separator)))
         #if canImport(UIKit)
         .fullScreenCover(isPresented: $isPreviewing) { HTMLPreviewSheet(html: code).interruptionTask() }
         #endif
@@ -367,7 +373,7 @@ struct CodeBlockView: View {
         var result = AttributedString()
         for segment in segments {
             var run = AttributedString(segment.text)
-            if let kind = segment.kind { run.foregroundColor = CodeSyntaxPalette.color(for: kind) }
+            if let kind = segment.kind { run.foregroundColor = kind.paletteColor.color }
             result += run
         }
         return result
@@ -384,56 +390,50 @@ struct CodeBlockView: View {
 /// GFM 表格：逐欄對齊;寬於螢幕時在自己的容器內橫捲(頁面永不橫捲)。
 struct TableView: View {
     let table: MarkdownTable
+    /// 測試用:每一格(由左到右、由上到下的順序)在框裡的位置。
+    var cellProbe: (@MainActor (Int, CGRect) -> Void)?
     /// 框的寬度:表格至少撐滿框，更寬才在框內橫捲。
     @State private var frameWidth: CGFloat = 0
+    private nonisolated static let frameSpace = "conversation.table"
 
     var body: some View {
         ScrollView(.horizontal) {
-            Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 0) {
-                GridRow {
-                    ForEach(Array(table.header.enumerated()), id: \.offset) { column, cell in
-                        InlineText(cell)
-                            .font(.footnote.bold())
-                            .foregroundStyle(.secondaryText)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 7)
-                            .frame(maxWidth: .infinity, alignment: frameAlignment(column))
-                            .background(.fill.quaternary)
-                            .accessibilityAddTraits(.isHeader)
-                            .gridColumnAlignment(alignment(column))
-                    }
+            TableGridLayout(columns: table.header.count, minimumWidth: frameWidth) {
+                ForEach(Array(table.header.enumerated()), id: \.offset) { column, inlines in
+                    cell(inlines, font: .footnote.bold(), column: column, index: column)
+                        .foregroundStyle(.palette(.inkSecondary))
+                        .surfaceMark(.well, in: Rectangle())
+                        .accessibilityAddTraits(.isHeader)
                 }
-                ForEach(Array(table.rows.enumerated()), id: \.offset) { _, row in
-                    Divider()
-                    GridRow {
-                        ForEach(Array(row.enumerated()), id: \.offset) { column, cell in
-                            InlineText(cell)
-                                .font(.footnote.monospacedDigit())
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 7)
-                                .frame(maxWidth: .infinity, alignment: frameAlignment(column))
-                        }
+                ForEach(Array(table.rows.enumerated()), id: \.offset) { row, cells in
+                    ForEach(Array(cells.enumerated()), id: \.offset) { column, inlines in
+                        cell(inlines, font: .footnote.monospacedDigit(), column: column, index: (row + 1) * table.header.count + column)
+                            .overlay(alignment: .top) { Divider() }
                     }
                 }
             }
-            .frame(minWidth: frameWidth, alignment: .leading)
         }
+        .coordinateSpace(.named(Self.frameSpace))
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { frameWidth = $0 }
         .clipShape(ContentFrame.shape)
-        .overlay(ContentFrame.shape.strokeBorder(.separator))
+        .overlay(ContentFrame.shape.strokeBorder(.palette(.separator)))
         .accessibilityIdentifier("conversation.table")
     }
 
-    private func frameAlignment(_ column: Int) -> Alignment {
-        guard column < table.alignments.count else { return .leading }
-        switch table.alignments[column] {
-        case .leading: return .leading
-        case .center: return .center
-        case .trailing: return .trailing
-        }
+    private func cell(_ inlines: [MarkdownInline], font: Font, column: Int, index: Int) -> some View {
+        InlineText(inlines)
+            .font(font)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment(column))
+            .background {
+                if let cellProbe {
+                    Color.clear.onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.frameSpace)) } action: { cellProbe(index, $0) }
+                }
+            }
     }
 
-    private func alignment(_ column: Int) -> HorizontalAlignment {
+    private func alignment(_ column: Int) -> Alignment {
         guard column < table.alignments.count else { return .leading }
         switch table.alignments[column] {
         case .leading: return .leading

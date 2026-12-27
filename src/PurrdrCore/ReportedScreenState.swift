@@ -139,20 +139,28 @@ public struct ReportedStatusBar: Equatable, Sendable {
     /// 收起時顯示的一行。
     public let summary: String
     public let warning: Warning?
+    /// 輸入框下分隔線的下一列到畫面最後一列共幾列(主機數的,含狀態列、bypass 提示與背景 agents 窗格;#1378)。
+    /// `nil`:舊版主機沒給或判斷不出——app 不隱藏、也不自己數。
+    public let bottomRows: Int?
+    /// 主機判讀當下的畫面總列數;與手機終端機的列數相同,`bottomRows` 才適用(#1378)。
+    public let screenRows: Int?
     /// 狀態列裡有警告。
     public var hasWarning: Bool { warning != nil }
 
-    public init(lines: [String], summary: String, warning: Warning? = nil) {
+    public init(lines: [String], summary: String, warning: Warning? = nil, bottomRows: Int? = nil, screenRows: Int? = nil) {
         self.lines = lines
         self.summary = summary
         self.warning = warning
+        self.bottomRows = bottomRows.flatMap { $0 >= 1 ? $0 : nil }
+        self.screenRows = screenRows.flatMap { $0 >= 1 ? $0 : nil }
     }
 
     init?(_ wire: HostServiceProtocol.StatusBarReading) {
         guard let lines = wire.lines, let summary = wire.summary else { return nil }
         self.init(
             lines: lines, summary: summary,
-            warning: wire.warning.map { Warning(isLimit: $0.kind == .limit, text: $0.text) })
+            warning: wire.warning.map { Warning(isLimit: $0.kind == .limit, text: $0.text) },
+            bottomRows: wire.bottomRows, screenRows: wire.screenRows)
     }
 }
 

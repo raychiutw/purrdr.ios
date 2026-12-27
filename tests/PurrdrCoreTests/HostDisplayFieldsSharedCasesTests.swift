@@ -52,8 +52,8 @@ struct HostDisplayFieldsSharedCasesTests {
     func decodesDisplayFields() throws {
         let json = #"{"id":"m","role":"assistant","parts":[{"type":"toolCall","name":"mcp__a__b","displayName":"a b","input":"","id":"t"},{"type":"toolCall","name":"Bash","input":""},{"type":"delegation","kind":"subagent","model":"claude-opus-5-5","modelDisplay":"Opus 5.5","isBackground":false}]}"#
         let message = try #require(JournalMessageDecoder.decode(json))
-        guard case .toolCall(_, _, _, _, let first) = message.parts[0], case .toolCall(_, _, _, _, let second) = message.parts[1],
-              case .delegation(let call) = message.parts[2] else { Issue.record("片段形狀不對"); return }
+        guard case .toolCall(_, _, _, _, let first) = try message.parts.element(at: 0), case .toolCall(_, _, _, _, let second) = try message.parts.element(at: 1),
+              case .delegation(let call) = try message.parts.element(at: 2) else { Issue.record("片段形狀不對"); return }
         #expect(first == "a b")
         #expect(second == nil)
         #expect(call.modelDisplay == "Opus 5.5")

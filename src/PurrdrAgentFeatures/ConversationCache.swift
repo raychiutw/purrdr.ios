@@ -56,16 +56,21 @@ public struct CachedConversation: Sendable, Equatable, Codable {
     public var parserVersion: Int
     public var messages: [TranscriptMessage]
     public var metadata: TranscriptMetadata
-    /// 對話紀錄在主機上的路徑與已消化的 byte 數。
-    public var path: String
+    /// 對話紀錄在主機上的路徑與已消化的 byte 數。讀的是主機給的不透明參照時沒有路徑:參照只對一條連線有效,不保存
+    /// (見 `ConversationLocation`)。快取的 key 與 `sessionID` 戳記不因此改變。
+    public var path: String?
     public var cursor: Int
     /// 開啟視窗的 byte 起點(往上翻的錨點)。
     public var windowStart: Int
     /// 最後一次寫入快取的時間(離線時標示「最後更新」);舊快取沒有。
     public var updatedAt: Date?
+    /// 這段對話的來源與能力,快照到之前決定出現哪些入口;herdr 的對話是 `nil`(舊快取沒有這欄:已發行版本只有 herdr 聊天)。
+    public var source: ConversationSource?
 
-    public init(sessionID: String, messages: [TranscriptMessage], metadata: TranscriptMetadata, path: String, cursor: Int, windowStart: Int,
-                parserVersion: Int = CachedConversation.parserVersion, limit: Int = CachedConversation.maxMessages, updatedAt: Date? = nil) {
+    public init(sessionID: String, messages: [TranscriptMessage], metadata: TranscriptMetadata, path: String?, cursor: Int, windowStart: Int,
+                parserVersion: Int = CachedConversation.parserVersion, limit: Int = CachedConversation.maxMessages, updatedAt: Date? = nil,
+                source: ConversationSource? = nil) {
+        self.source = source
         self.updatedAt = updatedAt
         self.sessionID = sessionID
         self.parserVersion = parserVersion

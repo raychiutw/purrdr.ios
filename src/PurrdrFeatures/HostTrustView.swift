@@ -1,4 +1,5 @@
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 主機身分確認(第一次以 SSH 連到這台電腦):只問信任或取消,指紋與比對方法收在「詳細資訊」。
@@ -14,25 +15,28 @@ struct HostTrustView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    Text("This is the first time Purrdr connects to \(address). Trust this host?")
-                        .accessibilityIdentifier("hostTrust.question")
-                }
-                Section {
-                    DisclosureGroup("Details") {
-                        Text("This host is identified by the code below.")
-                            .foregroundStyle(.secondaryText)
-                        Text(verbatim: fingerprint.description)
-                            .font(.purrdr(.identifier))
-                            .textSelection(.enabled)
-                            .accessibilityIdentifier("hostTrust.fingerprint")
-                        InstructionView(
-                            instruction: AddHostGuideInstruction(
-                                text: String(localized: "To check it yourself, run this on that host and compare:"),
-                                command: HostKeyFingerprint.compareCommand(on: operatingSystem)))
+                Group {
+                    Section {
+                        Text("This is the first time Purrdr connects to \(address). Trust this host?")
+                            .accessibilityIdentifier("hostTrust.question")
                     }
-                    .accessibilityIdentifier("hostTrust.details")
+                    Section {
+                        DisclosureGroup("Details") {
+                            Text("This host is identified by the code below.")
+                                .foregroundStyle(.palette(.inkSecondary))
+                            Text(verbatim: fingerprint.description)
+                                .font(.purrdr(.identifier))
+                                .textSelection(.enabled)
+                                .accessibilityIdentifier("hostTrust.fingerprint")
+                            InstructionView(
+                                instruction: AddHostGuideInstruction(
+                                    text: String(localized: "To check it yourself, run this on that host and compare:"),
+                                    command: HostKeyFingerprint.compareCommand(on: operatingSystem)))
+                        }
+                        .accessibilityIdentifier("hostTrust.details")
+                    }
                 }
+                .listRow()
             }
             .appSheetList()
             .navigationTitle("Trust This Host?")

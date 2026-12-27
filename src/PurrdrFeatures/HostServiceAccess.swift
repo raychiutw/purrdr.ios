@@ -68,6 +68,7 @@ public struct HostServiceAccess {
     public let relayAppKeys: any RelayAppKeyStore
     /// app 版本:握手(`hello.app_version`)帶給主機服務,SSH 橋接與 HTTPS 一樣;沒帶的連線只收到舊版認得的錯誤碼(#783)。
     public let appVersion: String?
+    /// 開始等新裝置核准時通知(每次等待一次);只有 UI 測試替身用它決定何時核准,正式 app 是空的。
 
     /// `package`:App module 看不到會帶閘門的建構式,只能經 `.system`／`.uiTesting` 取沒有閘門的基底、再由 `ConnectionCredentials.assemble` 成對換上(#1383)。
     package init(
@@ -99,10 +100,11 @@ public struct HostServiceAccess {
     /// 換上憑證模組的撥號閘門(composition root 先用沒有閘門的存取建好憑證模組——撤銷連線本來就不過閘門——再換上它)。
     @MainActor
     package func gated(by credentials: ConnectionCredentials) -> HostServiceAccess {
-        HostServiceAccess(
+        let gated = HostServiceAccess(
             tokens: tokens, pairing: pairing, deviceName: deviceName, makeConnection: makeConnection, makeBridgeConnection: makeBridgeConnection,
             makeRelayConnection: makeRelayConnection, relayPairingClient: relayPairingClient, relayRuntime: relayRuntime,
             appVersion: appVersion, usesRelayFakes: usesRelayFakes, relayAppKeys: relayAppKeys, gate: credentials.gate)
+        return gated
     }
 
     /// 這一組連線方式的權杖來源(過這個存取的撥號閘門)。
@@ -156,7 +158,7 @@ public struct RelayRuntime: Sendable {
     /// 第一個參數是主機 id:app 金鑰依主機存放,連線時才讀。
     /// 呼叫時給的 `gate`(#1383):取憑證前先問它,退役持有租約時等到釋放;撤銷連線自己不給,不被擋。
     public func connectionFactory(
-        appVersion: String?
+        appVersion: String?, deviceName: String? = nil
     ) -> @MainActor (RelayAddress, DeviceTokenSource) -> any HostConnection {
         let runtime = self
         return { address, source in
@@ -168,7 +170,7 @@ public struct RelayRuntime: Sendable {
             return HTTPSHostConnection(
                 transport: RelayHostServiceTransport(
                     hostPublicKey: address.hostPublicKeyData, credentials: credentials, connecting: runtime.connecting, diagnostics: context),
-                deviceToken: { try source.peek() }, appVersion: appVersion, relayDiagnostics: context)
+                deviceToken: { try source.peek() }, appVersion: appVersion, deviceName: deviceName, relayDiagnostics: context)
         }
     }
 
@@ -276,8 +278,9 @@ extension HostServiceAccess {
         return HostServiceAccess(tokens: KeychainDeviceTokenStore(), pairing: HostServicePairing(http: transport), deviceName: deviceName, makeConnection: { address, source in
             HTTPSHostConnection(
                 address: address, deviceToken: { try await source.token() }, transport: transport, appVersion: appVersion,
+                deviceName: deviceName,
                 diagnostics: diagnostics.map { HTTPSConnectionLog.events($0, host: address.hostName) })
-        }, makeRelayConnection: relay?.connectionFactory(appVersion: appVersion),
+        }, makeRelayConnection: relay?.connectionFactory(appVersion: appVersion, deviceName: deviceName),
             relayPairingClient: relay?.pairingClient(), relayRuntime: relay, appVersion: appVersion,
             // 沒有閘門的基底:composition root 隨後以 `ConnectionCredentials.assemble` 換上憑證模組的閘門。
             gate: OpenDialGate())
@@ -297,7 +300,8 @@ extension HostServiceAccess {
     ) -> HostServiceAccess {
         let tokens = InMemoryDeviceTokenStore(tokens: Dictionary(pairedHosts.map { ($0, UITestingHostServiceConnection.token) }, uniquingKeysWith: { first, _ in first }))
         for (host, connection) in pairedConnections { try? tokens.setDeviceToken(UITestingHostServiceConnection.token, for: host, connection: connection) }
-        let pairing = HostServicePairing(http: UITestingHostServiceHTTP())
+        let http = UITestingHostServiceHTTP()
+        let pairing = HostServicePairing(http: http).fixingDeviceNonce(UITestingHostServiceHTTP.deviceNonce)
         // 拆成獨立的具名變數:放在三元運算式裡,Xcode 27 的 iOS 編譯器會當掉(failed to produce diagnostic);
         // 編譯器修好後可還原成三元寫法。
         var relayFake: (@MainActor (RelayAddress, DeviceTokenSource) -> any HostConnection)?
@@ -308,7 +312,7 @@ extension HostServiceAccess {
                     hostService: UITestingHostServiceState(installedVersion: hostServiceVersion))
             }
         }
-        return HostServiceAccess(
+        let access = HostServiceAccess(
             tokens: tokens, pairing: pairing, deviceName: "iPhone",
             makeConnection: { _, source in
                 UITestingHostServiceConnection(
@@ -332,42 +336,71 @@ extension HostServiceAccess {
             // 中繼主機(`-uiTestingRelayMode`,#1098)的連線也是同一個替身,畫面看到 Demo 的 Agent。
             makeRelayConnection: relayFake,
             usesRelayFakes: relayFakes, gate: OpenDialGate())
+        return access
     }
 }
 
-/// UI 測試的配對與撤銷：照協定回應，不連網路。
+/// UI 測試的配對與撤銷：照協定回應，不連網路。配對一律先待核准;主機另外給的 `hostSentCode` 是假的,畫面不該出現它。
 private final class UITestingHostServiceHTTP: HostServiceHTTPSending, @unchecked Sendable {
-    /// 待核准情境的配對碼(#904):配對後先是待核准並顯示驗證碼 `pendingApprovalCode`,查詢兩次後被核准。
+    /// 待核准情境的配對碼(#904):查詢兩次後才被核准;其他配對碼第一次查詢就核准。
     static let pendingApprovalPairingCode = "PEND-0001"
-    static let pendingApprovalCode = "482913"
+    static let hostSentCode = "482913"
+    /// 兩邊用固定亂數:app 算出的驗證碼才能寫進測試。
+    static let deviceNonce = PairingNonce(bytes: Data(repeating: 0x11, count: 32))!
+    static let hostNonce = PairingNonce(bytes: Data(repeating: 0x22, count: 32))!
     private let lock = NSLock()
     private var statusPolls = 0
+    private var isSlow = false
+    private var pollsUntilApproved = 1
+    /// 這組配對碼永遠不核准(取消鈕才一定按得到):由事件決定,不靠時間。
+    static let slowApprovalPairingCode = "PEND-0002"
+    static let ownCertificateHost = "203.0.113.5"
+
+    private static func pending(hostNonce: String?) -> HostServiceProtocol.PairApproval {
+        .init(status: .pending, verificationCode: hostSentCode, expiresAt: "2099-01-01T00:00:00Z", hostNonce: hostNonce)
+    }
+
+    private static func ok(_ value: some Encodable) throws -> HostServiceHTTPResponse {
+        HostServiceHTTPResponse(status: 200, body: try JSONEncoder().encode(value))
+    }
+
+    func presentedTLS(of url: URL) async -> TLSPresentation {
+        guard url.host() == Self.ownCertificateHost, let key = TLSKeyFingerprint(digest: Data(repeating: 0x5A, count: 32)) else { return .trusted }
+        return .untrusted(key)
+    }
+
+    func post(_ url: URL, bearerToken: String?, body: Data?, tlsPin: TLSKeyFingerprint?) async throws -> HostServiceHTTPResponse {
+        try await post(url, bearerToken: bearerToken, body: body)
+    }
+
+    func get(_ url: URL, bearerToken: String?, tlsPin: TLSKeyFingerprint?) async throws -> HostServiceHTTPResponse {
+        try await get(url, bearerToken: bearerToken)
+    }
 
     func get(_ url: URL, bearerToken: String?) async throws -> HostServiceHTTPResponse {
         guard url.path() == "/v1/pair/status" else { throw HostServiceError.unexpectedResponse }
-        let polls = lock.withLock { statusPolls += 1; return statusPolls }
-        let approval: HostServiceProtocol.PairApproval = polls >= 2
-            ? .init(status: .approved)
-            : .init(status: .pending, verificationCode: Self.pendingApprovalCode, expiresAt: "2099-01-01T00:00:00Z")
-        return HostServiceHTTPResponse(status: 200, body: try JSONEncoder().encode(approval))
+        let isApproved = lock.withLock {
+            statusPolls += 1
+            return !isSlow && statusPolls >= pollsUntilApproved
+        }
+        return try Self.ok(isApproved ? .init(status: .approved) : Self.pending(hostNonce: nil))
     }
 
     func post(_ url: URL, bearerToken: String?, body: Data?) async throws -> HostServiceHTTPResponse {
         if url.path() == "/v1/revoke" { return HostServiceHTTPResponse(status: 204, body: Data()) }
-        let code = body.flatMap { try? JSONDecoder().decode(HostServiceProtocol.PairRequest.self, from: $0) }?.pairingCode
-        switch code?.uppercased() {
-        case "K7QM-2XPA":
-            let paired = HostServiceProtocol.PairResponse(deviceId: "ui-testing", deviceToken: UITestingHostServiceConnection.token, readOnly: false)
-            return HostServiceHTTPResponse(status: 200, body: try JSONEncoder().encode(paired))
-        case UITestingHostServiceConnection.readOnlyPairingCode:
-            let paired = HostServiceProtocol.PairResponse(
-                deviceId: "ui-testing-read-only", deviceToken: UITestingHostServiceConnection.readOnlyToken, readOnly: true)
-            return HostServiceHTTPResponse(status: 200, body: try JSONEncoder().encode(paired))
-        case Self.pendingApprovalPairingCode:
-            let paired = HostServiceProtocol.PairResponse(
-                deviceId: "ui-testing-pending", deviceToken: UITestingHostServiceConnection.token, readOnly: false,
-                approval: .init(status: .pending, verificationCode: Self.pendingApprovalCode, expiresAt: "2099-01-01T00:00:00Z"))
-            return HostServiceHTTPResponse(status: 200, body: try JSONEncoder().encode(paired))
+        if url.path() == "/v1/pair/reveal" { return try Self.ok(Self.pending(hostNonce: nil)) }
+        let code = body.flatMap { try? JSONDecoder().decode(HostServiceProtocol.PairRequest.self, from: $0) }?.pairingCode.uppercased()
+        switch code {
+        case "K7QM-2XPA", Self.pendingApprovalPairingCode, Self.slowApprovalPairingCode, UITestingHostServiceConnection.readOnlyPairingCode:
+            let readOnly = code == UITestingHostServiceConnection.readOnlyPairingCode
+            lock.withLock {
+                statusPolls = 0
+                pollsUntilApproved = code == Self.pendingApprovalPairingCode || code == Self.slowApprovalPairingCode ? 2 : 1
+                isSlow = code == Self.slowApprovalPairingCode
+            }
+            return try Self.ok(HostServiceProtocol.PairResponse(
+                deviceId: "ui-testing", deviceToken: readOnly ? UITestingHostServiceConnection.readOnlyToken : UITestingHostServiceConnection.token,
+                readOnly: readOnly, approval: Self.pending(hostNonce: Self.hostNonce.hex)))
         case "OLD0-CODE":
             return try Self.error(.pairingCodeExpired)
         default:
@@ -696,17 +729,26 @@ final class UITestingHostServiceState: Sendable {
     }
 }
 
-/// UI 測試的已配對裝置(#291):這支 iPhone 與另一支唯讀的 iPad;撤銷後從列表拿掉，唯讀權杖的撤銷被拒。
+/// UI 測試的已配對裝置(#291):這支 iPhone、唯讀的 iPad、從未連線的舊 iPhone 與正在連線的測試版;清除後從列表拿掉，唯讀權杖的撤銷被拒。
 extension UITestingHostServiceConnection: PairedDevicesManaging {
     func pairedDevices() async throws -> [PairedDeviceRecord] {
         let revoked = hostService.revoked
         let thisDevice = PairedDeviceRecord(
-            id: "ui-testing", name: "iPhone", isReadOnly: try await isReadOnlyDevice(),
-            pairedAt: Date(timeIntervalSince1970: 1_793_521_800), isCurrentDevice: true)
+            id: "ui-testing", name: "iPhone 17 · Purrdr", isReadOnly: try await isReadOnlyDevice(),
+            pairedAt: Date(timeIntervalSince1970: 1_793_521_800), isCurrentDevice: true, connectedTransports: [.https],
+            lastConnection: .at(Date(timeIntervalSince1970: 1_794_312_005)), authorizedTransport: .https)
         let otherDevice = PairedDeviceRecord(
-            id: "ui-testing-ipad", name: "iPad", isReadOnly: true, pairedAt: Date(timeIntervalSince1970: 1_794_312_005),
-            isCurrentDevice: false)
-        return [thisDevice, otherDevice].filter { !revoked.contains($0.id) }
+            id: "ui-testing-ipad", name: "iPad Pro 13-inch (M4) · Purrdr", isReadOnly: true,
+            pairedAt: Date(timeIntervalSince1970: 1_793_608_200), isCurrentDevice: false, connectedTransports: [],
+            lastConnection: .at(Date(timeIntervalSince1970: 1_794_112_005)), authorizedTransport: .relay)
+        let oldPhone = PairedDeviceRecord(
+            id: "ui-testing-old", name: "iPhone", isReadOnly: false, pairedAt: Date(timeIntervalSince1970: 1_793_608_200),
+            isCurrentDevice: false, connectedTransports: [], lastConnection: .never)
+        let connectedPhone = PairedDeviceRecord(
+            id: "ui-testing-connected", name: "iPhone 16 Pro · Purrdr Beta", isReadOnly: false,
+            pairedAt: Date(timeIntervalSince1970: 1_793_694_600), isCurrentDevice: false, connectedTransports: [.relay],
+            lastConnection: .at(Date(timeIntervalSince1970: 1_794_212_005)), authorizedTransport: .ssh)
+        return [thisDevice, otherDevice, oldPhone, connectedPhone].filter { !revoked.contains($0.id) }
     }
 
     func revokePairedDevice(_ id: String) async throws {

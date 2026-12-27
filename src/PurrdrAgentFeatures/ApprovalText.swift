@@ -10,6 +10,19 @@ public enum ApprovalText {
         return preview.text ?? ""
     }
 
+    /// 其他對話來源的核准沒有終端機可看:工具輸入比預覽多時(寫檔只預覽路徑、預覽被截短)可以展開完整內容。
+    /// 主機只送看得完整的請求,所以這就是來源給的全部。沒有更多東西是 `nil`。
+    public static func fullText(of permission: HostServiceProtocol.PermissionContent, source: HostServiceProtocol.AgentRequestSource?) -> String? {
+        guard source == .agentSource, !permission.toolInputJson.isEmpty, permission.toolInputJson != preview(of: permission) else { return nil }
+        return permission.toolInputJson
+    }
+
+    /// 要不要提醒「看不到要改什麼就到來源那邊看」:只有指令的預覽就是全部內容;其他種類來源可能只給了路徑或一句話,
+    /// app 不解讀工具輸入,分不出有沒有附上要改的內容。
+    public static func mayHideChanges(_ permission: HostServiceProtocol.PermissionContent, source: HostServiceProtocol.AgentRequestSource?) -> Bool {
+        source == .agentSource && permission.preview?.kind != .command
+    }
+
     /// 指令類請求的工作資料夾(主機從 Codex 的 shell 指令取出);沒有是 `nil`。
     public static func workingFolder(of permission: HostServiceProtocol.PermissionContent) -> String? {
         guard let folder = permission.preview?.workingDirectory, !folder.isEmpty else { return nil }

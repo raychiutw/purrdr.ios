@@ -71,6 +71,9 @@ actor BridgedWebSocket: WebSocketSession {
         upgradeWaiter = nil
     }
 
+    /// 正在等下一則訊息的 `receive` 數(測試用:確認等待已登記)。
+    var waitingReceiverCount: Int { receivers.count }
+
     // MARK: - WebSocketSession
 
     func send(_ text: String) async throws {

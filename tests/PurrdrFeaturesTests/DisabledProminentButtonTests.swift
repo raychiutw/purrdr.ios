@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+@testable import PurrdrDesign
 
 /// 停用的填色主要按鈕(#726):深色模式下強制的字色與填色不會跟著停用變淡,會變成看不見的一塊黑。
 /// 原始碼守門,prior art:`ProminentFillUsageTests`。
@@ -47,9 +48,8 @@ struct DisabledProminentButtonTests {
     func neutralStyleUsesReadableTextAndFill() throws {
         let style = try Self.source("FilledProminentButtonStyle.swift")
         #expect(style.contains("struct DisabledProminentButtonStyle: ButtonStyle"))
-        #expect(style.contains(".foregroundStyle(.secondaryText)"), "停用字色用已驗對比的次要文字色")
-        #expect(style.contains("DisabledProminentFill"), "填色取自有對比測試的常數")
-        #expect(style.contains("in: Capsule()"), "會停用的填色按鈕都是膠囊(SwiftUI 讀不到 buttonBorderShape)")
+        #expect(style.contains(".foregroundStyle(.palette(.inkSecondary))"), "停用字色用已驗對比的次要文字色")
+        #expect(style.contains(".disabledControl(Capsule())"), "會停用的填色按鈕都是膠囊(SwiftUI 讀不到 buttonBorderShape)")
     }
 
     @Test("新增主機引導:輸入欄位聚焦(鍵盤升起)時收起底部面板,不蓋住欄位也不和「完成」重疊")

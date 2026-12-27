@@ -20,8 +20,8 @@ struct PlanUsageHostServiceTests {
         let usage = try #require(PlanUsage(claudeResult: result, now: Self.now))
 
         #expect(usage.periods.map(\.kind) == [.fiveHour, .week])
-        #expect(usage.periods[0].usedPercentage == 26)
-        #expect(usage.periods[0].resetsAt == Date(timeIntervalSince1970: 1_796_103_000))
+        #expect(try usage.periods.element(at: 0).usedPercentage == 26)
+        #expect(try usage.periods.element(at: 0).resetsAt == Date(timeIntervalSince1970: 1_796_103_000))
         #expect(usage.capturedAt == Date(timeIntervalSince1970: 1_796_094_000))
         #expect(!usage.isStale)
         #expect(usage.account == PlanUsage.Account(email: "user@example.com", workspace: "Example Team"))
@@ -103,9 +103,9 @@ struct PlanUsageHostServiceTests {
         #expect(!PlanUsage.Account(email: nil, workspace: "Team").isSameAccount(as: .init(email: nil, workspace: "Team")))
     }
 
-    @Test("主機服務 0.19.0 起的方案用量:更舊的主機沒有 refresh、帳號與 Antigravity")
+    @Test("主機服務 0.29.1 起的方案用量:更舊的主機沒有 refresh、帳號與 Antigravity")
     func planUsageAPIVersion() {
-        #expect(HostServiceRequirement.isSatisfied(by: "0.19.0"))
-        #expect(!HostServiceRequirement.isSatisfied(by: "0.18.2"))
+        #expect(HostServiceRequirement.isSatisfied(by: "0.29.1"))
+        #expect(!HostServiceRequirement.isSatisfied(by: "0.29.0"))
     }
 }

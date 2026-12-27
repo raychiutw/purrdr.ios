@@ -28,7 +28,7 @@ struct RealHostIntegrationTests {
           .enabled(if: RealHostGate.sshEnabled(from: environment)))
     func tailscaleSSHHost() async throws {
         let environment = Self.environment
-        let endpoint = try #require(Self.endpoint(environment["PURRDR_REAL_HOST"] ?? ""), "PURRDR_REAL_HOST 要是 user@host[:port]")
+        let endpoint = try #require(try Self.endpoint(environment["PURRDR_REAL_HOST"] ?? ""), "PURRDR_REAL_HOST 要是 user@host[:port]")
         let pin = try #require(RealHostGate.fingerprint(from: environment))
         let herdr = HerdrInstallation(path: environment["PURRDR_REAL_HOST_HERDR"] ?? "", session: environment["PURRDR_REAL_HOST_SESSION"])
 
@@ -36,8 +36,9 @@ struct RealHostIntegrationTests {
         try await RealHostCleanup.run { cleanup in
             await cleanup.add { await channel.disconnect() }
             let report = try await HostProbe(channel: channel, herdr: herdr).run()
-            #expect(report.herdrVersion >= .minimumSupported)
-            print("herdr \(report.herdrVersion) · \(report.operatingSystem)")
+            let installed = try #require(report.herdrVersion)
+            #expect(installed >= .minimumSupported)
+            print("herdr \(installed) · \(report.operatingSystem)")
         }
     }
 
@@ -55,8 +56,9 @@ struct RealHostIntegrationTests {
         let herdr = HerdrInstallation()
 
         let report = try await HostProbe(channel: channel, herdr: herdr).run()
-        #expect(report.herdrVersion >= .minimumSupported)
-        print("herdr \(report.herdrVersion) · \(report.operatingSystem)")
+        let installed = try #require(report.herdrVersion)
+            #expect(installed >= .minimumSupported)
+        print("herdr \(installed) · \(report.operatingSystem)")
         #expect(server.snapshot.connections == 1, "連線沒有重用")
         await channel.disconnect()
     }
@@ -68,12 +70,12 @@ struct RealHostIntegrationTests {
         return output.stdoutText.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    static func endpoint(_ text: String) -> SSHEndpoint? {
+    static func endpoint(_ text: String) throws -> SSHEndpoint? {
         let parts = text.split(separator: "@", maxSplits: 1).map(String.init)
-        guard parts.count == 2, !parts[0].isEmpty else { return nil }
-        let hostPort = parts[1].split(separator: ":").map(String.init)
+        guard parts.count == 2, try !parts.element(at: 0).isEmpty else { return nil }
+        let hostPort = try parts.element(at: 1).split(separator: ":").map(String.init)
         guard let host = hostPort.first, !host.isEmpty else { return nil }
-        let port = hostPort.count > 1 ? Int(hostPort[1]) ?? 22 : 22
-        return SSHEndpoint(host: host, port: port, username: parts[0])
+        let port = try hostPort.count > 1 ? Int(hostPort.element(at: 1)) ?? 22 : 22
+        return try SSHEndpoint(host: host, port: port, username: parts.element(at: 0))
     }
 }

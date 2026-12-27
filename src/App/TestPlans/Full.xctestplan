@@ -28,8 +28,7 @@
         "DailySmokeUITests/testWelcomeNoHostsGuideAndDemo()",
         "AccessibilityAuditUITests",
         "AddHostGuideUITests/testAccessibilityAudit()",
-        "IPadLayoutUITests/testAccessibilityAuditTwoColumns()",
-        "ConversationUsageLoadingUITests/testLoadingThenSettlesWithoutMovingTheRing()"
+        "IPadLayoutUITests/testAccessibilityAuditTwoColumns()"
       ]
     }
   ],

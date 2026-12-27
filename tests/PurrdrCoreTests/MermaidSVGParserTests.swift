@@ -83,14 +83,14 @@ struct MermaidSVGParserTests {
         #expect(edge.strokeWidth == 1)
         #expect(edge.transform == .identity)
 
-        let marker = shapes[1]
+        let marker = try shapes.element(at: 1)
         #expect(marker.segments == [
             .move(MermaidPoint(214.8, 40.67)), .line(MermaidPoint(206.8, 44.03)), .line(MermaidPoint(206.8, 37.31)), .close,
         ])
         #expect(marker.fill == .color(Self.line, opacity: 1))
         #expect(marker.stroke == .none)
 
-        let node = shapes[2]
+        let node = try shapes.element(at: 2)
         #expect(node.transform == .translation(58.46, 40.67))
         #expect(node.fill == .color(.token("surface", fallback: .rgba(MermaidRGBA(hex: 0xF3F3F3))), opacity: 1))
         #expect(node.stroke == .color(.token("border", fallback: .rgba(MermaidRGBA(hex: 0x8A8A8A))), opacity: 1))
@@ -100,16 +100,16 @@ struct MermaidSVGParserTests {
 
         let texts = Self.texts(drawing)
         try #require(texts.count == 2)
-        #expect(texts[0].lines == [MermaidTextLine(
+        #expect(try texts.element(at: 0).lines == [MermaidTextLine(
             origin: MermaidPoint(158.36, 45.57), anchor: .middle,
             spans: [MermaidTextSpan(
                 text: "HTTPS", fontSize: 14, isBold: false, isItalic: false, isMonospaced: false, isUnderlined: false,
                 fill: .color(Self.foreground, opacity: 1)
             )]
         )])
-        #expect(texts[1].transform == .translation(58.46, 40.67))
-        #expect(texts[1].lines.first?.spans.first?.text == "手機 App")
-        #expect(texts[1].lines.first?.spans.first?.fontSize == 16)
+        #expect(try texts.element(at: 1).transform == .translation(58.46, 40.67))
+        #expect(try texts.element(at: 1).lines.first?.spans.first?.text == "手機 App")
+        #expect(try texts.element(at: 1).lines.first?.spans.first?.fontSize == 16)
     }
 
     @Test("只有 viewBox 時以 viewBox 當大小;都沒有就是無法解析")
@@ -164,8 +164,8 @@ struct MermaidSVGParserTests {
     func convertsQuarterArcToCubic() throws {
         let segments = try Self.segments("M100 0 A100 100 0 0 1 0 100")
         try #require(segments.count == 2)
-        guard case .cubic(let control1, let control2, let end) = segments[1] else {
-            Issue.record("不是貝茲曲線:\(segments[1])")
+        guard case .cubic(let control1, let control2, let end) = try segments.element(at: 1) else {
+            try Issue.record("不是貝茲曲線:\(segments.element(at: 1))")
             return
         }
         #expect(Self.isClose(control1, MermaidPoint(100, 55.2285)))
@@ -215,33 +215,33 @@ struct MermaidSVGParserTests {
         let shapes = Self.shapes(drawing)
         try #require(shapes.count == 5)
 
-        #expect(shapes[0].segments == [
+        #expect(try shapes.element(at: 0).segments == [
             .move(MermaidPoint(1, 2)), .line(MermaidPoint(11, 2)), .line(MermaidPoint(11, 22)),
             .line(MermaidPoint(1, 22)), .close,
         ])
 
-        let rounded = shapes[1].segments
+        let rounded = try shapes.element(at: 1).segments
         try #require(rounded.count == 10)
-        #expect(rounded[0] == .move(MermaidPoint(282, 149)))
-        #expect(rounded[1] == .line(MermaidPoint(290, 149)))
-        #expect(Self.isClose(try #require(Self.endPoint(rounded[2])), MermaidPoint(292, 151)))
+        #expect(try rounded.element(at: 0) == .move(MermaidPoint(282, 149)))
+        #expect(try rounded.element(at: 1) == .line(MermaidPoint(290, 149)))
+        #expect(Self.isClose(try #require(try Self.endPoint(rounded.element(at: 2))), MermaidPoint(292, 151)))
 
-        let circle = shapes[2].segments
+        let circle = try shapes.element(at: 2).segments
         try #require(circle.count == 6)
-        #expect(circle[0] == .move(MermaidPoint(20, 10)))
-        guard case .cubic(let control1, let control2, let end) = circle[1] else {
-            Issue.record("不是貝茲曲線:\(circle[1])")
+        #expect(try circle.element(at: 0) == .move(MermaidPoint(20, 10)))
+        guard case .cubic(let control1, let control2, let end) = try circle.element(at: 1) else {
+            try Issue.record("不是貝茲曲線:\(circle.element(at: 1))")
             return
         }
         #expect(Self.isClose(control1, MermaidPoint(20, 15.5228)))
         #expect(Self.isClose(control2, MermaidPoint(15.5228, 20)))
         #expect(Self.isClose(end, MermaidPoint(10, 20)))
 
-        #expect(shapes[3].segments == [
+        #expect(try shapes.element(at: 3).segments == [
             .move(MermaidPoint(0, -32.67)), .line(MermaidPoint(52.27, 0)), .line(MermaidPoint(0, 32.67)),
             .line(MermaidPoint(-52.27, 0)), .close,
         ])
-        #expect(shapes[4].segments == [.move(MermaidPoint(1, 2)), .line(MermaidPoint(3, 4))])
+        #expect(try shapes.element(at: 4).segments == [.move(MermaidPoint(1, 2)), .line(MermaidPoint(3, 4))])
     }
 
     // MARK: - 樣式
@@ -254,11 +254,11 @@ struct MermaidSVGParserTests {
         """))
         let shapes = Self.shapes(drawing)
         try #require(shapes.count == 2)
-        #expect(shapes[0].fill == .color(.rgba(MermaidRGBA(hex: 0xFF99FF)), opacity: 1))
-        #expect(shapes[0].stroke == .color(.rgba(MermaidRGBA(hex: 0x333333)), opacity: 1))
-        #expect(shapes[0].strokeWidth == 4)
-        #expect(shapes[1].fill == .color(.rgba(MermaidRGBA(hex: 0xFF0000)), opacity: 1))
-        #expect(shapes[1].stroke == .color(.rgba(MermaidRGBA(hex: 0xFF0000)), opacity: 1))
+        #expect(try shapes.element(at: 0).fill == .color(.rgba(MermaidRGBA(hex: 0xFF99FF)), opacity: 1))
+        #expect(try shapes.element(at: 0).stroke == .color(.rgba(MermaidRGBA(hex: 0x333333)), opacity: 1))
+        #expect(try shapes.element(at: 0).strokeWidth == 4)
+        #expect(try shapes.element(at: 1).fill == .color(.rgba(MermaidRGBA(hex: 0xFF0000)), opacity: 1))
+        #expect(try shapes.element(at: 1).stroke == .color(.rgba(MermaidRGBA(hex: 0xFF0000)), opacity: 1))
     }
 
     @Test("群組的填色、筆畫、虛線、不透明度往下繼承;currentColor 取 color")
@@ -320,10 +320,10 @@ struct MermaidSVGParserTests {
         ))
         let text = try #require(Self.texts(drawing).first)
         try #require(text.lines.count == 1)
-        #expect(text.lines[0].origin == MermaidPoint(177, 25.6))
-        #expect(text.lines[0].anchor == .middle)
-        #expect(text.lines[0].spans.map(\.text) == ["連線"])
-        #expect(text.lines[0].spans.first?.isBold == true)
+        #expect(try text.lines.element(at: 0).origin == MermaidPoint(177, 25.6))
+        #expect(try text.lines.element(at: 0).anchor == .middle)
+        #expect(try text.lines.element(at: 0).spans.map(\.text) == ["連線"])
+        #expect(try text.lines.element(at: 0).spans.first?.isBold == true)
     }
 
     @Test("沒有座標的 tspan 接在同一行，有座標的另起一行;實體字元還原")
@@ -335,17 +335,17 @@ struct MermaidSVGParserTests {
         let texts = Self.texts(drawing)
         try #require(texts.count == 2)
 
-        let inline = texts[0].lines
+        let inline = try texts.element(at: 0).lines
         try #require(inline.count == 1)
-        #expect(inline[0].origin == MermaidPoint(5, 10))
-        #expect(inline[0].spans.map(\.text) == ["a ", "b", " & c"])
-        #expect(inline[0].spans.map(\.isItalic) == [false, true, false])
+        #expect(try inline.element(at: 0).origin == MermaidPoint(5, 10))
+        #expect(try inline.element(at: 0).spans.map(\.text) == ["a ", "b", " & c"])
+        #expect(try inline.element(at: 0).spans.map(\.isItalic) == [false, true, false])
 
-        let stacked = texts[1].lines
+        let stacked = try texts.element(at: 1).lines
         try #require(stacked.count == 2)
         #expect(stacked.map(\.origin) == [MermaidPoint(0, 10), MermaidPoint(0, 30)])
         #expect(stacked.map { $0.spans.map(\.text) } == [["one"], ["<two>"]])
-        #expect(stacked[1].spans.first?.isMonospaced == true)
+        #expect(try stacked.element(at: 1).spans.first?.isMonospaced == true)
     }
 
     @Test("只給 y 的 tspan 另起一行，x 沿用上一行")

@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 一般設定各頁共用的外殼(#853):群組清單,列底色套在列上讓深色卡片比頁面亮(#392)。
@@ -9,7 +10,7 @@ private struct SettingsPageList<Content: View>: View {
     var body: some View {
         List {
             Group { content }
-                .listRowBackground(AppSurface.groupedRow)
+                .listRow()
         }
         .appGroupedList()
     }
@@ -31,7 +32,7 @@ struct AppearanceInlineRow: View {
             .accessibilityIdentifier("settings.appearance")
         } header: {
             Text("Appearance")
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
         }
     }
 }
@@ -57,7 +58,7 @@ struct TerminalColorsInlineRow: View {
             .accessibilityIdentifier("settings.terminalColors")
         } header: {
             Text("Terminal Colors")
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
         }
     }
 }
@@ -77,7 +78,7 @@ private struct TerminalColorSwatch: View {
         .padding(.horizontal, 8)
         .padding(.vertical, 6)
         .background(Color(scheme.background), in: .capsule)
-        .overlay(Capsule().stroke(.separator))
+        .overlay(Capsule().stroke(.palette(.separator)))
         .accessibilityHidden(true)
     }
 }
@@ -96,7 +97,7 @@ struct AppLockInlineRow: View {
             if let unavailableReason {
                 unavailableReason
                     .font(.footnote) // help:exempt 不能用的原因(狀態訊息),非功能說明
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .accessibilityIdentifier("settings.appLock.footer")
             }
         }
@@ -161,7 +162,7 @@ struct SupportSettingsPage: View {
             } footer: { // help:exempt 隱私揭露:複製的診斷資料包含什麼(UI 測試守住)
                 // 隱私揭露(複製的診斷資料包含什麼)保留;其他功能說明依原型拿掉(#276)。
                 Text("Diagnostics include the app version, iOS version, and number of hosts — never host names, addresses, account names, or conversations.")
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
             }
 
             if model.hasHitchRecorder {

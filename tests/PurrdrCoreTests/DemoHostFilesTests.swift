@@ -90,7 +90,7 @@ struct DemoHostFilesTests {
         #expect(preview.first?.directories == 1)
         let deleted = try await connection.filesDelete(paths: ["/Users/demo/notes", "/Users/demo/nope"], dryRun: false)
         #expect(deleted.map(\.ok) == [true, false])
-        #expect(deleted[1].errorCode == .filesNotFound)
+        #expect(try deleted.element(at: 1).errorCode == .filesNotFound)
         let page = try await connection.filesList(path: "/Users/demo", cursor: nil, limit: nil)
         #expect(!page.entries.contains { $0.name == "notes" })
     }

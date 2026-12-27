@@ -37,7 +37,7 @@ struct RelayTransportTests {
         try await waitUntil { relay.hostDelivered == ["m1"] }
 
         // 中繼回收(1006):app 還沒發現前又送了一則。
-        relay.wires[0].deliver(.closed(code: 1006))
+        try relay.wires.element(at: 0).deliver(.closed(code: 1006))
         try await session.send("m2")
 
         try await waitUntil { relay.log.connections == 2 && relay.log.resumeRequests.count == 2 && relay.hostDelivered == ["m1", "m2"] }
@@ -107,7 +107,7 @@ struct RelayTransportTests {
     func pinnedHostKeyMismatch() async throws {
         let relay = FakeRelay()
         var wrong = relay.hostPublicKey
-        wrong[0] ^= 1
+        wrong.update(at: 0) { $0 ^= 1 }
 
         await #expect(throws: RelayConnectionError.handshakeFailed) {
             _ = try await transport(relay, hostKey: wrong).open(bearerToken: "secret-token")
@@ -153,9 +153,9 @@ struct RelayTransportTests {
         relay.enqueue(.hostAbsent)
         let opening = Task { try await transport(relay).open(bearerToken: "t") }
         try await waitUntil { relay.log.connections == 1 }
-        // 給握手機會(錯誤地)送出 hello;peer down 期間一則都不該送。
-        for _ in 0..<200 { await Task.yield() }
-        #expect(relay.wires[0].sentCount == 0)
+        // 第 2 次 receive 代表 peer down 已處理完、正在等下一則;期間一則都不該送。
+        try await waitUntil { try relay.wires.element(at: 0).receiveCount == 2 }
+        #expect(try relay.wires.element(at: 0).sentCount == 0)
 
         relay.hostComesOnline()
         let session = try await opening.value
@@ -179,7 +179,7 @@ struct RelayTransportTests {
         gate.release()
 
         await #expect(throws: HostServiceError.unreachable) { _ = try await opening.value }
-        #expect(relay.wires[0].sentCount == 0)
+        #expect(try relay.wires.element(at: 0).sentCount == 0)
         #expect(relay.log.closedByApp == 1)
         #expect(relay.log.credentialsIssued == 1)
     }
@@ -195,7 +195,7 @@ struct RelayTransportTests {
 
         await #expect(throws: CancellationError.self) { _ = try await opening.value }
         try await waitUntil { relay.log.closedByApp == 1 }
-        #expect(relay.wires[0].sentCount == 0)
+        #expect(try relay.wires.element(at: 0).sentCount == 0)
     }
 
     @Test("握手時主機已在線(一開始就 peer up):行為不變,一次握手完成")

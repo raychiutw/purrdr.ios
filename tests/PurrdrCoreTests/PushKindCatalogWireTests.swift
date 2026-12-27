@@ -133,9 +133,9 @@ struct PushKindCatalogWireTests {
         let pairings = try await makeSession(backend).pushPairings(deviceID: Self.device)
 
         #expect(pairings.map(\.keyHash) == ["h1", "h2"])
-        #expect(pairings[0].kinds == [.blocked, PushKind("brand_new_kind")])
-        #expect(pairings[0].name == "Studio Mac")
-        #expect(pairings[1].kinds == [])
+        #expect(try pairings.element(at: 0).kinds == [.blocked, PushKind("brand_new_kind")])
+        #expect(try pairings.element(at: 0).name == "Studio Mac")
+        #expect(try pairings.element(at: 1).kinds == [])
         let request = try #require(backend.requests.first)
         #expect(request.query.first { $0.name == "deviceId" }?.value == Self.device.backendValue)
     }

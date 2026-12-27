@@ -1,5 +1,6 @@
 import Foundation
 import PurrdrCore
+import PurrdrTestSupport
 import Testing
 
 /// 主機服務能力名稱(`welcome.features` 的字串)的單一來源(#1070):只寫在 `HostServiceFeature.capabilityName`。
@@ -26,16 +27,15 @@ struct HostCapabilityNameTests {
     @Test("src 裡沒有用字面值比對這些能力")
     func noLiteralCapabilityChecks() throws {
         let root = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let files: [URL] = FileManager.default.enumerator(at: root.appending(path: "src"), includingPropertiesForKeys: nil)?
-            .compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" } ?? []
         var offenders: [String] = []
-        for file in files where !Self.allowedFiles.contains(file.lastPathComponent) {
-            let text = try String(contentsOf: file, encoding: .utf8)
-            let lines = text.split(separator: "\n", omittingEmptySubsequences: false)
-            for (index, line) in lines.enumerated() {
+        for source in try SourceTree.swiftSources(under: root.appending(path: "src"))
+        where !Self.allowedFiles.contains(source.url.lastPathComponent) {
+            let names = Self.guarded.filter { source.contains("\"\($0)\"") }
+            if names.isEmpty { continue }
+            for (index, line) in source.text.byteLines.enumerated() {
                 if line.trimmingCharacters(in: .whitespaces).hasPrefix("//") { continue }
-                for name in Self.guarded where line.contains("\"\(name)\"") {
-                    offenders.append("\(file.lastPathComponent):\(index + 1) \(name)")
+                for name in names where line.containsBytes("\"\(name)\"") {
+                    offenders.append("\(source.url.lastPathComponent):\(index + 1) \(name)")
                 }
             }
         }

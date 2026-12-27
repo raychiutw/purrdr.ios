@@ -39,10 +39,14 @@ package enum HostErrorText {
             String(localized: "This device can’t create a key. Import a key or use a password.")
         case let error as SSHKeyImportError:
             keyImportMessage(error)
+        case HerdrError.herdr(let code, _) where HerdrError.actionNotDoneCodes.contains(code):
+            String(localized: "The app for this chat didn’t accept that, so nothing changed.")
         case let error as HostServiceBridgeError:
             bridgeMessage(error)
         case let error as RelayConnectionError:
             relayMessage(error)
+        case let error as HostPairingError:
+            pairingMessage(error)
         case let error as HostServiceError:
             hostServiceText(error, connection: connection)
         default:
@@ -191,6 +195,24 @@ package enum HostErrorText {
         }
     }
 
+    /// 配對停下來的說明:都要由使用者重新開始。
+    package static func pairingMessage(_ error: HostPairingError) -> String {
+        switch error {
+        case .addressNotSupported:
+            String(localized: "This address can’t be used to pair. On the host, run purrdr pair --wait and use the address it shows.")
+        case .hostServiceOutdated:
+            String(localized: "Purrdr on this host needs an update before you can pair. Update it on the host, then get a new pairing code.")
+        case .stopped:
+            String(localized: "Pairing stopped because the host didn’t answer the way it should. On the host, run purrdr pair --wait to get a new code.")
+        case .timedOut:
+            String(localized: "The host didn’t finish pairing in time. On the host, run purrdr pair --wait to get a new code.")
+        case .denied:
+            String(localized: "The request was declined")
+        case .expired:
+            String(localized: "Time ran out")
+        }
+    }
+
     /// HTTPS 連線方式(主機服務)的說明。權杖失效時引導重新配對。
     package static func hostServiceMessage(_ error: HostServiceError) -> String {
         switch error {
@@ -201,17 +223,21 @@ package enum HostErrorText {
         case .deviceTokenRevoked:
             String(localized: "This device was removed from the host. In Settings > Hosts, open this host to connect again.")
         case .pairingCodeInvalid:
-            String(localized: "This pairing code isn’t valid or was already used. On the host, run purrdr-host-service pair again for a new code.")
+            String(localized: "This pairing code doesn’t work, or nobody can approve this device yet. On the host, run purrdr pair --wait, leave that screen open, and use the new code.")
         case .pairingCodeExpired:
-            String(localized: "This pairing code expired. On the host, run purrdr-host-service pair again for a new code.")
+            String(localized: "This pairing code expired. On the host, run purrdr pair --wait, leave that screen open, and use the new code.")
         case .protocolVersionUnsupported(let supported) where supported.max().map({ $0 < HostServiceProtocol.version }) == true:
             String(localized: "The Purrdr host service on this host is older than this version of Purrdr. Update the host service on the host.")
         case .protocolVersionUnsupported(let supported) where supported.min().map({ $0 > HostServiceProtocol.version }) == true:
             String(localized: "The Purrdr host service on this host is newer than this version of Purrdr. Update Purrdr.")
         case .protocolVersionUnsupported:
             String(localized: "The Purrdr host service on this host doesn’t match this version of Purrdr. Update Purrdr and the host service.")
-        case .herdrUnavailable:
-            String(localized: "The host service can’t reach herdr. Start herdr on the host, then try again.")
+        case .herdrUnavailable(.notInstalled):
+            String(localized: "herdr isn’t installed on this host yet. Set up herdr, then try again.")
+        case .herdrUnavailable(.notRunning):
+            String(localized: "herdr isn’t running on this host. Start herdr, then try again.")
+        case .herdrUnavailable(.undetermined):
+            String(localized: "herdr isn’t ready on this host yet. Make sure it’s installed and running, then try again.")
         case .herdrCapabilityMissing:
             String(localized: "herdr on this host is too old for this. Update herdr, then restart it.")
         case .readOnlyDevice:
@@ -227,11 +253,11 @@ package enum HostErrorText {
         case .hostServiceUpdateRequired(_, nil):
             HostServiceUpdateHint.updateRequired(installedVersion: nil)
         case .hostNotFound:
-            String(localized: "Couldn’t find this host. Check the address, and that Tailscale is on for this device.")
+            String(localized: "Couldn’t find this host. Check the address and this device’s network. If you use Tailscale, make sure it’s on.")
         case .notOnTailnet:
             String(localized: "Tailscale is off on this device. Turn it on, then try again.")
         case .unreachable:
-            String(localized: "The host didn’t answer. Make sure it’s awake and connected to Tailscale.")
+            String(localized: "The host didn’t answer. Make sure it’s awake. If you use Tailscale, make sure it’s on for both devices.")
         case .hostServiceNotRunning:
             String(localized: "The host is reachable, but the Purrdr host service isn’t running. Start it on the host, then try again.")
         case .connectionLost:
@@ -242,12 +268,18 @@ package enum HostErrorText {
             String(localized: "This address isn’t a Purrdr host service. Check the address and Port.")
         case .paneChanged:
             String(localized: "This chat changed on the host, so nothing was sent.")
+        case .agentSourceUnavailable:
+            String(localized: "The app for this chat isn’t available on your host right now. Open it there, then try again.")
         case .queueFull:
             String(localized: "The Send When Done queue is full (20 messages). Wait for some to send or delete one.")
         case .queueItemUnknown:
             String(localized: "That message already left the queue. Refreshing the list.")
         case .agentArgumentNotAllowed:
             String(localized: "The host doesn’t allow that start option, so nothing was started. Start the chat without it.")
+        case .launchValueNotOffered:
+            String(localized: "The host no longer offers that model or reasoning effort, so nothing was started. Choose again.")
+        case .launchOptionsUnsupported:
+            String(localized: "The host can’t start this with that model or reasoning effort. Start it without choosing one.")
         case .bypassPermissionsDisabled:
             String(localized: "This host turned off skipping permission checks, so nothing was started. Pick another permission mode. Only someone at the host can turn it back on.")
         case .hostIdentityInvalid:
@@ -279,8 +311,6 @@ package enum HostErrorText {
             String(localized: "The Tailscale sign-in wasn’t finished in time. Try again.")
         case SSHConnectionError.connectionLost, SSHConnectionError.channelRejected:
             String(localized: "The connection dropped. Try again.")
-        case HostProbeError.herdrNotInstalled:
-            String(localized: "herdr isn’t installed on this host, or it isn’t at the saved location.")
         case HostProbeError.notHerdr:
             String(localized: "The herdr path runs a different program. Check the herdr path.")
         case HostProbeError.serverNotRunning:

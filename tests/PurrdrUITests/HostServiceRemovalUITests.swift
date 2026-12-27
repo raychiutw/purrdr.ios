@@ -1,37 +1,10 @@
 import XCTest
 
-/// 移除主機服務(#885):主機服務頁的移除流程,以及刪除主機時「移除主機」與「同時移除主機服務」兩顆按鈕。
+/// 移除主機服務(#885):刪除主機時「移除主機」與「同時移除主機服務」兩顆按鈕(主機服務頁的移除流程在 `HostMenuUITests`)。
 /// 規則與刪除結果在 `HostServiceRemovalTests`;這裡只驗畫面入口與操作。
 final class HostServiceRemovalUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
-    }
-
-    @MainActor
-    func testRemoveHostServiceFromServicePage() {
-        let app = XCUIApplication.launchUITesting(flags: [.seedHost])
-        app.openHostDetail()
-        let service = app.element("hosts.hostService")
-        XCTAssertTrue(app.scrollIntoView(service, search: .down, limit: 12, timeout: 5), "主機頁沒有主機服務列")
-        service.tap()
-
-        let remove = app.buttons["hostStatus.hostService.remove"]
-        XCTAssertTrue(app.scrollIntoView(remove, search: .down, limit: 12, timeout: 10), "主機服務頁沒有移除主機服務")
-        remove.tap()
-
-        // 先確認:取消不動。
-        let confirm = app.buttons["hostStatus.hostService.remove.confirm"].firstMatch
-        XCTAssertTrue(confirm.waitUntilExists(timeout: 5), "移除主機服務要先確認")
-        app.otherElements["PopoverDismissRegion"].firstMatch.tap()
-        XCTAssertTrue(confirm.waitUntilGone(timeout: 5))
-        XCTAssertTrue(remove.exists, "取消後入口還在")
-
-        remove.tap()
-        XCTAssertTrue(confirm.waitUntilExists(timeout: 5))
-        confirm.tap()
-        XCTAssertTrue(
-            app.staticTexts["Host service removed."].waitUntilExists(timeout: 10),
-            "移除後沒有顯示結果\n\(app.debugDescription)")
     }
 
     @MainActor

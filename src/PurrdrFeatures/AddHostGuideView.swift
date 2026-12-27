@@ -1,10 +1,16 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
-/// 持有引導 model 的畫面:push 進來時建一次，父畫面重新計算 body 也不會換掉進行中的引導。
-struct AddHostGuideScreen: View {
-    @State private var model: AddHostGuideModel
+/// 引導交給外層做的事。引導的每一頁共用**同一個參照**,由 `AddHostGuideScreen` 建一次後不再換(#1616)。
+///
+/// 閉包不能直接當頁面的屬性:SwiftUI 比閉包看的是它抓住的內容,抓到的東西每次不同或比不出相等,
+/// 外層每重建一次引導,頁面就被當成改了而重新求值。
+/// 推論(沒有單獨隔離驗證):頁面的 body 裡宣告下一頁的 `navigationDestination`,重新求值又重登記目的地、
+/// 讓外層再重建,偶爾會重算上千次(曾 7 秒一萬多次;同時間完成頁的通知開關點了沒反應,兩者只有相關性)。
+@MainActor
+final class AddHostGuideActions {
     let onSaved: (HostConfiguration) -> Void
     /// 存好主機的當下(還在最後一頁):讓 app 先登記這台主機,最後一頁才拿得到它的通知開關。
     let onAdded: (HostConfiguration) -> Void
@@ -12,8 +18,27 @@ struct AddHostGuideScreen: View {
     let hostPush: (UUID) -> HostPush?
     /// 最後一頁的開關還沒配對時點「Pair This Host First」:開這台主機的配對引導。
     let onPair: (UUID) -> Void
+
+    init(
+        onSaved: @escaping (HostConfiguration) -> Void, onAdded: @escaping (HostConfiguration) -> Void,
+        hostPush: @escaping (UUID) -> HostPush?, onPair: @escaping (UUID) -> Void
+    ) {
+        self.onSaved = onSaved
+        self.onAdded = onAdded
+        self.hostPush = hostPush
+        self.onPair = onPair
+    }
+}
+
+/// 持有引導 model 的畫面:push 進來時建一次，父畫面重新計算 body 也不會換掉進行中的引導。
+struct AddHostGuideScreen: View {
+    @State private var model: AddHostGuideModel
+    /// 只用第一次建立的那一份:傳進來的閉包只能抓參照與這個引導不會變的值。
+    @State private var actions: AddHostGuideActions
     /// 登記目前的引導,外部連結進來時判斷有沒有進度(F10、#1163)。
     var onModel: (AddHostGuideModel) -> Void = { _ in }
+    /// 第一個畫面是引導的第幾頁。app 一律是 0;測試直接停在完成頁,量它的重新求值。
+    var firstPage = 0
 
     init(
         make: () -> AddHostGuideModel, onSaved: @escaping (HostConfiguration) -> Void,
@@ -21,10 +46,7 @@ struct AddHostGuideScreen: View {
         onPair: @escaping (UUID) -> Void = { _ in }
     ) {
         _model = State(initialValue: make())
-        self.onAdded = onAdded
-        self.hostPush = hostPush
-        self.onPair = onPair
-        self.onSaved = onSaved
+        _actions = State(initialValue: AddHostGuideActions(onSaved: onSaved, onAdded: onAdded, hostPush: hostPush, onPair: onPair))
     }
 
     /// 引導出現時登記給設定流程(外部連結進來時判斷有沒有進度)。
@@ -35,10 +57,26 @@ struct AddHostGuideScreen: View {
     }
 
     var body: some View {
-        AddHostGuideView(model: model, onSaved: onSaved, onAdded: onAdded, hostPush: hostPush, onPair: onPair)
+        AddHostGuidePage(model: model, page: firstPage, actions: actions)
             .onAppear { onModel(model) }
             // 第一頁離開畫面(系統返回鈕或左緣滑回)就是取消整個引導;疊上第二頁時第一頁只是被蓋住,不取消。
             .onDisappear { if model.pages.count == 1 { model.cancel() } }
+    }
+}
+
+/// 引導的一頁:外層與 `AddHostGuideView` 之間的隔層,外層重建引導時頁面不跟著重新求值(#1616)。
+///
+/// 只能放**參照與 `Int`**(`AddHostGuidePageGuardTests` 守門)。實測:直接推 `AddHostGuideView` 時,頭約半秒的重建都會讓頁面重新求值,
+/// 那段時間兩次重建之間只有它的 `@State` 位元組不同,`Equatable` 也沒用;加上這一層後連續重建 100 次都不重算。
+/// 推論(SwiftUI 未公開):比對新舊值的欄位比對表是第一次比較後才在背景建好,建好前整塊比位元組,`@State` 的填充位元組是殘值就被當成改了。
+/// 這一層沒有填充位元組,傳入的東西沒換就逐位元相同。
+struct AddHostGuidePage: View {
+    let model: AddHostGuideModel
+    let page: Int
+    let actions: AddHostGuideActions
+
+    var body: some View {
+        AddHostGuideView(model: model, page: page, actions: actions)
     }
 }
 
@@ -46,14 +84,12 @@ struct AddHostGuideScreen: View {
 /// 上方大圖示與問題，選項(玻璃膠囊)與主要按鈕在底部浮動的玻璃面板;步驟、指令、欄位是內容層，不用玻璃。
 /// 一頁只問一件事;每一步是 push 進來的一頁,左上是系統返回鈕(第一頁離開引導、之後回上一步),沒有另外的 Cancel;每個指令可拷貝與分享到電腦。
 struct AddHostGuideView: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Bindable var model: AddHostGuideModel
     /// 這一頁是第幾頁(0 是第一頁):每一步是一頁 push,下一頁由這一頁推出,系統返回鈕對應 `model.back()`(#622)。
     var page = 0
-    let onSaved: (HostConfiguration) -> Void
-    /// 這個引導接不了的路徑(目前是原生 SSH 與 HTTPS):換成主機編輯頁。
-    var onAdded: (HostConfiguration) -> Void = { _ in }
-    var hostPush: (UUID) -> HostPush? = { _ in nil }
-    var onPair: (UUID) -> Void = { _ in }
+    /// 只放參照,不要把閉包直接放進這個畫面的屬性(見 `AddHostGuideActions`)。
+    let actions: AddHostGuideActions
     @Environment(\.openURL) private var openURL
     @State private var expandedHelp: AddHostGuideModel.Field?
     @State private var showOtherWays = false
@@ -61,6 +97,7 @@ struct AddHostGuideView: View {
     @State private var manualExpanded = false
     @State private var showRelaySetup = false
     @Environment(\.pairingCodeScanSource) private var scanSource
+    @Environment(\.scenePhase) private var scenePhase
     @FocusState private var focus: AddHostGuideModel.Field?
 
     var body: some View {
@@ -73,13 +110,12 @@ struct AddHostGuideView: View {
 
     /// 主機服務那一頁(#778):檢查、同意、代裝;裝好或本來就有才繼續到完成頁。
     private func hostServicePage(_ install: HostServiceInstallModel) -> some View {
-        HostServiceInstallView(model: install) { model.completeHostService() }
+        HostServiceInstallView(model: install, system: model.system) { model.completeHostService() }
             #if os(iOS)
             .navigationBarBackButtonHidden(true)
             #endif
             .navigationDestination(isPresented: nextPagePresented) {
-                AddHostGuideView(
-                    model: model, page: page + 1, onSaved: onSaved, onAdded: onAdded, hostPush: hostPush, onPair: onPair)
+                AddHostGuidePage(model: model, page: page + 1, actions: actions)
             }
     }
 
@@ -117,22 +153,25 @@ struct AddHostGuideView: View {
 
     private var scrollContent: some View {
         ScrollView {
-            VStack(spacing: 16) {
-                hero
-                VStack(spacing: 8) {
-                    Text(title)
-                        .font(.title.bold())
-                        .multilineTextAlignment(.center)
-                        .accessibilityAddTraits(.isHeader)
-                        .accessibilityIdentifier("guide.title")
-                    if let subtitle {
-                        Text(subtitle)
-                            .font(.body)
-                            .foregroundStyle(.secondaryText)
+            VStack(spacing: 24) {
+                if !showsOnlyVerificationCode {
+                    hero
+                    VStack(spacing: 8) {
+                        Text(title)
+                            .font(.title.bold())
                             .multilineTextAlignment(.center)
+                            .accessibilityAddTraits(.isHeader)
+                            .accessibilityIdentifier("guide.title")
+                        if let subtitle {
+                            Text(subtitle)
+                                .font(.body)
+                                .foregroundStyle(.palette(.inkSecondary))
+                                .multilineTextAlignment(.center)
+                        }
                     }
                 }
                 content
+                if panelScrollsWithContent { panelUnlessEditing }
             }
             .frame(maxWidth: 560)
             .padding(.horizontal, 16)
@@ -152,24 +191,30 @@ struct AddHostGuideView: View {
         .toolbar { toolbar }
         #endif
         .navigationDestination(isPresented: nextPagePresented) {
-            AddHostGuideView(
-                model: model, page: page + 1, onSaved: onSaved, onAdded: onAdded, hostPush: hostPush, onPair: onPair)
+            AddHostGuidePage(model: model, page: page + 1, actions: actions)
         }
         .navigationDestination(isPresented: $showRelaySetup) {
             if let relay = model.relaySetup {
                 RelaySetupView(model: relay) { host in
-                    // 登記主機後離開引導:中繼配對核准後沒有後面的步驟,「完成」不能停在原頁(返回鈕在核准後是隱藏的)。
-                    onAdded(host)
-                    onSaved(host)
+                    // 登記主機後離開引導:中繼配對核准後「完成」不能停在原頁(返回鈕在核准後是隱藏的)。
+                    actions.onAdded(host)
+                    Task {
+                        // herdr 還沒好就回到引導的「還差一步」(#1580),否則照舊離開。
+                        if await model.adoptRelayHost(host) { showRelaySetup = false } else { actions.onSaved(host) }
+                    }
                 }
             }
         }
         // 進到測試連線那頁就開始測;失敗後按「再試一次」。
         .task(id: step) {
-            if step == .pair, !model.pairAddress.isEmpty { manualExpanded = true }
+            if step == .pair, model.hasManualAddress { manualExpanded = true }
             if step == .test, model.phase == .editing, !model.awaitsTestConfirmation { await model.testConnection() }
             if step == .keySetup { await model.loadDeviceKey() }
             if step == .finished { await model.loadNotificationOffer() }
+        }
+        // 「還差一步」只在前景輪詢;好了自動往下。
+        .task(id: step == .herdrSetup && scenePhase == .active) {
+            if step == .herdrSetup, scenePhase == .active { await model.runHerdrSetup() }
         }
         .sheet(isPresented: $scanning) {
             PairingCodeScannerView(source: scanSource) { model.applyScannedCode($0) }
@@ -197,7 +242,7 @@ struct AddHostGuideView: View {
     @ViewBuilder
     private var keyboardAdvance: some View {
         switch step {
-        case .pair, .details:
+        case .pair, .details, .publicAddress:
             Button("Next") { focus = nil; model.advance() }
                 .disabled(!model.canAdvance)
                 .accessibilityIdentifier("guide.next")
@@ -221,7 +266,7 @@ struct AddHostGuideView: View {
                 focus = nil
                 expandedHelp = nil
                 while model.pages.count > page + 1, model.canGoBack { model.back() }
-                if model.pages.count > page + 1, let host = model.savedHost { onSaved(host) }
+                if model.pages.count > page + 1, let host = model.savedHost { actions.onSaved(host) }
             })
     }
 
@@ -229,6 +274,8 @@ struct AddHostGuideView: View {
     private var step: AddHostGuideModel.Step {
         model.pages.indices.contains(page) ? model.pages[page] : model.step
     }
+
+    private var showsOnlyVerificationCode: Bool { step == .test && model.phase.isAwaitingApproval }
 
     private func back() {
         focus = nil
@@ -241,9 +288,9 @@ struct AddHostGuideView: View {
     private var hero: some View {
         Image(systemName: heroSymbol)
             .font(.system(size: 38, weight: .semibold))
-            .foregroundStyle(Color.primary)
+            .foregroundStyle(.palette(.ink))
             .frame(width: 84, height: 84)
-            .background(.fill.tertiary, in: .rect(cornerRadius: 26))
+            .surfaceMark(.well, in: .rect(cornerRadius: 26))
             .padding(.top, 12)
             .accessibilityHidden(true)
     }
@@ -253,6 +300,9 @@ struct AddHostGuideView: View {
         case .kind: "link"
         case .install: "square.and.arrow.down"
         case .pair: "qrcode.viewfinder"
+        case .networkScope: "house"
+        case .awayMethod, .publicAddress: "globe"
+        case .publicSetup: "wifi.router"
         case .system: "desktopcomputer"
         case .sshMethod: "lock.shield"
         case .enable: "terminal"
@@ -263,6 +313,7 @@ struct AddHostGuideView: View {
         case .details: "text.cursor"
         case .test: "antenna.radiowaves.left.and.right"
         case .hostService: "arrow.down.circle"
+        case .herdrSetup: "wrench.and.screwdriver"
         case .finished: "checkmark.circle.fill"
         }
     }
@@ -273,6 +324,10 @@ struct AddHostGuideView: View {
         case .system: "What kind of host is it?"
         case .install: "Install the Purrdr host service"
         case .pair: "Pair this iPhone with the host"
+        case .networkScope: "Where will you use this host?"
+        case .awayMethod: "How do you want to connect when you’re away?"
+        case .publicAddress: "What’s the public address?"
+        case .publicSetup: "Finish on the host"
         case .sshMethod: model.system == .windows ? "Windows uses SSH" : "Pick a kind of SSH"
         case .enable: "Let the host accept connections"
         case .details: "Which host and which account?"
@@ -282,6 +337,7 @@ struct AddHostGuideView: View {
         case .keySetup: "Let this device in"
         case .test: testTitle
         case .hostService: "Set Up This Host"
+        case .herdrSetup: "One More Step"
         case .finished: "You’re connected"
         }
     }
@@ -292,7 +348,6 @@ struct AddHostGuideView: View {
         case .confirmTLSFingerprint: "Trust this host’s TLS key?"
         case .failed, .needsUpdate, .restartServerRequired: "Couldn’t connect"
         case .hostKeyChanged: "This host looks different"
-        case .awaitingApproval: "One more step"
         case .tested, .connected: "Connected"
         default: "Connecting…"
         }
@@ -301,6 +356,8 @@ struct AddHostGuideView: View {
     private var subtitle: LocalizedStringKey? {
         switch step {
         case .system: "Pick the host your agents run on."
+        case .networkScope: "This address only works on the same network as the host."
+        case .publicAddress: "The public IP or domain name of the network the host is on."
         case .sshMethod where model.system == .windows: "It’s built into Windows. You only need to turn it on."
         case .finished: "\(model.savedHost?.name ?? "") was added."
         default: nil
@@ -313,18 +370,33 @@ struct AddHostGuideView: View {
     private var content: some View {
         switch step {
         case .install:
-            instructions(model.installInstructions)
+            HostInstallStepsView(system: installSystem, connection: .https)
         case .pair:
-            VStack(spacing: 12) {
+            VStack(spacing: GuideMetrics.cardSpacing) {
+                if model.showsPairingRoute {
+                    HostPairingRouteChoice(selection: $model.pairingRoute)
+                    if model.pairingRoute == .ownAddress { ownAddressField }
+                }
                 instructions(model.pairInstructions)
                 manualPairing
                 Link(destination: PurrdrLinks.hostServicePairing(prefersChinese: Locale.current.language.languageCode?.identifier == "zh")) {
                     Label("Full Instructions on the Website", systemImage: "safari")
                         .font(.footnote)
+                        .foregroundStyle(.palette(.accentText))
+                        .keepsIconColor()
                 }
                 .accessibilityIdentifier("guide.pairingHelp")
                 .id(Self.pairBottomID)
             }
+        case .networkScope:
+            Text(verbatim: model.pairAddress)
+                .font(.purrdr(.inlineCode(of: .title3)))
+                .textSelection(.enabled)
+                .accessibilityIdentifier("guide.target")
+        case .publicAddress:
+            publicAddressField
+        case .publicSetup:
+            instructions(model.publicSetupInstructions)
         case .enable:
             instructions(model.enableInstructions)
         case .details:
@@ -335,11 +407,23 @@ struct AddHostGuideView: View {
             keySetup
         case .test:
             testContent
+        case .herdrSetup:
+            if let herdr = model.herdrSetup {
+                HerdrSetupContent(model: herdr)
+            } else {
+                ProgressView()
+                    .controlSize(.large)
+            }
         case .finished:
             finishedContent
-        case .kind, .system, .sshMethod, .location, .login, .hostService:
+        case .kind, .system, .sshMethod, .location, .login, .hostService, .awayMethod:
             EmptyView()
         }
+    }
+
+    /// 安裝頁選的系統就是引導的系統(之後的步驟跟著它)。
+    private var installSystem: Binding<HostOperatingSystem> {
+        Binding(get: { model.system ?? .macOS }, set: { model.correctSystem($0) })
     }
 
     private var manualPairing: some View {
@@ -349,7 +433,7 @@ struct AddHostGuideView: View {
                 if model.pairAddressNeedsHTTPS {
                     Text("The address needs to be https.")
                         .font(.footnote)
-                        .foregroundStyle(.red)
+                        .foregroundStyle(.palette(.destructive))
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityIdentifier("addHostGuide.addressNeedsHTTPS")
                 }
@@ -358,11 +442,55 @@ struct AddHostGuideView: View {
             }
             .padding(.top, 10)
         } label: {
-            Text("Enter It Manually").foregroundStyle(.primary)
+            Text("Enter It Manually").foregroundStyle(.palette(.ink))
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(AppSurface.card, in: .rect(cornerRadius: 18))
+        .guideCard()
+    }
+
+    private var ownAddressField: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            pairField(.ownAddress, label: "Domain name or IP", text: $model.ownAddress, prompt: "192.168.1.20")
+            if let problem = model.ownAddressProblem, problem != .invalid || focus != .ownAddress {
+                Text(verbatim: HostOwnAddressText.problem(problem))
+                    .font(.footnote)
+                    .foregroundStyle(.palette(.destructive))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("guide.ownAddress.problem")
+            } else if let hint = model.stepsHint {
+                Text(verbatim: hint)
+                    .font(.footnote)
+                    .foregroundStyle(.palette(.inkSecondary))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .guideCard()
+    }
+
+    private var publicAddressField: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            pairField(.publicAddress, label: "Public IP or domain name", text: $model.publicAddress, prompt: "203.0.113.5")
+            if let problem = model.publicAddressProblem, problem != .invalid || focus != .publicAddress {
+                Text(verbatim: problem.text)
+                    .font(.footnote)
+                    .foregroundStyle(.palette(.destructive))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("guide.publicAddress.problem")
+            }
+            DisclosureGroup {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("On a device using the host’s network, search the web for “what is my IP”, then type the numbers here.")
+                    Text("Many home networks get a new number from time to time. If it changes, set this up again.")
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, 6)
+            } label: {
+                Text("How do I find this?").foregroundStyle(.palette(.ink))
+            }
+            .font(.footnote)
+            .accessibilityIdentifier("guide.help.publicAddress")
+        }
+        .guideCard()
     }
 
     private func pairField(
@@ -372,7 +500,7 @@ struct AddHostGuideView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(label)
                 .font(.footnote)
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
             TextField(label, text: text, prompt: Text(verbatim: prompt))
                 .inputFieldTint()
                 .font(.title3)
@@ -394,68 +522,15 @@ struct AddHostGuideView: View {
     }
 
     private func instructions(_ steps: [AddHostGuideInstruction]) -> some View {
-        VStack(spacing: 12) {
-            ForEach(Array(steps.enumerated()), id: \.offset) { index, instruction in
-                if instruction.details.isEmpty {
-                    numberedCard(index: index, instruction: instruction)
-                } else {
-                    collapsibleCard(instruction)
-                }
-            }
-        }
-    }
-
-    private func numberedCard(index: Int, instruction: AddHostGuideInstruction) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            // 淺色模式的主色很淺,白字對它只有約 2.5:1(#1416),無障礙稽核會擋;
-            // 步驟數字承載文字,所以用淡主色底加主要文字色,不用 prominentFill。
-            Text(verbatim: "\(index + 1)")
-                .font(.footnote.bold())
-                .foregroundStyle(.primary)
-                .frame(width: 26, height: 26)
-                .background(.softAccentFill(opacity: 0.2), in: .circle)
-                .accessibilityHidden(true)
-            InstructionView(instruction: instruction)
-        }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(AppSurface.card, in: .rect(cornerRadius: 18))
-        .accessibilityElement(children: .contain)
-    }
-
-    /// 進階區:預設收合,標題可用 VoiceOver 展開。
-    private func collapsibleCard(_ instruction: AddHostGuideInstruction) -> some View {
-        DisclosureGroup {
-            VStack(alignment: .leading, spacing: 12) {
-                ForEach(Array(instruction.details.enumerated()), id: \.offset) { _, detail in
-                    InstructionView(instruction: detail)
-                }
-            }
-            .padding(.top, 8)
-        } label: {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(instruction.detailsTitle ?? instruction.text)
-                    .font(.body.weight(.semibold))
-                if instruction.detailsTitle != nil {
-                    Text(instruction.text)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
-            }
-        }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(AppSurface.card, in: .rect(cornerRadius: 18))
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("guide.advanced")
+        InstructionSteps(steps: steps)
     }
 
     private var detailsFields: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: GuideMetrics.cardSpacing) {
             if let notice = model.detailsNotice {
                 Text(notice)
                     .font(.footnote)
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityIdentifier("guide.notice")
             }
@@ -501,9 +576,7 @@ struct AddHostGuideView: View {
                     .accessibilityIdentifier("guide.field.password")
             }
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(AppSurface.card, in: .rect(cornerRadius: 18))
+        .guideCard()
         .id(model.authentication == .importedKey ? AddHostGuideModel.Field.privateKey : .password)
     }
 
@@ -531,7 +604,7 @@ struct AddHostGuideView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(label)
                 .font(.footnote)
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
             TextField(label, text: text, prompt: Text(verbatim: prompt))
                 .inputFieldTint()
                 .font(.title3)
@@ -551,17 +624,14 @@ struct AddHostGuideView: View {
                     InstructionView(instruction: help)
                         .padding(.top, 6)
                 } label: {
-                    // DisclosureGroup 的標籤繼承系統主色(tint),`.primary` 階層樣式會跟著變成主色而對比不足;
-                    // 明確指定 `Color.primary` 才是主要文字色。
-                    Text("How do I find this?").foregroundStyle(Color.primary)
+                    // DisclosureGroup 的標籤繼承主色(tint),要明確指定文字色。
+                    Text("How do I find this?").foregroundStyle(.palette(.ink))
                 }
                 .font(.footnote)
                 .accessibilityIdentifier("guide.help.\(identifier(field))")
             }
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(AppSurface.card, in: .rect(cornerRadius: 18))
+        .guideCard()
         .id(field)
     }
 
@@ -573,8 +643,10 @@ struct AddHostGuideView: View {
         case .pairAddress: "pairAddress"
         case .pairPort: "pairPort"
         case .pairingCode: "pairingCode"
+        case .ownAddress: "ownAddress"
         case .password: "password"
         case .privateKey: "privateKey"
+        case .publicAddress: "publicAddress"
         }
     }
 
@@ -613,14 +685,10 @@ struct AddHostGuideView: View {
                 }
                 .font(.footnote)
             }
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(AppSurface.card, in: .rect(cornerRadius: 18))
+            .guideCard()
         case .confirmTLSFingerprint(let fingerprint):
             TLSFingerprintTrustContent(fingerprint: fingerprint, idPrefix: "guide")
-                .padding(16)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(AppSurface.card, in: .rect(cornerRadius: 18))
+                .guideCard()
         case .hostKeyChanged(let presented, let pinned):
             ErrorLabel(String(localized: "This host’s identity is different from the one you trusted before. Someone may be intercepting the connection. Don’t continue unless you changed this host yourself."), area: "AddHostGuideView", error: SSHConnectionError.hostKeyChanged(presented: presented, pinned: pinned))
                 .accessibilityIdentifier("guide.result")
@@ -635,18 +703,19 @@ struct AddHostGuideView: View {
             ErrorLabel(String(localized: "herdr is updated. Restart herdr on that host, then try again."), area: "AddHostGuideView", error: ErrorDescriptor(category: "HerdrUpdateOutcome", code: "restartServerRequired"))
                 .accessibilityIdentifier("guide.result")
         case .tested(let report):
-            Text("herdr \(report.herdrVersion.description) · \(report.operatingSystem.displayName)")
+            (report.herdrVersion.map { Text("herdr \($0.description) · \(report.operatingSystem.displayName)") }
+                ?? Text(verbatim: report.missingHerdrText))
                 .font(.footnote)
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
                 .accessibilityIdentifier("guide.result")
         case .connected(let check):
-            Text(verbatim: "herdr \(check.herdrVersion)")
+            (check.herdrVersion.map { Text(verbatim: "herdr \($0)") } ?? Text("herdr isn’t ready yet"))
                 .font(.footnote)
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
                 .accessibilityIdentifier("guide.result")
         case .awaitingApproval(let code):
             DeviceApprovalWaitingContent(code: code)
-                .padding(.top, 24)
+                .padding(.top, 16)
         default:
             ProgressView()
                 .controlSize(.large)
@@ -659,23 +728,25 @@ struct AddHostGuideView: View {
     @ViewBuilder
     private var finishedContent: some View {
         VStack(alignment: .leading, spacing: 12) {
+            if model.suggestsAgent {
+                Text(verbatim: HerdrSetupText.installAgent)
+                    .accessibilityIdentifier("guide.installAgent")
+            }
             switch model.notificationOffer {
             case .toggle?:
-                if let host = model.savedHost, let push = hostPush(host.id) {
+                if let host = model.savedHost, let push = actions.hostPush(host.id) {
                     // 不用 List(它沒有自適應內容的高度):一般卡片列,隨字級長高(#727)。
                     let note = model.notificationNote(support: push.support, isReadOnly: push.isReadOnly, isOn: push.model.state == .on)
                     VStack(alignment: .leading, spacing: 12) {
-                        HostPushRow(push: push, pair: onPair)
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 12)
-                            .frame(maxWidth: .infinity, minHeight: 76, alignment: .leading)
-                            .background(AppSurface.groupedRow, in: .rect(cornerRadius: 18))
+                        HostPushRow(push: push, pair: actions.onPair)
+                            .frame(minHeight: 44)
+                            .guideCard()
                             .accessibilityElement(children: .contain)
                             .accessibilityIdentifier("guide.notifications")
                         if let note {
                             Text(verbatim: note.text)
                                 .font(.footnote)
-                                .foregroundStyle(.secondaryText)
+                                .foregroundStyle(.palette(.inkSecondary))
                                 .fixedSize(horizontal: false, vertical: true)
                                 .accessibilityIdentifier("guide.notifications.hint")
                         }
@@ -683,15 +754,12 @@ struct AddHostGuideView: View {
                             VStack(alignment: .leading, spacing: 8) {
                                 Text("Notification Types")
                                     .font(.footnote)
-                                    .foregroundStyle(.secondaryText)
+                                    .foregroundStyle(.palette(.inkSecondary))
                                     .accessibilityAddTraits(.isHeader)
                                     .accessibilityIdentifier("guide.notifications.kinds")
                                 PushKindToggles(push: push)
                             }
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 12)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(AppSurface.groupedRow, in: .rect(cornerRadius: 18))
+                            .guideCard()
                         }
                     }
                 }
@@ -705,7 +773,7 @@ struct AddHostGuideView: View {
                 .accessibilityIdentifier("guide.signIn")
                 Text(verbatim: AddHostGuideModel.NotificationNote.signInRequired.text)
                     .font(.footnote)
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("guide.notifications.hint")
             case nil:
@@ -716,18 +784,34 @@ struct AddHostGuideView: View {
                     "Want send-when-done and stuck alerts? You can also install the host service on that host.",
                     systemImage: "lock.shield")
                     .font(.footnote)
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .keepsIconColor()
                     .accessibilityIdentifier("guide.hostServiceHint")
             }
         }
-        .hostPushConfirmation(model.savedHost.flatMap { hostPush($0.id) }.map { [$0] } ?? [])
+        .hostPushConfirmation(model.savedHost.flatMap { actions.hostPush($0.id) }.map { [$0] } ?? [])
     }
 
     // MARK: - 底部玻璃面板(控制層)
 
+    /// 長說明的兩頁(安裝、配對)在最大字級時,固定在底部的面板會蓋掉大半畫面:改放在內容最後、跟著捲(同中繼引導)。
+    private var panelScrollsWithContent: Bool {
+        guard dynamicTypeSize.isAccessibilitySize else { return false }
+        return switch step {
+        case .install, .pair, .networkScope, .awayMethod, .publicSetup, .herdrSetup: true
+        case .test: model.phase.isConfirmingTLSFingerprint
+        default: false
+        }
+    }
+
+    /// 固定在底部的面板;跟著內容捲的頁面這裡是空的。
     @ViewBuilder
     private var bottomPanel: some View {
+        if !panelScrollsWithContent { panelUnlessEditing }
+    }
+
+    @ViewBuilder
+    private var panelUnlessEditing: some View {
         // 欄位聚焦(鍵盤升起)時收起,面板才不蓋住欄位、也不和鍵盤上的「完成」重疊(#812)。
         if AddHostGuideModel.showsBottomPanel(editing: focus) {
             glassPanel
@@ -743,7 +827,7 @@ struct AddHostGuideView: View {
             // 所以首幀就貼合內容,放不下才在面板內捲動。
             ScrollView { panelStack.frame(maxWidth: .infinity) }
                 .scrollBounceBehavior(.basedOnSize)
-                .frame(maxWidth: .infinity, maxHeight: 360)
+                .frame(maxWidth: .infinity, maxHeight: panelScrollsWithContent ? .infinity : 360)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(14)
             .frame(maxWidth: 560)
@@ -775,7 +859,9 @@ struct AddHostGuideView: View {
     }
 
     private var panelStack: some View {
+        // 這些選項放在玻璃面板上(大字級時面板跟著內容捲,仍照玻璃上的樣式)。
         VStack(spacing: 10) { panelContent }
+            .appContainer(.glass)
     }
 
     @ViewBuilder
@@ -820,6 +906,29 @@ struct AddHostGuideView: View {
                     model.advance()
                 }
             }
+        case .networkScope:
+            option("sameNetwork", "Only at home", detail: "On the same Wi-Fi as that host", symbol: "house") { model.stayOnSameNetwork() }
+            option("away", "Away from home too", detail: "Set this up now so it works everywhere", symbol: "globe") {
+                model.connectFromAnywhere()
+            }
+        case .awayMethod:
+            if model.offersRelaySetup {
+                option(
+                    "relay", "Relay Mode", detail: "Recommended · no router setup needed", symbol: "antenna.radiowaves.left.and.right"
+                ) { showRelaySetup = true }
+            }
+            option(
+                "publicAddress", "Set Up a Public Address", detail: "Needs a public IP or domain name, and access to your router",
+                symbol: "wifi.router") { model.usePublicAddress() }
+        case .publicSetup:
+            if scanSource.isAvailable {
+                primary("Scan QR Code", id: "guide.scan", enabled: true) { scanning = true }
+                Button("Enter It Manually") { model.enterPublicPairing() }
+                    .secondaryInlineButton()
+                    .accessibilityIdentifier("guide.enterManually")
+            } else {
+                primary("Next", id: "guide.next", enabled: true) { model.enterPublicPairing() }
+            }
         case .system:
             option("macOS", "Mac", symbol: "laptopcomputer") { model.choose(.macOS) }
             option("linux", "Linux", symbol: "server.rack") { model.choose(.linux) }
@@ -863,7 +972,7 @@ struct AddHostGuideView: View {
             .font(.footnote)
         case .credential, .keySetup:
             primary("Test Connection", id: "guide.next", enabled: model.canAdvance) { model.advance() }
-        case .details:
+        case .details, .publicAddress:
             primary("Next", id: "guide.next", enabled: model.canAdvance) {
                 focus = nil
                 model.advance()
@@ -872,9 +981,13 @@ struct AddHostGuideView: View {
             testPanel
         case .hostService:
             EmptyView()
+        case .herdrSetup:
+            Button("Install Later") { model.postponeHerdrSetup() }
+                .secondaryInlineButton()
+                .accessibilityIdentifier("guide.herdrLater")
         case .finished:
             primary("Done", id: "guide.done", enabled: true) {
-                if let host = model.savedHost { onSaved(host) }
+                if let host = model.savedHost { actions.onSaved(host) }
             }
         }
     }
@@ -896,7 +1009,7 @@ struct AddHostGuideView: View {
                 .font(.headline)
             primary("Trust", id: "guide.trust", enabled: true) { Task { await model.trustHostKey() } }
             Button("Cancel") { back() }
-                .secondaryInlineButton()
+                .barSecondaryButton()
                 .accessibilityIdentifier("guide.trustCancel")
         case .confirmTLSFingerprint:
             Text("Trust this host’s TLS key?")
@@ -906,21 +1019,21 @@ struct AddHostGuideView: View {
                 model.declineTLSFingerprint()
                 back()
             }
-                .secondaryInlineButton()
+                .barSecondaryButton()
                 .accessibilityIdentifier("guide.trustTLSCancel")
         case .tested, .connected:
             primary("Add This Host", id: "guide.save", enabled: true) {
-                if let host = model.save() { onAdded(host) }
+                if let host = model.save() { actions.onAdded(host) }
             }
         case .hostKeyChanged:
             primary("Go Back", id: "guide.back.changed", enabled: true) { back() }
+        case .failed where model.failureNeedsNewCode:
+            primary("Get a New Code", id: "guide.newCode", enabled: true) { model.returnToPairing() }
         case .failed, .needsUpdate, .restartServerRequired:
             primary("Try Again", id: "guide.retry", enabled: true) { Task { await model.testConnection() } }
         default:
             // 連線中不放停用的主要按鈕(#726):畫面中間已有進度,底部只留可以按的「取消」。
-            Button("Cancel") { back() }
-                .secondaryInlineButton()
-                .accessibilityIdentifier("guide.connectingCancel")
+            ConnectionCancelButton(identifier: "guide.connectingCancel") { back() }
         }
     }
 
@@ -943,30 +1056,31 @@ struct AddHostGuideView: View {
             HStack(spacing: 12) {
                 Image(systemName: symbol)
                     .font(.headline)
-                    .foregroundStyle(Color.primary)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .foregroundStyle(.palette(.ink))
                     .frame(width: 36, height: 36)
-                    .background(.fill.tertiary, in: .circle)
+                    .surfaceMark(.chip, in: .circle)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.headline)
                     if let detail {
                         Text(detail)
                             .font(.footnote)
-                            .foregroundStyle(.secondaryText)
+                            .foregroundStyle(.palette(.inkSecondary))
                             .multilineTextAlignment(.leading)
                     }
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.forward")
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .accessibilityHidden(true)
             }
             .padding(.vertical, 10)
             .padding(.leading, 10)
             .padding(.trailing, 16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.background.opacity(0.55), in: .capsule)
+            .surfaceMark(.base, in: .capsule)
             .contentShape(.capsule)
         }
         .buttonStyle(.plain)
@@ -977,9 +1091,17 @@ struct AddHostGuideView: View {
 /// 一步的說明:一句話，可帶指令(拷貝、分享到電腦)或連結(開啟、分享到電腦)。
 struct InstructionView: View {
     let instruction: AddHostGuideInstruction
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    /// 最大幾級字時兩顆按鈕上下排,並排會擠成一字一行。
+    private var buttonRow: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: InlineButtonSpacing.betweenButtons))
+            : AnyLayout(HStackLayout(spacing: InlineButtonSpacing.betweenButtons))
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 12) {
             Text(instruction.text)
                 .font(.body)
                 .fixedSize(horizontal: false, vertical: true)
@@ -987,11 +1109,9 @@ struct InstructionView: View {
                 Text(verbatim: command)
                     .font(.purrdr(.command))
                     .textSelection(.enabled)
-                    .padding(10)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(.fill.tertiary, in: .rect(cornerRadius: 12))
+                    .commandBox()
                     .accessibilityIdentifier("guide.command")
-                HStack(spacing: 8) {
+                buttonRow {
                     Button("Copy", systemImage: "document.on.document") { Clipboard.copy(command) }
                         .accessibilityLabel(Text("Copy \(command)"))
                         .accessibilityIdentifier("guide.copy")
@@ -1003,7 +1123,7 @@ struct InstructionView: View {
                 .secondaryInlineButton(size: .compact)
             }
             if let link = instruction.link {
-                HStack(spacing: 8) {
+                buttonRow {
                     Link(destination: link) {
                         Label(instruction.linkTitle ?? String(localized: "Open"), systemImage: "safari")
                     }

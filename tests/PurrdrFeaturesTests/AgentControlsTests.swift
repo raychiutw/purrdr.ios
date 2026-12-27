@@ -16,11 +16,11 @@ struct AgentControlsTests {
 
     private static func controls(
         _ agent: Agent, _ reported: ReportedAgentControls?, needsHostUpdate: Bool = false, switchNeedsHostUpdate: Bool = false,
-        modelSwitchUnsupported: Bool = false, link: AgentControls.Link = .init()
+        modelSwitchUnsupported: Bool = false, switchesWhileWorking: Bool = false, link: AgentControls.Link = .init()
     ) -> AgentControls {
         AgentControls(
             reported: reported, needsHostUpdate: needsHostUpdate, switchNeedsHostUpdate: switchNeedsHostUpdate,
-            modelSwitchUnsupported: modelSwitchUnsupported, link: link)
+            modelSwitchUnsupported: modelSwitchUnsupported, switchesWhileWorking: switchesWhileWorking, link: link)
     }
 
     // MARK: 值:一律取自主機回報
@@ -67,6 +67,23 @@ struct AgentControlsTests {
         #expect(modelOnly.modelSummary == modelOnly.modelName)
         #expect(Self.controls(Self.claude, .claude(model: nil, effort: nil)).modelSummary == nil)
         #expect(Self.controls(Self.claude, nil).modelSummary == nil)
+    }
+
+    // MARK: 工作中切換(#1577)
+
+    @Test("主機宣告 agent_controls_switch_working:工作中模型、effort、Ultracode 不停用;等你回覆、唯讀、離線照舊")
+    func switchesWhileWorkingUnlocks() {
+        func model(_ link: AgentControls.Link, working: Bool) -> AgentControls.ControlLock? {
+            Self.controls(Self.claude, .claude(ultracode: .value("off")), switchesWhileWorking: working, link: link).modelChoiceLock
+        }
+        #expect(model(.init(agentStatus: .working), working: true) == nil)
+        #expect(model(.init(agentStatus: .working), working: false) == .working)
+        #expect(model(.init(agentStatus: .blocked), working: true) == .waitingForYou)
+        #expect(model(.init(isReadOnly: true, agentStatus: .working), working: true) == .readOnlyDevice)
+        #expect(model(.init(isOffline: true, agentStatus: .working), working: true) == .offline)
+
+        let ultracode = Self.controls(Self.claude, .claude(ultracode: .value("off")), switchesWhileWorking: true, link: .init(agentStatus: .working))
+        #expect(ultracode.ultracodeLock == nil)
     }
 
     // MARK: 權限模式

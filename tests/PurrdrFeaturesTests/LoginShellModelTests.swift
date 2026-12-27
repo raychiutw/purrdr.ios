@@ -11,30 +11,22 @@ import Testing
 struct LoginShellModelTests {
     static let shell = PTYRequest(columns: 80, rows: 24)
 
-    /// 等非同步工作把狀態推到位(上限 `asyncWaitLimit`,條件一成立就返回)。逾時就讓後面的 `#expect` 失敗。
-    static func eventually(_ condition: () async -> Bool) async {
-        await pollWhile { !(await condition()) }
-    }
-
     /// 等假主機上的 PTY 紀錄符合條件。
-    static func eventually(_ host: FakeHost, _ condition: ([FakeHost.PTYOpening]) -> Bool) async {
-        await pollWhile {
-            let opened = await host.ptys
-            return !condition(opened)
-        }
+    static func waitForOpenings(_ host: FakeHost, _ condition: ([FakeHost.PTYOpening]) -> Bool) async throws {
+        try await waitUntil { condition(await host.ptys) }
     }
 
     /// 開好一個登入 Shell。去抖的等待注入假的(預設一直等到被取消)，測試不依賴真實時間。
     static func connected(
         _ host: FakeHost, output: Data = Data("demo@host ~ % ".utf8),
         sleep: @escaping Sleep = RecordingSleeper().sleep
-    ) async -> (LoginShellModel, Rendered) {
+    ) async throws -> (LoginShellModel, Rendered) {
         await host.expectPTY(shell, output: output)
         let model = LoginShellModel(channel: host, title: "Studio Mac", resizeDebounce: .milliseconds(30), sleep: sleep)
         let rendered = Rendered()
         model.attach { rendered.data += $0 }
         model.viewDidResize(columns: 80, rows: 24)
-        await eventually { model.status == .connected }
+        try await waitUntil { model.status == .connected }
         return (model, rendered)
     }
 
@@ -54,7 +46,7 @@ struct LoginShellModelTests {
         #expect(await host.ptys.isEmpty)
 
         model.viewDidResize(columns: 80, rows: 24)
-        await Self.eventually { model.status == .connected && !rendered.data.isEmpty }
+        try await waitUntil { model.status == .connected && !rendered.data.isEmpty }
 
         #expect(await host.ptys.map(\.request) == [Self.shell])
         #expect(model.status == .connected)
@@ -68,14 +60,14 @@ struct LoginShellModelTests {
     func resizesThroughWindowChange() async throws {
         let host = FakeHost()
         let gate = DebounceGate()
-        let (model, _) = await Self.connected(host, sleep: gate.sleep)
+        let (model, _) = try await Self.connected(host, sleep: gate.sleep)
 
         model.viewDidResize(columns: 60, rows: 20)
         model.viewDidResize(columns: 100, rows: 30)
-        await Self.eventually { await gate.requested.count == 2 }
+        try await waitUntil { await gate.requested.count == 2 }
         // 去抖時間到：還在等的(沒被取消的)全部醒來。
         await gate.open()
-        await Self.eventually(host) { !($0.first?.sizes.isEmpty ?? true) }
+        try await Self.waitForOpenings(host) { !($0.first?.sizes.isEmpty ?? true) }
 
         #expect(await host.ptys.first?.sizes == [.init(columns: 100, rows: 30)])
         // 第一次的去抖被新尺寸取消，只有最後一次等滿(不用固定等待確認「沒有多送」)。
@@ -85,14 +77,14 @@ struct LoginShellModelTests {
     @Test("鍵盤與按鍵列的輸入原樣寫進 PTY;黏著 Ctrl 讓下一個字元變成控制字元")
     func sendsInput() async throws {
         let host = FakeHost()
-        let (model, _) = await Self.connected(host)
+        let (model, _) = try await Self.connected(host)
 
         model.type(Data("ls\r".utf8))
         model.press(.escape)
         model.toggle(.control)
         model.type(Data("c".utf8))
         let expected = Data("ls\r".utf8) + [0x1B, 0x03]
-        await Self.eventually(host) { $0.first?.input == expected }
+        try await Self.waitForOpenings(host) { $0.first?.input == expected }
 
         #expect(await host.ptys.first?.input == expected)
         #expect(model.modifiers.isEmpty)
@@ -101,12 +93,12 @@ struct LoginShellModelTests {
     @Test("實體鍵盤的修飾鍵與黏著修飾鍵合併寫進 PTY")
     func hardwareModifiersMergeWithSticky() async throws {
         let host = FakeHost()
-        let (model, _) = await Self.connected(host)
+        let (model, _) = try await Self.connected(host)
 
         model.toggle(.alt)
         model.press(.function(.f5), adding: .control)
         let expected = Data("\u{1B}[15;7~".utf8)
-        await Self.eventually(host) { $0.first?.input == expected }
+        try await Self.waitForOpenings(host) { $0.first?.input == expected }
 
         #expect(await host.ptys.first?.input == expected)
         #expect(model.modifiers.isEmpty)
@@ -115,12 +107,12 @@ struct LoginShellModelTests {
     @Test("shell 開了 application cursor 模式時方向鍵寫 SS3(ESC O A)")
     func applicationCursorKeysUseSS3() async throws {
         let host = FakeHost()
-        let (model, _) = await Self.connected(host)
+        let (model, _) = try await Self.connected(host)
 
         model.press(.up, adding: [], applicationCursor: true)
         model.press(.home, adding: [], applicationCursor: false)
         let expected = Data("\u{1B}OA\u{1B}[H".utf8)
-        await Self.eventually(host) { ($0.first?.input.count ?? 0) >= expected.count }
+        try await Self.waitForOpenings(host) { ($0.first?.input.count ?? 0) >= expected.count }
 
         #expect(await host.ptys.first?.input == expected)
     }
@@ -128,12 +120,12 @@ struct LoginShellModelTests {
     @Test("貼上：只有 shell 開了 bracketed paste 模式時才包標記")
     func pastesWithBracketsOnlyWhenRequested() async throws {
         let host = FakeHost()
-        let (model, _) = await Self.connected(host)
+        let (model, _) = try await Self.connected(host)
 
         model.paste("echo hi", bracketed: false)
         model.paste("x", bracketed: true)
         let expected = Data("echo hi\u{1B}[200~x\u{1B}[201~".utf8)
-        await Self.eventually(host) { $0.first?.input == expected }
+        try await Self.waitForOpenings(host) { $0.first?.input == expected }
 
         #expect(await host.ptys.first?.input == expected)
     }
@@ -141,10 +133,10 @@ struct LoginShellModelTests {
     @Test("shell 結束：已結束，可以再開一個新的 shell")
     func shellExits() async throws {
         let host = FakeHost()
-        let (model, _) = await Self.connected(host)
+        let (model, _) = try await Self.connected(host)
 
         await host.endPTY(0)
-        await Self.eventually { model.status == .ended }
+        try await waitUntil { model.status == .ended }
 
         #expect(model.status == .ended)
         #expect(model.bannerText != nil)
@@ -153,17 +145,17 @@ struct LoginShellModelTests {
 
         await host.expectPTY(Self.shell)
         model.reconnect()
-        await Self.eventually { model.status == .connected }
+        try await waitUntil { model.status == .connected }
         #expect(await host.ptys.count == 2)
     }
 
     @Test("連線中斷：顯示連線中斷並可重新連線")
     func connectionLost() async throws {
         let host = FakeHost()
-        let (model, _) = await Self.connected(host)
+        let (model, _) = try await Self.connected(host)
 
         await host.endPTY(0, throwing: SSHConnectionError.connectionLost)
-        await Self.eventually { model.status == .disconnected }
+        try await waitUntil { model.status == .disconnected }
 
         #expect(model.status == .disconnected)
         #expect(model.statusText == "Connection Lost")
@@ -176,7 +168,7 @@ struct LoginShellModelTests {
         let host = FakeHost()
         let model = LoginShellModel(channel: host, title: "Studio Mac")
         model.viewDidResize(columns: 80, rows: 24)
-        await Self.eventually { model.status == .disconnected }
+        try await waitUntil { model.status == .disconnected }
 
         #expect(model.status == .disconnected)
         #expect(model.bannerText != nil)
@@ -185,10 +177,10 @@ struct LoginShellModelTests {
     @Test("掛斷：關閉 PTY,不自動重連")
     func hangUpClosesPTY() async throws {
         let host = FakeHost()
-        let (model, _) = await Self.connected(host)
+        let (model, _) = try await Self.connected(host)
 
         model.hangUp()
-        await Self.eventually(host) { $0.first?.closed == true }
+        try await Self.waitForOpenings(host) { $0.first?.closed == true }
 
         #expect(await host.ptys.first?.closed == true)
         #expect(model.status == .disconnected)

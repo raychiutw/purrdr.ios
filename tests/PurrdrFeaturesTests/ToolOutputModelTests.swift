@@ -70,7 +70,7 @@ struct ToolOutputModelTests {
     @Test("失敗:保留已載入的頁,重試從失敗的 offset 繼續")
     func failureThenRetryResumes() async {
         let host = Host(String(repeating: "y", count: 40))
-        host.failOnce[20] = Boom()
+        host.failOnce[20] = Boom()  // index:exempt 字典的鍵,不是陣列下標
         let model = model(host)
         await model.load()
         guard case .failed = model.phase else { Issue.record("預期失敗"); return }

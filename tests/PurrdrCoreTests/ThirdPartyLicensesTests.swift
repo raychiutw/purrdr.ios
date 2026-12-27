@@ -3,6 +3,13 @@ import PurrdrCore
 import Testing
 
 /// 第三方授權清單(#802):清單格式、NOTICE 產生、授權頁讀取,以及「清單 vs NOTICE」「資源 vs 清單」兩個守門。
+///
+/// 包進 app 的第三方套件與資源,唯一來源是 `src/PurrdrFeatures/Resources/ThirdParty/licenses.json`;`NOTICE` 與授權頁都由它產生。
+/// 新增時的登記步驟:(1) 授權全文放 `Resources/<資料夾>/LICENSE`(SwiftPM 套件放 `Resources/ThirdParty/<id>.LICENSE`,
+/// Apache-2.0 有 `NOTICE.txt` 的併進同一檔);(2) `licenses.json` 加一筆(SwiftPM 相依填 `pins` = `Package.resolved` 的 `identity`;
+/// 不會編進 app 的寫進頂層 `excludedPins` 並附理由);(3) 新的 `Resources/` 子資料夾在 `Package.swift` 加 `.copy`;
+/// (4) `UPDATE_NOTICE=1 swift test --filter ThirdPartyLicensesTests` 重新產生 `NOTICE` 一起提交。
+/// 複製或改寫別人的程式碼也照樣登記,並在檔頭註明來源。
 @Suite("第三方授權")
 struct ThirdPartyLicensesTests {
     static let repoRoot = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -141,7 +148,7 @@ struct ThirdPartyLicensesTests {
         let bundled = entries.map(\.lastPathComponent).filter { !Self.ownResources.contains($0) && !$0.hasPrefix(".") }
         #expect(!bundled.isEmpty)
         for name in bundled {
-            #expect(claimed.contains(name), "Resources/\(name) 沒有登記在 licenses.json:漏列第三方資源(登記方式見 AGENTS.md「第三方授權」)")
+            #expect(claimed.contains(name), "Resources/\(name) 沒有登記在 licenses.json:漏列第三方資源(登記方式見本檔檔頭)")
         }
     }
 

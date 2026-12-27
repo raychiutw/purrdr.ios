@@ -6,7 +6,8 @@ import PurrdrCore
 /// 開啟聊天通道就開一個追蹤,推送的新行轉成 `conversation.update`。游標是「已讀到的位元組位置」。
 /// 這是測試替身,不是 app 的解析路徑:app 不解析對話紀錄(ADR-0024)。
 extension FakeHostConnection: ConversationChannel {
-    public func openConversation(path: String, limit: Int, maxBytes: Int?, cursor: String?) async throws -> ConversationStream {
+    public func openConversation(_ location: ConversationLocation, limit: Int, maxBytes: Int?, cursor: String?) async throws -> ConversationStream {
+        guard let path = location.transcriptPath else { throw FakeHostConnectionError.unsupported }
         let opened: (page: HostServiceProtocol.ConversationPage, end: Int)
         if let position = Self.position(of: cursor) {
             opened = try await incrementalPage(path: path, from: position, limit: limit, maxBytes: maxBytes)
@@ -23,8 +24,9 @@ extension FakeHostConnection: ConversationChannel {
     public func closeConversation(streamID: String) async {}
 
     public func readOlderConversation(
-        path: String, cursor: String, limit: Int, maxBytes: Int?
+        _ location: ConversationLocation, cursor: String, limit: Int, maxBytes: Int?
     ) async throws -> HostServiceProtocol.ConversationPage {
+        guard let path = location.transcriptPath else { throw FakeHostConnectionError.unsupported }
         guard let end = Self.position(of: cursor) else { throw TranscriptReadError.changed }
         var chunk = try await readTranscriptWindow(path: path, end: end, lines: limit, maxBytes: maxBytes ?? 0)
         if chunk.lines.isEmpty, chunk.start > 0 { chunk = try await readTranscriptWindow(path: path, end: end, lines: 1, maxBytes: 0) }

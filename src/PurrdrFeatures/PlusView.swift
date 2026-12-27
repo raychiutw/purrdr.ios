@@ -1,4 +1,5 @@
 import PurrdrCore
+import PurrdrDesign
 import StoreKit
 import SwiftUI
 
@@ -42,31 +43,34 @@ public struct PlusView: View {
 
     public var body: some View {
         List {
-            SubscriptionNoticeSection(plus: model)
-            if let subscription = model.subscription, subscription.isActive {
-                subscribedSections(subscription)
-            } else if model.isPlusProvisional {
-                // 已向 Apple 付款、Purrdr 還沒確認:Plus 先生效,不再推銷購買。
-                Section {
-                    Label("Purrdr Plus is on", systemImage: "checkmark.circle.fill")
-                        .font(.headline)
-                } footer: { // help:exempt 購買確認狀態
-                    Text("Your purchase is confirmed with Apple. Purrdr will finish confirming it the next time it’s online.")
+            Group {
+                SubscriptionNoticeSection(plus: model)
+                if let subscription = model.subscription, subscription.isActive {
+                    subscribedSections(subscription)
+                } else if model.isPlusProvisional {
+                    // 已向 Apple 付款、Purrdr 還沒確認:Plus 先生效,不再推銷購買。
+                    Section {
+                        Label("Purrdr Plus is on", systemImage: "checkmark.circle.fill")
+                            .font(.headline)
+                    } footer: { // help:exempt 購買確認狀態
+                        Text("Your purchase is confirmed with Apple. Purrdr will finish confirming it the next time it’s online.")
+                    }
+                    .accessibilityIdentifier("plus.provisional")
+                    featuresSection(showsStatus: true)
+                } else {
+                    if model.needsRenewal {
+                        Section { RenewalPrompt() }
+                    }
+                    featuresSection(showsStatus: false)
+                    storefront
                 }
-                .accessibilityIdentifier("plus.provisional")
-                featuresSection(showsStatus: true)
-            } else {
-                if model.needsRenewal {
-                    Section { RenewalPrompt() }
+                if model.subscription?.isActive != true {
+                    // 已訂閱時不顯示恢復購買與兌換代碼(#325)。
+                    otherActionsSection
                 }
-                featuresSection(showsStatus: false)
-                storefront
+                legalSection
             }
-            if model.subscription?.isActive != true {
-                // 已訂閱時不顯示恢復購買與兌換代碼(#325)。
-                otherActionsSection
-            }
-            legalSection
+            .listRow()
         }
         .appSheetList()
         // 識別碼要在加底部 inset 之前套:放在 inset 之後會往下蓋掉釘住的訂閱鈕自己的 `plus.subscribe`。
@@ -130,14 +134,14 @@ public struct PlusView: View {
                         .font(.headline)
                     Text(planDetail(subscription))
                         .font(.subheadline)
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                         .accessibilityIdentifier("plus.summary")
                 }
                 Spacer(minLength: 8)
                 // 不能點的狀態:不用主色(像按鈕);主要色加粗。
                 Text("In Use")
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Color.primary)
+                    .foregroundStyle(.palette(.ink))
             }
             .accessibilityElement(children: .combine)
             if subscription.store == .appStore {
@@ -219,7 +223,7 @@ public struct PlusView: View {
             } footer: { // help:exempt (b) 訂閱條款就地揭露(App Store 3.1.2)
                 if let plan = selectedPlan {
                     Text(plan.disclosure)
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("plus.disclosure")
                 }
@@ -261,14 +265,14 @@ public struct PlusView: View {
             }
             .secondaryInlineButton()
             .frame(maxWidth: .infinity)
-            .listRowBackground(Color.clear)
+            .clearRow()
             .accessibilityIdentifier("plus.restore")
             Button("Redeem Code") {
                 if signedInMember == nil { signingIn = true } else { redeeming = true }
             }
             .secondaryInlineButton()
             .frame(maxWidth: .infinity)
-            .listRowBackground(Color.clear)
+            .clearRow()
             .accessibilityIdentifier("plus.redeem")
         }
     }
@@ -277,10 +281,12 @@ public struct PlusView: View {
         Section {
             Link(destination: PurrdrLinks.termsOfUse) {
                 Text("Terms of Use").frame(minHeight: 44, alignment: .leading)
+                    .foregroundStyle(.palette(.accentText))
             }
             .accessibilityIdentifier("plus.terms")
             Link(destination: PurrdrLinks.privacyPolicy) {
                 Text("Privacy Policy").frame(minHeight: 44, alignment: .leading)
+                    .foregroundStyle(.palette(.accentText))
             }
             .accessibilityIdentifier("plus.privacy")
         }
@@ -329,13 +335,13 @@ struct PlanRow: View {
                     if let trial = plan.freeTrial {
                         Text("\(trial.phrase) free, then \(plan.pricePerPeriod)")
                             .font(.subheadline)
-                            .foregroundStyle(.secondaryText)
+                            .foregroundStyle(.palette(.inkSecondary))
                     }
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "checkmark")
                     .font(.body.weight(.semibold))
-                    .foregroundStyle(Color.primary)
+                    .foregroundStyle(.palette(.ink))
                     .opacity(isSelected ? 1 : 0)
                     .accessibilityHidden(true)
             }
@@ -361,19 +367,19 @@ struct PlusFeatureRow: View {
         HStack(spacing: 12) {
             Image(systemName: symbol)
                 .font(.title3)
-                .foregroundStyle(Color.primary)
+                .foregroundStyle(.palette(.ink))
                 .frame(width: 30, height: 30)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                 Text(detail)
                     .font(.footnote) // help:exempt (b) 每期提供內容的揭露(App Store 3.1.2)
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
             }
             Spacer(minLength: 8)
             if let value {
                 Text(value)
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
             }
         }
         .contentShape(Rectangle())
@@ -535,7 +541,7 @@ struct SubscriptionNoticeSection: View {
                         Text(notice.title).font(.headline)
                         Text(notice.message)
                             .font(.subheadline)
-                            .foregroundStyle(.secondaryText)
+                            .foregroundStyle(.palette(.inkSecondary))
                     }
                     Spacer(minLength: 8)
                     Button("Dismiss") { plus.notice = nil }

@@ -77,7 +77,7 @@ struct NewChatExistingWorkspaceModelTests {
         #expect(await host.executions.isEmpty)
     }
 
-    @Test("選了既有 Workspace:不必填資料夾,有第一則訊息就能開始;顯示它的資料夾")
+    @Test("選了既有 Workspace:不必填資料夾也不必填訊息就能開始;顯示它的資料夾")
     func existingNeedsNoFolder() async {
         let model = await Self.loaded()
         model.agent = .claude
@@ -85,15 +85,13 @@ struct NewChatExistingWorkspaceModelTests {
 
         #expect(model.folder.isEmpty)
         #expect(model.selectedWorkspace?.folder == "/Users/demo/Projects/garden-journal")
-        #expect(!model.canStart, "還沒有第一則訊息")
-        model.message = "Hi"
         #expect(model.canStart)
         model.placement = .newWorkspace
         #expect(!model.canStart, "回到新的 Workspace 又要填資料夾")
     }
 
     @Test("開始:tab.create(帶 Tab 名稱、不帶 Workspace 名稱與 cwd)後在新 Tab 啟動 agent、送第一則訊息")
-    func startsInExistingWorkspace() async {
+    func startsInExistingWorkspace() async throws {
         let host = FakeHost()
         let model = await Self.loaded(host)
         await host.expect(Self.bridge, reply: Self.reply(Self.tabCreated))
@@ -109,9 +107,9 @@ struct NewChatExistingWorkspaceModelTests {
         #expect(created == CreatedWorkspace(workspaceID: "w1", rootPaneID: "w1:p12"))
         let sent = await host.executions.map(\.stdinText)
         #expect(sent.count == 4)
-        #expect(sent[1] == #"{"id":"purrdr:tab.create","method":"tab.create","params":{"focus":false,"label":"Draft","workspace_id":"w1"}}"# + "\n")
-        #expect(sent[2].contains(#""pane_id":"w1:p12""#))
-        #expect(sent[3].contains(#""target":"w1:p12""#))
+        #expect(try sent.element(at: 1) == #"{"id":"purrdr:tab.create","method":"tab.create","params":{"focus":false,"label":"Draft","workspace_id":"w1"}}"# + "\n")
+        #expect(try sent.element(at: 2).contains(#""pane_id":"w1:p12""#))
+        #expect(try sent.element(at: 3).contains(#""target":"w1:p12""#))
         #expect(!sent.contains { $0.contains("Ignored") })
     }
 

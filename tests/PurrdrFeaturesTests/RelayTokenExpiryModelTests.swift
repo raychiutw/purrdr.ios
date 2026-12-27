@@ -1,5 +1,6 @@
 import Foundation
 import PurrdrCore
+import PurrdrTestSupport
 import Testing
 
 @testable import PurrdrFeatures
@@ -128,7 +129,7 @@ struct RelayTokenExpiryModelTests {
         let gated = GatedCloudflare(response: Self.revoked)
         let parts = try makeModel(transport: gated)
         let slowRefresh = Task { await parts.model.refresh() }
-        while !(await gated.arrived) { await Task.yield() }
+        try await waitUntil { await gated.arrived }
 
         parts.services.remove(accountID: Self.accountA)
         await parts.model.refresh()

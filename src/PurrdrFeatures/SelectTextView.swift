@@ -33,6 +33,7 @@ struct SelectTextView: View {
                 ErrorLabel(error.text, area: "TerminalSelectText", error: error.descriptor)
             }
             .emptyStateLabels()
+            .scrollableEmptyState()
         } else {
             ProgressView()
         }

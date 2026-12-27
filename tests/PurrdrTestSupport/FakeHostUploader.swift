@@ -29,8 +29,7 @@ public actor FakeHostUploader: HostUploading {
         if let failure { throw failure }
         progress(0.5)
         if holds {
-            while !Task.isCancelled { try await Task.sleep(for: .milliseconds(5)) }
-            throw CancellationError()
+            try await suspendUntilCancelled()
         }
         let path = try await upload(source.read(0..<source.size), named: name)
         progress(1)

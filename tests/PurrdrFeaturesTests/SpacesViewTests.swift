@@ -89,11 +89,11 @@ struct SpacesViewTests {
         }
 
         let tabs = try #require(model.agentList.spacesSections.first).tabs
-        let named = ChatRowContent(tab: tabs[1])
+        let named = try ChatRowContent(tab: tabs.element(at: 1))
         #expect(named.lines.first == .title("CSV 匯出"))
         #expect(named.lines.contains { if case .location(let location) = $0 { !location.host.isEmpty && !location.workspace.isEmpty } else { false } })
-        #expect(tabs[1].agent != nil, "代表 Agent 要帶進來,時間與預覽才有資料")
-        if case .title(let first) = ChatRowContent(tab: tabs[0]).lines.first { #expect(first.hasPrefix("Tab ")) }
+        #expect(try tabs.element(at: 1).agent != nil, "代表 Agent 要帶進來,時間與預覽才有資料")
+        if case .title(let first) = try ChatRowContent(tab: tabs.element(at: 0)).lines.first { #expect(first.hasPrefix("Tab ")) }
     }
 
     @Test("Tab 裡有多個 Agent:第一個的聊天標題加「+N」;什麼都沒有才是「Tab N」")
@@ -114,8 +114,8 @@ struct SpacesViewTests {
 
         let sections = model.agentList.spacesSections
         let garden = try #require(sections.first)
-        #expect(garden.tabs[1].avatar == .agent(kind: "claude", status: .working))
-        #expect(garden.tabs[2].avatar == .agent(kind: "claude", status: .working))
+        #expect(try garden.tabs.element(at: 1).avatar == .agent(kind: "claude", status: .working))
+        #expect(try garden.tabs.element(at: 2).avatar == .agent(kind: "claude", status: .working))
         #expect(sections.last?.tabs.first?.avatar == .terminal)
     }
 
@@ -143,8 +143,8 @@ struct SpacesViewTests {
 
         let sections = model.agentList.spacesSections
         let garden = try #require(sections.first)
-        #expect(garden.tabs[0].target == .layout(workspaceID: "w1", tabID: "w1:t6"))
-        #expect(garden.tabs[1].target == .pane(ChatRoute(host: .demo, paneID: "w1:pA")))
+        #expect(try garden.tabs.element(at: 0).target == .layout(workspaceID: "w1", tabID: "w1:t6"))
+        #expect(try garden.tabs.element(at: 1).target == .pane(ChatRoute(host: .demo, paneID: "w1:pA")))
         #expect(sections.last?.tabs.first?.target == .pane(ChatRoute(host: .demo, paneID: "w2:p1")))
     }
 
@@ -155,8 +155,8 @@ struct SpacesViewTests {
             Self.addShellPane(["pane_id": "w1:p7", "workspace_id": "w1", "tab_id": "w1:t6", "cwd": "/tmp"], to: &response)
         }
         let garden = try #require(model.agentList.spacesSections.first)
-        let multi = garden.tabs[0]
-        let single = garden.tabs[1]
+        let multi = try garden.tabs.element(at: 0)
+        let single = try garden.tabs.element(at: 1)
         let snapshot = try #require(model.agentList.snapshot(for: .demo))
         let multiSessions = snapshot.agents.filter { $0.tabID == "w1:t6" }.compactMap(\.sessionID)
         #expect(!multiSessions.isEmpty)

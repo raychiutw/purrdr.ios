@@ -39,6 +39,8 @@ package struct TerminalScrollMomentum: Sendable {
     package static let startThreshold = 80.0
     package static let stopThreshold = 20.0
     package static let maxVelocity = 4000.0
+    /// 最後一次移動到放開隔這麼久就算停住。
+    package static let holdThresholdMilliseconds = 100.0
     package static let decayPerMillisecond = 0.998
 
     package private(set) var velocity: Double
@@ -46,8 +48,9 @@ package struct TerminalScrollMomentum: Sendable {
     package var isActive: Bool { abs(velocity) >= Self.stopThreshold }
 
     /// 放開速度(pt/s,往下為正)低於 80 不啟動;上限 ±4000。
-    package init?(releaseVelocity: Double) {
-        guard abs(releaseVelocity) >= Self.startThreshold else { return nil }
+    /// 手指停住再放開也不啟動:手勢回報的仍是停住前的速度,照它捲會在看似靜止時吃掉下一次點擊(#1683)。
+    package init?(releaseVelocity: Double, millisecondsSinceLastMove: Double) {
+        guard abs(releaseVelocity) >= Self.startThreshold, millisecondsSinceLastMove < Self.holdThresholdMilliseconds else { return nil }
         velocity = min(max(releaseVelocity, -Self.maxVelocity), Self.maxVelocity)
     }
 

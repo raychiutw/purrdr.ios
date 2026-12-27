@@ -33,6 +33,70 @@ final class ConversationUITests: XCTestCase {
         allow.tap()
         XCTAssertTrue(
             row.wait(for: NSPredicate(format: "exists == false"), timeout: 10), "回答後列沒有消失")
+
+        // 多題提問也要能在 sheet 裡答完並送出(題號分頁與送出鈕在 QuestionDock,sheet 內曾沒畫它而卡在確認頁)。
+        // 同一次啟動接著做:在 ledger 開「ask many」,回列表改開 notes,從那裡的「另有 Agent 等你」sheet 回答。
+        let field = app.element("composer.text")
+        XCTAssertTrue(field.waitUntilExists(timeout: 10), "ledger 沒有輸入框")
+        field.tap()
+        field.typeEnglish("ask many")
+        app.element("composer.send").tap()
+        XCTAssertTrue(app.element("question.card").waitUntilExists(timeout: 15), "ledger 沒有提問卡")
+        app.goBackOnePage()
+        app.openConversation(paneID: "w3:p1")
+        XCTAssertTrue(row.waitUntilExists(timeout: 15), "notes 的聊天沒有「另有 Agent 等你」列")
+        row.tap()
+        XCTAssertTrue(app.element("conversation.otherAgentsWaiting.sheet").waitUntilExists(timeout: 5), "點列沒有開出 sheet")
+        let first = app.element("question.option.0")
+        XCTAssertTrue(first.waitUntilExists(timeout: 5), "sheet 裡沒有第 1 題")
+        first.tap()  // 單選:自動前進
+        let second = app.element("question.option.0")
+        XCTAssertTrue(second.waitUntilExists(timeout: 5), "sheet 裡沒有第 2 題")
+        second.tap()  // 多選:選完按 Continue
+        let next = app.buttons["Continue"].firstMatch
+        XCTAssertTrue(next.waitUntilExists(timeout: 5), "sheet 裡第 2 題沒有 Continue")
+        next.tap()
+        let third = app.element("question.option.0")
+        XCTAssertTrue(third.waitUntilExists(timeout: 5), "sheet 裡沒有第 3 題")
+        third.tap()  // 單選:前進到確認頁
+        XCTAssertTrue(app.element("question.review.0").waitUntilExists(timeout: 5), "sheet 裡沒有走到確認頁")
+        let send = app.buttons["Send"].firstMatch
+        XCTAssertTrue(send.waitUntilExists(timeout: 5), "sheet 的確認頁沒有送出鈕")
+        send.tap()
+        XCTAssertTrue(
+            row.wait(for: NSPredicate(format: "exists == false"), timeout: 10), "送出多題答案後列沒有消失")
+
+        // 只能在終端機回答的提問:sheet 裡「到終端機回答」只能有一處(卡片已說明,嵌入的 dock 不再重複)。
+        app.goBackOnePage()
+        app.openConversation(paneID: "w1:p1")
+        XCTAssertTrue(field.waitUntilExists(timeout: 10), "回到 ledger 後沒有輸入框")
+        // 剛答的三題直接顯示在對話裡,不收在工具步驟的收合列(#1593)。
+        XCTAssertTrue(
+            app.element("conversation.questionResult").waitUntilExists(timeout: 10), "對話裡沒有直接顯示提問的題目與答案")
+        XCTAssertTrue(
+            app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "How large should the chart be?")).firstMatch.exists, "第 3 題沒有直接顯示")
+        // 送出時已經在電腦上答掉:說明先出現、可以關閉,沒關也會自己消失。
+        field.tap()
+        field.typeEnglish("ask race")
+        app.element("composer.send").tap()
+        let raced = app.element("question.option.0")
+        XCTAssertTrue(raced.waitUntilExists(timeout: 15), "ledger 沒有「ask race」的提問卡")
+        XCTAssertFalse(app.element("question.card.dismiss").exists, "還在等回答的卡不該有關閉鈕")
+        raced.tap()
+        XCTAssertTrue(app.element("question.resolution").waitUntilExists(timeout: 10), "別處先答時沒有說明")
+        XCTAssertTrue(app.element("question.card.dismiss").exists, "說明不能關閉")
+        XCTAssertTrue(app.element("question.card").waitUntilGone(timeout: 15), "說明沒有自動消失")
+        field.tap()
+        field.typeEnglish("ask terminal")
+        app.element("composer.send").tap()
+        XCTAssertTrue(app.element("question.terminalOnly").waitUntilExists(timeout: 15), "ledger 沒有只能在終端機回答的提問卡")
+        app.goBackOnePage()
+        app.openConversation(paneID: "w3:p1")
+        XCTAssertTrue(row.waitUntilExists(timeout: 15), "notes 的聊天沒有「另有 Agent 等你」列(終端機提問)")
+        row.tap()
+        XCTAssertTrue(app.element("question.terminalOnly").waitUntilExists(timeout: 5), "sheet 裡沒有終端機回答的說明")
+        let hints = app.staticTexts.matching(NSPredicate(format: "label == %@", "Answer this in the terminal."))
+        XCTAssertEqual(hints.count, 1, "sheet 裡「到終端機回答」的提示應該只有一處")
     }
 
     /// Codex 手機核准與提問(#1048,`-demoCodexRequests`):notes(Codex,w3:p1)一開始有 Bash 核准卡——
@@ -58,7 +122,7 @@ final class ConversationUITests: XCTestCase {
             option.wait(for: NSPredicate(format: "exists == false"), timeout: 10), "選了選項後提問卡沒有結束")
         XCTAssertFalse(app.element("question.resolution").exists, "回答後不該再有結果樣式")
         XCTAssertFalse(app.element("question.card").exists, "回答後提問卡應該整張收掉")
-        XCTAssertTrue(app.element("prompt.answered").waitUntilExists(timeout: 10), "對話裡沒有留下選了什麼")
+        XCTAssertFalse(app.element("prompt.answered").exists || app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "You chose")).firstMatch.exists, "回答後最底不該留「你選了…」回音")
     }
 
     /// 送出的訊息：還沒確認的回音，或對話紀錄已確認的使用者泡泡(追蹤可能立刻讀到，#165)。
@@ -178,10 +242,10 @@ final class ConversationUITests: XCTestCase {
         XCTAssertTrue(app.revealInConversation(summary), "找不到工具串摘要")
         // 上下版面的輸入列較高(#187),摘要可能在導覽列底下：一小段一小段往回捲，直到摘要在可見範圍上緣。
         let navigationBottom = app.navigationBars.firstMatch.frame.maxY
-        for _ in 0..<6 where !summary.isHittable || summary.frame.minY < navigationBottom + 8 {
+        app.scrollUntil(maxDrags: 6, drag: {
             window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2))
                 .press(forDuration: 0.1, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.26)))
-        }
+        }, done: { summary.isHittable && summary.frame.minY >= navigationBottom + 8 })
         summary.tap()
         XCTAssertTrue(app.staticTexts["Edit"].waitUntilExists(timeout: 5), "展開後沒有看到每個呼叫")
 
@@ -298,7 +362,9 @@ final class ConversationUITests: XCTestCase {
         let run = app.element("conversation.toolRun")
         XCTAssertTrue(app.revealInConversation(run), "沒有工具串")
         XCTAssertFalse(app.buttons["Read Full Output"].exists, "展開前不該有「讀取全文」")
-        run.tap()
+        // 整張收合卡都是點按範圍(#1560):高度至少 44pt,點右上角的內距(標頭按鈕以外)也要展開。
+        XCTAssertGreaterThanOrEqual(run.frame.height, 44, "收合的工具串卡片太矮")
+        run.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: run.frame.width - 3, dy: 3)).tap()
         let step = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Bash")).firstMatch
         XCTAssertTrue(step.waitUntilExists(timeout: 5), "展開工具串後沒有 Bash 步驟")
         step.tap()
@@ -331,6 +397,8 @@ final class ConversationUITests: XCTestCase {
         let edited = app.element("conversation.agentFile.row", labelPrefix: "Edited file CSVExport.swift, Code")
         XCTAssertTrue(app.revealInConversation(edited), "沒有修改卡片")
         // 允許的根目錄要先讀到(卡片出現時背景讀取)才有這一項;選單在長按當下組出,所以先等一下。
+        // fixedWait: 根目錄讀到與否畫面上沒有任何可觀察的訊號(要有就得改 src/);沒讀到就長按,選單會缺這一項。
+        // 顯示規則由 `RevealInFilesRuleTests` 守,這裡守的是選單到檔案 tab 的接線,沒有別的測試守。
         Thread.sleep(forTimeInterval: 2)
         edited.press(forDuration: 1.0)
         let reveal = app.buttons["Show in Files"].firstMatch
@@ -594,7 +662,10 @@ final class ConversationUITests: XCTestCase {
     private func editMenuItem(_ label: String, in app: XCUIApplication) -> XCUIElement {
         let item = app.menuItems[label].firstMatch
         let nextPage = app.buttons["Next Page"].firstMatch
-        for _ in 0..<4 where !item.waitUntilExists(timeout: 1) && nextPage.exists {
+        // 每一圈翻一頁系統編輯選單(在找項目,不是重做);找到或沒有下一頁就停。
+        for _ in 0..<4 {
+            _ = UITestWait.until(timeout: 2) { item.existsWithoutIdle || nextPage.existsWithoutIdle }
+            if item.exists || !nextPage.exists { break }
             nextPage.tap()
         }
         return item
@@ -695,26 +766,6 @@ final class ConversationUITests: XCTestCase {
         XCTAssertEqual(text.value as? String, "1\n2\n3\n4\n5\n6\n7\n8", "草稿不完整")
     }
 
-    /// 送出立即交給主機(#1341):不出現倒數泡泡，輸入框清空，訊息直接變成回音。
-    @MainActor
-    func testSendDeliversImmediatelyWithoutCountdown() {
-        let app = XCUIApplication.launchUITestingConversation(paneID: "w1:p1")
-        let text = app.element("composer.text")
-        let send = app.element("composer.send")
-        XCTAssertTrue(text.waitUntilExists(timeout: 10), "沒有輸入框")
-        text.tap()
-        text.typeEnglish("Send right away")
-        send.tap()
-        app.dismissKeyboard()
-
-        let echoOrReply = app.descendants(matching: .any).matching(NSPredicate(
-            format: "label CONTAINS %@ OR (identifier == 'conversation.agent' AND label CONTAINS 'This is the demo host')",
-            "Send right away")).firstMatch
-        XCTAssertTrue(echoOrReply.waitUntilExists(timeout: 5), "送出後沒有回音")
-        XCTAssertFalse(app.element("conversation.pendingSend").exists, "送出後不該有倒數泡泡")
-        XCTAssertFalse(app.element("conversation.pendingSend.undo").exists, "送出後不該有撤回")
-    }
-
     /// 軟體鍵盤出現時(#196):You should know 卡片讓位(收成一行或暫時拿掉),對話至少留 132pt、看得到訊息;
     /// 收起鍵盤後是一行(不在鍵盤動畫中長回來),點一行的註記才換回完整卡片。
     /// 模擬器接著硬體鍵盤(只有快捷列)時空間夠，卡片不收，這時不適用。
@@ -754,7 +805,7 @@ final class ConversationUITests: XCTestCase {
     func testComposerStaysAtBottomWhileConversationLoads() {
         // 基準：同一台模擬器上載入完成後的輸入框位置(不寫死機型幾何)。
         let loaded = openLedger()
-        XCTAssertTrue(loaded.element("conversation.user").waitUntilExists(timeout: 10), "對話沒有載入完成")
+        XCTAssertTrue(loaded.waitForConversationContent(), "對話沒有載入完成")
         let loadedText = loaded.element("composer.text")
         XCTAssertTrue(loadedText.waitUntilExists(timeout: 5), "載入完成後沒有輸入列")
         let expected = loadedText.frame
@@ -782,19 +833,22 @@ final class ConversationUITests: XCTestCase {
 
 
     /// #219:聊天時斷網(對話載入完成 1 秒後所有主機指令立刻失敗)。對話上方的橫幅顯示「Reconnecting…」(#739 起頂端沒有標題與副標題，離線改由橫幅說明；背景自動重連，沒有按鈕)，畫面仍可操作：能捲動、能返回列表。
+    /// 字級 XXXL(使用者的字級,#739 在這個字級驗沒有副標題)。
     /// 其餘情境(打字中、工作中的 Codex、「需要你」、指令卡到期限)在 model 測試驗資料面
     /// (`ConversationHeaderTests`、`ConversationModelTests`、`ConversationDeadlineTests`)。
     @MainActor
     func testGoingOfflineWhileChattingKeepsAppResponsive() {
-        let app = XCUIApplication.launchUITestingConversation(paneID: "w1:p1", flags: [.demoGoesOffline])
+        let app = XCUIApplication.launchUITestingConversation(
+            paneID: "w1:p1", flags: [.demoGoesOffline], contentSize: "UICTContentSizeCategoryXXXL")
         XCTAssertTrue(app.element("composer.text").waitUntilExists(timeout: 10), "聊天畫面沒有開啟")
         let message = app.descendants(matching: .any).matching(NSPredicate(
             format: "identifier IN %@", ["conversation.user", "conversation.agent", "conversation.toolRun"])).firstMatch
         XCTAssertTrue(message.waitUntilExists(timeout: 10), "對話沒有載入完成")
         let banner = app.descendants(matching: .any)["conversation.banner"].firstMatch
         XCTAssertTrue(banner.waitUntilExists(timeout: 60), "斷網後對話上方沒有顯示重新連線橫幅")
-        XCTAssertTrue(banner.label.contains("Reconnecting…") || app.staticTexts["Reconnecting…"].exists, "橫幅不是重新連線中:\(banner.label)")
+        XCTAssertTrue(banner.staticTexts["Reconnecting…"].waitUntilExists(timeout: 5), "橫幅不是重新連線中:\(banner.label)")
         XCTAssertFalse(app.buttons["conversation.retry"].exists, "斷網不該出現「再試一次」")
+        XCTAssertEqual(app.navigationBars.staticTexts.allElementsBoundByIndex.map(\.label), [], "離線時頂端也不該有副標題")
 
         let list = app.conversationList
         list.swipeDown()

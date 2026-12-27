@@ -1,5 +1,20 @@
+import PurrdrDesign
 import PurrdrNotificationContent
 import SwiftUI
+
+/// 頭像槽位對到色票角色(窮舉:新增槽位要在這裡回答)。
+extension AgentAvatarSlot {
+    var color: PaletteColor {
+        switch self {
+        case .slot1: .avatar1
+        case .slot2: .avatar2
+        case .slot3: .avatar3
+        case .slot4: .avatar4
+        case .slot5: .avatar5
+        case .slot6: .avatar6
+        }
+    }
+}
 
 /// 狀態的顯示:圖示加文字,不只靠顏色(深淺色與「增加對比」都看得懂)。
 extension LiveActivityRowState {
@@ -19,11 +34,12 @@ extension LiveActivityRowState {
         }
     }
 
+    /// 和聊天列同一組角色:需要你、工作中、完成(閒置)。
     var color: Color {
         switch self {
-        case .waiting: .orange
-        case .running, .unknown: .blue
-        case .done: .green
+        case .waiting: PaletteColor.statusNeedsYou.color
+        case .running, .unknown: PaletteColor.statusWorking.color
+        case .done: PaletteColor.statusIdle.color
         }
     }
 }
@@ -38,20 +54,20 @@ struct AgentAvatarView: View {
     var body: some View {
         let style = AgentAvatarStyle.style(forAgent: row.agent)
         Circle()
-            .fill(Color(red: Double(style.normal.red) / 255, green: Double(style.normal.green) / 255, blue: Double(style.normal.blue) / 255))
+            .fill(style.paletteSlot.color.color)
             .frame(width: side, height: side)
             .overlay {
                 Text(verbatim: row.avatarInitials)
                     .font(.footnote.bold())
                     .minimumScaleFactor(0.7)
                     .lineLimit(1)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(PaletteColor.onFill.color)
             }
             .overlay(alignment: .bottomTrailing) {
                 Circle()
                     .fill(row.state.color)
                     .frame(width: 10, height: 10)
-                    .overlay(Circle().strokeBorder(Color(white: 0.5, opacity: 0.35), lineWidth: 1))
+                    .overlay(Circle().strokeBorder(PaletteColor.avatarDotRing.color, lineWidth: 1))
                     .offset(x: 2, y: 2)
             }
             .padding(.trailing, 2)
@@ -75,18 +91,19 @@ struct AgentRowView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(verbatim: text.title)
                         .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(PaletteColor.ink.color)
                         .lineLimit(1)
                     if !text.detail.isEmpty {
                         Text(verbatim: text.detail)
                             .font(.caption2)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(PaletteColor.inkSecondary.color)
                             .lineLimit(1)
                     }
                 }
                 Spacer(minLength: 4)
                 Text(row.state.label)
                     .font(.caption)
-                    .foregroundStyle(row.state == .waiting ? Color.orange : Color.secondary)
+                    .foregroundStyle((row.state == .waiting ? PaletteColor.statusNeedsYou : .inkSecondary).color)
                     .lineLimit(1)
             }
             .accessibilityElement(children: .ignore)
@@ -104,7 +121,7 @@ struct AgentCardView: View {
         if content.isEmpty {
             Text("No agents are working")
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(PaletteColor.inkSecondary.color)
         } else {
             VStack(alignment: .leading, spacing: 6) {
                 if content.needsYou > 0 {
@@ -112,7 +129,7 @@ struct AgentCardView: View {
                     Link(destination: LiveActivityLink.overviewURL) {
                         Text("\(content.needsYou) need you")
                             .font(.footnote.weight(.semibold))
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(PaletteColor.statusNeedsYou.color)
                     }
                 }
                 let shown = Array(content.rows.prefix(maximumRows))
@@ -124,7 +141,7 @@ struct AgentCardView: View {
                 if extra > 0 {
                     Text("+\(extra) more")
                         .font(.caption2)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(PaletteColor.inkSecondary.color)
                 }
             }
         }

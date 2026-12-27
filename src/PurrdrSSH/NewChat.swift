@@ -71,8 +71,9 @@ public struct NewChatRequest: Sendable, Equatable {
     public var message: String
     /// 續接的 session id(#309);`nil` 是全新的聊天。續接時第一則訊息可以留空。
     public var resumeSession: String?
-    /// 接續最近一次對話(Antigravity 的 `-c`,#446);沒有這個旗標的種類忽略。
-    public var continuesLastSession: Bool
+    /// 啟動時選的模型與推理強度(purrdr.host#413,值來自主機的 `agent.launch_options`);`nil` = 不送,沿用 Agent 自己的預設。
+    public var model: String?
+    public var effort: String?
     /// 放在新的還是既有的 Workspace(#537)。
     public var target: NewChatTarget
     /// 只開 Shell:建立 Workspace 或 Tab 後不啟動 Agent(#845)。
@@ -80,13 +81,14 @@ public struct NewChatRequest: Sendable, Equatable {
 
     public init(
         folder: String, label: String? = nil, tabLabel: String? = nil, agent: AgentID, permissionMode: ClaudePermissionMode = .agentDefault, message: String = "",
-        resumeSession: String? = nil, continuesLastSession: Bool = false, target: NewChatTarget = .newWorkspace,
+        resumeSession: String? = nil, model: String? = nil, effort: String? = nil, target: NewChatTarget = .newWorkspace,
         launchesShell: Bool = false
     ) {
+        self.model = model
+        self.effort = effort
         self.launchesShell = launchesShell
         self.target = target
         self.resumeSession = resumeSession
-        self.continuesLastSession = continuesLastSession
         self.folder = folder
         self.label = label
         self.tabLabel = tabLabel
@@ -96,17 +98,14 @@ public struct NewChatRequest: Sendable, Equatable {
     }
 
     /// 交給 agent 的參數(`herdr agent start … -- <參數>`)。設定檔的啟動參數一律先帶(Codex 的 `--no-daemon`,#400);權限模式只給設定檔有旗標的種類(Claude Code),而且只在使用者選了的時候;
-    /// 恢復對話(`--conversation <id>`)與接續最近一次(`-c`)只給設定檔有旗標的種類(Antigravity,#446)。
     public var agentArguments: [String] {
         let session = AgentCatalog.profile(for: agent).session
         var arguments = session.launchArguments
         if let flag = session.permissionModeFlag, permissionMode != .agentDefault { arguments += [flag, permissionMode.rawValue] }
-        if let flag = session.resumeConversationFlag, let resumeSession { arguments += [flag, resumeSession] }
-        else if let flag = session.continueFlag, continuesLastSession { arguments += [flag] }
         return arguments
     }
 
-    /// herdr 的 agent 名稱：workspace 名稱的 slug(桌機的 `herdr agent list` 看到同名,行為規格 F3.2)。
+    /// herdr 的 agent 名稱的前段：workspace 名稱的 slug(桌機的 `herdr agent list` 認得出是哪個資料夾,行為規格 F3.2;啟動時再接 pane 編號)。
     /// NFKD 後去掉組合符號、小寫、非英數合成 `-`、頭尾修剪;剩下空的用 `chat`,數字開頭的前面加 `chat-`。
     /// 結果一律符合 herdr 的規則：小寫字母開頭、只有小寫英數與 `-`、`_`,1 到 32 字(`maximumAgentNameLength`)。
     public static func agentName(for label: String) -> String {
@@ -140,10 +139,10 @@ public struct NewChatRequest: Sendable, Equatable {
     }
 }
 
-/// 這台主機能不能續接過去的 session(#309)。
-public enum ResumeSupport: Sendable, Equatable {
-    case available
-    /// 主機服務版本不足(`installed` 是它回報的版本)。
+/// 整台主機 session 清單的讀取結果。
+public enum AllSessionsOutcome: Sendable, Equatable {
+    case loaded(HostSessionListing)
+    /// 主機服務沒宣告 `sessions_list_all`(`installed` 是它回報的版本)。
     case updateRequired(installed: String?)
 }
 
@@ -212,25 +211,19 @@ public actor NewChatLauncher {
         (try? await client.isReadOnlyDevice()) == true
     }
 
-    /// 這台主機能不能續接(#309、#535):SSH 主機(沒有主機服務)由連線層以腳本列出並續接,所以一律可以;
-    /// 主機服務版本不足才不能,畫面據此說明並附更新指令。
-    /// 連不上主機時丟錯誤,呼叫端說明並讓使用者重試。
-    public func resumeSupport() async throws -> ResumeSupport {
-        let version = try await client.hostServiceVersion()
-        return HostServiceRequirement.isSatisfied(by: version) ? .available : .updateRequired(installed: version)
+    /// 整台主機最近、沒開著的 session(purrdr.host#412);主機沒宣告 `sessions_list_all` 時要請使用者更新主機服務,不退回逐資料夾查。
+    public func allSessions() async throws -> AllSessionsOutcome {
+        if await client.hostAdvertises(.sessionsListAll) == false {
+            return .updateRequired(installed: try await client.hostServiceVersion())
+        }
+        return .loaded(try await client.listAllSessions())
     }
 
-    /// 主機收不收啟動參數(Antigravity 恢復對話要用,#795):要主機服務 0.19.0 起,沒有主機服務(舊的 SSH 路徑)不退回、同樣說明要更新;連不上時丟錯誤。
-    public func startArgumentsSupport() async throws -> ResumeSupport {
-        let version = try await client.hostServiceVersion()
-        return HostServiceRequirement.isSatisfied(by: version) ? .available : .updateRequired(installed: version)
-    }
-
-    /// `folder` 過去的 session(新到舊;`~` 先在主機上解析)。只在 `resumeSupport() == .available` 時呼叫。
-    public func resumableSessions(folder: String, agent: AgentID) async throws -> [ResumableSession] {
-        guard let kind = AgentCatalog.profile(for: agent).session.resumeKind else { return [] }
-        let resolved = try await folders.resolve(folder)
-        return try await client.listSessions(cwd: resolved, agent: kind)
+    /// 這個 Agent 啟動時可選的模型與推理強度(purrdr.host#413)。主機沒宣告、取不到、或這個 Agent 不支援都是 `nil`(畫面不顯示選擇器)。
+    public func launchOptions(for agent: AgentID) async -> AgentLaunchOptions? {
+        guard await client.hostAdvertises(.agentLaunchOptions) != false else { return nil }
+        guard let options = try? await client.launchOptions(kind: agent.canonicalName) else { return nil }
+        return options.isSupported ? options : nil
     }
 
     /// 主機上目前開著的 Workspace(依主機順序)。
@@ -274,7 +267,7 @@ public actor NewChatLauncher {
                 workspace = try await step(prefix, "createWorkspace") { try await client.createWorkspace(cwd: folder, label: request.label, tabLabel: request.tabLabel) }
                 pending = .workspace(folder: folder, workspace)
             }
-            name = NewChatRequest.agentName(for: request.label ?? Self.lastComponent(of: folder))
+            name = Self.agentName(for: request.label ?? Self.lastComponent(of: folder), paneID: workspace.rootPaneID)
         case .existingWorkspace(let id):
             // 工作目錄沿用 Workspace 的(herdr 回報的 cwd),不必在主機上解析。
             let tab: CreatedTab
@@ -286,7 +279,7 @@ public actor NewChatLauncher {
                 pending = .tab(tab)
             }
             workspace = CreatedWorkspace(workspaceID: tab.workspaceID, rootPaneID: tab.rootPaneID)
-            name = Self.agentName(forTab: tab, label: request.tabLabel, folder: request.folder)
+            name = Self.agentName(for: request.tabLabel ?? Self.lastComponent(of: request.folder), paneID: tab.rootPaneID)
         }
         if request.launchesShell {
             // Shell 沒有要啟動的 Agent:建好的 Workspace／Tab 就是成品,不留給 discardUnstarted 關掉。
@@ -344,16 +337,12 @@ public actor NewChatLauncher {
         }
     }
 
-    /// 既有 Workspace 的新 Tab:agent 名稱在 herdr 的活著的 agent 裡要唯一([a-z][a-z0-9_-]{0,31}),
-    /// 所以 Workspace 裡原本的 agent 可能已經用了資料夾名,這裡加上 Tab 編號(`t3`)。
-    /// herdr 的 Tab 編號到 10 以後是大寫字母(`w1:tA`),名稱不接受大寫，所以轉成小寫;加上編號後仍在 32 字內。
-    private static func agentName(forTab tab: CreatedTab, label: String?, folder: String) -> String {
-        let rawSuffix = tab.tabID.split(separator: ":").last.map { $0.lowercased() } ?? ""
-        let cleaned = String(rawSuffix.unicodeScalars.filter { $0.isASCII && (CharacterSet.alphanumerics.contains($0) || $0 == "-" || $0 == "_") })
-        let suffix = String((cleaned.isEmpty ? "tab" : cleaned).prefix(8))
-        let base = NewChatRequest.trimmed(
-            NewChatRequest.agentName(for: label ?? lastComponent(of: folder)),
-            to: NewChatRequest.maximumAgentNameLength - 1 - suffix.count)
+    /// 啟動用的 agent 名稱:名稱的 slug 接 pane 編號(`ray`、`w5:p1` → `ray-w5-p1`)。
+    /// herdr 要求活著的 agent 名稱不重複,同一個資料夾可以同時有好幾個聊天(不同 Workspace 或 Tab),所以不論開在哪裡都用整個 pane 編號區別。
+    /// herdr 的編號到 10 以後是大寫字母(`wA:pG`),名稱只收小寫;加上編號後仍在 32 字內。
+    private static func agentName(for label: String, paneID: String) -> String {
+        let suffix = String(NewChatRequest.agentName(for: paneID).suffix(16))
+        let base = NewChatRequest.trimmed(NewChatRequest.agentName(for: label), to: NewChatRequest.maximumAgentNameLength - 1 - suffix.count)
         return "\(base)-\(suffix)"
     }
 
@@ -423,7 +412,8 @@ public actor NewChatLauncher {
                 ) {
                     try await client.startAgent(
                         name: name, kind: request.agent.canonicalName, paneID: workspace.rootPaneID,
-                        arguments: arguments, resumeSession: resume, timeout: Self.agentTimeout, idempotencyKey: key)
+                        arguments: arguments, resumeSession: resume, timeout: Self.agentTimeout, idempotencyKey: key,
+                        model: request.model, effort: request.effort)
                 }
                 return ready ? .ready : .launchPending
             } catch HerdrError.herdr(code: "agent_not_ready", _) {

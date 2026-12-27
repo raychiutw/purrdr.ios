@@ -9,6 +9,8 @@ struct SelectionControlUsageTests {
     static let nonInlinePickerAllowance = [
         // 左上角的主機篩選(主機數量沒有上限)。
         "TopNavigationView.swift": 1,
+        // 主機中繼用量頁圖表上方的期間(7 天／30 天):使用者 2026-12-25 選定的版面用分段控制。
+        "RelayUsageViews.swift": 1,
     ]
     /// 可以把 Picker 放在選單裡的檔案：主機篩選與主機挑選鈕,以及左上角 Agents／Spaces 切換鈕的長按選單(#391,SpacesListView)。
     static let hostMenuFiles: Set = ["HostPickerViews.swift", "TopNavigationView.swift", "DataUsageView.swift", "SpacesListView.swift"]

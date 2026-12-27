@@ -160,17 +160,7 @@ extension DiagnosticEnvironment {
         let info = Bundle.main.infoDictionary ?? [:]
         return DiagnosticEnvironment(
             app: "\(info["CFBundleShortVersionString"] as? String ?? "?") (\(info["CFBundleVersion"] as? String ?? "?"))",
-            os: "iOS \(version.majorVersion).\(version.minorVersion).\(version.patchVersion)", device: deviceIdentifier)
-    }
-
-    /// 機型代碼(模擬器用它模擬的機型),不是裝置名稱。
-    private static var deviceIdentifier: String {
-        if let simulated = ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] { return simulated }
-        var system = utsname()
-        uname(&system)
-        return withUnsafePointer(to: &system.machine) {
-            $0.withMemoryRebound(to: CChar.self, capacity: Int(_SYS_NAMELEN)) { String(cString: $0) }
-        }
+            os: "iOS \(version.majorVersion).\(version.minorVersion).\(version.patchVersion)", device: AppDeviceName.hardwareIdentifier)
     }
 }
 

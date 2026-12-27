@@ -29,7 +29,7 @@ struct DialFailureClassificationTests {
         Case(name: "pairingCodeExpired", error: HostServiceError.pairingCodeExpired, expected: .actionRequired),
         Case(name: "protocolVersionUnsupported", error: HostServiceError.protocolVersionUnsupported(supported: []), expected: .actionRequired),
         Case(name: "hostServiceUpdateRequired", error: HostServiceError.hostServiceUpdateRequired(.agentObserver, installedVersion: nil), expected: .actionRequired),
-        Case(name: "herdrUnavailable", error: HostServiceError.herdrUnavailable, expected: .actionRequired),
+        Case(name: "herdrUnavailable", error: HostServiceError.herdrUnavailable(.notRunning), expected: .actionRequired),
         Case(name: "readOnlyDevice", error: HostServiceError.readOnlyDevice, expected: .actionRequired),
         Case(name: "paneChanged", error: HostServiceError.paneChanged, expected: .actionRequired),
         Case(name: "queueFull", error: HostServiceError.queueFull, expected: .actionRequired),

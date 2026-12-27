@@ -12,45 +12,45 @@ struct ConnectionIndependenceTests {
     static let addressC = HostServiceAddress("c.tail1234.ts.net")!
 
     /// 兩組 HTTPS,各記著自己的身分;目前使用第一組。
-    static func twoHTTPS() -> HostConfiguration {
+    static func twoHTTPS() throws -> HostConfiguration {
         var host = HostConfiguration(name: "Studio", hostService: addressA).addingConnection(.https(addressB))
-        host = host.settingIdentityPin(pinA, for: host.connections[0].id)
-        return host.settingIdentityPin(pinB, for: host.connections[1].id)
+        host = try host.settingIdentityPin(pinA, for: host.connections.element(at: 0).id)
+        return try host.settingIdentityPin(pinB, for: host.connections.element(at: 1).id)
     }
 
     // MARK: K1 取代那一組就重置那一組的身分
 
     @Test("同步把目前使用那組的位址換掉:只重置那組的身分、只標那組待確認,別組不動(K1、K2)")
     func syncedAddressChangeResetsOnlyThatGroup() throws {
-        let host = Self.twoHTTPS()
+        let host = try Self.twoHTTPS()
         var synced = SyncedHost(host, modifiedAt: Date(timeIntervalSince1970: 1))
         synced.hostService = Self.addressC
 
         let applied = try #require(synced.applied(to: host))
 
-        #expect(applied.connections[0].connection.hostService == Self.addressC)
-        #expect(applied.identityPin(of: applied.connections[0].id) == nil)
-        #expect(applied.needsReconfirmation(of: applied.connections[0].id))
-        #expect(applied.identityPin(of: applied.connections[1].id) == Self.pinB)
-        #expect(!applied.needsReconfirmation(of: applied.connections[1].id))
+        #expect(try applied.connections.element(at: 0).connection.hostService == Self.addressC)
+        #expect(try applied.identityPin(of: applied.connections.element(at: 0).id) == nil)
+        #expect(try applied.needsReconfirmation(of: applied.connections.element(at: 0).id))
+        #expect(try applied.identityPin(of: applied.connections.element(at: 1).id) == Self.pinB)
+        #expect(try !applied.needsReconfirmation(of: applied.connections.element(at: 1).id))
     }
 
     @Test("同步來的位址沒變:身分保留")
     func syncedSameAddressKeepsIdentity() throws {
-        let host = Self.twoHTTPS()
+        let host = try Self.twoHTTPS()
         let synced = SyncedHost(host, modifiedAt: Date(timeIntervalSince1970: 1))
         let applied = try #require(synced.applied(to: host))
-        #expect(applied.identityPin(of: applied.connections[0].id) == Self.pinA)
+        #expect(try applied.identityPin(of: applied.connections.element(at: 0).id) == Self.pinA)
         #expect(!applied.needsReconfirmation)
     }
 
     @Test("取代連線設定的唯一入口:換位址或種類清掉身分,只改不影響端點的欄位則保留")
-    func replacementOwnsTheReset() {
-        let host = Self.twoHTTPS()
-        let id = host.connections[0].id
+    func replacementOwnsTheReset() throws {
+        let host = try Self.twoHTTPS()
+        let id = try host.connections.element(at: 0).id
         #expect(host.replacing(id, with: .https(Self.addressC)))
         #expect(host.replacingConnection(id, with: .https(Self.addressC)).identityPin(of: id) == nil)
-        #expect(host.replacingConnection(id, with: .https(Self.addressC)).identityPin(of: host.connections[1].id) == Self.pinB)
+        #expect(try host.replacingConnection(id, with: .https(Self.addressC)).identityPin(of: host.connections.element(at: 1).id) == Self.pinB)
         #expect(!host.replacing(id, with: .https(Self.addressA)))
         #expect(host.replacingConnection(id, with: .https(Self.addressA)).identityPin(of: id) == Self.pinA)
     }
@@ -58,9 +58,9 @@ struct ConnectionIndependenceTests {
     // MARK: K2 待確認屬於每一組
 
     @Test("待確認狀態屬於每一組:標誰就是誰,連線閘門看目前使用那組")
-    func reconfirmationIsPerGroup() {
-        let host = Self.twoHTTPS()
-        let second = host.connections[1].id
+    func reconfirmationIsPerGroup() throws {
+        let host = try Self.twoHTTPS()
+        let second = try host.connections.element(at: 1).id
         let flagged = host.settingNeedsReconfirmation(true, for: second)
         #expect(!flagged.needsReconfirmation)  // 目前使用是第一組
         #expect(flagged.needsReconfirmation(of: second))
@@ -71,13 +71,13 @@ struct ConnectionIndependenceTests {
 
     @Test("每組的身分與待確認往返保存")
     func perGroupStateRoundTrips() throws {
-        let base = Self.twoHTTPS()
-        let host = base.settingNeedsReconfirmation(true, for: base.connections[1].id)
+        let base = try Self.twoHTTPS()
+        let host = try base.settingNeedsReconfirmation(true, for: base.connections.element(at: 1).id)
         let decoded = try JSONDecoder().decode(HostConfiguration.self, from: JSONEncoder().encode(host))
-        #expect(decoded.identityPin(of: decoded.connections[0].id) == Self.pinA)
-        #expect(decoded.identityPin(of: decoded.connections[1].id) == Self.pinB)
-        #expect(!decoded.needsReconfirmation(of: decoded.connections[0].id))
-        #expect(decoded.needsReconfirmation(of: decoded.connections[1].id))
+        #expect(try decoded.identityPin(of: decoded.connections.element(at: 0).id) == Self.pinA)
+        #expect(try decoded.identityPin(of: decoded.connections.element(at: 1).id) == Self.pinB)
+        #expect(try !decoded.needsReconfirmation(of: decoded.connections.element(at: 0).id))
+        #expect(try decoded.needsReconfirmation(of: decoded.connections.element(at: 1).id))
     }
 
     // MARK: K3 遷移對準來源
@@ -103,23 +103,23 @@ struct ConnectionIndependenceTests {
     @Test("舊資料(目前使用是 SSH、另有 HTTPS 組):主機層級身分遷移給 HTTPS 組,不是目前使用那組(K3)")
     func legacyPinMigratesToTheHTTPSGroup() throws {
         let host = Self.sshPlusHTTPS()
-        let httpsID = host.connections[1].id
+        let httpsID = try host.connections.element(at: 1).id
         var object = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(host)) as? [String: Any])
         object["hostIdentityPin"] = Self.pinA.stored  // 舊資料:主機層級
         let decoded = try JSONDecoder().decode(HostConfiguration.self, from: JSONSerialization.data(withJSONObject: object))
-        #expect(decoded.currentConnectionID == host.connections[0].id)
-        #expect(decoded.identityPin(of: decoded.connections[0].id) == nil)
+        #expect(try decoded.currentConnectionID == host.connections.element(at: 0).id)
+        #expect(try decoded.identityPin(of: decoded.connections.element(at: 0).id) == nil)
         #expect(decoded.identityPin(of: httpsID) == Self.pinA)
     }
 
     @Test("舊版 app 讀新格式、改存後再讀回:身分落在原本的那一組")
     func pinSurvivesAnOlderAppRewrite() throws {
         let host = Self.sshPlusHTTPS()
-        let httpsID = host.connections[1].id
+        let httpsID = try host.connections.element(at: 1).id
         let pinned = host.settingIdentityPin(Self.pinB, for: httpsID)
         let readBack = try Self.rewrittenByOlderApp(pinned)
         #expect(readBack.identityPin(of: httpsID) == Self.pinB)
-        #expect(readBack.identityPin(of: readBack.connections[0].id) == nil)
+        #expect(try readBack.identityPin(of: readBack.connections.element(at: 0).id) == nil)
     }
 
     // MARK: 引擎只重置一組

@@ -1,4 +1,5 @@
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 檔案頁的文字檔編輯入口(#1140):編輯器 sheet(「Edit」在列的長按選單,見 `FolderBrowserModel.editAction`)。
@@ -122,6 +123,7 @@ struct TextEditorView: View {
             }
             .emptyStateLabels()
             .accessibilityIdentifier("files.editor.downloadOnly")
+            .scrollableEmptyState()
         case .ready:
             VStack(spacing: 0) {
                 banners
@@ -143,7 +145,7 @@ struct TextEditorView: View {
         if model.isReadOnlyDevice {
             Text("This device can only view files, so you can’t make changes.")
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.palette(.inkSecondary))
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding()
                 .accessibilityIdentifier("files.editor.readOnly")
@@ -180,7 +182,7 @@ struct TextEditorView: View {
         if let saved = model.savedMessage, !model.hasUnsavedChanges {
             Text(verbatim: saved)
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.palette(.inkSecondary))
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal)
                 .accessibilityIdentifier("files.editor.saved")

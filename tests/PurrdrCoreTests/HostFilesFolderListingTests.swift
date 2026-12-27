@@ -33,17 +33,17 @@ struct HostFilesFolderListingTests {
         let listing = try await HostFilesFolderListing(files: files, timeZone: Self.utc).list("/Users/demo")
 
         #expect(listing.entries.map(\.name) == ["z.txt", "docs"], "順序原樣,排序在畫面 model")
-        #expect(listing.entries[0].kind == .file)
-        #expect(listing.entries[0].size == 12)
-        #expect(listing.entries[0].modified == DateComponents(year: 2026, month: 11, day: 16, hour: 9, minute: 41))
-        #expect(listing.entries[1].kind == .folder)
-        #expect(listing.entries[1].size == 0)
-        #expect(listing.entries[1].modified == nil)
+        #expect(try listing.entries.element(at: 0).kind == .file)
+        #expect(try listing.entries.element(at: 0).size == 12)
+        #expect(try listing.entries.element(at: 0).modified == DateComponents(year: 2026, month: 11, day: 16, hour: 9, minute: 41))
+        #expect(try listing.entries.element(at: 1).kind == .folder)
+        #expect(try listing.entries.element(at: 1).size == 0)
+        #expect(try listing.entries.element(at: 1).modified == nil)
         #expect(listing.nextCursor == "2")
 
         let next = try await HostFilesFolderListing(files: files, timeZone: Self.utc).list("/Users/demo", cursor: "2")
         #expect(next.entries.map(\.name) == ["later.txt"])
-        #expect(next.entries[0].size == 0, "沒給大小當 0")
+        #expect(try next.entries.element(at: 0).size == 0, "沒給大小當 0")
         #expect(next.nextCursor == nil)
     }
 

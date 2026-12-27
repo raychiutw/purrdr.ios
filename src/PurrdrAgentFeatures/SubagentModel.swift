@@ -118,7 +118,7 @@ public final class SubagentModel {
     /// 開啟對話(第一次是快照、之後帶游標只拿增量)並立刻關掉串流:這個畫面自己輪詢,不留長駐串流。
     private func read(path transcriptPath: String) async throws {
         let channel = try await transcripts.requireConversationChannel()
-        let stream = try await channel.openConversation(path: transcriptPath, limit: openLines, maxBytes: nil, cursor: cursor)
+        let stream = try await channel.openConversation(.transcript(path: transcriptPath), limit: openLines, maxBytes: nil, cursor: cursor)
         if stream.ended == nil { await channel.closeConversation(streamID: stream.streamID) }
         path = transcriptPath
         if let next = stream.page.cursor { cursor = next }

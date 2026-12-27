@@ -14,10 +14,10 @@ extension TranscriptLocation {
 
 extension TranscriptTarget {
     public static func id(_ dialect: TranscriptDialect, _ id: String, cwd: String = "") -> TranscriptTarget {
-        TranscriptTarget(dialect: dialect, location: .id(dialect.locator, id, cwd: cwd), sessionKey: id)
+        TranscriptTarget(dialect: dialect, location: .id(dialect.locator, id, cwd: cwd), key: .session(id))
     }
 
     public static func path(_ dialect: TranscriptDialect, _ path: String) -> TranscriptTarget {
-        TranscriptTarget(dialect: dialect, location: .path(path), sessionKey: path)
+        TranscriptTarget(dialect: dialect, location: .path(path), key: .session(path))
     }
 }

@@ -175,10 +175,10 @@ struct LoginShellServiceModelTests {
         return (model, rendered)
     }
 
-    static func connected(_ shells: FakeLoginShells, slot: LoginShellSlot = LoginShellSlot()) async -> (LoginShellModel, Rendered) {
+    static func connected(_ shells: FakeLoginShells, slot: LoginShellSlot = LoginShellSlot()) async throws -> (LoginShellModel, Rendered) {
         let (model, rendered) = Self.model(shells, slot: slot)
         model.viewDidResize(columns: 80, rows: 24)
-        await LoginShellModelTests.eventually { model.status == .connected }
+        try await waitUntil { model.status == .connected }
         return (model, rendered)
     }
 
@@ -190,9 +190,9 @@ struct LoginShellServiceModelTests {
         let (model, rendered) = Self.model(shells, slot: slot, channel: channel)
 
         model.viewDidResize(columns: 80, rows: 24)
-        await LoginShellModelTests.eventually { model.status == .connected }
+        try await waitUntil { model.status == .connected }
         shells.push(.output(Data("hello".utf8)), to: "sh1")
-        await LoginShellModelTests.eventually { rendered.text.contains("hello") }
+        try await waitUntil { rendered.text.contains("hello") }
 
         #expect(shells.read { $0.opens } == [.init(columns: 80, rows: 24)])
         // `InertHostChannel` 開 PTY 一律失敗:model 能連上就代表沒有去開 SSH 的 PTY。
@@ -209,7 +209,7 @@ struct LoginShellServiceModelTests {
         let (model, _) = Self.model(shells, channel: channel)
 
         model.viewDidResize(columns: 80, rows: 24)
-        await LoginShellModelTests.eventually { model.status == .connected }
+        try await waitUntil { model.status == .connected }
 
         #expect(channel.requests == [PTYRequest(columns: 80, rows: 24)])
         #expect(shells.read { $0.opens }.isEmpty)
@@ -219,10 +219,10 @@ struct LoginShellServiceModelTests {
     @Test("輸入寫進主機服務的 shell")
     func input() async throws {
         let shells = FakeLoginShells()
-        let (model, _) = await Self.connected(shells)
+        let (model, _) = try await Self.connected(shells)
 
         model.type(Data("ls\r".utf8))
-        await LoginShellModelTests.eventually { shells.read { $0.sent } == Data("ls\r".utf8) }
+        try await waitUntil { shells.read { $0.sent } == Data("ls\r".utf8) }
 
         #expect(shells.read { $0.sent } == Data("ls\r".utf8))
     }
@@ -230,16 +230,16 @@ struct LoginShellServiceModelTests {
     @Test("主機回報 application cursor:方向鍵寫 SS3,關掉後回 CSI(#907)")
     func hostReportedApplicationCursor() async throws {
         let shells = FakeLoginShells()
-        let (model, _) = await Self.connected(shells)
+        let (model, _) = try await Self.connected(shells)
 
         shells.push(.inputModes(LoginShellInputModes(applicationCursor: true)), to: "sh1")
-        await LoginShellModelTests.eventually { model.reportedInputModes?.applicationCursor == true }
+        try await waitUntil { model.reportedInputModes?.applicationCursor == true }
         model.press(.up, adding: [], applicationCursor: false)
         shells.push(.inputModes(LoginShellInputModes(applicationCursor: false)), to: "sh1")
-        await LoginShellModelTests.eventually { model.reportedInputModes?.applicationCursor == false }
+        try await waitUntil { model.reportedInputModes?.applicationCursor == false }
         model.press(.up, adding: [], applicationCursor: true)
         let expected = Data("\u{1B}OA\u{1B}[A".utf8)
-        await LoginShellModelTests.eventually { shells.read { $0.sent }.count >= expected.count }
+        try await waitUntil { shells.read { $0.sent }.count >= expected.count }
 
         #expect(shells.read { $0.sent } == expected)
     }
@@ -247,16 +247,16 @@ struct LoginShellServiceModelTests {
     @Test("主機回報 Kitty 旗標:Shift+Enter 寫 CSI 13;2 u;旗標關掉後不再編碼(#907)")
     func hostReportedKitty() async throws {
         let shells = FakeLoginShells()
-        let (model, _) = await Self.connected(shells)
+        let (model, _) = try await Self.connected(shells)
 
         shells.push(.inputModes(LoginShellInputModes(kittyKeyboardFlags: 1)), to: "sh1")
-        await LoginShellModelTests.eventually { model.reportedInputModes?.kittyKeyboardFlags == 1 }
+        try await waitUntil { model.reportedInputModes?.kittyKeyboardFlags == 1 }
         model.press(.enter, adding: .shift, applicationCursor: false)
         shells.push(.inputModes(LoginShellInputModes(kittyKeyboardFlags: 0)), to: "sh1")
-        await LoginShellModelTests.eventually { model.reportedInputModes?.kittyKeyboardFlags == 0 }
+        try await waitUntil { model.reportedInputModes?.kittyKeyboardFlags == 0 }
         model.press(.enter, adding: .shift, applicationCursor: false)
         let expected = Data("\u{1B}[13;2u\r".utf8)
-        await LoginShellModelTests.eventually { shells.read { $0.sent }.count >= expected.count }
+        try await waitUntil { shells.read { $0.sent }.count >= expected.count }
 
         #expect(shells.read { $0.sent } == expected)
     }
@@ -264,13 +264,13 @@ struct LoginShellServiceModelTests {
     @Test("沒有 shell.input_modes 事件(舊主機服務):維持畫面傳來的編碼,沒有 Kitty")
     func withoutReportedModesKeepsLegacyEncoding() async throws {
         let shells = FakeLoginShells()
-        let (model, _) = await Self.connected(shells)
+        let (model, _) = try await Self.connected(shells)
 
         #expect(model.reportedInputModes == nil)
         model.press(.up, adding: [], applicationCursor: true)
         model.press(.enter, adding: .shift, applicationCursor: false)
         let expected = Data("\u{1B}OA\r".utf8)
-        await LoginShellModelTests.eventually { shells.read { $0.sent }.count >= expected.count }
+        try await waitUntil { shells.read { $0.sent }.count >= expected.count }
 
         #expect(shells.read { $0.sent } == expected)
     }
@@ -279,7 +279,7 @@ struct LoginShellServiceModelTests {
     func hangUpDetaches() async throws {
         let shells = FakeLoginShells()
         let slot = LoginShellSlot()
-        let (model, _) = await Self.connected(shells, slot: slot)
+        let (model, _) = try await Self.connected(shells, slot: slot)
 
         model.hangUp()
         await model.released()
@@ -293,12 +293,12 @@ struct LoginShellServiceModelTests {
     @Test("回到畫面(resume):重新接上同一個 shell,重播畫到畫面,不開新的")
     func resumeAttachesAndReplays() async throws {
         let shells = FakeLoginShells()
-        let (model, rendered) = await Self.connected(shells)
+        let (model, rendered) = try await Self.connected(shells)
         model.hangUp()
         await model.released()
 
         model.resume()
-        await LoginShellModelTests.eventually { model.status == .connected && rendered.text.contains("history$ ") }
+        try await waitUntil { model.status == .connected && rendered.text.contains("history$ ") }
 
         #expect(shells.read { $0.attaches } == ["sh1"])
         #expect(shells.read { $0.opens }.count == 1)
@@ -310,11 +310,11 @@ struct LoginShellServiceModelTests {
     func reenteringAttachesSavedShell() async throws {
         let shells = FakeLoginShells()
         let slot = LoginShellSlot()
-        let (first, _) = await Self.connected(shells, slot: slot)
+        let (first, _) = try await Self.connected(shells, slot: slot)
         first.hangUp()
         await first.released()
 
-        let (second, _) = await Self.connected(shells, slot: slot)
+        let (second, _) = try await Self.connected(shells, slot: slot)
 
         #expect(shells.read { $0.attaches } == ["sh1"])
         #expect(shells.read { $0.opens }.count == 1)
@@ -326,13 +326,13 @@ struct LoginShellServiceModelTests {
     func notFoundOpensNew() async throws {
         let shells = FakeLoginShells()
         let slot = LoginShellSlot()
-        let (model, _) = await Self.connected(shells, slot: slot)
+        let (model, _) = try await Self.connected(shells, slot: slot)
         model.hangUp()
         await model.released()
         shells.update { $0.attachErrors["sh1"] = .notFound }
 
         model.resume()
-        await LoginShellModelTests.eventually { model.status == .connected }
+        try await waitUntil { model.status == .connected }
 
         #expect(shells.read { $0.opens }.count == 2)
         #expect(slot.shellID == "sh2")
@@ -345,15 +345,15 @@ struct LoginShellServiceModelTests {
     func disconnectedKeepsShell() async throws {
         let shells = FakeLoginShells()
         let slot = LoginShellSlot()
-        let (model, _) = await Self.connected(shells, slot: slot)
+        let (model, _) = try await Self.connected(shells, slot: slot)
 
         shells.push(.disconnected, to: "sh1")
-        await LoginShellModelTests.eventually { model.status == .disconnected }
+        try await waitUntil { model.status == .disconnected }
         #expect(model.canReconnect)
         #expect(slot.shellID == "sh1")
 
         model.reconnect()
-        await LoginShellModelTests.eventually { model.status == .connected }
+        try await waitUntil { model.status == .connected }
         #expect(shells.read { $0.attaches } == ["sh1"])
     }
 
@@ -361,10 +361,10 @@ struct LoginShellServiceModelTests {
     func detachedKeepsShell() async throws {
         let shells = FakeLoginShells()
         let slot = LoginShellSlot()
-        let (model, _) = await Self.connected(shells, slot: slot)
+        let (model, _) = try await Self.connected(shells, slot: slot)
 
         shells.push(.detached(reason: "other"), to: "sh1")
-        await LoginShellModelTests.eventually { model.status == .disconnected }
+        try await waitUntil { model.status == .disconnected }
 
         #expect(slot.shellID == "sh1")
         #expect(model.canReconnect)
@@ -374,15 +374,15 @@ struct LoginShellServiceModelTests {
     func closedEventEnds() async throws {
         let shells = FakeLoginShells()
         let slot = LoginShellSlot()
-        let (model, _) = await Self.connected(shells, slot: slot)
+        let (model, _) = try await Self.connected(shells, slot: slot)
 
         shells.push(.closed(reason: "exited", exitCode: 0), to: "sh1")
-        await LoginShellModelTests.eventually { model.status == .ended }
+        try await waitUntil { model.status == .ended }
         #expect(slot.shellID == nil)
         #expect(model.bannerText != nil)
 
         model.reconnect()
-        await LoginShellModelTests.eventually { model.status == .connected }
+        try await waitUntil { model.status == .connected }
         #expect(shells.read { $0.opens }.count == 2)
     }
 
@@ -390,10 +390,10 @@ struct LoginShellServiceModelTests {
     func closeSessionTerminatesShell() async throws {
         let shells = FakeLoginShells()
         let slot = LoginShellSlot()
-        let (model, _) = await Self.connected(shells, slot: slot)
+        let (model, _) = try await Self.connected(shells, slot: slot)
 
         model.closeSession()
-        await LoginShellModelTests.eventually { model.status == .ended }
+        try await waitUntil { model.status == .ended }
 
         #expect(shells.read { $0.closes } == 1)
         #expect(slot.shellID == nil)
@@ -404,11 +404,11 @@ struct LoginShellServiceModelTests {
     func closeFailureKeepsShell() async throws {
         let shells = FakeLoginShells()
         let slot = LoginShellSlot()
-        let (model, _) = await Self.connected(shells, slot: slot)
+        let (model, _) = try await Self.connected(shells, slot: slot)
         shells.update { $0.closeError = LoginShellError.limitReached }
 
         model.closeSession()
-        await LoginShellModelTests.eventually { model.notice != nil }
+        try await waitUntil { model.notice != nil }
 
         #expect(model.notice != nil)
         #expect(slot.shellID == "sh1")
@@ -422,7 +422,7 @@ struct LoginShellServiceModelTests {
         let (model, _) = Self.model(shells)
 
         model.viewDidResize(columns: 80, rows: 24)
-        await LoginShellModelTests.eventually { model.status == .disconnected }
+        try await waitUntil { model.status == .disconnected }
 
         #expect(model.bannerText?.contains("3") == true)
     }
@@ -435,7 +435,7 @@ struct LoginShellServiceModelTests {
 
         model.viewDidResize(columns: 80, rows: 24)
         // 等的是正式的結果狀態:舊版等 `.disconnected`(#1110 之前的行為),永遠等不到、白等 120 秒期限後斷言才碰巧過。
-        await LoginShellModelTests.eventually { model.status == .unavailable(LoginShellReadOnlyText.message) }
+        try await waitUntil { model.status == .unavailable(LoginShellReadOnlyText.message) }
 
         #expect(model.status == .unavailable(LoginShellReadOnlyText.message))
         #expect(model.bannerText == LoginShellReadOnlyText.message)
@@ -455,7 +455,7 @@ struct LoginShellServiceModelTests {
             ]
         }
         let slot = LoginShellSlot()
-        let (model, _) = await Self.connected(shells, slot: slot)
+        let (model, _) = try await Self.connected(shells, slot: slot)
 
         #expect(shells.read { $0.attaches } == ["newer"])
         #expect(shells.read { $0.opens.isEmpty })
@@ -467,7 +467,7 @@ struct LoginShellServiceModelTests {
     func listFailureOpensNew() async throws {
         let shells = FakeLoginShells()
         shells.update { $0.listError = HostServiceError.unsupported("shell.list") }
-        let (model, _) = await Self.connected(shells)
+        let (model, _) = try await Self.connected(shells)
 
         #expect(shells.read { $0.opens.count } == 1)
         #expect(model.status == .connected)
@@ -486,11 +486,11 @@ struct LoginShellServiceModelTests {
         }
         let (model, _) = Self.model(shells)
         model.viewDidResize(columns: 80, rows: 24)
-        await LoginShellModelTests.eventually { model.openShells.count == 3 }
+        try await waitUntil { model.openShells.count == 3 }
 
         shells.update { $0.openError = nil }
         model.closeOpenShell(id: "a")
-        await LoginShellModelTests.eventually { model.status == .connected }
+        try await waitUntil { model.status == .connected }
 
         #expect(shells.read { $0.closedByID } == ["a"])
         #expect(model.openShells.isEmpty)
@@ -505,11 +505,11 @@ struct LoginShellServiceModelTests {
         }
         let (model, _) = Self.model(shells)
         model.viewDidResize(columns: 80, rows: 24)
-        await LoginShellModelTests.eventually { model.openShells.count == 1 }
+        try await waitUntil { model.openShells.count == 1 }
 
         shells.update { $0.closeError = HostServiceError.unexpectedResponse }
         model.closeOpenShell(id: "a")
-        await LoginShellModelTests.eventually { model.notice != nil }
+        try await waitUntil { model.notice != nil }
 
         #expect(model.openShells.count == 1)
     }
@@ -529,9 +529,9 @@ struct LoginShellServiceModelTests {
         model.attachReplayRenderer { replays.append($0) }
 
         model.viewDidResize(columns: 80, rows: 24)
-        await LoginShellModelTests.eventually { model.status == .connected }
+        try await waitUntil { model.status == .connected }
         // 重播是連上之後從事件串流才處理的,要等它到。
-        await LoginShellModelTests.eventually { !replays.isEmpty }
+        try await waitUntil { !replays.isEmpty }
 
         #expect(replays.count == 1)
         #expect(replays.first?.columns == 80)
@@ -541,10 +541,10 @@ struct LoginShellServiceModelTests {
     @Test("連線中斷但 shell 還在:說明是接回去,不是重新開始")
     func disconnectedExplainsShellSurvives() async throws {
         let shells = FakeLoginShells()
-        let (model, _) = await Self.connected(shells)
+        let (model, _) = try await Self.connected(shells)
 
         shells.push(.disconnected, to: "sh1")
-        await LoginShellModelTests.eventually { model.status == .disconnected }
+        try await waitUntil { model.status == .disconnected }
 
         #expect(model.bannerText?.contains("still running") == true)
     }
@@ -552,14 +552,14 @@ struct LoginShellServiceModelTests {
     @Test("關閉失敗後 shell 還在:回到畫面會接回去")
     func closeFailureResumes() async throws {
         let shells = FakeLoginShells()
-        let (model, _) = await Self.connected(shells)
+        let (model, _) = try await Self.connected(shells)
         shells.update { $0.closeError = HostServiceError.unexpectedResponse }
 
         model.closeSession()
-        await LoginShellModelTests.eventually { model.notice != nil }
+        try await waitUntil { model.notice != nil }
         shells.update { $0.closeError = nil }
         model.resume()
-        await LoginShellModelTests.eventually { model.status == .connected }
+        try await waitUntil { model.status == .connected }
 
         #expect(shells.read { $0.attaches } == ["sh1"])
     }

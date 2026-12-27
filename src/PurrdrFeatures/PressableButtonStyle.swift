@@ -1,3 +1,4 @@
+import PurrdrDesign
 import SwiftUI
 
 /// 可點列、卡片與縮圖的共用按壓樣式(#234):按下時依 `PressFeedback` 畫中性灰或變暗，不用主色。
@@ -9,18 +10,19 @@ struct PressableButtonStyle: ButtonStyle {
         let highlight = feedback.highlight(isPressed: configuration.isPressed)
         let shape = RoundedRectangle(cornerRadius: cornerRadius)
         configuration.label
+            .brightness({ if case .dimmed(let amount) = highlight { -amount } else { 0 } }())
             .background {
                 if highlight == .neutralFillBehind {
-                    shape.fill(.fill.tertiary)
+                    // 與清單列按下同一個系統分隔線色。
+                    shape.fill(.palette(.separator))
                 }
             }
             .overlay {
                 switch highlight {
                 case .neutralFillOver:
-                    shape.fill(.fill.tertiary).allowsHitTesting(false)
-                case .dimmed(let opacity):
-                    shape.fill(.black.opacity(opacity)).allowsHitTesting(false)
-                case .neutralFillBehind, nil:
+                    // 疊在卡片內容上,要半透明。
+                    shape.fill(.palette(.pressedWash)).allowsHitTesting(false)
+                case .neutralFillBehind, .dimmed, nil:
                     EmptyView()
                 }
             }

@@ -36,14 +36,18 @@ struct ConnectionDiagnosisTests {
         Row(name: "SSH 主機服務沒裝", method: .openSSH, error: HostServiceBridgeError.notInstalled, failed: .purrdr, headline: "Purrdr isn’t installed on the host", commands: []),
         Row(name: "SSH 主機服務太舊", method: .tailscaleSSH, error: HostServiceBridgeError.updateRequired, failed: .purrdr, headline: "Purrdr on the host is out of date", commands: ["purrdr-host-service update"]),
         Row(name: "SSH 橋接其他失敗", method: .tailscaleSSH, error: HostServiceBridgeError.failed(exitCode: 9, message: "x"), failed: .purrdr, headline: "Purrdr on the host isn’t answering", commands: ["purrdr status"]),
-        Row(name: "SSH herdr 沒在跑", method: .tailscaleSSH, error: HostProbeError.serverNotRunning, failed: .agents, headline: "Your coding agents aren’t ready on the host", commands: []),
+        Row(name: "SSH herdr 沒在跑", method: .tailscaleSSH, error: HostProbeError.serverNotRunning, failed: .agents, headline: "The host isn’t started yet", commands: []),
         Row(name: "HTTPS Tailscale 沒開", method: .https, error: HostServiceError.notOnTailnet, failed: .network, headline: cannotReach, commands: tailscaleCommands),
         Row(name: "HTTPS 位址沒回應", method: .https, error: HostServiceError.unreachable, failed: .link, headline: "The host didn’t answer", commands: ["purrdr status"]),
         Row(name: "HTTPS 不是 Purrdr", method: .https, error: HostServiceError.notHostService, failed: .link, headline: "The host didn’t answer", commands: ["purrdr status"]),
         Row(name: "HTTPS 中途斷線保守歸網路,不指向位址", method: .https, error: HostServiceError.connectionLost, failed: .network, headline: "The connection dropped", commands: tailscaleCommands),
         Row(name: "HTTPS 主機服務沒在執行", method: .https, error: HostServiceError.hostServiceNotRunning, failed: .purrdr, headline: "Purrdr isn’t running on the host", commands: ["purrdr status"]),
-        Row(name: "HTTPS 配對碼打錯", method: .https, error: HostServiceError.pairingCodeInvalid, failed: .link, headline: "This pairing code didn’t work", commands: ["purrdr-host-service pair"]),
-        Row(name: "HTTPS 配對碼過期", method: .https, error: HostServiceError.pairingCodeExpired, failed: .link, headline: "This pairing code expired", commands: ["purrdr-host-service pair"]),
+        Row(name: "HTTPS 配對碼打錯", method: .https, error: HostServiceError.pairingCodeInvalid, failed: .link, headline: "This pairing code doesn’t work, or nobody can approve this device yet", commands: ["purrdr pair --wait"]),
+        Row(name: "HTTPS 配對碼過期", method: .https, error: HostServiceError.pairingCodeExpired, failed: .link, headline: "This pairing code expired", commands: ["purrdr pair --wait"]),
+        Row(name: "HTTPS 配對時主機服務太舊", method: .https, error: HostPairingError.hostServiceOutdated, failed: .purrdr, headline: "Purrdr on the host is out of date", commands: ["purrdr-host-service update", "purrdr pair --wait"]),
+        Row(name: "HTTPS 配對中途停下", method: .https, error: HostPairingError.stopped, failed: .link, headline: "Pairing stopped", commands: ["purrdr pair --wait"]),
+        Row(name: "HTTPS 配對等太久", method: .https, error: HostPairingError.timedOut, failed: .link, headline: "The host didn’t finish pairing in time", commands: ["purrdr pair --wait"]),
+        Row(name: "HTTPS 位址不能配對", method: .https, error: HostPairingError.addressNotSupported, failed: .link, headline: "What you entered can’t be used to pair", commands: ["purrdr pair --wait"]),
         Row(name: "HTTPS 還沒配對", method: .https, error: HostServiceError.notPaired, failed: .link, headline: "This device isn’t connected to the host", commands: []),
         Row(name: "HTTPS 權杖失效", method: .https, error: HostServiceError.deviceTokenInvalid, failed: .link, headline: "The host doesn’t recognize this device", commands: []),
         Row(name: "HTTPS 權杖已撤銷", method: .https, error: HostServiceError.deviceTokenRevoked, failed: .link, headline: "This device was removed from the host", commands: []),
@@ -54,8 +58,10 @@ struct ConnectionDiagnosisTests {
         Row(name: "HTTPS 主機身分改變", method: .https, error: HostServiceError.hostIdentityChanged(presented: fingerprintA, pinned: fingerprintB), failed: .link, headline: "This host doesn’t look like the one you added", commands: []),
         Row(name: "HTTPS 主機沒出示身分", method: .https, error: HostServiceError.hostIdentityMissing(pinned: fingerprintB), failed: .link, headline: "This host didn’t show who it is", commands: []),
         Row(name: "SSH 橋接的權杖失效走登入段", method: .tailscaleSSH, error: HostServiceError.deviceTokenInvalid, failed: .signIn, headline: "The host doesn’t recognize this device", commands: []),
-        Row(name: "中繼的配對碼打錯走中繼段", method: .relay, error: HostServiceError.pairingCodeInvalid, failed: .relay, headline: "This pairing code didn’t work", commands: ["purrdr-host-service pair"]),
-        Row(name: "HTTPS herdr 不可用", method: .https, error: HostServiceError.herdrUnavailable, failed: .agents, headline: "Your coding agents aren’t ready on the host", commands: []),
+        Row(name: "中繼的配對碼打錯走中繼段", method: .relay, error: HostServiceError.pairingCodeInvalid, failed: .relay, headline: "This pairing code doesn’t work, or nobody can approve this device yet", commands: ["purrdr pair --wait"]),
+        Row(name: "HTTPS herdr 判斷不了", method: .https, error: HostServiceError.herdrUnavailable(.undetermined), failed: .agents, headline: "The host isn’t ready yet", commands: []),
+        Row(name: "HTTPS herdr 沒裝", method: .https, error: HostServiceError.herdrUnavailable(.notInstalled), failed: .agents, headline: "The host isn’t set up yet", commands: []),
+        Row(name: "中繼 herdr 沒啟動", method: .relay, error: HostServiceError.herdrUnavailable(.notRunning), failed: .agents, headline: "The host isn’t started yet", commands: []),
         Row(name: "沒有連線方式", method: nil, error: SSHConnectionError.timedOut, failed: .network, headline: cannotReach, commands: tailscaleCommands),
     ]
 
@@ -189,15 +195,22 @@ struct ConnectionDiagnosisTests {
         }
     }
 
-    @Test("判斷在外面連:私有網段、區網名稱、Tailscale 不算")
-    func isOutside() {
-        let outside = ["home.example.com", "203.0.113.7", "172.32.0.1", "100.63.0.1", "100.128.0.1", "8.8.8.8"]
-        let inside = ["192.168.0.2", "10.1.2.3", "172.16.0.1", "172.31.255.1", "169.254.1.1", "127.0.0.1", "100.64.0.1",
-                      "100.101.102.103", "studio.local", "my-mac", "mac.tail1234.ts.net", "localhost", "",
-                      "nas.internal", "build.corp", "router.lan", "mac.home",
-                      "fc00::1", "fd12:3456::1", "fe80::1", "[fe80::1]", "2001:db8::1", "::ffff:8.8.8.8"]
-        for host in outside { #expect(ConnectionDiagnosis.isOutside(host: host), "\(host)") }
-        for host in inside { #expect(!ConnectionDiagnosis.isOutside(host: host), "\(host)") }
+    @Test("HTTPS 依位址說明(#1629):同一個網路的不提 Tailscale,對外位址提路由器,Tailscale 位址照舊", arguments: [
+        HostServiceError.unreachable, .hostNotFound, .notOnTailnet, .connectionLost,
+    ])
+    func httpsStepsFollowTheAddress(error: HostServiceError) {
+        let sameNetwork = String(localized: "Make sure this iPhone is on the same network as the host.")
+        for host in ["192.168.1.20", "10.0.0.5", "studio.local"] {
+            let diagnosis = ConnectionDiagnosis(method: .https, host: host, error: error)
+            #expect(diagnosis.failedSegment?.kind == .network, "\(host) \(error)")
+            #expect(diagnosis.steps.contains { $0.text == sameNetwork }, "\(host) \(error)")
+            #expect(!diagnosis.steps.contains { $0.text.contains("Tailscale") || $0.command?.contains("tailscale") == true }, "\(host) \(error)")
+        }
+        guard error != .unreachable else { return }
+        let outside = ConnectionDiagnosis(method: .https, host: "home.example.com", error: error)
+        #expect(!outside.steps.contains { $0.text.contains("Tailscale") })
+        let tailscale = ConnectionDiagnosis(method: .https, host: "studio.tail1234.ts.net", error: error)
+        #expect(tailscale.steps.contains { $0.command == "tailscale status" })
     }
 
     @Test("畫面文字不出現技術詞(SSH、herdr、Port、protocol、address、Host Service)")

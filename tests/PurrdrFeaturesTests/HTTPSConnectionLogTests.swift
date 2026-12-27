@@ -8,7 +8,7 @@ import Testing
 @Suite("HTTPS 連線紀錄")
 struct HTTPSConnectionLogTests {
     @Test("中斷事件進診斷檔:category https、原因代碼、壽命秒數,位址與錯誤描述不進檔案")
-    func droppedGoesToTheFileWithoutAddressOrDetail() async {
+    func droppedGoesToTheFileWithoutAddressOrDetail() async throws {
         let sink = RecordingDiagnosticSink()
         let events = DiagnosticEventsTests.make(sink: sink)
         let log = HTTPSConnectionLog.events(events, host: "secret.tail1234.ts.net")
@@ -23,7 +23,7 @@ struct HTTPSConnectionLogTests {
         #expect(records.map(\.category) == ["https", "https", "https", "https"])
         #expect(records.map(\.code) == ["connected", "dropped", "dropped", "dial_failed"])
         #expect(records.map(\.reason) == [nil, "network_error", "heartbeat_timeout", "deviceTokenRevoked"])
-        #expect(records[1].value == 42)
+        #expect(try records.element(at: 1).value == 42)
         #expect(records.allSatisfy { $0.host == 1 })
         for entry in sink.entries {
             let line = DiagnosticLogEncoder.line(entry)

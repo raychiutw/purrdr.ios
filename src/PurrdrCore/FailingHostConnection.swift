@@ -34,6 +34,7 @@ public struct FailingHostConnection: HostConnection {
     public func reportPresence(paneID: String, model: String?, seq: UInt64) async throws { throw error }
     public func agentControls(paneID: String) async throws -> ReportedAgentControls { throw error }
     public func paneScreenState(paneID: String, want: [ScreenStateItem]) async throws -> ReportedScreenState { throw error }
+    public func stopAgent(paneID: String, target: AgentStopTarget, expecting: SendExpectation) async throws -> AgentStopReport { throw error }
     public func switchAgentControl(paneID: String, control: AgentControlKind, value: String, expecting: SendExpectation) async throws -> AgentControlSwitchResult { throw error }
     public func renameWorkspace(_ workspaceID: String, to label: String) async throws { throw error }
     public func renameTab(_ tabID: String, to label: String) async throws { throw error }
@@ -45,6 +46,8 @@ public struct FailingHostConnection: HostConnection {
     public func startAgent(_ request: AgentStartRequest) async throws -> Bool { throw error }
     public func agentLaunchState(target: String) async throws -> AgentLaunchState { throw error }
     public func listSessions(cwd: String, agent: String) async throws -> [ResumableSession] { throw error }
+    public func listAllSessions() async throws -> HostSessionListing { throw error }
+    public func launchOptions(kind: String) async throws -> AgentLaunchOptions { throw error }
     public func sendPrompt(target: String, text: String, wait: Duration?, expecting: SendExpectation) async throws -> PromptReply { throw error }
     public func waitForAgent(target: String, until: [AgentStatus], timeout: Duration) async throws -> Bool { throw error }
     public func subscribeToEvents(_ subscriptions: [EventSubscription]) async throws -> AsyncThrowingStream<HerdrEvent, any Error> { throw error }

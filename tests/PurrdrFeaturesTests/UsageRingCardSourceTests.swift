@@ -32,7 +32,8 @@ struct UsageRingCardSourceTests {
         // 設定 tab 推進去的頁面只有 SettingsRoute 的幾種;唯一的用量頁是 #794(ADR-0023)要求的「所有主機用量」,不分主機的方案用量頁仍不存在。
         let route = try #require(try SourceScan.file("SettingsRoute.swift").declaration("enum", "SettingsRoute"))
         let usageCases = route.matches("*sage*").map { route.tokens[$0.range.lowerBound].text }
-        #expect(Set(usageCases) == ["allUsage"], "SettingsRoute 除了所有主機用量頁,還有別的用量頁")
+        // `relayUsage` 是中繼服務的則數(中繼服務頁的一列),不是方案用量。
+        #expect(Set(usageCases) == ["allUsage", "relayUsage"], "SettingsRoute 除了所有主機用量頁,還有別的用量頁")
         let overview = try SourceScan.file("HostOverviewView.swift")
         #expect(!overview.contains("*sage*Screen"), "主機首頁還有用量頁")
     }

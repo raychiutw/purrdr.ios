@@ -102,7 +102,15 @@ App Store Connect → App → App 隱私權。每題附依據(程式位置)。�
 - **隱私權政策**(`docs/site/purrdr/privacy/`,生效日期 2026-12-06)第 5 節新增「通知帶內容」段,並把「對話內容不會經過後台或 APNs」改為「預設不會,例外是這個選用功能」。**網站要同步發佈**(`checklist.md` 4.5)。
 - **畫面**:打開前有確認(白話:內容會經過 Purrdr 與 Apple、鎖定畫面可能被旁人看到);預設關;只對「完成」「需要你」兩種通知有意義。
 
-## 中繼模式更新(#979、#1074;purrdr.server ADR-0018／0019、purrdr.host ADR-0027)
+## 0.61.0 中繼模式更正(purrdr.server ADR-0021、purrdr.host ADR-0032;取代下面「中繼模式更新」)
+
+- 中繼部署在使用者自己的 Cloudflare 帳號,不需要會員,不經 Purrdr 後台;後台已刪除中繼的資料表與 API(purrdr.server `migrations/0027`、`0028`),不再保存中繼金鑰雜湊、主機名稱與用量。
+- Cloudflare 權杖只存這支裝置的 Keychain,App 只拿它直接呼叫 Cloudflare。Purrdr 收不到,**不算蒐集**。
+- 中繼(purrdr.server `relay/src/room.ts`)只保存 app 金鑰的雜湊、用途與配對金鑰第一次出現的時間;日誌只有 connect／close／reject 事件與代碼,存在使用者自己的帳號。
+- **App Store Connect**:類型與勾選不變;若先前在說明欄填過「後台保存中繼配對金鑰的雜湊、主機顯示名稱與每日用量」,要拿掉。由使用者親自核對。
+- **隱私權政策**第 1、2、7 節已改(中英);網站要同步發佈,生效日期由使用者決定。
+
+## 中繼模式更新(#979、#1074;purrdr.server ADR-0018／0019、purrdr.host ADR-0027)(歷史,已由上一節取代)
 
 維護者決定(2026-12-07):隱私文字**如實揭露**,類型與勾選不變。
 

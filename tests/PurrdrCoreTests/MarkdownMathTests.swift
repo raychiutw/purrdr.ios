@@ -47,13 +47,13 @@ struct MarkdownMathTests {
     }
 
     @Test("連續文字:數學式是一個附件字元,拷貝為 Markdown 帶回原始碼,朗讀念 LaTeX")
-    func textDocumentUsesAttachmentCharacter() {
+    func textDocumentUsesAttachmentCharacter() throws {
         let document = MarkdownTextDocument(blocks: Markdown.parse("設 $a_b$ 為 **粗**"))
 
         #expect(document.text == "設 \u{FFFC} 為 粗")
         #expect(document.runs.contains(.init(range: 2..<3, style: [], target: .math(latex: "a_b", display: false))))
         #expect(document.markdown(in: 0..<document.text.utf16.count) == "設 $a_b$ 為 **粗**")
-        #expect(document.paragraphs[0].accessibilityText == "設 a_b 為 粗")
+        #expect(try document.paragraphs.element(at: 0).accessibilityText == "設 a_b 為 粗")
         #expect(document.containsMath)
         #expect(!MarkdownTextDocument(blocks: Markdown.parse("沒有")).containsMath)
     }

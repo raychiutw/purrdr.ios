@@ -18,18 +18,18 @@ struct OtherAgentsWaitingTests {
 
     private static func ready(
         host: FakeAgentRequestHost = FakeAgentRequestHost(), pending: [HostServiceProtocol.AgentRequest]
-    ) async -> (AgentRequestsModel, FakeAgentRequestHost, Task<Void, Never>) {
+    ) async throws -> (AgentRequestsModel, FakeAgentRequestHost, Task<Void, Never>) {
         let model = AgentRequestsModel(host: host)
         let observing = Task { await model.observe() }
-        await pollWhile { host.subscriptions.withLock({ $0 }) == 0 }
+        try await pollWhile { host.subscriptions.withLock({ $0 }) == 0 }
         host.push(.snapshot(pending))
-        await pollWhile { !model.isLive }
+        try await pollWhile { !model.isLive }
         return (model, host, observing)
     }
 
     @Test("沒有其他 Agent 在等:數量 0、不顯示")
-    func noneWaiting() async {
-        let (model, _, observing) = await Self.ready(pending: [AgentRequestBoardTests.permission("a", pane: "w1:p1")])
+    func noneWaiting() async throws {
+        let (model, _, observing) = try await Self.ready(pending: [AgentRequestBoardTests.permission("a", pane: "w1:p1")])
 
         #expect(model.otherAwaitingCount(excludingPane: "w1:p1") == 0)
         #expect(model.otherAwaitingCards(excludingPane: "w1:p1").isEmpty)
@@ -37,8 +37,8 @@ struct OtherAgentsWaitingTests {
     }
 
     @Test("數量只算其他 Pane 還在等的核准與提問,不含自己這個 Pane")
-    func countsOtherPanes() async {
-        let (model, _, observing) = await Self.ready(pending: [
+    func countsOtherPanes() async throws {
+        let (model, _, observing) = try await Self.ready(pending: [
             AgentRequestBoardTests.permission("a", pane: "w1:p1"),
             AgentRequestBoardTests.permission("b", pane: "w1:p2"),
             Self.question("c", pane: "w2:p1"),
@@ -50,19 +50,19 @@ struct OtherAgentsWaitingTests {
     }
 
     @Test("已結束的請求不算(被電腦先答)")
-    func resolvedNotCounted() async {
-        let (model, host, observing) = await Self.ready(pending: [AgentRequestBoardTests.permission("b", pane: "w1:p2")])
+    func resolvedNotCounted() async throws {
+        let (model, host, observing) = try await Self.ready(pending: [AgentRequestBoardTests.permission("b", pane: "w1:p2")])
 
         host.push(.closed(id: "b", outcome: .answeredOnTerminal))
-        await pollWhile { model.otherAwaitingCount(excludingPane: "w1:p1") != 0 }
+        try await pollWhile { model.otherAwaitingCount(excludingPane: "w1:p1") != 0 }
 
         #expect(model.otherAwaitingCount(excludingPane: "w1:p1") == 0)
         observing.cancel()
     }
 
     @Test("就地回答核准後數量減一")
-    func answeringPermissionRemoves() async {
-        let (model, host, observing) = await Self.ready(pending: [
+    func answeringPermissionRemoves() async throws {
+        let (model, host, observing) = try await Self.ready(pending: [
             AgentRequestBoardTests.permission("b", pane: "w1:p2"),
             AgentRequestBoardTests.permission("c", pane: "w1:p3"),
         ])
@@ -77,8 +77,8 @@ struct OtherAgentsWaitingTests {
     }
 
     @Test("就地回答提問後數量減一")
-    func answeringQuestionRemoves() async {
-        let (model, _, observing) = await Self.ready(pending: [Self.question("q", pane: "w2:p1")])
+    func answeringQuestionRemoves() async throws {
+        let (model, _, observing) = try await Self.ready(pending: [Self.question("q", pane: "w2:p1")])
 
         let outcome = await model.answerQuestion(.answer, answers: [.init(selected: ["甲"])], forRequest: "q")
 
@@ -88,8 +88,8 @@ struct OtherAgentsWaitingTests {
     }
 
     @Test("同一個其他 Pane 有兩張卡:只算 1 個 Agent,卡片仍是兩張")
-    func samePaneCountsOnce() async {
-        let (model, _, observing) = await Self.ready(pending: [
+    func samePaneCountsOnce() async throws {
+        let (model, _, observing) = try await Self.ready(pending: [
             AgentRequestBoardTests.permission("b1", pane: "w1:p2"),
             Self.question("b2", pane: "w1:p2"),
         ])
@@ -100,8 +100,8 @@ struct OtherAgentsWaitingTests {
     }
 
     @Test("唯讀裝置:答不了,所以不顯示列(說明只在頂部橫幅)")
-    func readOnlyShowsNothing() async {
-        let (model, _, observing) = await Self.ready(
+    func readOnlyShowsNothing() async throws {
+        let (model, _, observing) = try await Self.ready(
             host: FakeAgentRequestHost(readOnly: true), pending: [AgentRequestBoardTests.permission("b", pane: "w1:p2")])
 
         #expect(model.availability == .readOnly)

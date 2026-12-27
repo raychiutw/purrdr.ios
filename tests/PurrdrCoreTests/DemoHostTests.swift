@@ -48,8 +48,7 @@ struct DemoHostTests {
         var iterator = events.makeAsyncIterator()
 
         #expect(try await iterator.next() == .subscriptionStarted)
-        let next = Task { try await iterator.next() }
-        await Task.yield()
+        let next = Task.immediate { try await iterator.next() }
         // 串流沒有結束：取消前拿不到下一項。
         next.cancel()
         #expect(try await next.value == nil)
@@ -77,8 +76,7 @@ struct DemoHostTests {
     @Test("對話一直讀不完的情境:定位對話不回應,取消後才結束")
     func pendingTranscriptScenarioNeverAnswers() async throws {
         let demo = DemoConversationReader(host: DemoHost(scenario: .transcriptPending))
-        let locating = Task { try await demo.locate(sessionID: "d3m0d3m0-0000-4000-8000-000000000001", cwd: "/Users/demo/ledger") }
-        await Task.yield()
+        let locating = Task.immediate { try await demo.locate(sessionID: "d3m0d3m0-0000-4000-8000-000000000001", cwd: "/Users/demo/ledger") }
         locating.cancel()
 
         await #expect(throws: (any Error).self) { _ = try await locating.value }
@@ -163,7 +161,7 @@ struct DemoHostTests {
 
         #expect(outcome == .submittedCommand)
         let items = Conversation.items(from: Array(try await demo.messages(path: path).dropFirst(before.count)))
-        guard items.count == 1, case .shell(let run) = items[0], case .recorded(let output) = run.output else {
+        guard items.count == 1, case .shell(let run) = try items.element(at: 0), case .recorded(let output) = run.output else {
             Issue.record("應該只有一個有輸出的 shell 區塊：\(items)")
             return
         }
@@ -262,6 +260,41 @@ struct DemoHostTests {
         #expect(rest.last == .closed(.detached))
     }
 
+    @Test("狀態列判讀:Claude Code 的 Pane 開著時回報底部列數與畫面列數(#1378);沒開、不是 Claude 就沒有")
+    func statusBarReportsBottomRows() async throws {
+        let host = DemoHost()
+        let closed = await host.paneScreenStateResult(requestID: "r", paneID: "w1:p1", want: [.statusBar])
+        #expect(closed.statusBar?.bottomRows == nil && closed.statusBar?.screenRows == nil, "終端機沒開,不知道畫面列數")
+
+        let connection = try await PaneTerminalClient(channel: host).control(target: "w1:p1", columns: 40, rows: 34)
+        let open = await host.paneScreenStateResult(requestID: "r", paneID: "w1:p1", want: [.statusBar])
+        #expect(open.statusBar?.bottomRows == 11)
+        #expect(open.statusBar?.screenRows == 34)
+        let codex = await host.paneScreenStateResult(requestID: "r", paneID: "w3:p1", want: [.statusBar])
+        #expect(codex.statusBar?.bottomRows == nil)
+        await connection.release()
+    }
+
+    @Test("Claude 的 Pane 底部有 CLI 區塊時,往上捲到頂仍看得到最早的輸出,CLI 區塊維持在畫面最底")
+    func paneTerminalWithBottomAreaScrollsToTop() async throws {
+        let connection = try await PaneTerminalClient(channel: DemoHost()).control(target: "w1:p1", columns: 60, rows: 40)
+        var events = connection.events.makeAsyncIterator()
+        _ = await events.next()
+        for _ in 0..<100 { try await connection.send(.scroll(.up, column: 0, row: 0)) }
+        try await connection.send(.resize(columns: 60, rows: 40))
+        var scrolled = ""
+        while case .frame(let frame) = await events.next() {
+            scrolled = String(decoding: frame.bytes, as: UTF8.self)
+            if frame.full { break }
+        }
+        #expect(scrolled.contains("python export.py"), "\(scrolled)")
+        #expect(scrolled.contains("↓ 4 more"))
+        // 每列不超過 44 字:手機畫面窄時折行會讓底部區塊多佔列、把畫面頂上去,回報的列數就不準。
+        #expect(DemoHost.demoBottomRows.allSatisfy { $0.count <= 44 })
+        #expect(DemoHost.demoBottomRows.count == 11)
+        await connection.release()
+    }
+
     @Test("Pane 終端機:Demo 的 Pane 有主機端 scrollback,捲動回看先前的輸出，輸入後回到底部")
     func paneTerminalScrollsHostScrollback() async throws {
         let connection = try await PaneTerminalClient(channel: DemoHost()).control(target: "w1:p1", columns: 40, rows: 12)
@@ -285,7 +318,8 @@ struct DemoHostTests {
 
         try await connection.send(bytes: Data("l".utf8))
         let typed = Self.text(await events.next())
-        #expect(typed.hasSuffix("demo@purrdr ledger % l"), "輸入把捲動歸位到底部:\(typed)")
+        // 整個畫面重畫:prompt 與輸入的字在 shell 區,最底接著 CLI 狀態列(Claude Code 的 Pane)。
+        #expect(typed.contains("demo@purrdr ledger % l"), "輸入把捲動歸位到底部:\(typed)")
 
         try await connection.send(.scroll(.down, column: 0, row: 0))
         try await connection.send(bytes: Data("s".utf8))
@@ -409,7 +443,7 @@ struct DemoHostTailscaleCheckTests {
 
     @Test("取消後其他功能的請求不再叫出驗證提示,直接回「已取消」(#831)")
     func cancelledCheckDoesNotPromptAgain() async throws {
-        let prompts = PromptLog()
+        let prompts = PromptLog(cancellingLaterPrompts: true)
         let host = DemoHost(scenario: .tailscaleCheck(completesAfter: nil), tailscaleCheck: prompts.observe)
 
         let pending = Task { try await HerdrClient(channel: host).snapshot() }
@@ -424,10 +458,7 @@ struct DemoHostTailscaleCheckTests {
             { await host.disconnect(); try await host.ensureReachable() },
         ]
         for request in requests {
-            let attempt = Task { try await request() }
-            try await Task.sleep(for: .milliseconds(300))
-            if let extra = prompts.prompts.dropFirst().compactMap({ $0 }).last { await extra.cancel() }
-            await #expect(throws: SSHConnectionError.tailscaleCheckCancelled) { try await attempt.value }
+            await #expect(throws: SSHConnectionError.tailscaleCheckCancelled) { try await request() }
         }
         #expect(prompts.urls == [DemoHost.tailscaleCheckURL, nil])
     }
@@ -446,7 +477,7 @@ struct DemoHostTailscaleCheckTests {
 
         await HerdrClient(connection: connection).allowTailscaleCheckRetry()
         let retried = Task { _ = try await HerdrClient(connection: connection).snapshot() }
-        try await eventually { prompts.prompts.compactMap { $0 }.count == 2 }
+        try await waitUntil { prompts.prompts.compactMap { $0 }.count == 2 }
         await prompts.prompts.compactMap { $0 }.last?.cancel()
         await #expect(throws: SSHConnectionError.tailscaleCheckCancelled) { try await retried.value }
     }
@@ -459,13 +490,14 @@ struct DemoHostOfflineStartTests {
     func offlineCountsFromTranscriptLocate() async throws {
         let host = DemoHost(scenario: .goesOffline(after: .milliseconds(1)))
         _ = try await HerdrClient(channel: host).snapshot()
-        try await Task.sleep(for: .milliseconds(100))
         _ = try await HerdrClient(channel: host).snapshot()
+        #expect(await !host.offlineCountdownStarted, "定位對話紀錄之前不開始倒數")
 
         _ = try await DemoConversationReader(host: host).locate(sessionID: "d3m0d3m0-0000-4000-8000-000000000001", cwd: "/Users/demo/ledger")
-        try await Task.sleep(for: .milliseconds(100))
-
-        await #expect(throws: SSHConnectionError.timedOut) { _ = try await HerdrClient(channel: host).snapshot() }
+        #expect(await host.offlineCountdownStarted)
+        try await waitUntil(waitingFor: "斷網") {
+            do { _ = try await HerdrClient(channel: host).snapshot(); return false } catch SSHConnectionError.timedOut { return true }
+        }
     }
 }
 
@@ -497,12 +529,6 @@ final class HeldSleeper: Sendable {
         for waiter in waiters {
             waiter.resume()
         }
-    }
-
-    /// 等到有人要求等待，回傳要求的時間;逾時回 `nil`。
-    func waitForRequest(timeout: Duration = .seconds(30)) async -> Duration? {
-        _ = await pollUntil(limit: timeout, isolation: nil) { state.withLock { $0.requested } != nil }
-        return state.withLock { $0.requested }
     }
 
     private func hold(_ duration: Duration) async {

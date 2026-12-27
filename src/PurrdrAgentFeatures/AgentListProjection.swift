@@ -87,9 +87,9 @@ package enum AgentListProjection {
     private static func entries(of source: Source, hostOrder: Int, needle: String, visible: Set<ChatRoute>) -> [RowEntry] {
         guard let snapshot = source.snapshot else { return [] }
         let order = Dictionary(snapshot.workspaces.map { ($0.id, $0.number) }, uniquingKeysWith: { first, _ in first })
-        let byWorkspace = Dictionary(grouping: snapshot.agents, by: \.workspaceID)
+        let byWorkspace = Dictionary(grouping: snapshot.agents, by: \.placement)
         return snapshot.agents.enumerated().compactMap { position, agent -> RowEntry? in
-            let siblings = byWorkspace[agent.workspaceID] ?? [agent]
+            let siblings = byWorkspace[agent.placement] ?? [agent]
             let chat = ChatUnread.State(agent: agent, source: source, visible: visible)
             let tabName = tabPosition(of: agent.tabID, in: snapshot).map { tabName(label: $0.tab.label, position: $0.position) } ?? ""
             let row = AgentRow(
@@ -97,7 +97,7 @@ package enum AgentListProjection {
                 tabName: tabName)
             guard needle.isEmpty || matches(needle, agent: agent, row: row) else { return nil }
             return RowEntry(row: row, order: Entry(
-                status: row.status, hostOrder: hostOrder, workspaceOrder: order[agent.workspaceID] ?? .max, position: position,
+                status: row.status, hostOrder: hostOrder, workspaceOrder: agent.workspaceID.flatMap { order[$0] } ?? .max, position: position,
                 lastMessage: source.previews[agent.paneID]?.date, pinnedAt: chat.pinnedAt))
         }
     }
@@ -129,7 +129,7 @@ package enum AgentListProjection {
     private static func matches(_ needle: String, agent: Agent, row: AgentRow) -> Bool {
         let fields: [String?] = [
             row.title, row.hostLabel?.name, agent.name, agent.userTitle, agent.terminalTitle, agent.kind, AgentID.displayName(forHerdrName: agent.kind),
-            agent.cwd, agent.workspaceLabel, agent.workspaceID,
+            agent.cwd, agent.workspaceLabel, agent.workspaceID, agent.source?.name,
         ]
         return contains(needle, in: fields)
     }
@@ -218,5 +218,6 @@ extension AgentRow {
             preview: rowPreview, time: time, status: status, isUnread: chat.isUnread, isAway: chat.isAway, awayTurns: chat.awayTurns, isPinned: chat.pinnedAt != nil, isMuted: chat.isMuted,
             progress: preview?.progress, tabName: tabName
         )
+        isStandalone = agent.workspaceID == nil
     }
 }

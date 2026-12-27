@@ -161,8 +161,26 @@ public final class TopNavigationModel {
 
     /// 點了推播通知:鎖定中延後;解鎖後收起 sheet,依主機 model 轉出的目的地開聊天或主機編輯頁。
     public func openPush(_ route: PushRoute, hosts: HostsModel) {
-        whenUnlocked { [self] in openPushDestination(hosts.open(route)) }
+        whenUnlocked { [self] in
+            let destination = hosts.open(route)
+            openPushDestination(destination)
+            // 先開對話(冷啟動、離線都看得到),再向主機確認它還在不在。
+            guard case .chat(let chat) = destination else { return }
+            pushedChatCheck = Task { await returnToListIfGone(chat, hosts: hosts) }
+        }
     }
+
+    /// 點通知開出的聊天已經不在:回聊天列表並說明。使用者已經開了別的就不動。
+    private func returnToListIfGone(_ chat: ChatRoute, hosts: HostsModel) async {
+        guard await hosts.conversationIsGone(chat), selectedChat == chat else { return }
+        resetChats()
+        pushedChatIsGone = true
+    }
+
+    /// 測試接點:最近一次點通知後的確認。
+    @ObservationIgnored package private(set) var pushedChatCheck: Task<Void, Never>?
+    /// 要說明「通知指的聊天已經不在」(打斷仲裁呈現,按下後清掉)。
+    package var pushedChatIsGone = false
 
     /// 這個視窗已經回報給列表「開著」的聊天。列表的 `onChange(initial: true)` 在堆疊重建、路徑變動時會再觸發一次,
     /// 所以開著與離開的計次以這裡為準,同一個聊天只計一次(#641:否則返回後聊天被當成還開著,「需要你」段落少一列)。
@@ -313,6 +331,16 @@ public final class TopNavigationModel {
     /// 開某台主機的 Agent 頁(聊天用量面板的「開啟用量讀取」,#1267):切到設定 tab,路徑 [主機詳細頁, Agent]。
     public func openAgentSettings(of id: UUID) {
         pendingAgentSettings = id
+        tab = .settings
+        sheet = nil
+    }
+
+    /// 要直接開某台主機的 herdr 頁(聊天列表的「完成設定」,#1580);設定 tab 開啟後清掉。
+    public var pendingHerdrSetup: UUID?
+
+    /// 開某台主機的 herdr 頁:切到設定 tab,路徑 [主機詳細頁, herdr]。
+    public func openHerdrSetup(of id: UUID) {
+        pendingHerdrSetup = id
         tab = .settings
         sheet = nil
     }

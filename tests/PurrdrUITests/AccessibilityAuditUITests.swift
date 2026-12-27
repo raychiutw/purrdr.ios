@@ -259,7 +259,8 @@ final class AccessibilityAuditUITests: XCTestCase {
             XCTAssertTrue(app.element("newChat.page").waitUntilExists(timeout: 10))
             // 表單比畫面長:停在最上面時下半列落在底部玻璃(Demo 膠囊與 home indicator)底下,audit 量到被模糊的底色。捲到底再稽核,內容都在玻璃上方。
             if size == nil {
-                for _ in 0..<3 { app.element("newChat.page").swipeUp(velocity: .fast) }
+                let page = app.element("newChat.page")
+                app.scrollUntil(in: page, maxDrags: 3, drag: { page.swipeUp(velocity: .fast) }, done: { false })
             }
             try audit(app, "新增對話", contentSize: size)
             app.terminate()

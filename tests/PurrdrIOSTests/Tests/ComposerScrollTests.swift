@@ -44,9 +44,9 @@ struct ComposerScrollTests {
         defer { window.isHidden = true }
         for character in Self.longDraft {
             textView.insertText(String(character))
-            await yieldToMainThread(times: 1)
+            await Settling.nextFrame()
         }
-        await settle()
+        await settle(textView)
 
         #expect(textView.isScrollEnabled)
         expectCaretVisible(in: textView)
@@ -58,12 +58,12 @@ struct ComposerScrollTests {
         defer { window.isHidden = true }
         for character in Self.longDraft {
             textView.insertText(String(character))
-            await yieldToMainThread(times: 1)
+            await Settling.nextFrame()
         }
-        await settle()
+        await settle(textView)
         let composing = "再組一段字讓它換到下一行"
         textView.setMarkedText(composing, selectedRange: NSRange(location: (composing as NSString).length, length: 0))
-        await settle()
+        await settle(textView)
 
         #expect(textView.markedTextRange != nil, "組字狀態被清掉了")
         expectCaretVisible(in: textView)
@@ -74,7 +74,7 @@ struct ComposerScrollTests {
         let (window, textView) = try await mount()
         defer { window.isHidden = true }
         textView.insertText(Self.longDraft)
-        await settle()
+        await settle(textView)
 
         #expect(textView.isScrollEnabled)
         expectCaretVisible(in: textView)
@@ -85,12 +85,12 @@ struct ComposerScrollTests {
         let (window, textView) = try await mount()
         defer { window.isHidden = true }
         textView.insertText(Self.longDraft)
-        await settle()
+        await settle(textView)
         while (textView.text as NSString).length > 20 {
             textView.deleteBackward()
-            await yieldToMainThread(times: 1)
+            await Settling.nextFrame()
         }
-        await settle()
+        await settle(textView)
 
         #expect(!textView.isScrollEnabled)
         #expect(textView.contentOffset.y <= 0.5, "縮回後仍捲在 \(textView.contentOffset.y)")
@@ -105,10 +105,10 @@ struct ComposerScrollTests {
         let window = try #require(windowType.init(frame: CGRect(x: 0, y: 0, width: 390, height: 844)) as? UIWindow)
         window.rootViewController = UIHostingController(rootView: Host())
         window.makeKeyAndVisible()
-        await settle()
+        await Settling.wait(window: window) { [Self.find(in: window)?.frame.debugDescription ?? ""] }
         let textView = try #require(Self.find(in: window))
         #expect(textView.becomeFirstResponder())
-        await settle()
+        await settle(textView)
         return (window, textView)
     }
 
@@ -134,15 +134,12 @@ struct ComposerScrollTests {
                 sourceLocation: sourceLocation)
     }
 
-    /// 讓 SwiftUI 跑完 binding 更新、`updateUIView`、`sizeThatFits` 與排到主執行緒的工作。
-    /// 必須讓出主執行緒(`Task.sleep`);`RunLoop.run` 等不到 `DispatchQueue.main.async`。
-    private func settle() async {
-        await yieldToMainThread(times: 10)
-    }
-
-    private func yieldToMainThread(times: Int) async {
-        for _ in 0..<times {
-            try? await Task.sleep(for: .milliseconds(30))
+    /// 等 SwiftUI 跑完 binding 更新、`updateUIView`、`sizeThatFits` 與排到主執行緒的工作:版面停穩為止。
+    private func settle(_ textView: UITextView) async {
+        guard let window = textView.window else { return }
+        await Settling.wait(window: window) {
+            [textView.bounds.debugDescription, textView.contentSize.debugDescription, textView.contentOffset.debugDescription,
+             "\(textView.isScrollEnabled)", "\(textView.selectedRange)"]
         }
     }
 }

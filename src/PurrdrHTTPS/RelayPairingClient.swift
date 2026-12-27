@@ -2,7 +2,9 @@ import Foundation
 import PurrdrCore
 
 // 純中繼配對的連線端(#1044、purrdr.host ADR-0030、ADR-0032):掃到帶中繼欄位的 QR 後,只靠中繼完成配對。
-// 流程: 以 QR 的配對用 app 金鑰連中繼(不需要會員或權杖) → 握手(第 2 步取得主機公鑰並核對 QR 指紋)→ 第一個加密訊息是種類 11 配對請求 → 讀種類 12 狀態直到結束。
+// 流程: 以 QR 的配對用 app 金鑰連中繼(不需要會員或權杖) → 握手(第 2 步取得主機公鑰並核對 QR 指紋)→ 第一個加密訊息是種類 11 配對請求(帶承諾)→ 主機的種類 12 待核准(帶主機亂數)
+// → 種類 13 揭露 → 自己算出驗證碼 → 讀種類 12 直到結束(規則見 purrdr.host 的 `fixtures/relay-pairing-code/`)。
+// 主機給的驗證碼一律不用;沒有主機亂數就停止,沒有退回選項。
 // 這條連線**沒有接回**:掉線(或待核准期間斷線,權杖就遺失)要用新的配對碼重來,所以這裡不送種類 5 與 6,也不重連。
 // 不碰裝置權杖的儲存:`approved` 帶的權杖由呼叫端(#1045)存進 `DeviceTokenStore` 後,再以種類 5 的一般流程連線。
 
@@ -19,6 +21,8 @@ public enum RelayPairingError: Error, Equatable, Sendable {
     case connectionLost
     /// 主機送了這條連線上不該出現的訊息,或內容看不懂。
     case unexpectedMessage
+    /// 主機沒有給亂數(舊版主機服務):停止並請使用者更新主機服務。
+    case hostServiceOutdated
 }
 
 public struct RelayPairingClient: Sendable {
@@ -34,7 +38,7 @@ public struct RelayPairingClient: Sendable {
         self.handshakeTimeout = handshakeTimeout
     }
 
-    /// 開始配對,回傳狀態串流:依序收到 `pending`(可重複)到一個結束狀態(`approved`、`denied`、`expired`、`failed`)後正常結束;
+    /// 開始配對,回傳狀態串流:依序收到一次 `pending`(自己算出的驗證碼)與一個結束狀態(`approved`、`denied`、`expired`、`failed`)後正常結束;
     /// 連線問題以錯誤結束。取消(串流被放掉)會主動關閉中繼連線,中繼才會釋放名額。
     ///
     /// - Parameters:
@@ -74,11 +78,19 @@ public struct RelayPairingClient: Sendable {
         do {
             // 取消時主動關閉 wire:URLSession 的 receive 不理會取消,只有關閉才會讓卡住的讀取返回(#1068)。
             try await withTaskCancellationHandler {
-                let channel = try await Self.establish(
+                var (channel, first) = try await Self.establish(
                     attempt: attempt, credential: credential, connecting: connecting, fingerprint: fingerprint, request: request,
                     timeout: timeout, sleep: deadlineSleep, onHostPublicKey: onHostPublicKey)
                 guard let wire = attempt.currentWire else { throw CancellationError() }
-                try await Self.readStatuses(wire: wire, channel: channel, continuation: continuation)
+                continuation.yield(first)
+                guard !first.isTerminal else { return }
+                // 待核准只能出現一次:主機不能換亂數讓驗證碼重抽。
+                let last: RelayPairingHostStatus
+                do { last = try await Self.nextStatus(wire: wire, channel: &channel) } catch is RelayPairingDecodeError {
+                    throw RelayPairingError.unexpectedMessage
+                }
+                guard let outcome = Self.outcome(last) else { throw RelayPairingError.unexpectedMessage }
+                continuation.yield(outcome)
             } onCancel: {
                 Task { if let wire = attempt.abandon() { await wire.close() } }
             }
@@ -91,12 +103,12 @@ public struct RelayPairingClient: Sendable {
         }
     }
 
-    /// 連中繼、握手,再送種類 11。整段受握手逾時限制;到期立刻返回,不等卡住的 receive 配合取消(`HostCommandDeadline.run`)。
+    /// 連中繼、握手、送種類 11,收到主機亂數後揭露;回自己算出的待核准,或主機直接結束的狀態。整段受握手逾時限制;到期立刻返回,不等卡住的 receive 配合取消(`HostCommandDeadline.run`)。
     private static func establish(
         attempt: RelayEstablishAttempt, credential: RelayCredential, connecting: any RelayWireConnecting, fingerprint: String,
         request: RelayPairingRequest, timeout: Duration, sleep: @escaping Sleep, onHostPublicKey: (@Sendable (Data) -> Void)?
-    ) async throws -> RelaySecureChannel {
-        try await HostCommandDeadline.run(timeout, sleep: sleep) { () async throws -> RelaySecureChannel in
+    ) async throws -> (RelaySecureChannel, RelayPairingStatus) {
+        try await HostCommandDeadline.run(timeout, sleep: sleep) { () async throws -> (RelaySecureChannel, RelayPairingStatus) in
             let wire = try await connecting.connect(to: credential.url, room: credential.room, appKey: credential.appKey)
             guard attempt.attach(wire) else {
                 await wire.close()
@@ -105,9 +117,36 @@ public struct RelayPairingClient: Sendable {
             let established = try await handshake(over: wire, fingerprint: fingerprint)
             var channel = established.channel
             onHostPublicKey?(established.hostPublicKey)
-            let sealed = try channel.sealPlaintext(RelayPairingCodec.encode(request))
-            try await wire.send(sealed)
-            return channel
+            let handshakeHash = channel.handshakeHash
+            let deviceNonce = PairingNonce.random()
+            var request = request
+            request.commitment = RelayPairingCode.commitment(handshakeHash: handshakeHash, deviceNonce: deviceNonce).lowercaseHex
+            try await wire.send(try channel.sealPlaintext(RelayPairingCodec.encode(request)))
+            let reply: RelayPairingHostStatus
+            do { reply = try await nextStatus(wire: wire, channel: &channel) } catch is RelayPairingDecodeError {
+                throw RelayPairingError.hostServiceOutdated
+            }
+            switch reply {
+            case .pending(let hostNonce?, let expiresAt, let approvalID):
+                try await wire.send(try channel.sealPlaintext(RelayPairingCodec.encode(reveal: deviceNonce)))
+                let code = RelayPairingCode.verificationCode(handshakeHash: handshakeHash, deviceNonce: deviceNonce, hostNonce: hostNonce)
+                return (channel, .pending(verificationCode: code, expiresAt: expiresAt, approvalID: approvalID))
+            case .pending(nil, _, _), .approved: throw RelayPairingError.hostServiceOutdated
+            case .denied: return (channel, .denied)
+            case .expired: return (channel, .expired)
+            case .failed(let reason, let retryAfterMs): return (channel, .failed(reason, retryAfterMs: retryAfterMs))
+            }
+        }
+    }
+
+    /// 揭露之後的結束狀態;又是待核准回 `nil`。
+    private static func outcome(_ status: RelayPairingHostStatus) -> RelayPairingStatus? {
+        switch status {
+        case .pending: nil
+        case .approved(let token, let appKey): .approved(deviceToken: token, appKey: appKey)
+        case .denied: .denied
+        case .expired: .expired
+        case .failed(let reason, let retryAfterMs): .failed(reason, retryAfterMs: retryAfterMs)
         }
     }
 
@@ -129,12 +168,8 @@ public struct RelayPairingClient: Sendable {
         return (try handshake.finish(message2: message2), hostKey)
     }
 
-    /// 讀種類 12 直到結束狀態;ping 回 pong,close 或連線中斷(在結束狀態之前)是 `connectionLost`。
-    private static func readStatuses(
-        wire: any RelayWireSession, channel: RelaySecureChannel,
-        continuation: AsyncThrowingStream<RelayPairingStatus, any Error>.Continuation
-    ) async throws {
-        var channel = channel
+    /// 讀下一則種類 12;ping 回 pong,close 或連線中斷是 `connectionLost`,內容看不懂丟 `RelayPairingDecodeError`。
+    private static func nextStatus(wire: any RelayWireSession, channel: inout RelaySecureChannel) async throws -> RelayPairingHostStatus {
         while true {
             let data: Data
             do { data = try await RelayHostServiceTransport.nextBinary(from: wire) } catch is CancellationError {
@@ -151,9 +186,7 @@ public struct RelayPairingClient: Sendable {
             guard let kind = plaintext.first else { throw RelayPairingError.unexpectedMessage }
             switch kind {
             case RelayPairingCodec.statusKind:
-                guard let status = try? RelayPairingCodec.decodeStatus(plaintext) else { throw RelayPairingError.unexpectedMessage }
-                continuation.yield(status)
-                if status.isTerminal { return }
+                return try RelayPairingCodec.decodeStatus(plaintext)
             case RelayFrame.Kind.ping:
                 try await wire.send(try channel.sealPlaintext(Data([RelayFrame.Kind.pong])))
             case RelayFrame.Kind.pong:

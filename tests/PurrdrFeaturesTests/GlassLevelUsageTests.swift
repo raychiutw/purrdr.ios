@@ -12,7 +12,7 @@ struct GlassLevelUsageTests {
         for file in files {
             #expect(!file.contains("presentationBackground("), "\(file.name) 不要蓋掉 sheet 的系統玻璃")
             #expect(!file.contains("*appSheetBackground*"), "\(file.name) 不要用自訂的不透明 sheet 底色")
-            if file.name != "AppSurface.swift" {
+            if file.name != "AppContainers.swift" {
                 #expect(!file.contains(".presentationDetents("), "\(file.name) 的 detent 改用 appSheet(detents:)")
             }
         }
@@ -28,7 +28,7 @@ struct GlassLevelUsageTests {
             #expect(!file.contains(".appGroupedList()"), "\(name) 的 sheet 清單改用 appSheetList()")
             #expect(file.contains(".appSheetList()"), "\(name) 找不到 appSheetList()")
         }
-        let surface = try SourceScan.file("AppSurface.swift")
+        let surface = try SourceScan.file("AppContainers.swift")
         let list = try #require(surface.declaration("func", "appSheetList"))
         #expect(!list.contains("listRowBackground"), "appSheetList 不再設不透明列底")
     }
@@ -46,7 +46,6 @@ struct GlassLevelUsageTests {
     @Test("聊天面板(#617)不鋪自己的底色:iPhone sheet 透出系統玻璃,popover 用系統底")
     func conversationPanelKeepsSystemSurface() throws {
         let panel = try SourceScan.file("ConversationPanel.swift")
-        #expect(!panel.contains("AppSurface."), "面板不鋪自訂底色")
         #expect(!panel.contains(".background("), "面板不鋪自訂底色")
     }
 
@@ -99,15 +98,15 @@ struct GlassLevelUsageTests {
         let bar = try #require(view.declaration("struct", "TerminalKeyBar"))
         #expect(!bar.contains("glassEffect"))
         #expect(!bar.contains("GlassEffectContainer"))
-        #expect(bar.contains("AppSurface.groupedRow"))
+        #expect(bar.contains(".surfaceMark(.bar)"))
     }
 
-    @Test("終端機按鍵列的底色走 AppSurface 語意名(#921),不直接寫 UIColor;按鍵列常駐不分兩態;foldSplit 狀態在外層")
+    @Test("終端機按鍵列的底色走小面積底的角色(#921、#1564),不直接寫 UIColor;按鍵列常駐不分兩態;foldSplit 狀態在外層")
     func terminalKeyBarStructure() throws {
         let view = try SourceScan.file("PaneTerminalView.swift")
         #expect(!view.contains("secondarySystemGroupedBackground"))
         #expect(!view.contains("tertiarySystemGroupedBackground"))
-        #expect(view.contains("AppSurface.groupedRow"))
+        #expect(view.contains(".surfaceMark(.terminalKey)"))
         // 按鍵列常駐(#991):呈現不再依鍵盤焦點分「完整／鍵盤鈕」兩態。
         #expect(!view.contains("TerminalKeyBarPresentation"))
         #expect(!view.contains("showsFullKeyBar"))

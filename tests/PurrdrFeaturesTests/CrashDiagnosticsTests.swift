@@ -128,7 +128,7 @@ struct CrashDiagnosticsTests {
         let url = try #require(await file.exportFile(meta: nil))
         let lines = try DiagnosticLogFileTests.lines(url)
         #expect(lines.count == 2)
-        #expect(lines[0].contains("\"kind\":\"crash\""))
+        #expect(try lines.element(at: 0).contains("\"kind\":\"crash\""))
         await file.clear()
         #expect(await file.exportFile(meta: nil) == nil)
     }

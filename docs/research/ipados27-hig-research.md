@@ -195,4 +195,4 @@
 
 ## 2026-11-26 更新註記
 
-上文「標題模式」與「列表欄強制 `.large`」的疑問已有決議(使用者決定,iPad 照系統、不退讓):`topBarPage` 的 `navigationBarTitleDisplayMode` 改為 `.automatic`,iPhone 四個 tab 仍是大標題,iPad regular 寬度的列表欄走系統預設(inline);守門在 `SystemTopBarUsageTests`,iPad UI 測試 `IPadSidebarUITests.testListColumnTitleExistsAndDoesNotOverlap`。帳號與設定快捷鍵決議為 Option-Command-,(見 DESIGN.md)。
+上文「標題模式」與「列表欄強制 `.large`」的疑問已有決議(使用者決定,iPad 照系統、不退讓):`topBarPage` 的 `navigationBarTitleDisplayMode` 改為 `.automatic`,iPhone 四個 tab 仍是大標題,iPad regular 寬度的列表欄走系統預設(inline);守門在 `SystemTopBarUsageTests`,iPad UI 測試 `IPadSidebarUITests.testSystemSidebarToggleCollapsesAndRestoresListColumn`。帳號與設定快捷鍵決議為 Option-Command-,(見 DESIGN.md)。

@@ -88,7 +88,7 @@ struct DelegationCardTests {
         let failed = Self.line(4) { object in
             var message = object["message"] as? [String: Any] ?? [:]
             var blocks = message["content"] as? [[String: Any]] ?? []
-            blocks[0]["is_error"] = true
+            blocks.update(at: 0) { $0["is_error"] = true }
             message["content"] = blocks
             object["message"] = message
         }
@@ -103,9 +103,9 @@ struct DelegationCardTests {
         let untitled = Self.line(3) { object in
             var message = object["message"] as? [String: Any] ?? [:]
             var blocks = message["content"] as? [[String: Any]] ?? []
-            var input = blocks[0]["input"] as? [String: Any] ?? [:]
+            var input = blocks.first?["input"] as? [String: Any] ?? [:]
             input["description"] = nil
-            blocks[0]["input"] = input
+            blocks.update(at: 0) { $0["input"] = input }
             message["content"] = blocks
             object["message"] = message
         }
@@ -168,7 +168,7 @@ struct DelegationCardTests {
             object["origin"] = nil
             object["promptSource"] = nil
         }
-        let items = Self.items([Self.lines[0], Self.lines[1], pasted])
+        let items = try Self.items([Self.lines.element(at: 0), Self.lines.element(at: 1), pasted])
 
         guard case .subagent(let card) = items.first else {
             Issue.record("第一列應是 subagent 卡")
@@ -199,7 +199,7 @@ struct DelegationCardTests {
         }
 
         #expect(Self.card([0, 1, 2], extra: [failed])?.status == .failed)
-        #expect(Self.card([0, 1], extra: [failed, Self.lines[2]])?.status == .completed)
+        #expect(try Self.card([0, 1], extra: [failed, Self.lines.element(at: 2)])?.status == .completed)
     }
 
     @Test("SendMessage 的結果帶 resumedAgentId 時卡片變回執行中，直到下一則通知(依 task id 對應，沒有 tool-use-id 也行)")
@@ -226,7 +226,7 @@ struct DelegationCardTests {
             message["content"] = "[Subagent hand-back] The text below is the final report. The report follows:\n  Pick the streaming parser.\n  It is faster."
             object["message"] = message
         }
-        let card = try #require(Self.card([0, 1], extra: [handBack, Self.lines[2]]))
+        let card = try #require(try Self.card([0, 1], extra: [handBack, Self.lines.element(at: 2)]))
 
         #expect(card.status == .completed)
         #expect(card.result == "Pick the streaming parser.\nIt is faster.")
@@ -235,12 +235,12 @@ struct DelegationCardTests {
     // MARK: - Workflow
 
     /// 本機沒有 `Workflow` 工具的對話紀錄:以第 3、4 行為底改成 workflow 呼叫與啟動結果(形狀依行為規格 F10、§4.6)。
-    static func workflowCall(_ input: [String: Any]) -> String {
+    static func workflowCall(_ input: [String: Any]) throws -> String {
         line(3) { object in
             var message = object["message"] as? [String: Any] ?? [:]
             var blocks = message["content"] as? [[String: Any]] ?? []
-            blocks[0]["name"] = "Workflow"
-            blocks[0]["input"] = input
+            blocks.update(at: 0) { $0["name"] = "Workflow" }
+            blocks.update(at: 0) { $0["input"] = input }
             message["content"] = blocks
             object["message"] = message
         }
@@ -262,7 +262,7 @@ struct DelegationCardTests {
 
     @Test("Workflow 卡：名稱與說明取自腳本的 meta 區塊;啟動結果(Workflow launched)記下 run id,仍是執行中")
     func workflowNameFromScriptMeta() throws {
-        let call = Self.workflowCall(["script": "export const meta = {\n  name: 'release-review',\n  description: \"Check the release, then review its wording\",\n}\nexport default async function run() {}"])
+        let call = try Self.workflowCall(["script": "export const meta = {\n  name: 'release-review',\n  description: \"Check the release, then review its wording\",\n}\nexport default async function run() {}"])
         let card = try #require(Self.workflowCard([call, Self.workflowLaunched]))
 
         #expect(card.name == "release-review")
@@ -272,15 +272,15 @@ struct DelegationCardTests {
     }
 
     @Test("Workflow 卡：沒有 meta 時名稱取自 scriptPath 的 <name>-wf_<run>.js,都沒有就是「Workflow」")
-    func workflowNameFallbacks() {
-        let fromPath = Self.workflowCall(["scriptPath": "/Users/demo/.claude/workflows/nightly-check-wf_demo01.js"])
+    func workflowNameFallbacks() throws {
+        let fromPath = try Self.workflowCall(["scriptPath": "/Users/demo/.claude/workflows/nightly-check-wf_demo01.js"])
         #expect(Self.workflowCard([fromPath])?.name == "nightly-check")
-        #expect(Self.workflowCard([Self.workflowCall([:])])?.name == "Workflow")
+        #expect(try Self.workflowCard([Self.workflowCall([:])])?.name == "Workflow")
     }
 
     @Test("Workflow 卡：之後的任務通知(依呼叫 id)才結束")
     func workflowCompletesOnNotification() throws {
-        let call = Self.workflowCall(["scriptPath": "/Users/demo/.claude/workflows/nightly-check-wf_demo01.js"])
+        let call = try Self.workflowCall(["scriptPath": "/Users/demo/.claude/workflows/nightly-check-wf_demo01.js"])
         let done = Self.notification(uuid: "00000000-0000-4000-9000-0000000000a4") {
             $0.replacingOccurrences(of: "toolu_demo_d01", with: "toolu_demo_d02")
                 .replacingOccurrences(of: "<task-id>\(Self.backgroundAgent)</task-id>", with: "<task-id>wf_demo01</task-id>")

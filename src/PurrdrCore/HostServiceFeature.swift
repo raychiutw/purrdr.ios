@@ -114,6 +114,10 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
     case paneScreenAgentsStatus
     /// 由主機切換模型、effort、權限模式 `agent.controls.switch`(raychiutw/purrdr.host#345、purrdr.ios#1401;`welcome.features` 的 `agent_controls_switch`)。
     case agentControlsSwitch
+    /// Claude Code 工作中也能以 `agent.controls.switch` 切模型、effort、Ultracode(raychiutw/purrdr.host#428;`welcome.features` 的 `agent_controls_switch_working`)。沒有時工作中維持停用。
+    case agentControlsSwitchWorking
+    /// 由主機判斷並停止主回合或背景子代理 `agent.stop`(raychiutw/purrdr.host#429、purrdr.ios#1577;`welcome.features` 的 `agent_stop`)。沒有時維持 app 送 Esc。
+    case agentStop
     /// Ultracode 開關:`agent.controls` 的 `ultracode` 與 `agent.controls.switch` 的 `control: ultracode`(raychiutw/purrdr.host#360、purrdr.ios#1448;`welcome.features` 的 `agent_controls_ultracode`)。
     case agentControlsUltracode
     /// 沒有 hook 的 Pane,主機讀畫面判讀「需要你」後以 `agent_requests`(`source: screen`)送來(raychiutw/purrdr.host#346、purrdr.ios#1408;`welcome.features` 的 `screen_requests`)。
@@ -122,8 +126,17 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
     case agentQuestions
     /// `permission.answer` 的 `message` 當拒絕理由(raychiutw/purrdr.host#199;`welcome.features` 的 `deny_reason`)。
     case denyReason
+    /// `sessions.list` 不帶 cwd:列整台主機最近、沒開著的 session(raychiutw/purrdr.host#412;`welcome.features` 的 `sessions_list_all`)。
+    case sessionsListAll
+    /// 新增聊天可選的模型與推理強度 `agent.launch_options`,以及 `agent.start` 的 `model`／`effort`(raychiutw/purrdr.host#413;`welcome.features` 的 `agent_launch_options`)。
+    case agentLaunchOptions
+    /// 代為安裝或啟動 herdr `herdr.setup`／`herdr.setup.status`(raychiutw/purrdr.host#432、ADR-0040;`welcome.features` 的 `herdr_setup`)。
+    case herdrSetup
+    /// 其他對話來源:`hello.accepts_agent_sources` 之後的來源欄位與 `agent_sources.changed`(raychiutw/purrdr.host#438;`welcome.features` 的 `agent_sources`)。
+    case agentSources
     /// 啟用 Agent `agent_activation.status`／`enable`／`disable`／`register`(raychiutw/purrdr.host#378、ADR-0033;`welcome.features` 的 `agent_activation`)。
     case agentActivation
+    case pairedDeviceDetails
 
     /// `welcome.features` 有沒有宣告這項能力(沒登記能力名稱的功能一律 `false`)。
     public func isAdvertised(in features: [String]?) -> Bool {
@@ -151,12 +164,19 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
         case .paneTerminalCloseCodes: "pane_terminal_close_codes"
         case .paneScreenState: "pane_screen_state"
         case .agentControlsSwitch: "agent_controls_switch"
+        case .agentControlsSwitchWorking: "agent_controls_switch_working"
+        case .agentStop: "agent_stop"
         case .agentControlsUltracode: "agent_controls_ultracode"
         case .screenRequests: "screen_requests"
         case .agentRequests: "agent_requests"
         case .agentQuestions: "agent_questions"
         case .denyReason: "deny_reason"
         case .agentActivation: "agent_activation"
+        case .agentSources: "agent_sources"
+        case .herdrSetup: "herdr_setup"
+        case .pairedDeviceDetails: "paired_device_details"
+        case .sessionsListAll: "sessions_list_all"
+        case .agentLaunchOptions: "agent_launch_options"
         case .slashListContext: "slash_list_context"
         case .slashListAgents: "slash_list_agents"
         case .deviceApproval: DeviceApprovalFeature.name

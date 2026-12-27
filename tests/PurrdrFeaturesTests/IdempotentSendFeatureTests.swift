@@ -30,9 +30,9 @@ struct IdempotentSendFeatureTests {
     }
 
     /// 等條件成立(讓出主執行緒給背景 task)。
-    static func eventually(_ condition: @MainActor () async -> Bool) async -> Bool {
-        await pollWhile { !(await condition()) }
-        return await condition()
+    static func eventually(_ condition: @MainActor () async -> Bool) async throws -> Bool {
+        try await waitUntil(condition)
+        return true
     }
 
     // MARK: - 聊天
@@ -47,7 +47,7 @@ struct IdempotentSendFeatureTests {
         model.draft = "hi"
 
         let sending = Task { await model.send() }
-        #expect(await Self.eventually { await connection.heldCount == 1 })
+        #expect(try await Self.eventually { await connection.heldCount == 1 })
         #expect(model.echoes.first?.state == .sent)
         await connection.releaseHeld()
         await sending.value
@@ -67,7 +67,7 @@ struct IdempotentSendFeatureTests {
         model.draft = "hi"
 
         let sending = Task { await model.send() }
-        #expect(await Self.eventually { await connection.heldCount == 1 })
+        #expect(try await Self.eventually { await connection.heldCount == 1 })
         #expect(model.echoes.first?.state == .sending)
         await connection.releaseHeld()
         await sending.value
@@ -90,8 +90,8 @@ struct IdempotentSendFeatureTests {
 
         let keys = await connection.promptKeys
         #expect(keys.count == 2)
-        #expect(keys[0] != nil)
-        #expect(keys[0] == keys[1])
+        #expect(try keys.element(at: 0) != nil)
+        #expect(try keys.element(at: 0) == keys.element(at: 1))
     }
 
     @Test("主機重啟前沒做完:回音說明主機重啟;重試換新的送出識別碼")
@@ -110,8 +110,8 @@ struct IdempotentSendFeatureTests {
 
         let keys = await connection.promptKeys
         #expect(keys.count == 2)
-        #expect(keys[1] != nil)
-        #expect(keys[0] != keys[1])
+        #expect(try keys.element(at: 1) != nil)
+        #expect(try keys.element(at: 0) != keys.element(at: 1))
     }
 
     @Test("斷線後重試遇到對話已變更:回音標記可改送;使用者點選後以新識別碼、新 session 送到目前的對話")
@@ -146,8 +146,8 @@ struct IdempotentSendFeatureTests {
 
         let keys = await connection.promptKeys
         try #require(keys.count == 2)
-        #expect(keys[1] != nil)
-        #expect(keys[0] != keys[1])
+        #expect(try keys.element(at: 1) != nil)
+        #expect(try keys.element(at: 0) != keys.element(at: 1))
         let after = try #require(model.echoes.first)
         #expect(after.state == .sent)
         #expect(after.expectedSession == otherSession)
@@ -238,6 +238,21 @@ struct IdempotentSendFeatureTests {
         #expect(keys == [prompt.idempotencyKey])
     }
 
+    @Test(
+        "主機回覆過(含無法證明)的「可能已送出」放回輸入框、原文再送:換新的識別碼,不會只拿回舊結果",
+        arguments: [SafeSend.Result.unconfirmed(.unproven), .unconfirmed(.hostRestarted), .unconfirmed(.mayBeInTerminal), .noResponse])
+    func putBackAfterHostReplyUsesNewKey(_ outcome: SafeSend.Result) async throws {
+        let (connection, model, prompts) = try await Self.modelWithMaybeSentPutBack(texts: ["可能已送出"], step: nil, outcome: outcome)
+
+        await connection.expect(.snapshot, wire: Self.snapshot())
+        await connection.stub(.agentPrompt, PromptReply(writtenOnly: false))
+        await model.send()
+
+        let keys = await connection.promptKeys
+        #expect(keys.count == 1)
+        #expect(try keys.first != .some(prompts.element(at: 0).idempotencyKey))
+    }
+
     @Test("放回後改過文字再送:換新的識別碼(內容不同,不能沿用)")
     func putBackThenEditedUsesNewKey() async throws {
         let deliveries = OfflineQueueTests.Deliveries()
@@ -268,10 +283,10 @@ struct IdempotentSendFeatureTests {
 
     /// 離線佇列裡一則「可能已送出」的訊息,放回輸入框後的聊天(管線多一個自訂步驟)。
     static func modelWithMaybeSentPutBack(
-        texts: [String], step: (any SendStep)?
+        texts: [String], step: (any SendStep)?, outcome: SafeSend.Result = .unconfirmed(.connectionLost)
     ) async throws -> (FakeHostConnection, ConversationModel, [OutgoingPrompt]) {
         let deliveries = OfflineQueueTests.Deliveries()
-        deliveries.outcome = .unconfirmed(.connectionLost)
+        deliveries.outcome = outcome
         let queue = OfflineQueue(host: "demo", store: InMemoryOfflineQueueStore(), now: { start }, deliver: deliveries.deliver)
         let connection = FakeHostConnection()
         let model = ConversationModel(
@@ -309,7 +324,7 @@ struct IdempotentSendFeatureTests {
         await connection.stub(.agentPrompt, PromptReply(writtenOnly: false))
         await model.send()
 
-        #expect(await connection.promptKeys == [prompts[0].idempotencyKey])
+        #expect(try await connection.promptKeys == [prompts.element(at: 0).idempotencyKey])
     }
 
     @Test("連續放回兩則「可能已送出」:各自保留自己的識別碼")
@@ -326,7 +341,7 @@ struct IdempotentSendFeatureTests {
         model.draft = "第二則"
         await model.send()
 
-        #expect(await connection.promptKeys == [prompts[0].idempotencyKey, prompts[1].idempotencyKey])
+        #expect(try await connection.promptKeys == [prompts.element(at: 0).idempotencyKey, prompts.element(at: 1).idempotencyKey])
     }
 
     @Test("放回 T、改送 T'、之後再送 T:T 用新識別碼(舊識別碼只在放回到下一次送出之間有效)")
@@ -341,8 +356,8 @@ struct IdempotentSendFeatureTests {
 
         let keys = await connection.promptKeys
         try #require(keys.count == 2)
-        #expect(keys[0] != prompts[0].idempotencyKey)
-        #expect(keys[1] != prompts[0].idempotencyKey)
+        #expect(try keys.element(at: 0) != prompts.element(at: 0).idempotencyKey)
+        #expect(try keys.element(at: 1) != prompts.element(at: 0).idempotencyKey)
     }
 
     @Test("同文字兩筆都放回:先放回的先用、各用一次,第三次送同樣的字換新識別碼")
@@ -357,9 +372,9 @@ struct IdempotentSendFeatureTests {
 
         let keys = await connection.promptKeys
         try #require(keys.count == 3)
-        #expect(keys[0] == prompts[0].idempotencyKey)
-        #expect(keys[1] == prompts[1].idempotencyKey)
-        #expect(!prompts.map(\.idempotencyKey).contains(keys[2] ?? ""))
+        #expect(try keys.element(at: 0) == prompts.element(at: 0).idempotencyKey)
+        #expect(try keys.element(at: 1) == prompts.element(at: 1).idempotencyKey)
+        #expect(try !prompts.map(\.idempotencyKey).contains(keys.element(at: 2) ?? ""))
     }
 
     @Test("放回的筆數有上限:超過時丟最舊的,最舊那則再送換新識別碼")
@@ -376,8 +391,8 @@ struct IdempotentSendFeatureTests {
         }
         let keys = await connection.promptKeys
         try #require(keys.count == 2)
-        #expect(keys[0] == prompts[texts.count - 1].idempotencyKey)
-        #expect(keys[1] != prompts[0].idempotencyKey)
+        #expect(try keys.element(at: 0) == prompts[texts.count - 1].idempotencyKey)
+        #expect(try keys.element(at: 1) != prompts.element(at: 0).idempotencyKey)
     }
 
     @Test("舊版存的離線佇列(沒有識別碼)讀得回來;補送時補一個識別碼")
@@ -407,7 +422,7 @@ struct IdempotentSendFeatureTests {
     // MARK: - 依序送出
 
     @Test("同一個對話依序送出:前一則送完,後一則才開始;不同對話不互等")
-    func laneSerializesPerPane() async {
+    func laneSerializesPerPane() async throws {
         let lane = SendLane()
         var log: [String] = []
         let gate = AsyncStream<Void>.makeStream()
@@ -419,7 +434,7 @@ struct IdempotentSendFeatureTests {
                 log.append("first end")
             }
         }
-        #expect(await Self.eventually { log == ["first start"] })
+        #expect(try await Self.eventually { log == ["first start"] })
         let second = Task { @MainActor in
             await lane.run(pane: "p1", attempt: SendAttempt(source: .submit, idempotencyKey: nil, text: "")) { log.append("second") }
         }
@@ -436,7 +451,7 @@ struct IdempotentSendFeatureTests {
     }
 
     @Test("離線佇列補送與聊天送出共用同一條依序送出的線")
-    func offlineQueueUsesLane() async {
+    func offlineQueueUsesLane() async throws {
         let lane = SendLane()
         var log: [String] = []
         let gate = AsyncStream<Void>.makeStream()
@@ -451,13 +466,13 @@ struct IdempotentSendFeatureTests {
                 for await _ in gate.stream { break }
             }
         }
-        #expect(await Self.eventually { log == ["聊天送出中"] })
-        let replay = Task { @MainActor in
+        #expect(try await Self.eventually { log == ["聊天送出中"] })
+        // immediate:同步跑到第一個暫停點(排在這個 pane 的後面等),回來時已在等。
+        let replay = Task.immediate { @MainActor in
             await queue.reconcile(with: HostSnapshot(version: "0.9.5", agents: [
                 Agent(paneID: Self.paneID, workspaceID: "w1", kind: "claude", status: .idle, session: AgentSessionReference(kind: "id", value: "s-1"))
             ]))
         }
-        for _ in 0..<20 { await Task.yield() }
         #expect(log == ["聊天送出中"])
 
         gate.continuation.yield()

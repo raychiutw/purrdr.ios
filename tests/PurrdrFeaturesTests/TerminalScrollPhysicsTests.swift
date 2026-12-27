@@ -60,20 +60,28 @@ struct TerminalScrollPhysicsTests {
 
     @Test("放開速度低於 80 pt/s 不啟動慣性")
     func belowStartThresholdDoesNotStart() {
-        #expect(TerminalScrollMomentum(releaseVelocity: 79) == nil)
-        #expect(TerminalScrollMomentum(releaseVelocity: -79) == nil)
-        #expect(TerminalScrollMomentum(releaseVelocity: 80) != nil)
+        #expect(TerminalScrollMomentum(releaseVelocity: 79, millisecondsSinceLastMove: 0) == nil)
+        #expect(TerminalScrollMomentum(releaseVelocity: -79, millisecondsSinceLastMove: 0) == nil)
+        #expect(TerminalScrollMomentum(releaseVelocity: 80, millisecondsSinceLastMove: 0) != nil)
+    }
+
+    @Test("手指停住再放開:不啟動慣性(停住前的速度不算);一路滑到放開才有", arguments: [
+        (0.0, true), (99.0, true), (100.0, false), (300.0, false),
+    ])
+    func holdingStillBeforeReleaseDoesNotStart(millisecondsSinceLastMove: Double, starts: Bool) {
+        let momentum = TerminalScrollMomentum(releaseVelocity: 1000, millisecondsSinceLastMove: millisecondsSinceLastMove)
+        #expect((momentum != nil) == starts)
     }
 
     @Test("起始速度上限 4000 pt/s")
     func velocityIsClamped() {
-        #expect(TerminalScrollMomentum(releaseVelocity: 9000)?.velocity == 4000)
-        #expect(TerminalScrollMomentum(releaseVelocity: -9000)?.velocity == -4000)
+        #expect(TerminalScrollMomentum(releaseVelocity: 9000, millisecondsSinceLastMove: 0)?.velocity == 4000)
+        #expect(TerminalScrollMomentum(releaseVelocity: -9000, millisecondsSinceLastMove: 0)?.velocity == -4000)
     }
 
     @Test("每毫秒乘 0.998 衰減,位移與方向一致")
     func decaysPerMillisecond() throws {
-        var momentum = try #require(TerminalScrollMomentum(releaseVelocity: 1000))
+        var momentum = try #require(TerminalScrollMomentum(releaseVelocity: 1000, millisecondsSinceLastMove: 0))
         let distance = momentum.advance(elapsedMilliseconds: 100)
         let expectedVelocity = 1000 * pow(0.998, 100.0)
         #expect(abs(momentum.velocity - expectedVelocity) < 0.001)
@@ -83,7 +91,7 @@ struct TerminalScrollPhysicsTests {
 
     @Test("衰減到 20 pt/s 以下停止")
     func stopsBelowThreshold() throws {
-        var momentum = try #require(TerminalScrollMomentum(releaseVelocity: 1000))
+        var momentum = try #require(TerminalScrollMomentum(releaseVelocity: 1000, millisecondsSinceLastMove: 0))
         _ = momentum.advance(elapsedMilliseconds: 100)
         #expect(momentum.isActive)
         _ = momentum.advance(elapsedMilliseconds: 3000)
@@ -92,13 +100,13 @@ struct TerminalScrollPhysicsTests {
 
     @Test("負速度的位移為負")
     func negativeVelocityMovesNegative() throws {
-        var momentum = try #require(TerminalScrollMomentum(releaseVelocity: -1000))
+        var momentum = try #require(TerminalScrollMomentum(releaseVelocity: -1000, millisecondsSinceLastMove: 0))
         #expect(momentum.advance(elapsedMilliseconds: 16) < 0)
     }
 
     @Test("停止後不再產生位移")
     func stoppedProducesNoDistance() throws {
-        var momentum = try #require(TerminalScrollMomentum(releaseVelocity: 100))
+        var momentum = try #require(TerminalScrollMomentum(releaseVelocity: 100, millisecondsSinceLastMove: 0))
         momentum.stop()
         #expect(!momentum.isActive)
         #expect(momentum.advance(elapsedMilliseconds: 16) == 0)

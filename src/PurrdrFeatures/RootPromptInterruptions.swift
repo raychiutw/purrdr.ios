@@ -7,8 +7,13 @@ package struct RootPromptState: Equatable {
     package var addAsConnectionMethod: PendingHostMerge?
     package var addAsConnectionMethodError: String?
     package var leftBehind: DeviceKeyLeftBehind?
+    package var pushedChatIsGone: Bool
 
-    package init(welcome: Bool, addAsConnectionMethod: PendingHostMerge?, addAsConnectionMethodError: String?, leftBehind: DeviceKeyLeftBehind?) {
+    package init(
+        welcome: Bool, addAsConnectionMethod: PendingHostMerge?, addAsConnectionMethodError: String?, leftBehind: DeviceKeyLeftBehind?,
+        pushedChatIsGone: Bool = false
+    ) {
+        self.pushedChatIsGone = pushedChatIsGone
         self.welcome = welcome
         self.addAsConnectionMethod = addAsConnectionMethod
         self.addAsConnectionMethodError = addAsConnectionMethodError
@@ -26,13 +31,15 @@ package struct RootPromptActions {
     let declineAddAsConnectionMethod: @MainActor () -> Void
     let copyLeftBehindCommand: @MainActor (String) -> Void
     let dismissLeftBehind: @MainActor () -> Void
+    let dismissPushedChatGone: @MainActor () -> Void
 
     package init(
         startDemo: @escaping @MainActor () -> Void, addHost: @escaping @MainActor () -> Void, rate: @escaping @MainActor () -> Void,
         closeWelcome: @escaping @MainActor () -> Void, confirmAddAsConnectionMethod: @escaping @MainActor () -> Void,
         declineAddAsConnectionMethod: @escaping @MainActor () -> Void, copyLeftBehindCommand: @escaping @MainActor (String) -> Void,
-        dismissLeftBehind: @escaping @MainActor () -> Void
+        dismissLeftBehind: @escaping @MainActor () -> Void, dismissPushedChatGone: @escaping @MainActor () -> Void
     ) {
+        self.dismissPushedChatGone = dismissPushedChatGone
         self.startDemo = startDemo
         self.addHost = addHost
         self.rate = rate
@@ -106,6 +113,20 @@ package enum RootPrompts {
                     ]),
                 dismissed: finish)))
         }
+        if state.pushedChatIsGone {
+            let id = AppInterruptionID.pushedChatGone
+            let finish: @MainActor () -> Void = {
+                center.resolve(id)
+                actions.dismissPushedChatGone()
+            }
+            result.append((id, InterruptionContent(
+                kind: .notice, summary: String(localized: "Chat Not Found"),
+                alert: InterruptionAlert(
+                    title: String(localized: "Chat Not Found"),
+                    message: String(localized: "It ended or was removed on the host."),
+                    actions: [.init(String(localized: "OK"), role: .cancel, identifier: "chats.pushedChatGone.ok", perform: finish)]),
+                dismissed: finish)))
+        }
         return result
     }
 
@@ -124,7 +145,8 @@ struct RootPromptInterruptions: ViewModifier {
     private var state: RootPromptState {
         RootPromptState(
             welcome: navigation.sheet == .welcome, addAsConnectionMethod: hosts.pendingMerge, addAsConnectionMethodError: hosts.mergeError?.text,
-            leftBehind: hosts.deviceKeyLeftBehind)
+            leftBehind: hosts.deviceKeyLeftBehind,
+            pushedChatIsGone: navigation.pushedChatIsGone)
     }
 
     func body(content: Content) -> some View {
@@ -149,7 +171,8 @@ struct RootPromptInterruptions: ViewModifier {
             confirmAddAsConnectionMethod: { Task { try? await hosts.confirmPendingMerge() } },
             declineAddAsConnectionMethod: { try? hosts.declinePendingMerge() },
             copyLeftBehindCommand: { Clipboard.copy($0) },
-            dismissLeftBehind: { hosts.dismissDeviceKeyLeftBehind() })
+            dismissLeftBehind: { hosts.dismissDeviceKeyLeftBehind() },
+            dismissPushedChatGone: { navigation.pushedChatIsGone = false })
     }
 }
 

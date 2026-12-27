@@ -111,6 +111,7 @@ final class IPadSidebarUITests: XCTestCase {
 
     /// 系統的 sidebar 開關(HIG Toolbars:前緣放顯示／隱藏 sidebar;`NavigationSplitView` 預設給,不自己畫也不拿掉):
     /// 點了收起列表欄、對話欄拿到整個視窗,再點一次回來;列表欄的選取不丟。
+    /// 收起前先驗列表欄標題跟系統(iPadOS 26 起 sidebar 預設 inline):「Chats」在列表欄範圍內,不和右側控制項、列表第一列重疊。
     @MainActor
     func testSystemSidebarToggleCollapsesAndRestoresListColumn() {
         let app = launch()
@@ -119,6 +120,14 @@ final class IPadSidebarUITests: XCTestCase {
         XCTAssertTrue(toggle.waitUntilExists(timeout: 10), "沒有系統的 sidebar 開關\n\(app.debugDescription)")
         let row = app.element("spaces.tab.demo/w1:t1")
         XCTAssertTrue(row.isHittable, "收起前列表欄應該看得到")
+        let title = app.topBarTitle("Chats")
+        XCTAssertTrue(title.waitUntilExists(timeout: 10), "列表欄沒有標題\n\(app.debugDescription)")
+        let newChat = app.buttons["toolbar.newChat"].firstMatch
+        XCTAssertTrue(newChat.waitUntilExists(timeout: 5))
+        XCTAssertGreaterThan(title.frame.width, 0)
+        XCTAssertLessThanOrEqual(title.frame.maxX, newChat.frame.minX + 1, "標題和右側控制項重疊")
+        XCTAssertLessThanOrEqual(title.frame.maxY, row.frame.minY + 1, "標題和列表第一列重疊")
+        XCTAssertLessThan(title.frame.maxX, app.windows.firstMatch.frame.midX, "標題不在左側列表欄")
 
         toggle.tap()
         XCTAssertTrue(UITestWait.until(timeout: 10) { !row.isHittable }, "點 sidebar 開關後列表欄沒有收起")
@@ -127,23 +136,5 @@ final class IPadSidebarUITests: XCTestCase {
         toggle.tap()
         XCTAssertTrue(UITestWait.until(timeout: 10) { app.element("spaces.tab.demo/w1:t1").isHittable }, "再點一次列表欄沒有回來")
         XCTAssertTrue(app.element("composer.text").exists, "展開後對話不見了")
-    }
-
-    /// 列表欄標題跟系統(iPadOS 26 起 sidebar 預設 inline):標題「Chats」存在、在列表欄範圍內,且不和右側控制項、列表第一列重疊。
-    @MainActor
-    func testListColumnTitleExistsAndDoesNotOverlap() {
-        let app = launch()
-        openChat(app)
-        let title = app.topBarTitle("Chats")
-        XCTAssertTrue(title.waitUntilExists(timeout: 10), "列表欄沒有標題\n\(app.debugDescription)")
-        let row = app.element("spaces.tab.demo/w1:t1")
-        XCTAssertTrue(row.waitUntilExists(timeout: 10))
-        let newChat = app.buttons["toolbar.newChat"].firstMatch
-        XCTAssertTrue(newChat.waitUntilExists(timeout: 5))
-        print("IPADTITLE title=\(title.frame) newChat=\(newChat.frame) row=\(row.frame)")
-        XCTAssertGreaterThan(title.frame.width, 0)
-        XCTAssertLessThanOrEqual(title.frame.maxX, newChat.frame.minX + 1, "標題和右側控制項重疊")
-        XCTAssertLessThanOrEqual(title.frame.maxY, row.frame.minY + 1, "標題和列表第一列重疊")
-        XCTAssertLessThan(title.frame.maxX, app.windows.firstMatch.frame.midX, "標題不在左側列表欄")
     }
 }

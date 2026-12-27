@@ -14,6 +14,7 @@ public final class FakeHostFileManagement: HostFileManaging, @unchecked Sendable
     private var _downloadCalls: [DownloadCall] = []
     private var downloadFailures: [any Error] = []
     private var rootsFailure: (any Error)?
+    private var _beforeList: (@Sendable () async -> Void)?
 
     public struct ListCall: Equatable, Sendable {
         public var path: String
@@ -51,6 +52,9 @@ public final class FakeHostFileManagement: HostFileManaging, @unchecked Sendable
     public func setVersion(_ version: String) { lock.withLock { _version = version } }
     public func setContents(_ data: Data, at path: String) { lock.withLock { contents[path] = data } }
 
+    /// 每次列清單前先等它(模擬讀取停在半路)。
+    public func setBeforeList(_ wait: (@Sendable () async -> Void)?) { lock.withLock { _beforeList = wait } }
+
     public func filesRoots() async throws -> HostFilesRoots {
         try lock.withLock {
             if let rootsFailure { throw rootsFailure }
@@ -59,7 +63,8 @@ public final class FakeHostFileManagement: HostFileManaging, @unchecked Sendable
     }
 
     public func filesList(path: String, cursor: String?, limit: Int?) async throws -> HostFilesPage {
-        try lock.withLock {
+        await lock.withLock { _beforeList }?()
+        return try lock.withLock {
             _listCalls.append(ListCall(path: path, cursor: cursor, limit: limit))
             guard isInsideRoot(path) else { throw HostFileManagementError.outOfScope }
             guard let entries = folders[path] else { throw HostFileManagementError.notFound }

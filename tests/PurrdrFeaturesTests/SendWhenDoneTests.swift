@@ -25,27 +25,20 @@ struct SendWhenDoneTests {
     }
 
     /// 開始 `run()` 並等它讀完第一次佇列。
-    static func running(_ model: SendWhenDoneModel, host: FakeSendWhenDoneHost) async -> Task<Void, Never> {
+    static func running(_ model: SendWhenDoneModel, host: FakeSendWhenDoneHost) async throws -> Task<Void, Never> {
         let task = Task { await model.run() }
-        await waitUntil { await host.calls.contains(.queues) && model.hasLoaded }
+        try await waitUntil { await host.calls.contains(.queues) && model.hasLoaded }
         return task
     }
 
-    static func waitUntil(_ condition: @MainActor () async -> Bool) async {
-        for _ in 0..<20_000 {
-            if await condition() { return }
-            await Task.yield()
-        }
-    }
-
     @Test("讀到自己這個 pane 的佇列與暫停原因，別的 pane 不顯示")
-    func loadsOwnPaneQueue() async {
+    func loadsOwnPaneQueue() async throws {
         let host = FakeSendWhenDoneHost(queues: [
             SendWhenDoneQueue(paneID: Self.paneID, items: [Self.item("q1"), Self.item("q2", "再來一則")], pause: .sessionChanged),
             SendWhenDoneQueue(paneID: "w2:p1", items: [Self.item("q9")]),
         ])
         let model = SendWhenDoneModel(host: host, paneID: Self.paneID, sleep: { _ in })
-        let task = await Self.running(model, host: host)
+        let task = try await Self.running(model, host: host)
         defer { task.cancel() }
 
         #expect(model.items == [Self.item("q1"), Self.item("q2", "再來一則")])
@@ -54,10 +47,10 @@ struct SendWhenDoneTests {
     }
 
     @Test("調整順序:往前移動一格,送出重排請求、畫面換成新順序")
-    func movesItemUp() async {
+    func movesItemUp() async throws {
         let host = FakeSendWhenDoneHost(queues: [SendWhenDoneQueue(paneID: Self.paneID, items: [Self.item("q1"), Self.item("q2"), Self.item("q3")])])
         let model = SendWhenDoneModel(host: host, paneID: Self.paneID, sleep: { _ in })
-        let task = await Self.running(model, host: host)
+        let task = try await Self.running(model, host: host)
         defer { task.cancel() }
 
         await model.move("q3", by: -1)
@@ -68,10 +61,10 @@ struct SendWhenDoneTests {
     }
 
     @Test("調整順序:頭尾不能再移出去,不送請求")
-    func cannotMovePastEnds() async {
+    func cannotMovePastEnds() async throws {
         let host = FakeSendWhenDoneHost(queues: [SendWhenDoneQueue(paneID: Self.paneID, items: [Self.item("q1"), Self.item("q2")])])
         let model = SendWhenDoneModel(host: host, paneID: Self.paneID, sleep: { _ in })
-        let task = await Self.running(model, host: host)
+        let task = try await Self.running(model, host: host)
         defer { task.cancel() }
 
         #expect(!model.canMove("q1", by: -1))
@@ -84,10 +77,10 @@ struct SendWhenDoneTests {
     }
 
     @Test("調整順序:主機拒絕時換回原本的順序並說明")
-    func moveFailureRestoresOrder() async {
+    func moveFailureRestoresOrder() async throws {
         let host = FakeSendWhenDoneHost(queues: [SendWhenDoneQueue(paneID: Self.paneID, items: [Self.item("q1"), Self.item("q2")])])
         let model = SendWhenDoneModel(host: host, paneID: Self.paneID, sleep: { _ in })
-        let task = await Self.running(model, host: host)
+        let task = try await Self.running(model, host: host)
         defer { task.cancel() }
         await host.setFailure(HostServiceError.unreachable)
 
@@ -98,29 +91,29 @@ struct SendWhenDoneTests {
     }
 
     @Test("主機推 queue.changed:更新自己的佇列，別的 pane 的變動略過")
-    func appliesPushedChanges() async {
+    func appliesPushedChanges() async throws {
         let host = FakeSendWhenDoneHost(queues: [SendWhenDoneQueue(paneID: Self.paneID, items: [Self.item("q1"), Self.item("q2")])])
         let model = SendWhenDoneModel(host: host, paneID: Self.paneID, sleep: { _ in })
-        let task = await Self.running(model, host: host)
+        let task = try await Self.running(model, host: host)
         defer { task.cancel() }
 
         await host.push(SendWhenDoneChange(queue: SendWhenDoneQueue(paneID: "w2:p1", items: [Self.item("q7")])))
         await host.push(SendWhenDoneChange(queue: SendWhenDoneQueue(paneID: Self.paneID, items: [Self.item("q2")]), sentItemID: "q1"))
-        await Self.waitUntil { model.items.count == 1 }
+        try await waitUntil { model.items.count == 1 }
 
         #expect(model.items == [Self.item("q2")])
         #expect(model.pause == nil)
     }
 
     @Test("連線斷了:退避後重開變動串流並重新讀佇列")
-    func reconnectsAfterDrop() async {
+    func reconnectsAfterDrop() async throws {
         let host = FakeSendWhenDoneHost(queues: [SendWhenDoneQueue(paneID: Self.paneID, items: [Self.item("q1")])])
         let model = SendWhenDoneModel(host: host, paneID: Self.paneID, sleep: { _ in })
-        let task = await Self.running(model, host: host)
+        let task = try await Self.running(model, host: host)
         defer { task.cancel() }
 
         await host.dropConnection()
-        await Self.waitUntil {
+        try await waitUntil {
             let opened = await host.changeStreamsOpened
             let reads = await host.calls.filter { $0 == .queues }.count
             return opened == 2 && reads == 2
@@ -155,10 +148,10 @@ struct SendWhenDoneTests {
     }
 
     @Test("切換開關會通知畫面重畫(requested 要被觀察,否則系統 Toggle 點了不會變)")
-    func toggleNotifiesObservers() async {
+    func toggleNotifiesObservers() async throws {
         let host = FakeSendWhenDoneHost()
         let model = SendWhenDoneModel(host: host, paneID: Self.paneID, sleep: { _ in })
-        let task = await Self.running(model, host: host)
+        let task = try await Self.running(model, host: host)
         let changed = Mutex(false)
         withObservationTracking { _ = model.isEnabled } onChange: { changed.withLock { $0 = true } }
         model.isRequested = true
@@ -168,10 +161,10 @@ struct SendWhenDoneTests {
     }
 
     @Test("開關可用時切換開啟與關閉")
-    func toggleSwitchesWhenAvailable() async {
+    func toggleSwitchesWhenAvailable() async throws {
         let host = FakeSendWhenDoneHost()
         let model = SendWhenDoneModel(host: host, paneID: Self.paneID, sleep: { _ in })
-        let task = await Self.running(model, host: host)
+        let task = try await Self.running(model, host: host)
         defer { task.cancel() }
 
         model.toggle()
@@ -181,10 +174,10 @@ struct SendWhenDoneTests {
     }
 
     @Test("管線步驟:開著時送出排進佇列(帶 pane 與 expected_session)，輸入框維持清空")
-    func stepQueuesWhenEnabled() async {
+    func stepQueuesWhenEnabled() async throws {
         let host = FakeSendWhenDoneHost()
         let model = SendWhenDoneModel(host: host, paneID: Self.paneID, sleep: { _ in })
-        let task = await Self.running(model, host: host)
+        let task = try await Self.running(model, host: host)
         defer { task.cancel() }
         model.toggle()
 
@@ -192,15 +185,15 @@ struct SendWhenDoneTests {
 
         #expect(result == .halt(SendHalt(restoresDraft: false)))
         #expect(await host.calls.contains(.add(paneID: Self.paneID, text: "接著整理 commit", expectedSession: "s-1")))
-        await Self.waitUntil { model.items.count == 1 }
+        try await waitUntil { model.items.count == 1 }
         #expect(model.items.map(\.text) == ["接著整理 commit"])
     }
 
     @Test("管線步驟:關著時原樣通過，不碰主機")
-    func stepPassesThroughWhenDisabled() async {
+    func stepPassesThroughWhenDisabled() async throws {
         let host = FakeSendWhenDoneHost()
         let model = SendWhenDoneModel(host: host, paneID: Self.paneID, sleep: { _ in })
-        let task = await Self.running(model, host: host)
+        let task = try await Self.running(model, host: host)
         defer { task.cancel() }
 
         let result = await SendWhenDoneStep(model: model).process(Self.prompt(), clock: Self.clock())
@@ -210,10 +203,10 @@ struct SendWhenDoneTests {
     }
 
     @Test("管線步驟:佇列滿了，文字放回輸入框並說明")
-    func stepRestoresDraftWhenQueueIsFull() async {
+    func stepRestoresDraftWhenQueueIsFull() async throws {
         let host = FakeSendWhenDoneHost()
         let model = SendWhenDoneModel(host: host, paneID: Self.paneID, sleep: { _ in })
-        let task = await Self.running(model, host: host)
+        let task = try await Self.running(model, host: host)
         defer { task.cancel() }
         model.toggle()
         await host.setFailure(HostServiceError.queueFull)
@@ -225,10 +218,10 @@ struct SendWhenDoneTests {
     }
 
     @Test("管線步驟:還不知道 session 時不能排(主機要比對)，文字放回輸入框")
-    func stepRestoresDraftWithoutSession() async {
+    func stepRestoresDraftWithoutSession() async throws {
         let host = FakeSendWhenDoneHost()
         let model = SendWhenDoneModel(host: host, paneID: Self.paneID, sleep: { _ in })
-        let task = await Self.running(model, host: host)
+        let task = try await Self.running(model, host: host)
         defer { task.cancel() }
         model.toggle()
 
@@ -240,14 +233,14 @@ struct SendWhenDoneTests {
     }
 
     @Test("刪除:送 queue.remove;已不在佇列也算刪掉並重讀")
-    func removeDeletesAndToleratesUnknown() async {
+    func removeDeletesAndToleratesUnknown() async throws {
         let host = FakeSendWhenDoneHost(queues: [SendWhenDoneQueue(paneID: Self.paneID, items: [Self.item("q1"), Self.item("q2")])])
         let model = SendWhenDoneModel(host: host, paneID: Self.paneID, sleep: { _ in })
-        let task = await Self.running(model, host: host)
+        let task = try await Self.running(model, host: host)
         defer { task.cancel() }
 
         await model.remove("q1")
-        await Self.waitUntil { model.items.count == 1 }
+        try await waitUntil { model.items.count == 1 }
         #expect(model.items.map(\.id) == ["q2"])
 
         await model.remove("q1")
@@ -255,10 +248,10 @@ struct SendWhenDoneTests {
     }
 
     @Test("編輯:從佇列拿掉並交回文字，放回輸入框")
-    func takeBackRemovesAndReturnsText() async {
+    func takeBackRemovesAndReturnsText() async throws {
         let host = FakeSendWhenDoneHost(queues: [SendWhenDoneQueue(paneID: Self.paneID, items: [Self.item("q1", "改一下標題")])])
         let model = SendWhenDoneModel(host: host, paneID: Self.paneID, sleep: { _ in })
-        let task = await Self.running(model, host: host)
+        let task = try await Self.running(model, host: host)
         defer { task.cancel() }
 
         let text = await model.takeBack("q1")
@@ -268,10 +261,10 @@ struct SendWhenDoneTests {
     }
 
     @Test("編輯:刪除失敗(連線錯誤)時文字不丟，也不放回(仍在主機佇列)")
-    func takeBackKeepsItemWhenRemoveFails() async {
+    func takeBackKeepsItemWhenRemoveFails() async throws {
         let host = FakeSendWhenDoneHost(queues: [SendWhenDoneQueue(paneID: Self.paneID, items: [Self.item("q1", "改一下標題")])])
         let model = SendWhenDoneModel(host: host, paneID: Self.paneID, sleep: { _ in })
-        let task = await Self.running(model, host: host)
+        let task = try await Self.running(model, host: host)
         defer { task.cancel() }
         await host.setFailure(HostServiceError.connectionLost)
 

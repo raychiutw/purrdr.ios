@@ -44,7 +44,7 @@ struct RecentPhotoPagerTests {
     }
 
     @Test("捲到接近底部才載下一頁;前面的格子出現不觸發")
-    func loadsNextNearTheEnd() async {
+    func loadsNextNearTheEnd() async throws {
         let album = FakeAlbum(total: 500)
         let pager = RecentPhotoPager(columns: 4, fetch: album.fetch)
         await pager.loadFirstPage(count: 32)
@@ -54,8 +54,8 @@ struct RecentPhotoPagerTests {
 
         await pager.tileAppeared(at: 31)
         #expect(album.requests.count == 2)
-        #expect(album.requests[1].offset == 32)
-        #expect(pager.photos.count == 32 + album.requests[1].limit)
+        #expect(try album.requests.element(at: 1).offset == 32)
+        #expect(try pager.photos.count == 32 + album.requests.element(at: 1).limit)
         #expect(Set(pager.photos.map(\.id)).count == pager.photos.count, "沒有重複的照片")
     }
 

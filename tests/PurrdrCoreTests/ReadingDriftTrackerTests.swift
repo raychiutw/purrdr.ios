@@ -8,17 +8,17 @@ struct ReadingDriftTrackerTests {
     @Test("沒有基準時不累計")
     func noBaselineRecordsNothing() {
         var tracker = ReadingDriftTracker()
-        tracker.observe(distanceFromVisibleTop: 40)
+        tracker.observe(screenY: 40)
         #expect(tracker.maxDrift == 0)
     }
 
     @Test("累計與基準的最大位移,不看方向")
     func recordsLargestDriftInEitherDirection() {
         var tracker = ReadingDriftTracker()
-        tracker.setBaseline(rowID: "r1", distanceFromVisibleTop: 100)
-        tracker.observe(distanceFromVisibleTop: 100)
-        tracker.observe(distanceFromVisibleTop: 130)
-        tracker.observe(distanceFromVisibleTop: 90)
+        tracker.setBaseline(rowID: "r1", screenY: 100)
+        tracker.observe(screenY: 100)
+        tracker.observe(screenY: 130)
+        tracker.observe(screenY: 90)
         #expect(tracker.maxDrift == 30)
         #expect(tracker.baselineRowID == "r1")
     }
@@ -26,9 +26,9 @@ struct ReadingDriftTrackerTests {
     @Test("重設基準會清掉先前的最大位移")
     func newBaselineClearsMaxDrift() {
         var tracker = ReadingDriftTracker()
-        tracker.setBaseline(rowID: "r1", distanceFromVisibleTop: 100)
-        tracker.observe(distanceFromVisibleTop: 160)
-        tracker.setBaseline(rowID: "r2", distanceFromVisibleTop: 10)
+        tracker.setBaseline(rowID: "r1", screenY: 100)
+        tracker.observe(screenY: 160)
+        tracker.setBaseline(rowID: "r2", screenY: 10)
         #expect(tracker.maxDrift == 0)
         #expect(tracker.baselineRowID == "r2")
     }
@@ -36,9 +36,9 @@ struct ReadingDriftTrackerTests {
     @Test("清除基準後停止累計")
     func clearStopsTracking() {
         var tracker = ReadingDriftTracker()
-        tracker.setBaseline(rowID: "r1", distanceFromVisibleTop: 100)
+        tracker.setBaseline(rowID: "r1", screenY: 100)
         tracker.clear()
-        tracker.observe(distanceFromVisibleTop: 500)
+        tracker.observe(screenY: 500)
         #expect(tracker.maxDrift == 0)
         #expect(tracker.baselineRowID == nil)
     }

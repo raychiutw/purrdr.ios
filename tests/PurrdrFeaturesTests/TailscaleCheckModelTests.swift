@@ -15,11 +15,11 @@ struct TailscaleCheckModelTests {
         let model = TailscaleCheckModel()
 
         model.observer(TailscaleCheckPrompt(url: Self.url) {})
-        try await until { model.url != nil }
+        try await waitUntil { model.url != nil }
         #expect(model.url == Self.url)
 
         model.observer(nil)
-        try await until { model.url == nil }
+        try await waitUntil { model.url == nil }
     }
 
     @Test("取消等待：立即收起提示，並請主機通道取消這次連線")
@@ -27,7 +27,7 @@ struct TailscaleCheckModelTests {
         let model = TailscaleCheckModel()
         let cancelled = Mutex(false)
         model.observer(TailscaleCheckPrompt(url: Self.url) { cancelled.withLock { $0 = true } })
-        try await until { model.url != nil }
+        try await waitUntil { model.url != nil }
 
         await model.cancel()
 
@@ -63,9 +63,4 @@ struct TailscaleCheckModelTests {
         #expect(model.agentList.list(for: model.selection)?.phase == .failed("The Tailscale sign-in wasn’t finished in time. Try again."))
     }
 
-    /// 輪詢到條件成立(提示經 main actor 非同步送達;上限 `asyncWaitLimit`)。
-    private func until(_ condition: () -> Bool) async throws {
-        if await pollUntil(interval: .milliseconds(10), { condition() }) { return }
-        Issue.record("等不到條件成立")
-    }
 }

@@ -52,6 +52,7 @@ public struct TrafficDay: Sendable, Codable, Equatable {
     }
 }
 
+/// 存檔的排程。**不可在呼叫當下同步執行 `work`**:排程可能在計量的鎖內呼叫,同步執行會死鎖。
 public typealias TrafficSaveScheduling = @Sendable (TimeInterval, @escaping @Sendable () -> Void) -> Void
 
 /// 主機連線層回報位元組的入口(連線不知道計量長什麼樣子)。
@@ -172,13 +173,19 @@ public final class TrafficMeter: Sendable {
         var drainScheduled = false
     }
 
+    // 取鎖順序只有兩條:彙總 `drainLock` → `pending`／`state`(`drain`);寫入 `saveLock` → `state`(`persist`)。
+    // `drainLock` 與 `saveLock` 永不巢狀;持有 `state`、`pending`、`networkBox` 時不再取別的鎖。
     private let state: Mutex<State>
     private let pending = Mutex(PendingQueue())
-    /// 序列化「彙總並排存檔」:讀取介面返回時,先前的 `record` 一定已彙總完、排程已送出。
+    /// 序列化彙總(只有 `drain` 取):`drain` 返回時,呼叫前的 `record` 一定已併進 `state`、存檔已排好。
     private let drainLock = Mutex<Void>(())
     private let networkBox: Mutex<TrafficNetwork>
-    /// 彙總開始時呼叫(測試用:確認彙總不在 `record` 的呼叫端執行緒)。
+    /// 待處理記錄取出、併進 `state` 之前呼叫(測試用:確認彙總不在 `record` 的呼叫端執行緒、停在彙總一半)。
     private let onAggregate: @Sendable () -> Void
+    /// 要取 `drainLock` 之前呼叫(測試用:得知另一方已經走到要等彙總的地方)。
+    private let onDrainRequest: @Sendable () -> Void
+    /// `record` 排背景彙總的方式。
+    private let aggregateScheduler: @Sendable (@escaping @Sendable () -> Void) -> Void
     private let store: any TrafficStore
     private let now: @Sendable () -> Date
     private let calendar: Calendar
@@ -186,7 +193,7 @@ public final class TrafficMeter: Sendable {
     private let scheduler: TrafficSaveScheduling
     /// 進背景時的存檔排程:不等閘。
     private let immediateScheduler: TrafficSaveScheduling
-    /// 序列化所有 `store.save`(背景排程、`flush()`、`reset()`),不與 `state` 的鎖混用:計量路徑絕不等它。
+    /// 序列化所有 `store.save`(只有 `persist` 取),不與 `state` 的鎖混用:計量路徑絕不等它。
     private let saveLock = Mutex<Void>(())
 
     /// 預設的背景存檔:專用序列佇列(不在呼叫 `record` 的 NIO 執行緒上做 I/O,#470)。
@@ -197,9 +204,12 @@ public final class TrafficMeter: Sendable {
     public init(
         store: any TrafficStore, now: @escaping @Sendable () -> Date = { Date() }, calendar: Calendar = .current,
         network: TrafficNetwork = .other, scheduler: TrafficSaveScheduling? = nil, launchGate: LaunchGate? = nil,
-        onAggregate: @escaping @Sendable () -> Void = {}
+        onAggregate: @escaping @Sendable () -> Void = {}, onDrainRequest: @escaping @Sendable () -> Void = {},
+        aggregateScheduler: (@Sendable (@escaping @Sendable () -> Void) -> Void)? = nil
     ) {
         self.onAggregate = onAggregate
+        self.onDrainRequest = onDrainRequest
+        self.aggregateScheduler = aggregateScheduler ?? { work in Self.aggregateQueue.async(execute: work) }
         networkBox = Mutex(network)
         self.store = store
         self.now = now
@@ -252,52 +262,62 @@ public final class TrafficMeter: Sendable {
             queue.drainScheduled = true
             return true
         }
-        if needsSchedule { Self.aggregateQueue.async { [self] in aggregateAndScheduleSave() } }
+        if needsSchedule { aggregateScheduler { [self] in drain() } }
     }
 
-    /// 彙總待處理記錄後,必要時排存檔。背景佇列與各讀取介面共用。
-    private func aggregateAndScheduleSave() {
+    /// 唯一的彙總處:把待處理記錄併進按日的字典,需要存檔就當場排好(延遲不交給呼叫端,丟不掉)。
+    /// `discarding`(重設):併完在同一段 `drainLock` 內清空,已取出、還沒併入的記錄不會在清空後冒出來。
+    private func drain(discarding: Bool = false) {
+        onDrainRequest()
         drainLock.withLock { _ in
-            if let delay = aggregate() { scheduler(delay) { [self] in performScheduledSave() } }
+            let items = pending.withLock { queue -> [Pending] in
+                queue.drainScheduled = false
+                defer { queue.items = [] }
+                return queue.items
+            }
+            if !items.isEmpty { onAggregate() }
+            let delay = state.withLock { state -> TimeInterval? in
+                let delay = merge(items, into: &state)
+                if discarding {
+                    state.loaded = true
+                    state.days = [:]
+                    state.launch = [:]
+                    state.dirty = true
+                }
+                return delay
+            }
+            if let delay { scheduler(delay) { [self] in performScheduledSave() } }
         }
     }
 
-    /// 把待處理記錄併進按日的字典;回傳需要排程存檔時的延遲(已排過、沒新資料則 `nil`)。
-    private func aggregate() -> TimeInterval? {
-        onAggregate()
-        let items = pending.withLock { queue -> [Pending] in
-            queue.drainScheduled = false
-            defer { queue.items = [] }
-            return queue.items
-        }
+    /// 併入(在 `state` 的鎖內);回傳需要新排一次存檔時的延遲(已排過、沒新資料則 `nil`)。
+    private func merge(_ items: [Pending], into state: inout State) -> TimeInterval? {
         guard !items.isEmpty else { return nil }
-        return state.withLock { state in
-            ensureLoaded(&state)
-            for item in items {
-                let today = dayKey(item.date)
-                prune(&state, today: item.date)
-                func add(_ traffic: inout [String: HostTraffic]) {
-                    var entry = traffic[item.hostID, default: [:]][item.network, default: TrafficBytes()]
-                    switch item.direction {
-                    case .sent: entry.sent += item.bytes
-                    case .received: entry.received += item.bytes
-                    }
-                    traffic[item.hostID, default: [:]][item.network] = entry
+        ensureLoaded(&state)
+        for item in items {
+            let today = dayKey(item.date)
+            prune(&state, today: item.date)
+            func add(_ traffic: inout [String: HostTraffic]) {
+                var entry = traffic[item.hostID, default: [:]][item.network, default: TrafficBytes()]
+                switch item.direction {
+                case .sent: entry.sent += item.bytes
+                case .received: entry.received += item.bytes
                 }
-                add(&state.launch)
-                add(&state.days[today, default: [:]])
+                traffic[item.hostID, default: [:]][item.network] = entry
             }
-            state.dirty = true
-            guard !state.savePending else { return nil }
-            state.savePending = true
-            guard let last = state.lastSave else { return 0 }
-            return max(0, Self.saveInterval - (items.last?.date ?? now()).timeIntervalSince(last))
+            add(&state.launch)
+            add(&state.days[today, default: [:]])
         }
+        state.dirty = true
+        guard !state.savePending else { return nil }
+        state.savePending = true
+        guard let last = state.lastSave else { return 0 }
+        return max(0, Self.saveInterval - (items.last?.date ?? now()).timeIntervalSince(last))
     }
 
     /// 保留中的每一天(舊到新)。
     public func days() -> [TrafficDay] {
-        aggregateAndScheduleSave()
+        drain()
         return state.withLock { state in
             ensureLoaded(&state)
             prune(&state, today: now())
@@ -307,7 +327,7 @@ public final class TrafficMeter: Sendable {
 
     /// 今天(本地時區)各主機的用量。
     public func today() -> [String: HostTraffic] {
-        aggregateAndScheduleSave()
+        drain()
         let key = dayKey(now())
         return state.withLock { state in
             ensureLoaded(&state)
@@ -318,23 +338,14 @@ public final class TrafficMeter: Sendable {
 
     /// 這次開啟(從 app 啟動算起,只在記憶體)各主機的用量。
     public func sinceLaunch() -> [String: HostTraffic] {
-        aggregateAndScheduleSave()
+        drain()
         return state.withLock { $0.launch }
     }
 
-    /// 把還沒寫的用量寫進存放處(同步,呼叫者的執行緒;app 進背景時從主執行緒呼叫)。
+    /// 把還沒寫的用量寫進存放處(同步,呼叫者的執行緒;app 進背景時用 `flushInBackground()`)。
     public func flush() {
-        _ = aggregate()
-        saveLock.withLock { _ in
-            let toSave: [TrafficDay]? = state.withLock { state in
-                prune(&state, today: now())
-                guard state.dirty else { return nil }
-                state.dirty = false
-                state.lastSave = now()
-                return Self.snapshot(state)
-            }
-            if let toSave { store.save(toSave) }
-        }
+        drain()
+        persist()
     }
 
     /// 同 `flush()`,但在背景佇列寫(app 進背景時用,#498):呼叫端(主執行緒)不等檔案寫入。
@@ -348,25 +359,22 @@ public final class TrafficMeter: Sendable {
 
     /// 重設統計:清掉所有歷史與這次開啟。
     public func reset() {
-        _ = aggregate()
-        saveLock.withLock { _ in
-            state.withLock { state in
-                state.loaded = true
-                state.days = [:]
-                state.launch = [:]
-                state.dirty = false
-                state.lastSave = now()
-            }
-            store.save([])
-        }
+        drain(discarding: true)
+        persist()
     }
 
     /// 排程到背景的存檔:取當下最新的狀態寫(中間累加的都合併進來)。
     private func performScheduledSave() {
-        _ = aggregate()
+        drain()
+        persist(finishingScheduledSave: true)
+    }
+
+    /// 唯一的寫入處:有變動才寫。`finishingScheduledSave` 時在取快照的同一段鎖內清掉 `savePending`,
+    /// 之後併入的記錄一定會再排一次。
+    private func persist(finishingScheduledSave: Bool = false) {
         saveLock.withLock { _ in
             let toSave: [TrafficDay]? = state.withLock { state in
-                state.savePending = false
+                if finishingScheduledSave { state.savePending = false }
                 prune(&state, today: now())
                 guard state.dirty else { return nil }
                 state.dirty = false

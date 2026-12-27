@@ -106,13 +106,13 @@ struct QuoteReplyConversationTests {
     }
 
     @Test("引用的文字裡有像密鑰的內容:進送出管線時機密偵測仍看得到(行號含引用的行)")
-    func secretCheckSeesQuotedText() async {
+    func secretCheckSeesQuotedText() async throws {
         let (_, model) = Self.opened()
         model.quote("設定檔寫了\ntoken 是 \(SecretCheckTests.token)")
         let check = SecretCheck()
         let outgoing = SendPipelineTests.prompt(model.draft)
         let pending = Task { await check.process(outgoing, clock: SendPipelineTests.clock()) }
-        await SecretCheckTests.waitForReview(check)
+        try await waitUntil(waitingFor: "機密偵測的確認畫面") { check.review != nil }
         #expect(check.review?.findings == [SecretFinding(kind: .gitHubToken, line: 2)])
         check.returnToEditing()
         _ = await pending.value

@@ -1,6 +1,7 @@
 import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// Shell `!` 區塊的顯示規則(行為規格 F5.9)。
@@ -80,7 +81,7 @@ struct ShellRunView: View {
                 if let date = run.date {
                     Text(date, format: .dateTime.hour().minute())
                         .font(.caption2)
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                         // AX 字級時時間保持完整大小(不被指令擠小或截斷),讓指令自己換行(#258)。
                         .fixedSize()
                         .layoutPriority(1)
@@ -122,11 +123,11 @@ struct ShellRunView: View {
                 }
             }
             .font(.caption)
-            .foregroundStyle(.secondaryText)
+            .foregroundStyle(.palette(.inkSecondary))
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 12))
+        .card(cornerRadius: 12)
         .listContextMenu {
             if let output = display.copyableOutput {
                 Button("Copy Output", systemImage: "document.on.document") { Clipboard.copy(output) }

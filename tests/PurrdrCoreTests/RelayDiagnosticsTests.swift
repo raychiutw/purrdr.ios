@@ -100,7 +100,7 @@ struct RelayDiagnosticsTests {
         try await session.send("m1")
         try await waitUntil { relay.hostDelivered == ["m1"] }
 
-        relay.wires[0].deliver(.closed(code: 1006))
+        try relay.wires.element(at: 0).deliver(.closed(code: 1006))
         try await waitUntil { recorder.first("resume_ok") != nil }
 
         let failed = try #require(recorder.first("link_failed"))
@@ -127,7 +127,7 @@ struct RelayDiagnosticsTests {
             let session = try await transport(relay, credentials: credentials, context: recorder.context()).open(bearerToken: "t")
             let reader = Task { _ = try? await session.receive() }
 
-            relay.wires[0].deliver(.closed(code: 1006))
+            try relay.wires.element(at: 0).deliver(.closed(code: 1006))
             try await waitUntil { recorder.first("resume_attempt") != nil }
             await session.close()
             #expect(recorder.first("close_during_reconnect") != nil)
@@ -181,7 +181,7 @@ struct RelayDiagnosticsTests {
         let recorder = Recorder()
         let session = try await transport(relay, context: recorder.context()).open(bearerToken: "secret-bearer-token")
         let reader = Task { _ = try? await session.receive() }
-        relay.wires[0].deliver(.closed(code: 1006))
+        try relay.wires.element(at: 0).deliver(.closed(code: 1006))
         try await waitUntil { recorder.first("resume_ok") != nil }
         reader.cancel()
         await session.close()

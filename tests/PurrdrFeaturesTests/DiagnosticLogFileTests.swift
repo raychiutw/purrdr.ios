@@ -35,7 +35,7 @@ struct DiagnosticLogFileTests {
         let url = directory.appendingPathComponent("hitch-log.jsonl")
         let lines = try Self.lines(url)
         #expect(lines.count == 3)
-        #expect(lines[2].contains("\"ms\":70"))
+        #expect(try lines.element(at: 2).contains("\"ms\":70"))
         let values = try url.resourceValues(forKeys: [.isExcludedFromBackupKey])
         #expect(values.isExcludedFromBackup == true)
     }
@@ -74,7 +74,7 @@ struct DiagnosticLogFileTests {
         let exported = try #require(await file.exportFile(meta: meta))
         let lines = try Self.lines(exported)
         #expect(lines.count == 3)
-        #expect(lines[0].contains("\"kind\":\"meta\""))
+        #expect(try lines.element(at: 0).contains("\"kind\":\"meta\""))
 
         await file.clear()
         #expect(!FileManager.default.fileExists(atPath: directory.appendingPathComponent("hitch-log.jsonl").path))

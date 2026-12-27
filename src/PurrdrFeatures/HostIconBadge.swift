@@ -1,4 +1,5 @@
 import PurrdrAgentFeatures
+import PurrdrDesign
 import SwiftUI
 
 /// 主機名稱前的主機圖示(#239):主色線條符號放在淡主色圓形底上;「無」留同尺寸的空位，讓名稱對齊。
@@ -23,9 +24,9 @@ public struct HostIconBadge: View {
             if let symbol = showsNoIconSymbol ? icon.pickerSymbol : icon.symbol {
                 Image(symbolName: symbol)
                     .font(.system(size: diameter * 0.5))
-                    .foregroundStyle(Color.primary)
+                    .foregroundStyle(.palette(.ink))
                     .frame(width: diameter, height: diameter)
-                    .background(.softAccentFill, in: Circle())
+                    .background(.palette(.accentWashStrong), in: Circle())
             } else {
                 Color.clear
                     .frame(width: diameter, height: diameter)
@@ -93,7 +94,7 @@ struct HostIconGrid: View {
                 HostIconBadge(icon, diameter: 40, showsNoIconSymbol: true)
                 Text(icon.title)
                     .font(.caption)
-                    .foregroundStyle(isSelected ? Color.primary : Color.secondaryText)
+                    .foregroundStyle(isSelected ? Color.palette(.ink) : Color.palette(.inkSecondary))
                     .lineLimit(2)
                     .multilineTextAlignment(.center)
             }
@@ -101,7 +102,7 @@ struct HostIconGrid: View {
             .padding(.vertical, 8)
             .overlay {
                 RoundedRectangle(cornerRadius: 12)
-                    .strokeBorder(.tint, lineWidth: 1.5)
+                    .strokeBorder(.palette(.accentText), lineWidth: 1.5)
                     .opacity(isSelected ? 1 : 0)
             }
             .contentShape(RoundedRectangle(cornerRadius: 12))

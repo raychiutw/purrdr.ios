@@ -47,12 +47,12 @@ public enum HostSideDisplayFields {
         let isVersion = { (token: String) in token.count <= 2 && token.allSatisfy(\.isNumber) }
         let family: String
         let version: [String]
-        if isVersion(tokens[1]) {
+        if isVersion(tokens[1]) {  // index:exempt 前面已檢查 tokens 筆數
             version = Array(tokens.dropFirst().prefix(while: isVersion))
             guard let name = tokens.dropFirst(1 + version.count).first else { return model }
             family = name
         } else {
-            family = tokens[1]
+            family = tokens[1]  // index:exempt 前面已檢查 tokens 筆數
             version = Array(tokens.dropFirst(2).prefix(while: isVersion))
         }
         guard family.allSatisfy(\.isLetter) else { return model }

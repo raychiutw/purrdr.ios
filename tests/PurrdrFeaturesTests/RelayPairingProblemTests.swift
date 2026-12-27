@@ -46,6 +46,7 @@ struct RelayPairingProblemTests {
             (RelayPairingError.hostPublicKeyMissing, .hostCannotPairViaRelay),
             (RelayPairingError.hostPublicKeyInvalid, .somethingWentWrong),
             (RelayPairingError.connectionLost, .connectionLost),
+            (RelayPairingError.hostServiceOutdated, .hostServiceOutdated),
             (RelayPairingError.unexpectedMessage, .somethingWentWrong),
             (RelayConnectionError.deviceLimit, .deviceLimit),
             (RelayConnectionError.closed(code: 4429), .connectionLost),
@@ -67,7 +68,7 @@ struct RelayPairingProblemTests {
         let all: [RelayPairingProblem] = [
             .wrongCode, .tooManyAttempts(retryAfterSeconds: nil), .noApprovedDevice, .noApproverAvailable, .expired, .denied, .pairingUnavailable,
             .deviceLimit, .hostOffline, .hostBusy, .connectionLost, .appTooOld,
-            .pairingInvalid, .qrLacksRelay, .hostCannotPairViaRelay, .wrongHost, .approvalIncomplete,
+            .pairingInvalid, .qrLacksRelay, .hostCannotPairViaRelay, .hostServiceOutdated, .wrongHost, .approvalIncomplete,
             .saveFailed, .somethingWentWrong,
         ]
         #expect(Set(all.map(\.headline)).count == all.count)
@@ -89,7 +90,7 @@ struct RelayPairingProblemTests {
         // 第一台裝置:指到主機終端機的 purrdr pair,重新掃新的 QR 有機會成功,不必改用其他方式。
         #expect(!RelayPairingProblem.noApprovedDevice.suggestsOtherMethods)
         #expect(RelayPairingProblem.noApprovedDevice.canScanAgain)
-        #expect(RelayPairingProblem.noApprovedDevice.steps.joined().contains("purrdr pair"))
+        #expect(RelayPairingProblem.noApprovedDevice.steps.joined().contains("purrdr pair --wait"))
         #expect(!RelayPairingProblem.wrongCode.suggestsOtherMethods)
         #expect(RelayPairingProblem.wrongCode.canScanAgain)
         #expect(RelayPairingProblem.expired.canScanAgain)

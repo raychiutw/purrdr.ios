@@ -30,6 +30,8 @@ public enum InterpretationKind: String, Sendable, Equatable, CaseIterable {
     case slashListAgent = "slash_list_agent"
     /// 啟用 Agent 的狀態裡有認不得的項目、狀態或原因碼(`agent_activation.*`)。
     case agentActivation = "agent_activation"
+    /// herdr 準備的狀態、進度、失敗原因或作業系統有認不得的值(`herdr.setup*`、`welcome.host_os`)。
+    case herdrSetup = "herdr_setup"
 }
 
 public enum UnknownInterpretation {

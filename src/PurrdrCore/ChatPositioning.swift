@@ -117,6 +117,8 @@ public struct ChatPositioning: Sendable, Equatable {
     /// 補讀或重新整理的內容套用時,執行端沒給錨就退回畫面上第一列。
     private var pendingFallbackHold = false
     private var pendingTopEdgePin = false
+    /// 開啟定位收斂過:有內容且詢問目標時已經在最底(含內容比畫面短、沒有任何捲動可量的情況)。
+    private var didSettleOpening = false
 
     public init() {}
 
@@ -129,6 +131,10 @@ public struct ChatPositioning: Sendable, Equatable {
     /// 還在開啟中(沒定位過)。
     public var isOpening: Bool { intent == .opening }
 
+    /// 可不可以自動補讀舊頁:開啟定位完成之後。定位完成前列表還停在頂端(甚至還沒有列),
+    /// 量到的「接近頂端」不代表使用者讀到了最舊的內容;那時就讀,舊頁會在定位途中併入(#1097)。
+    public var allowsAutomaticOlderPage: Bool { intent != .opening || didSettleOpening }
+
     // MARK: - 位移補償(layout 在列高改變的同一次排版內問,與 `nextTarget` 同一個意圖)
 
     public func offsetAdjustment(
@@ -139,9 +145,12 @@ public struct ChatPositioning: Sendable, Equatable {
             visibleHeight: visibleHeight, isFollowingLatest: isPinnedToLatest)
     }
 
-    public func invalidatesForSelfSizing(oldHeight: Double, newHeight: Double, systemDecision: Bool) -> Bool {
+    public func invalidatesForSelfSizing(
+        oldHeight: Double, newHeight: Double, systemDecision: Bool, contentIsShorterThanVisible: Bool
+    ) -> Bool {
         ChatListLayoutMath.invalidatesForSelfSizing(
-            oldHeight: oldHeight, newHeight: newHeight, isFollowingLatest: isPinnedToLatest, systemDecision: systemDecision)
+            oldHeight: oldHeight, newHeight: newHeight, isFollowingLatest: isPinnedToLatest, systemDecision: systemDecision,
+            contentIsShorterThanVisible: contentIsShorterThanVisible)
     }
 
     // MARK: - 事件
@@ -231,7 +240,10 @@ public struct ChatPositioning: Sendable, Equatable {
             let animated = pendingAnimatedBottom
             clearOneShots()
             // 動畫的那一次一定輸出;其餘只在離底太遠時輸出,到了就是收斂。
-            guard animated || abs(measured) > Self.settleTolerance else { return nil }
+            guard animated || abs(measured) > Self.settleTolerance else {
+                didSettleOpening = true
+                return nil
+            }
             return .bottom(animated: animated)
         case .reading:
             if let rowID = holdRowID {

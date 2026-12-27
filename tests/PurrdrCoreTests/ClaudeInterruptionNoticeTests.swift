@@ -49,11 +49,11 @@ struct ClaudeInterruptionNoticeTests {
         "[Request interrupted by user] please continue",
         "[Request interrupted by someone]",
     ])
-    func typedTextStaysUserBubble(text: String) {
+    func typedTextStaysUserBubble(text: String) throws {
         let items = Conversation.items(from: HostSideClaudeTranscript.messages(in: Self.userLine(text)))
 
         #expect(items.count == 1)
-        guard case .user(let bubble) = items[0] else { Issue.record("應為使用者泡泡"); return }
+        guard case .user(let bubble) = try items.element(at: 0) else { Issue.record("應為使用者泡泡"); return }
         #expect(bubble.text == text)
     }
 
@@ -65,12 +65,12 @@ struct ClaudeInterruptionNoticeTests {
     }
 
     @Test("中斷行夾在使用者訊息之間:前後的訊息保持原樣,順序不變")
-    func orderIsPreserved() {
+    func orderIsPreserved() throws {
         let lines = [Self.userLine("do it"), Self.userLine("[Request interrupted by user]"), Self.userLine("again")]
         let items = Conversation.items(from: lines.flatMap(HostSideClaudeTranscript.messages(in:)))
 
         #expect(items.count == 3)
-        if case .user(let first) = items[0], case .user(let last) = items[2] {
+        if case .user(let first) = try items.element(at: 0), case .user(let last) = try items.element(at: 2) {
             #expect(first.text == "do it")
             #expect(last.text == "again")
         } else {
@@ -94,14 +94,14 @@ struct ClaudeInterruptionNoticeTests {
     }
 
     @Test("isApiErrorMessage 的訊息保留原文,但是系統註記,不是 Agent 文字")
-    func apiErrorIsSystemNote() {
+    func apiErrorIsSystemNote() throws {
         let line = Self.assistantLine("You've hit your limit", model: "<synthetic>", isApiError: true)
         let messages = HostSideClaudeTranscript.messages(in: line)
         let items = Conversation.items(from: messages)
 
         #expect(messages.first?.role == .system)
         #expect(items.count == 1)
-        guard case .note(let note) = items[0] else { Issue.record("應為系統註記"); return }
+        guard case .note(let note) = try items.element(at: 0) else { Issue.record("應為系統註記"); return }
         #expect(note.text == "You've hit your limit")
         #expect(note.interruption == nil)
         #expect(Conversation.preview(of: messages) == nil)

@@ -162,7 +162,7 @@ struct HostsModelTests {
         shell.viewDidResize(columns: 80, rows: 24)
         let files = model.member(for: model.selection).folderBrowser()
         await files.load()
-        #expect(await real.waitForPTYs(1) == 1)
+        #expect(try await real.waitForPTYs(1) == 1)
 
         #expect(shell.title == "Studio")
         #expect(files.hostName == "Studio")
@@ -305,7 +305,7 @@ struct HostsModelTests {
         #expect(model.agentList.sections.flatMap(\.rows).count == 6)
         #expect(model.agentList.failures.map(\.name) == ["Build Box"])
         #expect(model.rows.isEmpty, "示範主機不是已存主機，不出現在主機清單")
-        let window = PaneWindow(kind: .chat, host: .host(companions[0].id), paneID: "w1:p1", sessionID: nil, title: "ledger")
+        let window = try PaneWindow(kind: .chat, host: .host(companions.element(at: 0).id), paneID: "w1:p1", sessionID: nil, title: "ledger")
         #expect(window.route(hostIDs: model.listedHostIDs) != nil, "示範主機的聊天在新視窗開不起來")
 
         // 結束 Demo 模式後新增主機:範例主機與示範主機都收起來。

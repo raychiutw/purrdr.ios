@@ -102,15 +102,15 @@ struct AgentsBarTests {
     func rowMatchesSubagentCard() async throws {
         let setup = try Base.setup(transcript: Fixtures.transcript("delegation.jsonl"))
         var pane = ReportedAgentsPane.sample()
-        pane.rows[1].task = "Compare two CSV parsing libraries"
+        pane.rows.update(at: 1) { $0.task = "Compare two CSV parsing libraries" }
         await setup.host.screenStateStub.set(.claude(agentsPane: pane))
         await setup.host.bridge.expect(Base.bridge, reply: Self.snapshot("working"))
 
         await setup.model.poll()
 
         let rows = try #require(setup.model.agentsPane?.rows)
-        #expect(setup.model.subagentCard(forTask: rows[1].task)?.callID == "toolu_demo_d01")
-        #expect(setup.model.subagentCard(forTask: rows[0].task) == nil)
+        #expect(try setup.model.subagentCard(forTask: rows.element(at: 1).task)?.callID == "toolu_demo_d01")
+        #expect(try setup.model.subagentCard(forTask: rows.element(at: 0).task) == nil)
         #expect(setup.model.subagentCard(forTask: "Compare two CSV parsing") == nil)
     }
 

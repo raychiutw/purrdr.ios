@@ -1,6 +1,7 @@
 import Foundation
 import PurrdrCore
 import PurrdrHTTPS
+import PurrdrTestSupport
 import Testing
 
 /// 連線配對(ADR-0010):QR code 的連結、主機服務位址，以及以配對碼換裝置權杖、撤銷自己的權杖。
@@ -33,23 +34,29 @@ struct HostServicePairingTests {
     @Test("配對與撤銷的 HTTP 請求回報位元組(數據用量,#353):送出的是請求本文，收到的是回應本文")
     func pairingAndRevokeReportTraffic() async throws {
         let address = try #require(HostServiceAddress("studio.tail1234.ts.net"))
-        let http = StubHTTP(response: HostServiceHTTPResponse(
-            status: 200, body: Data(#"{"device_id":"d1","device_token":"token","read_only":false}"#.utf8)))
+        let host = PairingHostSide()
+        let answered = Recorded()
+        let http = StubHTTP { url, body in
+            let response = host.respond(to: url, body: body, deviceToken: "token")
+            answered.add(.received, response?.body.count ?? 0)
+            return response ?? HostServiceHTTPResponse(status: 404, body: Data())
+        }
         let recorded = Recorded()
         let recording: TrafficRecording = { direction, bytes in recorded.add(direction, bytes) }
 
-        let paired = try await HostServicePairing(http: http).pair(
+        let paired = try await HostServicePairing.untimed(http: http).pair(
             address: address, pairingCode: "K7QM-2XPA", deviceName: "iPhone", traffic: recording)
-        try await HostServicePairing(http: StubHTTP(response: HostServiceHTTPResponse(status: 204, body: Data()))).revoke(
+        try await HostServicePairing.untimed(http: StubHTTP { _, _ in HostServiceHTTPResponse(status: 204, body: Data()) }).revoke(
             address: address, deviceToken: paired.deviceToken, traffic: recording)
 
         #expect(recorded.sent > 0)
-        #expect(recorded.received == Data(#"{"device_id":"d1","device_token":"token","read_only":false}"#.utf8).count)
+        #expect(answered.received > 0)
+        #expect(recorded.received == answered.received)
     }
 
     struct StubHTTP: HostServiceHTTPSending {
-        var response: HostServiceHTTPResponse
-        func post(_ url: URL, bearerToken: String?, body: Data?) async throws -> HostServiceHTTPResponse { response }
+        var respond: @Sendable (URL, Data?) -> HostServiceHTTPResponse
+        func post(_ url: URL, bearerToken: String?, body: Data?) async throws -> HostServiceHTTPResponse { respond(url, body) }
         func get(_ url: URL, bearerToken: String?) async throws -> HostServiceHTTPResponse { throw HostServiceError.unexpectedResponse }
     }
 
@@ -138,14 +145,19 @@ struct HostServicePairingTests {
         #expect(HostConfiguration(name: "Box", endpoint: SSHEndpoint(host: "box", username: "ops")).hostService == nil)
     }
 
-    @Test("以配對碼換得裝置權杖")
+    @Test("以配對碼換得待核准的裝置權杖:送承諾、揭露亂數,驗證碼與主機算出的相同")
     func pairs() async throws {
         let service = try await FakeHostService.start()
         defer { Task { await service.stop() } }
 
-        let paired = try await HostServicePairing().pair(address: service.address, pairingCode: "K7QM-2XPA", deviceName: "Ray 的 iPhone")
+        let paired = try await HostServicePairing.untimed(http: service.pairingHTTP).pair(
+            address: FakeHostService.publicAddress, pairingCode: "K7QM-2XPA", deviceName: "Ray 的 iPhone")
 
-        #expect(paired == PairedDevice(deviceID: "5f3a9c2e81d04b7a", deviceToken: "token-paired", readOnly: false))
+        let code = try #require(service.pairingHost.verificationCode)
+        #expect(paired == PairedDevice(
+            deviceID: "5f3a9c2e81d04b7a", deviceToken: "token-paired", readOnly: false,
+            approval: .pending(code: code, expiresAt: "2026-12-06T10:10:00Z", approvalID: "5f3a9c2e81d04b7a")))
+        #expect(service.pairingHost.reveals == 1)
         let body = try #require(service.log.pairRequests.first.flatMap { try JSONSerialization.jsonObject(with: $0) as? [String: Any] })
         #expect(body["pairing_code"] as? String == "K7QM-2XPA")
         #expect(body["device_name"] as? String == "Ray 的 iPhone")
@@ -161,7 +173,8 @@ struct HostServicePairingTests {
         defer { Task { await service.stop() } }
 
         await #expect(throws: expected) {
-            _ = try await HostServicePairing().pair(address: service.address, pairingCode: code, deviceName: "iPhone")
+            _ = try await HostServicePairing.untimed(http: service.pairingHTTP).pair(
+                address: FakeHostService.publicAddress, pairingCode: code, deviceName: "iPhone")
         }
     }
 
@@ -179,11 +192,12 @@ struct HostServicePairingTests {
     @Test("連不上主機服務：錯誤種類是 unreachable")
     func unreachable() async throws {
         let service = try await FakeHostService.start()
-        let address = service.address
+        let http = service.pairingHTTP
         await service.stop()
 
         await #expect(throws: HostServiceError.unreachable) {
-            _ = try await HostServicePairing().pair(address: address, pairingCode: "K7QM-2XPA", deviceName: "iPhone")
+            _ = try await HostServicePairing.untimed(http: http).pair(
+                address: FakeHostService.publicAddress, pairingCode: "K7QM-2XPA", deviceName: "iPhone")
         }
     }
 }

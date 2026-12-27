@@ -22,7 +22,7 @@ struct ErrorRecordTests {
     }
 
     @Test("記錄只有類別、錯誤碼、功能區與時間,含主機名稱與路徑的錯誤原文不會出現")
-    func neverContainsMessageText() {
+    func neverContainsMessageText() throws {
         let secret = "studio.tail1234.ts.net /Users/ray/secret"
         let errors: [any Error] = [
             HerdrError.noResponse(exitCode: 1, stderr: secret), HerdrError.herdr(code: "pane_not_found", message: secret),
@@ -45,8 +45,8 @@ struct ErrorRecordTests {
             #expect(line.contains(#""kind":"error""#))
             #expect(line.contains(#""area":"Test""#))
         }
-        #expect(lines[1].contains(#""code":"pane_not_found""#))
-        #expect(lines[3].contains(#""code":"X:7""#))
+        #expect(try lines.element(at: 1).contains(#""code":"pane_not_found""#))
+        #expect(try lines.element(at: 3).contains(#""code":"X:7""#))
     }
 
     @Test("同一個錯誤持續顯示只記一次,重繪不重複;內容換了或消失後再出現才再記")
@@ -54,7 +54,8 @@ struct ErrorRecordTests {
         let harness = HitchHarness(enabled: true)
         let id = UUID()
         let descriptor = ErrorDescriptor(HerdrError.malformedResponse)
-        for _ in 0..<3 { harness.recorder.errorShown(instance: id, fingerprint: 42, descriptor: descriptor, area: "A") }
+        harness.recorder.errorShown(instance: id, fingerprint: 42, descriptor: descriptor, area: "A")
+        harness.recorder.errorShown(instance: id, fingerprint: 42, descriptor: descriptor, area: "A")
         #expect(harness.sink.entries.count == 1)
         harness.recorder.errorShown(instance: id, fingerprint: 43, descriptor: descriptor, area: "A")
         #expect(harness.sink.entries.count == 2)
@@ -74,12 +75,12 @@ struct ErrorRecordTests {
     }
 
     @Test("聊天列表定位意圖轉變(#1281)只記類別與原因,開關關閉不記")
-    func positioningTransitionRecordedOnlyWhenEnabled() {
+    func positioningTransitionRecordedOnlyWhenEnabled() throws {
         let on = HitchHarness(enabled: true)
         on.recorder.positioningChanged(from: "following", to: "reading", cause: "userScrolled")
         #expect(on.sink.entries == [.event(DiagnosticEventRecord(
             at: Date(timeIntervalSince1970: 1_800_000_000), category: "positioning", code: "userScrolled", reason: "following>reading"))])
-        let line = on.sink.entries.map(DiagnosticLogEncoder.line)[0]
+        let line = try on.sink.entries.map(DiagnosticLogEncoder.line).element(at: 0)
         #expect(line.contains(#""category":"positioning""#))
         #expect(line.contains(#""reason":"following>reading""#))
 

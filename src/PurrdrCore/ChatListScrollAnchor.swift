@@ -6,32 +6,34 @@ import Foundation
 /// 1. **只有對話列能當錨**(`ChatListRowPlan.isAnchorable`):頂端的「更早」列、工作中指示、提示與待送項目的高度與存在都會變,
 ///    拿來當錨會讓往上補讀完後畫面停在新內容的最頂端(使用者看到時間戳一路跳到最早的訊息)。
 ///    畫面上只看得到「更早」列(使用者停在最頂端)時,錨是畫面下方緊接著的第一個對話列:補讀後原本最舊的那則仍在畫面下方,舊訊息在它上面。
-/// 2. **錨點只量一次**:往上補讀後列高分批量準、內容還會再套用幾次,每次套用都重新量「錨離頂端多遠」會把還沒補償完的位移當成原本的位置。
-///    所以釘住的錨(`ChatListAnchorPin`)在 `pinDuration` 內、列還在、使用者沒有碰過列表時一律沿用最初量到的距離。
+/// 2. **錨點只量一次**:往上補讀後列高分批量準、內容還會再套用幾次,每次套用都重新量錨的位置會把還沒補償完的位移當成原本的位置。
+///    所以釘住的錨(`ChatListAnchorPin`)在 `pinDuration` 內、列還在、使用者沒有碰過列表時一律沿用最初量到的位置。
+/// 3. **守的是螢幕上的位置**(列頂緣離列表框頂端),不是離可見頂端(扣掉上方 inset 之後)的距離:
+///    釘住期間搜尋欄收合、橫幅出現、導覽列高度改變時,使用者看的那一列不該跟著移動(#1097)。
 public struct ChatListScrollAnchor: Sendable, Equatable {
     public var rowID: String
-    /// 錨的頂緣離可見頂端的距離(可為負:列跨過可見頂緣)。
-    public var distanceFromVisibleTop: Double
+    /// 錨的頂緣在列表框上的 y(列的 minY 減位移;上方 inset 改變不影響它)。
+    public var screenY: Double
 
-    public init(rowID: String, distanceFromVisibleTop: Double) {
+    public init(rowID: String, screenY: Double) {
         self.rowID = rowID
-        self.distanceFromVisibleTop = distanceFromVisibleTop
+        self.screenY = screenY
     }
 
     /// 由目前畫面上的列(加上緊接在畫面下方的幾列)量出錨:略過不能當錨的固定列,其餘照 `ChatListLayoutMath.readingAnchor`;
     /// 畫面上沒有對話列時退回畫面下方最近的對話列。
-    public static func capture(rows: [ChatListLayoutMath.RowFrame], visibleTop: Double, visibleBottom: Double) -> ChatListScrollAnchor? {
+    public static func capture(
+        rows: [ChatListLayoutMath.RowFrame], visibleTop: Double, visibleBottom: Double, insetTop: Double
+    ) -> ChatListScrollAnchor? {
         let anchorable = rows.filter { ChatListRowPlan.isAnchorable($0.id) }
         let row = ChatListLayoutMath.readingAnchor(in: anchorable, visibleTop: visibleTop, visibleBottom: visibleBottom)
             ?? anchorable.filter { $0.minY >= visibleBottom }.min { $0.minY < $1.minY }
         guard let row else { return nil }
-        return ChatListScrollAnchor(rowID: row.id, distanceFromVisibleTop: row.minY - visibleTop)
+        return ChatListScrollAnchor(rowID: row.id, screenY: row.minY - (visibleTop - insetTop))
     }
 
-    /// 內容變動後,讓錨維持在原本距離時的 contentOffset.y。
-    public func targetOffset(newRowMinY: Double, insetTop: Double) -> Double {
-        ChatListLayoutMath.offsetKeepingRow(newRowMinY: newRowMinY, distanceFromVisibleTop: distanceFromVisibleTop, insetTop: insetTop)
-    }
+    /// 內容變動後,讓錨維持在原本螢幕位置時的 contentOffset.y。
+    public func targetOffset(newRowMinY: Double) -> Double { newRowMinY - screenY }
 }
 
 /// 釘住的錨:套用內容時決定用哪個錨,還原時取出要維持的錨。

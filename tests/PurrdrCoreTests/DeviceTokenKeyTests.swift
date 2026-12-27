@@ -34,12 +34,12 @@ struct DeviceTokenKeyTests {
         let store = InMemoryDeviceTokenStore()
         var config = HostConfiguration(name: "S", hostService: HostServiceAddress("a.ts.net")!)
         config = config.addingConnection(.https(HostServiceAddress("b.ts.net")!))
-        let second = config.connections[1].id
+        let second = try config.connections.element(at: 1).id
         try store.setDeviceToken("first", for: config)
         config = config.selectingConnection(second)
         #expect(try store.deviceToken(for: config) == nil)
         try store.setDeviceToken("second", for: config)
-        #expect(try store.deviceToken(for: config.id, connection: config.connections[0].id) == "first")
+        #expect(try store.deviceToken(for: config.id, connection: config.connections.element(at: 0).id) == "first")
         #expect(try store.deviceToken(for: config.id, connection: second) == "second")
     }
 

@@ -32,7 +32,7 @@
 | R9 空狀態用 ContentUnavailableView | **已修正** | `.cuv`:60pt 圖示、22pt 標題、15pt 說明;主要動作用 `.btn-prom`(borderedProminent),次要動作用 `.btn-tint` / `.btn-plain`;內容層沒有玻璃。App 鎖也用同一個樣式。 |
 | R10 移除要確認 | **部分** | `HostSub`「移除確認」有 alertdialog:「要從這支裝置移除「Ray Mac Mini」嗎?」,說明只從 Purrdr 移除、主機不受影響、會還原公鑰,用詞是「移除主機」。**缺**:「移除範例主機」的確認(文案不同:範例主機不是真的主機,移除後可以從歡迎頁再加回來)。另外,這個 alert 疊在「通知」子頁上,但「移除主機」在主機 tab 的主頁,情境放錯了(應修)。 |
 | R11 深色層級 | **已修正** | `.dark`:`--bg #1C1C1E`、`--sheet #2C2C2E`、`--scard #3A3A3C`、`--card #2C2C2E`。`.sheet .card` 用 `--scard`。`DarkCompare` 標了「提亮(定案)」。 |
-| R12 新色票正式化 | **部分(文件面)** | 原型已做:「最高」投入程度的 `.warnpill` 文字用 `--text`,三角形 `fill="var(--orange)"`,符合「系統橘不承載文字」。還缺:`--u-*`、`--addbg`/`--delbg`、`--tblue`/`--tgreen`/`--tyellow`、`--redtext` 都只有淺色和深色兩組值,沒有高對比兩組值;`origin/master:DESIGN.md` 色盤也還沒寫這些 token。 |
+| R12 新色票正式化 | **部分(文件面)** | 原型已做:「最高」推理強度的 `.warnpill` 文字用 `--text`,三角形 `fill="var(--orange)"`,符合「系統橘不承載文字」。還缺:`--u-*`、`--addbg`/`--delbg`、`--tblue`/`--tgreen`/`--tyellow`、`--redtext` 都只有淺色和深色兩組值,沒有高對比兩組值;`origin/master:DESIGN.md` 色盤也還沒寫這些 token。 |
 | R13 唯讀裝置 | **部分** | `ChatStates`「唯讀裝置」:「+」停用、送出停用、placeholder「這支裝置只能看,不能送出」。`HostHttps`「唯讀裝置」:「這台主機的設定」停用並寫了原因。**缺**:需要你選項(`.opts` 三顆)唯讀時停用並說明、停止鈕停用、標題面板的權限模式、模型、做完再送停用並說明。這些是 DESIGN.md #60 規定的範圍,前一份審查也點名過。 |
 
 ## 2. R14–R35 逐條簡判
@@ -40,7 +40,7 @@
 | # | 判定 | 說明 |
 |---|---|---|
 | R14 右上動作依 tab 不同 | 已做 | 聊天 `compose`(新增聊天)、檔案「+」(上傳到這個資料夾)、主機「+」(新增主機)、設定只有帳號;四個 tab 都有帳號鈕。 |
-| R15 sheet 關閉 | 已做 | 模型、加入、帳號、新增聊天、新增主機、歡迎頁都是左上 xmark;子頁(投入程度)是左上返回 chevron。**沒畫**:新增聊天有字時關閉要先問。這是行為,實作時補。 |
+| R15 sheet 關閉 | 已做 | 模型、加入、帳號、新增聊天、新增主機、歡迎頁都是左上 xmark;子頁(推理強度)是左上返回 chevron。**沒畫**:新增聊天有字時關閉要先問。這是行為,實作時補。 |
 | R16 只有對話和終端機隱藏 tab bar | 已做 | `Main`、`NeedsYou`、`Terminal` 沒有 tab bar;`Files` 預覽、`Git`、`HostSub` 保留 tab bar。 |
 | R17 Agents/Spaces 一鍵切換 | 已做 | 左上只有符號,aria-label 寫了點一下切換、長按出選單(`Spaces` 有長按選單畫面)。 |
 | R18 可點和不可點的標題分開 | 已做 | 對話膠囊 `.t1` 尾端有 11px chevron.down;Git、diff、檔案預覽、終端機、主機子頁用 `.plaintitle`(不包玻璃)。 |
@@ -69,7 +69,7 @@
 ### 必修
 
 **N1 深色:13pt 次要文字疊在 fill 上,對比不足**(WCAG 1.4.3,https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html)
-- `.pill`(`--sec` 疊在 `--fill`)放在 sheet 卡片 `--scard #3A3A3C` 上:#AEAEB2 對合成底 #4E4E52 = **3.75:1**。出現在:模型選擇「推薦」、投入程度「推薦」、新增主機 Tailscale SSH「推薦」。
+- `.pill`(`--sec` 疊在 `--fill`)放在 sheet 卡片 `--scard #3A3A3C` 上:#AEAEB2 對合成底 #4E4E52 = **3.75:1**。出現在:模型選擇「推薦」、推理強度「推薦」、新增主機 Tailscale SSH「推薦」。
 - `NeedsYou` 權限卡的指令列(13px mono,`--sec` 疊在 fill,卡片是 `--card`):#AEAEB2 對 #444448 = **4.38:1**。
 - 修正:pill 文字改 `--text`,或深色 `--sec` 在 fill 上改用 `#C7C7CC`(對 #4E4E52 = 4.92、對 #444448 = 5.76)。指令列改用 `--text`,或拿掉 fill 底。淺色同樣的組合是 4.94,合格。
 

@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 用中繼配對(#1045、#1046):掃 QR code、等已核准的裝置核准、完成或說明為什麼沒成功。
@@ -59,12 +60,11 @@ struct RelayPairingView: View {
                 .font(.headline)
                 .accessibilityIdentifier("relayPairing.connecting")
         case .pending(let code, _):
-            // 第一台裝置由主機終端機核准;主機上已有可核准的裝置時,那台裝置或終端機都行。
-            DeviceApprovalWaitingContent(code: code, approver: .approvedDeviceOrHostTerminal)
+            DeviceApprovalWaitingContent(code: code)
             if let seconds = model.remainingSeconds {
                 Text("Time left: \(RelayPairingModel.clockText(seconds: seconds))")
                     .font(.subheadline.monospacedDigit())
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                     .accessibilityIdentifier("relayPairing.countdown")
             }
         case .approved:
@@ -100,7 +100,7 @@ struct RelayPairingView: View {
         VStack(spacing: 12) {
             Image(systemName: symbol)
                 .font(.system(size: 44))
-                .foregroundStyle(Color.primary)
+                .foregroundStyle(.palette(.ink))
                 .accessibilityHidden(true)
             title
                 .font(.title2.weight(.semibold))
@@ -123,7 +123,10 @@ struct RelayPairingView: View {
                 backButton
             case .connecting, .pending:
                 // 等核准或連線中也能退出:中斷配對、回到上一步。
-                backButton
+                ConnectionCancelButton(identifier: "relayPairing.backToSetup") {
+                    model.cancel()
+                    if let onBack { onBack() } else { model.reset() }
+                }
             case .approved:
                 Button {
                     if let host = model.savedHost { onSaved(host) }

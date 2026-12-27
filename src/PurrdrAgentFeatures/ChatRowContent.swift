@@ -53,7 +53,10 @@ public struct ChatRowContent: Equatable, Sendable {
             avatar = .agent(kind: kind)
             let presentation = AgentCatalog.profile(for: AgentID(herdrName: kind)).presentation
             let agentLetter = AgentAvatarStyle.resolveLetter(presentation.avatar.letter, displayName: presentation.displayName)
-            avatarInitials = WorkspaceInitials.make(workspace: tab.location?.workspace, tab: tab.tabName, agentLetter: agentLetter)
+            // 沒有 Workspace 的對話用標題取縮寫(位置那一欄是來源名稱,每列都一樣)。
+            avatarInitials = WorkspaceInitials.make(
+                workspace: tab.isStandalone ? nil : tab.location?.workspace, tab: tab.isStandalone ? tab.contentTitle : tab.tabName,
+                agentLetter: agentLetter)
             statusDot = status.statusDot
             statusText = String(localized: status.title)
             statusTone = switch status {

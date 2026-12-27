@@ -20,8 +20,11 @@ struct HostHomeContent: Equatable {
 }
 
 /// 合併的設定區塊裡的列(#1490),依宣告順序由上到下。
-enum HostHomeRow: Equatable {
-    case ade, connection, notifications, fileManagement, loginShell, hostService, nameAndAppearance
+enum HostHomeRow: Hashable {
+    case ade
+    /// 一個對話來源的狀態(#1603);沒設定來源就沒有。
+    case source(AgentSourceStatus)
+    case connection, notifications, fileManagement, loginShell, hostService, nameAndAppearance
 }
 
 /// 帳號層級的功能:沒登入帳號時,主機首頁在對應的列顯示「需要登入帳號」。
@@ -76,12 +79,14 @@ enum HostHomeLayout {
         return result
     }
 
-    /// 合併區塊內的列(#1490):ADE、連線方式、主機通知、檔案管理、登入 Shell、(分享,#1491 移除)、主機服務、名稱與外觀。
+    /// 合併區塊內的列(#1490):ADE、其他對話來源(#1603)、連線方式、主機通知、檔案管理、登入 Shell、(分享,#1491 移除)、主機服務、名稱與外觀。
     /// 只回真的會畫的列(畫面層的有無由 `content` 帶進來),畫面照畫、不再判斷。範例主機只有登入 Shell。
     static func settingsRows(for overview: HostOverview, content: HostHomeContent) -> [HostHomeRow] {
-        if overview.status == .demo { return overview.showsLoginShell ? [.loginShell] : [] }
+        let sources = showsSources(overview) ? overview.sources.map(HostHomeRow.source) : []
+        if overview.status == .demo { return sources + (overview.showsLoginShell ? [.loginShell] : []) }
         var rows: [HostHomeRow] = []
         if overview.adeValue != nil { rows.append(.ade) }
+        rows += sources
         if overview.isSaved { rows.append(.connection) }
         if reachableForNotifications(overview.status), content.notificationsEntry { rows.append(.notifications) }
         if showsFileManagement(overview) { rows.append(.fileManagement) }
@@ -91,11 +96,19 @@ enum HostHomeLayout {
         return rows
     }
 
+    /// 來源狀態是主機回報的:讀不到主機時舊的狀態不拿出來。
+    static func showsSources(_ overview: HostOverview) -> Bool {
+        switch overview.status {
+        case .needsPairing, .needsReconfirmation, .offline: false
+        case .demo, .connecting, .online, .readOnly, .herdrTooOld, .herdrNotReady: true
+        }
+    }
+
     /// 通知:還沒配對、需要重新確認與 herdr 太舊時沒有。
     static func reachableForNotifications(_ status: HostOverview.Status) -> Bool {
         switch status {
         case .demo, .needsPairing, .needsReconfirmation, .herdrTooOld: false
-        case .connecting, .online, .readOnly, .offline: true
+        case .connecting, .online, .readOnly, .offline, .herdrNotReady: true
         }
     }
 
@@ -107,7 +120,7 @@ enum HostHomeLayout {
     /// Agent 開關:要連得上(離線時不給改)且主機有主機設定。
     static func showsAgents(_ overview: HostOverview) -> Bool {
         switch overview.status {
-        case .demo, .needsPairing, .needsReconfirmation, .herdrTooOld, .offline: false
+        case .demo, .needsPairing, .needsReconfirmation, .herdrTooOld, .offline, .herdrNotReady: false
         case .connecting, .online, .readOnly: overview.hasHostSettings
         }
     }

@@ -79,13 +79,15 @@ struct RealHostTestSupportTests {
     @Test("主體被取消時清理照跑")
     func cleanupRunsOnCancellation() async {
         let order = Recorder()
+        let (registered, signal) = AsyncStream<Void>.makeStream()
         let task = Task {
             try await RealHostCleanup.run { cleanup in
                 await cleanup.add { await order.append("cleaned") }
+                signal.yield()
                 try await suspendUntilCancelled()
             }
         }
-        await Task.yield()
+        for await _ in registered { break }
         task.cancel()
         _ = try? await task.value
         #expect(await order.items == ["cleaned"])

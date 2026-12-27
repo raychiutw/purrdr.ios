@@ -21,6 +21,11 @@ public struct PaneTerminalClient: Sendable {
         try await connection.readPaneScreen(paneID: paneID, lines: lines, format: .text)
     }
 
+    /// 這個 Pane 上現在的 Agent(讀一次最新快照)。
+    public func currentAgent(paneID: String) async throws -> Agent? {
+        try await connection.readSnapshot().agents.first { $0.paneID == paneID }
+    }
+
     /// 主機有沒有宣告某項能力(三態:`nil` 是不知道,畫面不據此提示)。
     public func hostAdvertises(_ feature: HostServiceFeature) async -> Bool? {
         await connection.hostAdvertises(feature)

@@ -165,7 +165,7 @@ struct ComposerAttachmentsTests {
         let task = Task { @MainActor in
             await setup.attachments.addPickedVideo(displayName: "Demo.mov", isReadOnly: false) { VideoSourceFile(try Self.videoSource(size: limit + 1)) }
         }
-        await pollWhile(interval: .milliseconds(5)) { setup.attachments.videoPreparation?.phase != .shrinking }
+        try await pollWhile(interval: .milliseconds(5)) { setup.attachments.videoPreparation?.phase != .shrinking }
         setup.attachments.cancelVideoPreparation()
         await task.value
         #expect(setup.attachments.items.isEmpty)
@@ -247,7 +247,7 @@ struct ComposerAttachmentsTests {
         let setup = Self.make(uploader: uploader)
         await setup.attachments.addFile(named: "a.txt", size: 1, isReadOnly: false) { Data("a".utf8) }
         let task = Task { @MainActor in try await setup.attachments.upload() }
-        await pollWhile(interval: .milliseconds(5)) { setup.attachments.uploadProgress == nil }
+        try await pollWhile(interval: .milliseconds(5)) { setup.attachments.uploadProgress == nil }
         setup.attachments.cancelUpload()
         await #expect(throws: CancellationError.self) { try await task.value }
         #expect(setup.attachments.items.count == 1)
@@ -272,11 +272,11 @@ struct ComposerAttachmentsTests {
 
         if result.sentNothing {
             #expect(setup.attachments.items == uploaded, "附件與已上傳的路徑都留著,重送不重傳")
-            #expect(setup.store.url(of: sent[0].fileName.value) != nil)
+            #expect(try setup.store.url(of: sent.element(at: 0).fileName.value) != nil)
             #expect(setup.drafts.attachments(chatKey: "pane-1") == uploaded)
         } else {
             #expect(setup.attachments.items.isEmpty)
-            #expect(setup.store.url(of: sent[0].fileName.value) == nil)
+            #expect(try setup.store.url(of: sent.element(at: 0).fileName.value) == nil)
             #expect(setup.drafts.attachments(chatKey: "pane-1").isEmpty)
         }
     }

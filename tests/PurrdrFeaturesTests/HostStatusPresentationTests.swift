@@ -20,7 +20,10 @@ struct HostStatusPresentationTests {
         (.offline(message: "x", lastConnected: Date()), .problem, "Can’t Reach This Host"),
         (.needsPairing, .problem, "Not Paired on This Device"),
         (.needsReconfirmation, .problem, "Check This Host Again"),
-        (.herdrTooOld(version: "0.9.3"), .problem, "herdr 0.9.3 Is Too Old"),
+        (.herdrTooOld(version: "0.9.3"), .todo, "herdr 0.9.3 Is Too Old"),
+        (.herdrNotReady(.notInstalled), .todo, "Connected · herdr Not Installed"),
+        (.herdrNotReady(.notRunning), .todo, "Connected · herdr Isn’t Running"),
+        (.herdrNotReady(.undetermined), .todo, "Connected · herdr Isn’t Ready"),
     ])
     func table(status: HostOverview.Status, indicator: HostStatusPresentation.Indicator, title: String) {
         let presentation = HostStatusPresentation(Self.overview(status))

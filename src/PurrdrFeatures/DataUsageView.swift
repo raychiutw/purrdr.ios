@@ -1,7 +1,7 @@
 import Accessibility
-import Charts
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 流量 tab 的入口:進頁面時才建立 model。
@@ -57,13 +57,16 @@ public struct DataUsageView: View {
                     footnote
                 }
             } else {
-                Section { chartCard }
-                hostsSection
-                Section {
-                    resetButton
-                } footer: {
-                    footnote
+                Group {
+                    Section { chartCard }
+                    hostsSection
+                    Section {
+                        resetButton
+                    } footer: {
+                        footnote
+                    }
                 }
+                .listRow()
             }
         }
         .appGroupedList()
@@ -128,7 +131,11 @@ public struct DataUsageView: View {
         let bars = model.bars
         return VStack(alignment: .leading, spacing: 12) {
             legend(for: bars)
-            DataUsageChart(bars: bars, selectedDay: model.selectedBar?.day) { day in model.selectBar(day: day) }
+            DayBarChart<DataUsageSegment.Kind>(
+                bars: bars.map { bar in .init(id: bar.day, date: bar.date, segments: bar.segments.map { .init(kind: $0.kind, value: $0.bytes) }) },
+                selectedID: model.selectedBar?.day, title: String(localized: "Traffic"),
+                series: { .init(name: $0.title, color: $0.color) }, format: DataUsageFormat.bytes
+            ) { day in model.selectBar(day: day) }
                 .frame(height: 200)
                 .accessibilityIdentifier("dataUsage.chart")
             selectionDetail
@@ -140,10 +147,7 @@ public struct DataUsageView: View {
         let shown = model.category.legendKinds.filter { $0 != .other || kinds.contains($0) }
         return HStack(spacing: 14) {
             ForEach(shown, id: \.self) { kind in
-                HStack(spacing: 5) {
-                    RoundedRectangle(cornerRadius: 3).fill(kind.color).frame(width: 10, height: 10).accessibilityHidden(true)
-                    Text(kind.title).font(.caption).foregroundStyle(.secondaryText)
-                }
+                ChartLegendItem(name: kind.title, color: kind.color)
             }
         }
         .accessibilityIdentifier("dataUsage.legend")
@@ -159,7 +163,7 @@ public struct DataUsageView: View {
                 ForEach(bar.segments, id: \.kind) { segment in
                     if model.category != .total {
                         Text(verbatim: "\(segment.kind.title) \(DataUsageFormat.bytes(segment.bytes))")
-                            .font(.caption).foregroundStyle(.secondaryText)
+                            .font(.caption).foregroundStyle(.palette(.inkSecondary))
                     }
                 }
             }
@@ -168,7 +172,7 @@ public struct DataUsageView: View {
             .accessibilityIdentifier("dataUsage.selection")
         } else {
             Text("Tap a bar to see that day.")
-                .font(.caption).foregroundStyle(.secondaryText)
+                .font(.caption).foregroundStyle(.palette(.inkSecondary))
         }
     }
 
@@ -255,15 +259,15 @@ private struct SummaryTile: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.caption).foregroundStyle(.secondaryText)
+            Text(title).font(.caption).foregroundStyle(.palette(.inkSecondary))
             Text(DataUsageFormat.bytes(summary.total))
                 .font(.title.weight(.bold)).monospacedDigit().minimumScaleFactor(0.6).lineLimit(1)
             Text("Cellular \(DataUsageFormat.bytes(summary.cellular))")
-                .font(.caption).foregroundStyle(.secondaryText).monospacedDigit()
+                .font(.caption).foregroundStyle(.palette(.inkSecondary)).monospacedDigit()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(14)
-        .background(AppSurface.card, in: RoundedRectangle(cornerRadius: 20))
+        .card(RoundedRectangle(cornerRadius: 20))
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier(identifier)
     }
@@ -272,7 +276,7 @@ private struct SummaryTile: View {
 private extension View {
     /// List 裡不帶底與分隔線的列(摘要方塊、膠囊):內容自己負責底色。
     func plainRow() -> some View {
-        listRowBackground(Color.clear)
+        clearRow()
             .listRowSeparator(.hidden)
             .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
     }
@@ -290,7 +294,7 @@ private struct ChipButton: View {
             HStack(spacing: 4) {
                 Text(title).font(.subheadline).lineLimit(1).fixedSize(horizontal: true, vertical: false)
                 Image(systemName: "chevron.down")
-                    .font(.caption2.weight(.semibold)).foregroundStyle(.secondaryText).accessibilityHidden(true)
+                    .font(.caption2.weight(.semibold)).foregroundStyle(.palette(.inkSecondary)).accessibilityHidden(true)
             }
         }
         .secondaryInlineButton(size: .compact)
@@ -313,11 +317,11 @@ private struct HostUsageRow: View {
                 }
                 if row.cellular > 0 {
                     Text("Cellular \(DataUsageFormat.bytes(row.cellular))")
-                        .font(.caption).foregroundStyle(.secondaryText)
+                        .font(.caption).foregroundStyle(.palette(.inkSecondary))
                 }
             }
             Spacer(minLength: 8)
-            Text(DataUsageFormat.bytes(row.bytes.total)).foregroundStyle(.secondaryText).monospacedDigit()
+            Text(DataUsageFormat.bytes(row.bytes.total)).foregroundStyle(.palette(.inkSecondary)).monospacedDigit()
         }
     }
 }
@@ -331,22 +335,26 @@ private struct DataUsageOptionsSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                switch sheet {
-                case .period:
-                    Picker("Period", selection: $model.period) {
-                        ForEach(DataUsagePeriod.allCases, id: \.self) { Text($0.title).tag($0) }
+                Group {
+                    switch sheet {
+                    case .period:
+                        Picker("Period", selection: $model.period) {
+                            ForEach(DataUsagePeriod.allCases, id: \.self) { Text($0.title).tag($0) }
+                        }
+                        .pickerStyle(.inline)
+                        .labelsHidden()
+                        .accessibilityIdentifier("dataUsage.periodOptions")
+                    case .category:
+                        Picker("Category", selection: $model.category) {
+                            ForEach(DataUsageCategory.allCases, id: \.self) { Text($0.title).tag($0) }
+                        }
+                        .pickerStyle(.inline)
+                        .labelsHidden()
+                        .accessibilityIdentifier("dataUsage.categoryOptions")
                     }
-                    .pickerStyle(.inline)
-                    .labelsHidden()
-                    .accessibilityIdentifier("dataUsage.periodOptions")
-                case .category:
-                    Picker("Category", selection: $model.category) {
-                        ForEach(DataUsageCategory.allCases, id: \.self) { Text($0.title).tag($0) }
-                    }
-                    .pickerStyle(.inline)
-                    .labelsHidden()
-                    .accessibilityIdentifier("dataUsage.categoryOptions")
+            
                 }
+                .listRow()
             }
             .appGroupedList()
             .navigationTitle(sheet == .period ? Text("Period") : Text("Category"))
@@ -374,145 +382,22 @@ private struct DataUsageHostPage: View {
                     LabeledContent("Sent", value: DataUsageFormat.bytes(detail?.sent ?? 0))
                     LabeledContent("Cellular", value: DataUsageFormat.bytes(detail?.cellular ?? 0))
                 } header: {
-                    Text(model.period.hostsHeader).foregroundStyle(.secondaryText)
+                    Text(model.period.hostsHeader).foregroundStyle(.palette(.inkSecondary))
                 }
                 Section {
                     LabeledContent("Total", value: DataUsageFormat.bytes(detail?.thirtyDayTotal ?? 0))
                 } header: {
-                    Text("Last 30 Days").foregroundStyle(.secondaryText)
+                    Text("Last 30 Days").foregroundStyle(.palette(.inkSecondary))
                 }
             }
             // 列底色要套在列的容器上(套在 List 上不會傳給列):深色的卡片才會比頁面亮(#392)。
-            .listRowBackground(AppSurface.groupedRow)
+            .listRow()
         }
         .appGroupedList()
         .monospacedDigit()
         .accessibilityIdentifier("dataUsage.hostDetail")
         .navigationTitle(row?.isDeleted == true ? String(localized: "Deleted Host") : (row?.name ?? ""))
         .hidesCollapsedTitle()
-    }
-}
-
-/// 堆疊長條圖:一天一根,段與段之間留縫;點一根選取。
-private struct DataUsageChart: View {
-    let bars: [DataUsageBar]
-    let selectedDay: String?
-    let select: (String?) -> Void
-    @State private var width: CGFloat = 0
-
-    /// 要標籤的日期,取那天中午(長條的正中央)。右側 Y 軸標籤約佔 56pt,標籤寬約 44pt。
-    private var labelDates: [Date] {
-        let indices = DataUsageAxisLabels.labeledIndices(barCount: bars.count, plotWidth: Double(max(0, width - 56)), labelWidth: 44)
-        return indices.compactMap { Calendar.current.date(byAdding: .hour, value: 12, to: bars[$0].date) }
-    }
-
-    /// 每個要標的日期,置中在那根長條下方。
-    @ViewBuilder
-    private func dayLabels(proxy: ChartProxy, geometry: GeometryProxy) -> some View {
-        if let plot = proxy.plotFrame {
-            let frame = geometry[plot]
-            ForEach(labelDates, id: \.self) { date in
-                if let x = proxy.position(forX: date) {
-                    Text(date, format: .dateTime.month(.defaultDigits).day())
-                        .font(.caption2).foregroundStyle(Color.secondaryText)
-                        .fixedSize()
-                        .position(x: frame.minX + x, y: frame.maxY + 12)
-                        .accessibilityHidden(true)
-                }
-            }
-        }
-    }
-
-    private struct Mark: Identifiable {
-        var id: String { "\(bar.day)/\(segment.kind)" }
-        var bar: DataUsageBar
-        var segment: DataUsageSegment
-        var start: Double
-        var end: Double
-    }
-
-    private var marks: [Mark] {
-        let peak = Double(bars.map(\.total).max() ?? 0)
-        let gap = peak * 0.012
-        return bars.flatMap { bar -> [Mark] in
-            var base = 0.0
-            return bar.segments.enumerated().map { index, segment in
-                let start = base + (index == 0 ? 0 : gap)
-                let end = max(base + Double(segment.bytes), start)
-                base += Double(segment.bytes)
-                return Mark(bar: bar, segment: segment, start: start, end: end)
-            }
-        }
-    }
-
-    var body: some View {
-        Chart {
-            ForEach(marks) { mark in
-                BarMark(
-                    x: .value("Day", mark.bar.date, unit: .day), yStart: .value("From", mark.start), yEnd: .value("To", mark.end),
-                    width: .ratio(0.7)
-                )
-                .foregroundStyle(mark.segment.kind.color)
-                .cornerRadius(3)
-                .opacity(selectedDay == nil || selectedDay == mark.bar.day ? 1 : 0.35)
-            }
-        }
-        .chartYAxis {
-            AxisMarks(position: .trailing) { value in
-                AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [3, 3]))
-                AxisValueLabel {
-                    if let bytes = value.as(Double.self) {
-                        Text(DataUsageFormat.bytes(Int(bytes))).font(.caption2).foregroundStyle(Color.secondaryText)
-                    }
-                }
-            }
-        }
-        // X 軸(#477):標籤自己畫在每根長條正下方(內建軸的刻度對不準長條、也會丟掉最後一個標籤);
-        // 天數多放不下時整數倍略過、從今天往回數(`DataUsageAxisLabels`)。
-        .chartXAxis(.hidden)
-        .padding(.bottom, 20)
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-        // 點一根長條:用點的位置換算成那天(不靠 chartXSelection,它在 iOS 要按住或拖曳)。
-        .chartOverlay { proxy in
-            GeometryReader { geometry in
-                dayLabels(proxy: proxy, geometry: geometry)
-                Rectangle().fill(.clear).contentShape(Rectangle())
-                    .onTapGesture(coordinateSpace: .local) { location in
-                        guard let plot = proxy.plotFrame else { return }
-                        let x = location.x - geometry[plot].origin.x
-                        guard let date: Date = proxy.value(atX: x) else { return }
-                        select(bars.first { Calendar.current.isDate($0.date, inSameDayAs: date) }?.day)
-                    }
-            }
-        }
-        // VoiceOver:每根念日期與各段(行動網路、Wi-Fi 等)的量。
-        .accessibilityChartDescriptor(DataUsageChartDescriptor(bars: bars))
-    }
-}
-
-/// 圖表的 VoiceOver 描述:X 軸是日期,每個類別(行動網路、Wi-Fi…)一條數列。
-private struct DataUsageChartDescriptor: AXChartDescriptorRepresentable {
-    let bars: [DataUsageBar]
-
-    func makeChartDescriptor() -> AXChartDescriptor {
-        let labels = bars.map { $0.date.formatted(.dateTime.month().day()) }
-        let peak = max(Double(bars.map(\.total).max() ?? 0), 1)
-        let xAxis = AXCategoricalDataAxisDescriptor(title: String(localized: "Day"), categoryOrder: labels)
-        let yAxis = AXNumericDataAxisDescriptor(
-            title: String(localized: "Traffic"), range: 0...peak, gridlinePositions: []
-        ) { DataUsageFormat.bytes(Int($0)) }
-        var kinds: [DataUsageSegment.Kind] = []
-        for kind in bars.flatMap({ $0.segments.map(\.kind) }) where !kinds.contains(kind) { kinds.append(kind) }
-        let series = kinds.map { kind in
-            AXDataSeriesDescriptor(
-                name: kind.title, isContinuous: false,
-                dataPoints: bars.enumerated().map { index, bar in
-                    AXDataPoint(x: labels[index], y: Double(bar.segments.first { $0.kind == kind }?.bytes ?? 0))
-                })
-        }
-        return AXChartDescriptor(
-            title: String(localized: "Traffic"), summary: nil, xAxis: xAxis, yAxis: yAxis, additionalAxes: [],
-            series: series.isEmpty ? [AXDataSeriesDescriptor(name: String(localized: "Total"), isContinuous: false, dataPoints: [])] : series)
     }
 }
 
@@ -574,19 +459,9 @@ extension DataUsageSegment.Kind {
 
     var color: Color {
         switch self {
-        case .total, .cellular, .received: Color.dataUsageCellular
-        case .wifi, .sent: AccessibleColors.dataUsageWifi.color
-        case .other: DataUsageColors.neutral
+        case .total, .cellular, .received: .palette(.dataUsageCellular)
+        case .wifi, .sent: .palette(.dataUsageWifi)
+        case .other: .palette(.dataUsageOther)
         }
     }
-}
-
-private enum DataUsageColors {
-    #if canImport(UIKit)
-    static let groupedBackground = AppSurface.groupedPage
-    static let neutral = Color(uiColor: .systemGray)
-    #else
-    static let groupedBackground = Color(nsColor: .windowBackgroundColor)
-    static let neutral = Color.gray
-    #endif
 }

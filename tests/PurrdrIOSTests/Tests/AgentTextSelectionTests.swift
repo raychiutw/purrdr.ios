@@ -15,6 +15,10 @@ import PurrdrTestSupport
 struct AgentTextSelectionTests {
     static let layoutTests = ConversationLayoutTests()
 
+    static func isBold(_ view: UITextView, at index: Int) -> Bool {
+        (view.attributedText.attribute(.font, at: index, effectiveRange: nil) as? UIFont)?.fontDescriptor.symbolicTraits.contains(.traitBold) == true
+    }
+
     static func findTextViews(_ view: UIView) -> [MarkdownSegmentTextView] {
         var found: [MarkdownSegmentTextView] = []
         if let text = view as? MarkdownSegmentTextView { found.append(text) }
@@ -33,6 +37,18 @@ struct AgentTextSelectionTests {
     }
 
     /// 開好聊天,回傳列表裡 Agent 訊息的文字元件與列表的 controller。
+    /// 等文字元件出現、版面停穩。
+    private func settledText(containing needle: String, in mounted: ConversationLayoutTests.Mounted) async throws -> MarkdownSegmentTextView {
+        var found: MarkdownSegmentTextView?
+        await Settling.wait(window: mounted.window, pending: {
+            found = Self.findTextViews(mounted.window).first { $0.text.contains(needle) && $0.window != nil }
+            return found == nil ? ["沒有含「\(needle)」的文字元件"] : []
+        }) {
+            found.map { [$0.convert($0.bounds, to: mounted.window).debugDescription] } ?? []
+        }
+        return try #require(found, "列表裡沒有 Agent 訊息的文字元件")
+    }
+
     func mountedText(
         markdown: String = "The export now writes **date, amount, note**, and notes are quoted.\n\nAll 7 tests pass, including the new `testQuotesCommas`.",
         userText: String? = nil
@@ -41,14 +57,7 @@ struct AgentTextSelectionTests {
         let needle = userText == nil ? "The export now writes" : "keep"
         let mounted = try await Self.layoutTests.open(window: [line], sceneActive: true)
         try await Self.layoutTests.waitForFollow(mounted)
-        var textView: MarkdownSegmentTextView?
-        for _ in 0..<300 {
-            mounted.window.layoutIfNeeded()
-            textView = Self.findTextViews(mounted.window).first { $0.text.contains(needle) && $0.window != nil }
-            if textView != nil { break }
-            try await Task.sleep(for: .milliseconds(20))
-        }
-        let text = try #require(textView, "列表裡沒有 Agent 訊息的文字元件")
+        let text = try await settledText(containing: needle, in: mounted)
         let scroll = try #require(ConversationLayoutTests.findCollectionView(mounted.window))
         let controller = try #require(DiagnosticRecorderIOSTests.controller(of: scroll))
         return (mounted, text, controller)
@@ -58,7 +67,6 @@ struct AgentTextSelectionTests {
     func tapToDismissKeyboardKeepsTextSelection() async throws {
         let (mounted, text, controller) = try await mountedText()
         defer { mounted.chat.cancel(); mounted.window.isHidden = true }
-        try await Task.sleep(for: .milliseconds(300))
         var dismissals = 0
         controller.dismissKeyboardAction = { dismissals += 1 }
 
@@ -98,17 +106,16 @@ struct AgentTextSelectionTests {
         #expect(!menu.children.contains { $0.title == "Quote" || $0.title == "Quote Message" }, "引用已由訊息選單的回覆取代(#1525)")
     }
 
-    @Test("使用者訊息是可選取的文字:原樣顯示、指令上色、長按交給訊息選單、「選擇」選到那個字(#1526)")
+    @Test("使用者訊息是可選取的文字:原樣顯示、指令粗體、長按交給訊息選單、「選擇」選到那個字(#1526)")
     func userMessageIsSelectableText() async throws {
         let (mounted, text, controller) = try await mountedText(userText: "/deploy **keep** this")
         defer { mounted.chat.cancel(); mounted.window.isHidden = true }
         #expect(text.text == "/deploy **keep** this", "使用者的字不當 Markdown 轉換")
         #expect(text.isSelectable && !text.isEditable)
         #expect(text.leavesLongPressToMessageMenu)
-        // 指令上主色,其餘是一般文字色。
-        let command = try #require(text.attributedText.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? UIColor)
-        let rest = try #require(text.attributedText.attribute(.foregroundColor, at: 12, effectiveRange: nil) as? UIColor)
-        #expect(command != rest, "指令沒有上色")
+        // 指令以粗體標示,其餘是一般字重(綠泡泡上不另上色,#1559)。
+        #expect(Self.isBold(text, at: 0), "指令沒有標示")
+        #expect(!Self.isBold(text, at: 12))
         // 「選擇」選取長按位置的那個字。
         let scroll = try #require(ConversationLayoutTests.findCollectionView(mounted.window))
         let word = (text.text as NSString).range(of: "this")
@@ -161,14 +168,13 @@ struct AgentTextSelectionTests {
         #expect(UserBubbleView.commandRanges(in: "see /grill", known: []).isEmpty)
     }
 
-    @Test("showPlain:超出文字長度的上色範圍被略過,不崩潰也不上色(#1526)")
+    @Test("showPlain:超出文字長度的指令範圍被略過,不崩潰也不標示(#1526)")
     func outOfBoundsCommandRangesAreIgnored() {
         let view = MarkdownSegmentTextView(frame: .zero, textContainer: nil)
         view.configureForReading()
         view.showPlain("hello", commandRanges: [NSRange(location: 3, length: 10), NSRange(location: 0, length: 2)], category: .large)
-        let color = { (i: Int) in view.attributedText.attribute(.foregroundColor, at: i, effectiveRange: nil) as? UIColor }
-        #expect(color(0) != color(4), "合法範圍沒上色")
-        #expect(color(3) == color(4), "越界範圍不該上色")
+        #expect(Self.isBold(view, at: 0), "合法範圍沒標示")
+        #expect(!Self.isBold(view, at: 3), "越界範圍不該標示")
     }
 
     @Test("使用者訊息點兩下直接選取:文字元件有點兩下手勢且會啟動(#1526)")
@@ -350,15 +356,7 @@ struct AgentTextSelectionTests {
         defer { mounted.chat.cancel(); mounted.window.isHidden = true }
         try await Self.layoutTests.waitForFollow(mounted)
 
-        var textView: MarkdownSegmentTextView?
-        for _ in 0..<300 {
-            mounted.window.layoutIfNeeded()
-            textView = Self.findTextViews(mounted.window).first { $0.text.contains("The export now writes") && $0.window != nil }
-            if textView != nil { break }
-            try await Task.sleep(for: .milliseconds(20))
-        }
-        let text = try #require(textView, "列表裡沒有 Agent 訊息的文字元件")
-        try await Task.sleep(for: .milliseconds(300))
+        let text = try await settledText(containing: "The export now writes", in: mounted)
         mounted.window.layoutIfNeeded()
 
         #expect(text.isSelectable)

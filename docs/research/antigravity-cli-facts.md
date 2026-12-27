@@ -127,7 +127,7 @@
     - `/resume`（別名 `/switch`、`/conversation`，開啟歷史對話選擇器）
     - `/fork`（或 `/branch`，分支目前對話）
     - `/model`（檢視／切換模型）
-    - `/effort`（調整思考強度）
+    - `/effort`（調整推理強度）
     - `/mode`（切換執行／權限模式）
     - `/permissions`（開啟權限規則 Allow / Ask / Deny 管理面板）
     - `/statusline`（開關或設定自訂 status line 腳本）
@@ -143,7 +143,7 @@
 - **有**：根據官方 `https://antigravity.google/docs/cli/reference.md` 查證，在輸入框開頭輸入 `!`（例如 `!git status`）可直接執行 host shell 指令；另支援 `@` 觸發檔案與路徑自動補全。
 - **備註**：未於目前互動 TUI 實機按鍵實測細節（如輸出是否自動納入模型 context），該細節標註為**不確定**。
 
-### 切換模型與思考強度的操作方式
+### 切換模型與推理強度的操作方式
 - **CLI 啟動參數**（來源：實測 `agy --help`）：
   - `--model`：`Model for the current CLI session`（搭配 `agy models` 查詢可用模型）
   - `--effort`：`Reasoning effort for the current CLI session (low|medium|high|xhigh|max)`
@@ -284,7 +284,7 @@ Antigravity CLI 提供 **6 種**不需解析 TUI 畫面的結構化介面：
 | --- | --- | --- | --- | --- |
 | 第 1 段 | `auto` | **執行／權限模式**（`default` / `auto` / `accept-edits` / `plan`） | 按 `Shift+Tab` 循環切換，或執行 `/mode` | `--mode <accept-edits\|auto\|plan>` |
 | 第 2 段 | `Gemini 4 Neon` | **目前模型顯示名稱**（Model display name） | 執行 `/model` 開啟選擇器切換 | `--model <model>`（`agy models` 可查清單） |
-| 第 3 段 | `high` | **思考強度／推理深度**（Reasoning effort：`low` / `medium` / `high` / `xhigh` / `max`） | 執行 `/effort` 開啟選擇器或帶參數切換 | `--effort <low\|medium\|high\|xhigh\|max>` |
+| 第 3 段 | `high` | **推理強度／推理深度**（Reasoning effort：`low` / `medium` / `high` / `xhigh` / `max`） | 執行 `/effort` 開啟選擇器或帶參數切換 | `--effort <low\|medium\|high\|xhigh\|max>` |
 
 - **來源**：實測 `agy --help`（確認 `--mode`、`--model`、`--effort` 合法值與定義）＋ 官方 `https://antigravity.google/docs/cli/reference.md` 與 `https://antigravity.google/docs/permissions.md`（確認 `Shift+Tab`、`/mode`、`/model`、`/effort` 與 status bar 呈現內容）。
 

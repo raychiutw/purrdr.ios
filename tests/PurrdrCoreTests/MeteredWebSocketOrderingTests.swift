@@ -11,18 +11,18 @@ import Testing
 struct MeteredWebSocketOrderingTests {
     /// `send` 交給傳輸層後一直不返回,直到測試放行(模擬完成回呼比回應晚)。
     private final class SlowSendSession: WebSocketSession {
-        private let entered = Mutex<CheckedContinuation<Void, Never>?>(nil)
+        private let sending = AsyncStream<Void>.makeStream()
         private let release = Mutex<CheckedContinuation<Void, Never>?>(nil)
-        private let didEnter = Mutex(false)
 
         func send(_ text: String) async throws {
-            didEnter.withLock { $0 = true }
-            await withCheckedContinuation { continuation in release.withLock { $0 = continuation } }
+            await withCheckedContinuation { continuation in
+                release.withLock { $0 = continuation }
+                sending.continuation.yield()
+            }
         }
 
         func waitUntilSending() async {
-            while !didEnter.withLock({ $0 }) { await Task.yield() }
-            while release.withLock({ $0 }) == nil { await Task.yield() }
+            for await _ in sending.stream { return }
         }
 
         func releaseSend() { release.withLock { $0 }?.resume() }

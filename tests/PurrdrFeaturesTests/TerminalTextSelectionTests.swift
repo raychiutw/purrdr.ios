@@ -55,10 +55,10 @@ struct TerminalTextSelectionTests {
     }
 
     @Test("Pane 終端機:重播畫進本機 scrollback 後取本機 buffer,不問主機")
-    func paneWithReplayUsesLocalBuffer() async {
+    func paneWithReplayUsesLocalBuffer() async throws {
         let rig = Rig()
         await rig.connect(replay: .content(PaneTerminalLocalScrollTests.replay))
-        await Base.eventually { rig.rendered.contains { String(decoding: $0, as: UTF8.self).contains("hello-world") } }
+        try await waitUntil { rig.rendered.contains { String(decoding: $0, as: UTF8.self).contains("hello-world") } }
 
         #expect(rig.model.textSource == .localBuffer)
         #expect(!(await rig.connection.typedCalls.contains { $0.hasPrefix("readPaneScreen") }))
@@ -68,7 +68,7 @@ struct TerminalTextSelectionTests {
     func paneWithoutReplayReadsFromHost() async throws {
         let rig = Rig()
         await rig.connect(replay: nil)
-        await Base.eventually { rig.model.status == .connected }
+        try await waitUntil { rig.model.status == .connected }
         await rig.connection.stub(paneScreen: "line-a\nline-b")
 
         #expect(rig.model.textSource == .hostRead)
@@ -79,11 +79,11 @@ struct TerminalTextSelectionTests {
     }
 
     @Test("Pane 終端機:重播失敗也退回主機")
-    func paneWithFailedReplayReadsFromHost() async {
+    func paneWithFailedReplayReadsFromHost() async throws {
         let rig = Rig()
         await rig.connect(replay: .failure)
-        await Base.eventually { rig.model.status == .connected }
-        await Base.eventually { rig.model.textSource == .hostRead }
+        try await waitUntil { rig.model.status == .connected }
+        try await waitUntil { rig.model.textSource == .hostRead }
 
         #expect(rig.model.textSource == .hostRead)
     }

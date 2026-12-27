@@ -16,8 +16,6 @@ public struct LaunchConfiguration: Equatable, Sendable {
         case longToolOutput
         case needsYouWithStatusBanner, needsYouLater
         case goesOffline
-        /// 聊天用量讀取延遲幾秒才回應(#644):用量環先轉圈、之後換成結果。
-        case usageReadDelayed
         /// Agent 整合沒裝(#828):weather-app 的 Claude Code 整合沒裝,聊天沒有 session,顯示「需要安裝整合」卡片。
         /// 新裝置核准(#904):有一支新裝置「示範 iPad」在等這台 Demo 主機核准,驗證碼 `DemoDeviceApproval.code`。
         case deviceApproval
@@ -27,12 +25,19 @@ public struct LaunchConfiguration: Equatable, Sendable {
         /// Codex 手機核准與提問(#1048):notes(Codex,`w3:p1`)一開始有一張 Bash 核准卡,答了之後接著一張提問卡;
         /// 拒絕並附理由時主機回報理由沒送到 Codex。
         case codexRequests
+        /// 停止(#1577):ledger 的 Claude Code「工作中」但主回合沒在跑、只剩背景子代理;第一次停子代理沒停成。
+        /// 主機沒有 herdr(#1580):安裝成功／第一次失敗。
+        case herdrMissing, herdrSetupFails
+        case backgroundAgents
+        /// `/branch`(#1577):對 ledger 送出第一則訊息時,Pane 換成分支的 session。
+        case branch
 
         /// 優先順序(前面的贏);`standard` 不在內。
         public static let priorityOrder: [DemoScenario] = [
             .tailscaleCheck, .transcriptPending, .largeOutputOnPrompt, .toolBurst, .agentFiles, .sentImages, .antigravity, .longToolOutput,
-            .needsYouWithStatusBanner, .needsYouLater, .goesOffline, .usageReadDelayed,
+            .needsYouWithStatusBanner, .needsYouLater, .goesOffline,
             .deviceApproval, .deviceApprovalMany, .deviceApprovalLater, .codexRequests,
+            .backgroundAgents, .branch, .herdrMissing, .herdrSetupFails,
         ]
 
         /// 對應的啟動旗標;`standard` 沒有。
@@ -50,11 +55,14 @@ public struct LaunchConfiguration: Equatable, Sendable {
             case .needsYouWithStatusBanner: .demoNeedsYouWithStatusBanner
             case .needsYouLater: .demoNeedsYouLater
             case .goesOffline: .demoGoesOffline
-            case .usageReadDelayed: .demoUsageReadDelayed
             case .deviceApproval: .demoDeviceApproval
             case .deviceApprovalMany: .demoDeviceApprovalMany
             case .deviceApprovalLater: .demoDeviceApprovalLater
             case .codexRequests: .demoCodexRequests
+            case .herdrMissing: .demoHerdrMissing
+            case .herdrSetupFails: .demoHerdrSetupFails
+            case .backgroundAgents: .demoBackgroundAgents
+            case .branch: .demoBranch
             }
         }
     }
@@ -95,7 +103,7 @@ public struct LaunchConfiguration: Equatable, Sendable {
         public static let failoverBox = SeededHosts(rawValue: 1 << 4)
     }
 
-    public enum PairingScan: Equatable, Sendable { case camera, simulated, cameraDenied }
+    public enum PairingScan: Equatable, Sendable { case camera, simulated, simulatedAtHome, cameraDenied }
     public enum RecentPhotos: Equatable, Sendable { case denied, few }
 
     /// `-uiTesting`:只用 Demo 主機、記憶體存放、不連網路。
@@ -109,6 +117,9 @@ public struct LaunchConfiguration: Equatable, Sendable {
     public let recentPhotos: RecentPhotos
     public let showsDemoCompanions: Bool
     public let selectsDemo: Bool
+    /// Demo 主機的其他對話來源處於哪個狀態(#1601、#1603;正式 Demo 模式一律已連接)。`nil` 是沒設定。
+    public enum DemoAgentSource: Equatable, Sendable { case connected, notRunning, reconnectRequired, unsupportedVersion }
+    public let demoAgentSource: DemoAgentSource?
     /// 啟動時就在 Demo 模式(#741):`-selectDemo` 一定在(可同時種真實主機,測退出落點);沒有種主機、也沒帶
     /// `-uiTestingNoHosts` 時預設在(多數 UI 測試靠範例主機);其餘是已存主機的情境、不在 Demo。
     public let startsInDemoMode: Bool
@@ -171,10 +182,15 @@ public struct LaunchConfiguration: Equatable, Sendable {
         else if has(.uiTestingNoMember) { member = .noMember }
         else { member = .none }
 
-        pairingScan = has(.uiTestingCameraDenied) ? .cameraDenied : has(.uiTestingPairingScan) ? .simulated : .camera
+        pairingScan = has(.uiTestingCameraDenied)
+            ? .cameraDenied : has(.uiTestingPairingScan) ? .simulated : has(.uiTestingPairingScanAtHome) ? .simulatedAtHome : .camera
         recentPhotos = has(.uiTestingRecentPhotos) ? .few : .denied
         showsDemoCompanions = has(.demoCompanions)
         selectsDemo = has(.selectDemo)
+        demoAgentSource = has(.demoAgentSourceNotRunning)
+            ? .notRunning : has(.demoAgentSourceReconnect)
+            ? .reconnectRequired : has(.demoAgentSourceUnsupported)
+            ? .unsupportedVersion : has(.demoAgentSources) ? .connected : nil
         hostServiceIsOutdated = has(.demoOutdatedHostService)
         hasNoHosts = has(.uiTestingNoHosts)
         startsInDemoMode = has(.selectDemo) || (!has(.uiTestingNoHosts) && seeded.isEmpty)

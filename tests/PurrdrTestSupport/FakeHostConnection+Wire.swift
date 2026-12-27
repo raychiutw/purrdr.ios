@@ -45,10 +45,14 @@ extension FakeHostConnection {
             case .sessionsList: stub(operation, try await client.listSessions(cwd: "/", agent: "claude"))
             case .agentPrompt: stub(operation, try await client.prompt(target: "w1:p1", text: "", wait: nil, expecting: .none))
             case .agentWait: stub(operation, try await client.waitForAgent(target: "w1:p1", until: [], timeout: .seconds(1)))
+            case .agentStop:
+                preconditionFailure("agent.stop 不是 herdr 的方法,stub 直接給 AgentStopReport")
             case .agentControls:
                 preconditionFailure("agent.controls 不是 herdr 的方法,stub 直接給 ReportedAgentControls")
             case .paneScreenState:
                 preconditionFailure("pane.screen_state 不是 herdr 的方法,stub 直接給 ReportedScreenState")
+            case .sessionsListAll, .launchOptions:
+                preconditionFailure("sessions.list(整台主機)與 agent.launch_options 不是 herdr 的方法,stub 直接給型別化的值")
             case .transcriptLocate, .transcriptWindow, .transcriptTail, .transcriptPreviews, .subagentLocate, .workflow, .delegation:
                 preconditionFailure("對話紀錄的 stub 直接給型別化的值")
             }

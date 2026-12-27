@@ -70,7 +70,7 @@ final class FakeResumeNetwork: Sendable {
     func establish(_ request: RelayResumeRequest) async throws -> RelayEstablishedLink {
         // 先記下這次嘗試,再等(暫停期間測試看得到「重連已經開始」)。
         state.withLock { $0.requests.append(request) }
-        await pollWhile { state.withLock { $0.paused } }
+        try await pollWhile { state.withLock { $0.paused } }
         let wire = FakeResumeWire(onAppFrame: { [self] wire, data in handle(data, from: wire, session: request.sessionID) })
         let (resumed, peerLast): (Bool, UInt64) = try state.withLock { state in
             if !state.failures.isEmpty { throw state.failures.removeFirst() }

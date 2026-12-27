@@ -439,7 +439,7 @@ final class SSHHostAdapter: HostAdapter {
                 try await source.permit()
                 return try await token.token()
             },
-            appVersion: environment.hostService.appVersion)
+            appVersion: environment.hostService.appVersion, deviceName: environment.hostService.deviceName)
         connection.attachDiagnostics(environment.eventContext(hostID.uuidString, .ssh))
         connection.attachDialEvents(environment.dialEvents(target.slot))
         // SSH 橋接這組不驗主機服務身分(#1379、J3):它自己有 SSH host key 釘選,而且驗不驗不隨備援開關改變。

@@ -40,15 +40,19 @@ struct ImagePreparationTests {
         let firstRow = height * 64 / 100
         var squaredError = 0.0
         var count = 0
-        for row in firstRow..<height {
-            for column in 0..<width {
-                let offset = (row * width + column) * 4
-                func luma(_ pixels: [UInt8]) -> Double {
-                    0.299 * Double(pixels[offset]) + 0.587 * Double(pixels[offset + 1]) + 0.114 * Double(pixels[offset + 2])
+        // 走緩衝區指標:Debug 建置下逐像素的 Array 下標與巢狀函式要好幾秒(#1625)。
+        decodedPixels.withUnsafeBufferPointer { decoded in
+            referencePixels.withUnsafeBufferPointer { reference in
+                var offset = firstRow * width * 4
+                let end = height * width * 4
+                while offset < end {
+                    let difference =
+                        (0.299 * Double(decoded[offset]) + 0.587 * Double(decoded[offset + 1]) + 0.114 * Double(decoded[offset + 2]))
+                        - (0.299 * Double(reference[offset]) + 0.587 * Double(reference[offset + 1]) + 0.114 * Double(reference[offset + 2]))
+                    squaredError += difference * difference
+                    count += 1
+                    offset += 4
                 }
-                let difference = luma(decodedPixels) - luma(referencePixels)
-                squaredError += difference * difference
-                count += 1
             }
         }
         let meanSquaredError = max(squaredError / Double(count), 1e-9)
@@ -171,12 +175,17 @@ struct ImagePreparationTests {
 /// 每個像素獨立的亂數(固定種子):JPEG 幾乎壓不小。
 enum NoiseImage {
     static func png(width: Int, height: Int) -> Data {
+        // 只產生一塊 1 MiB 的亂數再重複鋪滿:Debug 建置下逐位元組產生兩千多萬個要好幾秒,佔住 cooperative 執行緒(#1625)。
+        // 週期遠大於 DEFLATE 的 32 KiB 視窗與 JPEG 的 8×8 區塊,一樣壓不小;第四個位元組是略過的 alpha。
         var state: UInt64 = 0x9E37_79B9_7F4A_7C15
-        var pixels = [UInt8](repeating: 255, count: width * height * 4)
-        for index in pixels.indices where index % 4 != 3 {
+        let block: [UInt8] = (0 ..< 1 << 20).map { _ in
             state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
-            pixels[index] = UInt8(truncatingIfNeeded: state >> 33)
+            return UInt8(truncatingIfNeeded: state >> 33)
         }
+        var pixels = [UInt8]()
+        pixels.reserveCapacity(width * height * 4 + block.count)
+        while pixels.count < width * height * 4 { pixels += block }
+        pixels.removeLast(pixels.count - width * height * 4)
         let provider = CGDataProvider(data: Data(pixels) as CFData)!
         let image = CGImage(
             width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4,

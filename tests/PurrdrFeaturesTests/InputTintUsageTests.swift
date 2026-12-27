@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+@testable import PurrdrDesign
 
 /// 輸入元件的 tint 一律是選取色 `selectionTint`(App 主色綠,#1366,取代 #647 的系統文字色):
 /// 游標、選取反白與把手、輸入法提示膠囊都跟著 tint,深色模式用對比足夠的綠。
@@ -54,14 +55,15 @@ struct InputTintUsageTests {
     /// 不可編輯的文字元件(聊天訊息)不是輸入元件，tint 另有規則。
     static func isReadOnly(_ body: SourceSlice) -> Bool { body.contains("isEditable = false") }
 
-    @Test("聊天訊息的文字元件 tint 是 app 主色:連結與拷貝的選取範圍都跟著它")
+    @Test("聊天訊息的文字元件 tint 是綠色文字色:連結與拷貝的選取範圍都跟著它")
     func readingTextUsesAppAccentTint() throws {
         let file = try SourceScan.file("MarkdownTextSegmentView.swift")
         let reader = try #require(Self.uikitInputClasses(in: file).first { $0.name == "MarkdownSegmentTextView" })
         #expect(Self.isReadOnly(reader.body), "聊天訊息文字元件應該不可編輯")
         let override = try #require(reader.body.matches("override var tintColor").first, "聊天訊息文字元件要覆寫 tintColor")
         let window = SourceSlice(file: file.name, tokens: Array(reader.body.tokens[override.range.lowerBound...].prefix(24)))
-        #expect(window.contains("get { UIColor.appAccent }"), "tint 要用 app 主色，不用系統文字色")
+        #expect(window.contains("get { textTint }"), "tint 由文字元件自己決定,不用系統文字色")
+        #expect(reader.body.contains("var textTint: UIColor = PaletteColor.accentText.uiColor"), "Agent 泡泡上的連結用 accent-text(App 綠在灰泡泡上對比不足,#1559)")
         #expect(!reader.body.contains("linkTextAttributes"), "連結色跟著 tint,不另設")
     }
 

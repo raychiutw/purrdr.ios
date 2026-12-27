@@ -51,10 +51,10 @@ public struct RelayPairingInvitation: Equatable, Sendable {
         let parsedRelay = Self.relay(from: values)
         let address = values["address"] ?? ""
         guard parsedRelay != nil || !address.isEmpty else { return nil }
-        // `tf` 有帶但不合規:當成壞連結,不退回系統 CA(不降級)。
+        // `tf` 有帶但不合規(包含沒有值):當成壞連結,不退回系統 CA(不降級)。
         var pin: TLSKeyFingerprint?
-        if let text = values["tf"] {
-            guard let parsedPin = TLSKeyFingerprint(base64URL: text) else { return nil }
+        if let field = components.queryItems?.first(where: { $0.name == "tf" }) {
+            guard let parsedPin = field.value.flatMap({ TLSKeyFingerprint(base64URL: $0) }) else { return nil }
             pin = parsedPin
         }
         tlsPin = pin
@@ -119,11 +119,14 @@ public struct RelayPairingRequest: Equatable, Sendable {
     public var deviceName: String
     /// true 表示 app 認得待核准流程(中繼路徑永遠不自動核准)。
     public var deviceApproval: Bool
+    /// 對這支裝置亂數的承諾(64 位小寫 hex)。
+    public var commitment: String?
 
-    public init(pairingCode: String, deviceName: String, deviceApproval: Bool = true) {
+    public init(pairingCode: String, deviceName: String, deviceApproval: Bool = true, commitment: String? = nil) {
         self.pairingCode = pairingCode
         self.deviceName = deviceName
         self.deviceApproval = deviceApproval
+        self.commitment = commitment
     }
 }
 
@@ -141,9 +144,19 @@ public enum RelayPairingFailure: String, Equatable, Sendable {
     case pairingUnavailable = "pairing_unavailable"
 }
 
-/// 種類 12 的內容。
+/// 種類 12 的內容:主機送來的原樣。舊主機在待核准帶的驗證碼不解出來,app 沒有地方拿得到它。
+public enum RelayPairingHostStatus: Equatable, Sendable {
+    /// `hostNonce` 是主機的亂數;舊主機沒有。
+    case pending(hostNonce: PairingNonce?, expiresAt: String, approvalID: String? = nil)
+    case approved(deviceToken: String?, appKey: String? = nil)
+    case denied
+    case expired
+    case failed(RelayPairingFailure, retryAfterMs: Int?)
+}
+
+/// 配對進行到哪裡(`RelayPairingClient.pair` 的串流)。
 public enum RelayPairingStatus: Equatable, Sendable {
-    /// 待核准:驗證碼只顯示在這支新裝置,等已核准的裝置輸入;`expiresAt` 是 RFC 3339 UTC 原文。
+    /// 待核准:驗證碼由這支新裝置自己算出,只顯示在這裡,等已核准的裝置或主機終端機輸入;`expiresAt` 是 RFC 3339 UTC 原文。
     case pending(verificationCode: String, expiresAt: String, approvalID: String? = nil)
     /// 已核准:`deviceToken` 與這台裝置專屬的 `appKey`(64 位小寫 hex)只在這一則出現一次;沒帶(舊主機的相容形)就只知道核准。
     case approved(deviceToken: String?, appKey: String? = nil)
@@ -159,29 +172,38 @@ public enum RelayPairingStatus: Equatable, Sendable {
 }
 
 public enum RelayPairingDecodeError: Error, Equatable, Sendable {
-    /// 種類 byte 不是預期的(11 或 12)。
+    /// 種類 byte 不是預期的(11、12 或 13)。
     case wrongKind
     case unsupportedVersion
     case malformed
 }
 
-/// 種類 11、12 的明文 `[種類 1 byte][UTF-8 JSON]` 編碼與解碼;JSON 一律帶 `"v":1` 且排第一個,欄位順序與主機相同。
+/// 種類 11、12、13 的明文 `[種類 1 byte][UTF-8 JSON]` 編碼與解碼;JSON 一律帶 `"v":1` 且排第一個,欄位順序與主機相同。
 public enum RelayPairingCodec {
     public static let requestKind: UInt8 = 11
     public static let statusKind: UInt8 = 12
+    public static let revealKind: UInt8 = 13
     private static let version = 1
 
     public static func encode(_ request: RelayPairingRequest) -> Data {
-        let json = #"{"v":1,"pairing_code":\#(string(request.pairingCode)),"device_name":\#(string(request.deviceName)),"device_approval":\#(request.deviceApproval)}"#
-        return Data([requestKind]) + Data(json.utf8)
+        var json = #"{"v":1,"pairing_code":\#(string(request.pairingCode)),"device_name":\#(string(request.deviceName)),"device_approval":\#(request.deviceApproval)"#
+        if let commitment = request.commitment { json += #","commitment":\#(string(commitment))"# }
+        return Data([requestKind]) + Data((json + "}").utf8)
+    }
+
+    /// 種類 13:揭露承諾過的亂數。
+    public static func encode(reveal deviceNonce: PairingNonce) -> Data {
+        Data([revealKind]) + Data(#"{"v":1,"device_nonce":"\#(deviceNonce.hex)"}"#.utf8)
     }
 
     /// 主機端的編碼;app 只在測試的假主機用。
-    public static func encode(_ status: RelayPairingStatus) -> Data {
+    public static func encode(_ status: RelayPairingHostStatus) -> Data {
         var json = #"{"v":1,"status":"#
         switch status {
-        case .pending(let code, let expires, let approvalID):
-            json += #""pending","verification_code":\#(string(code)),"expires_at":\#(string(expires))"#
+        case .pending(let hostNonce, let expires, let approvalID):
+            json += #""pending""#
+            if let hostNonce { json += #","host_nonce":\#(string(hostNonce.hex))"# }
+            json += #","expires_at":\#(string(expires))"#
             if let approvalID { json += #","approval_id":\#(string(approvalID))"# }
         case .approved(let token, let appKey):
             json += #""approved""#
@@ -202,22 +224,35 @@ public enum RelayPairingCodec {
         guard let code = object["pairing_code"] as? String, let name = object["device_name"] as? String,
               let approval = object["device_approval"] as? Bool
         else { throw RelayPairingDecodeError.malformed }
-        return RelayPairingRequest(pairingCode: code, deviceName: name, deviceApproval: approval)
+        var commitment: String?
+        if let raw = object["commitment"] { commitment = try nonce(raw).hex }
+        return RelayPairingRequest(pairingCode: code, deviceName: name, deviceApproval: approval, commitment: commitment)
     }
 
-    public static func decodeStatus(_ plaintext: Data) throws -> RelayPairingStatus {
+    /// 主機端的解碼;app 只在測試的假主機用。
+    public static func decodeReveal(_ plaintext: Data) throws -> PairingNonce {
+        try nonce(object(in: plaintext, kind: revealKind)["device_nonce"])
+    }
+
+    /// 64 位小寫 hex;`null`、長度或字元不對是格式錯誤,不當成沒帶。
+    private static func nonce(_ value: Any?) throws -> PairingNonce {
+        guard let text = value as? String, let nonce = PairingNonce(hex: text) else { throw RelayPairingDecodeError.malformed }
+        return nonce
+    }
+
+    public static func decodeStatus(_ plaintext: Data) throws -> RelayPairingHostStatus {
         let object = try object(in: plaintext, kind: statusKind)
         guard let status = object["status"] as? String else { throw RelayPairingDecodeError.malformed }
         switch status {
         case "pending":
-            guard let code = object["verification_code"] as? String, let expires = object["expires_at"] as? String
-            else { throw RelayPairingDecodeError.malformed }
+            guard let expires = object["expires_at"] as? String else { throw RelayPairingDecodeError.malformed }
+            let hostNonce = try object["host_nonce"].map(nonce)
             var approvalID: String?
             if let raw = object["approval_id"] {
                 guard let text = raw as? String else { throw RelayPairingDecodeError.malformed }
                 approvalID = text
             }
-            return .pending(verificationCode: code, expiresAt: expires, approvalID: approvalID)
+            return .pending(hostNonce: hostNonce, expiresAt: expires, approvalID: approvalID)
         case "approved":
             var token: String?
             if let raw = object["device_token"] {

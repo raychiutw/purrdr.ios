@@ -15,7 +15,7 @@ import Synchronization
 /// 回應內容來自 `vendor/purrdr-host/protocol/examples/`(兩端共用的範例，從 purrdr.host 同步)。
 final class FakeHostService: Sendable {
     /// 預設回報的主機服務版本:要不低於 app 要求的最低版本(`HostServiceRequirement.minimumVersion`),否則 HTTPS 功能一律被擋。
-    static let currentVersion = "0.20.0"
+    static let currentVersion = "0.29.1"
 
     /// `agents.list` 的回應方式。
     enum AgentsReply: Sendable {
@@ -175,6 +175,8 @@ final class FakeHostService: Sendable {
         var paneSessions: [String: String] = ["w1:p6": "00000000-0000-0000-0000-000000000001"]
         /// 有值時 `POST /v1/revoke` 回 307 導向這個網址(#574)。
         var revokeRedirectLocation: String?
+        /// 有值時配對與揭露回 307 導向這個網址。
+        var pairRedirectLocation: String?
         /// 有值時 WebSocket 握手(`GET /v1/ws`)不升級，回 307 導向這個網址(#574)。
         var webSocketRedirectLocation: String?
     }
@@ -248,6 +250,10 @@ final class FakeHostService: Sendable {
     }
 
     var address: HostServiceAddress { HostServiceAddress("http://127.0.0.1:\(port)")! }
+    /// 配對用的對外位址;請求經 `pairingHTTP` 送到這裡。
+    static let publicAddress = HostServiceAddress("studio.example.ts.net")!
+    var pairingHTTP: LoopbackHTTP { LoopbackHTTP(port: port) }
+    let pairingHost = PairingHostSide(publicAddress: "https://studio.example.ts.net")
     var log: Log { state.withLock { $0.log } }
     /// 開著的事件串流識別碼。
     var openStreams: [String] { state.withLock { $0.streams.map(\.streamID) } }
@@ -509,10 +515,10 @@ case "file.stat", "file.read", "files.roots", "files.list", "files.download", "f
         case "usage.codex", "usage.claude", "usage.antigravity", "antigravity_usage.status", "antigravity_usage.install", "antigravity_usage.remove", "usage.session_context", "claude_usage.status", "claude_usage.install",
             "claude_usage.remove", "directory.list", "slash.list", "authorized_key.restore",
             "claude_hooks.status", "claude_hooks.install", "claude_hooks.remove",
-            "agent_activation.status", "agent_activation.enable", "agent_activation.disable", "agent.controls", "agent.controls.switch", "pane.screen_state":
+            "agent_activation.status", "agent_activation.enable", "agent_activation.disable", "agent.controls", "agent.controls.switch", "pane.screen_state", "agent.launch_options", "agent.stop":
             if ["claude_usage.install", "claude_usage.remove", "antigravity_usage.install", "antigravity_usage.remove",
                 "claude_hooks.install", "claude_hooks.remove", "agent_activation.enable", "agent_activation.disable",
-                "authorized_key.restore", "agent.controls.switch"].contains(type),
+                "authorized_key.restore", "agent.controls.switch", "agent.stop"].contains(type),
                let token = Self.token(authorization), settings.readOnlyTokens.contains(token) {
                 return [.text(Self.error(requestID, "read_only_device"))]
             }
@@ -601,6 +607,12 @@ case "file.stat", "file.read", "files.roots", "files.list", "files.download", "f
         case "push.status", "push.install", "push.remove", "push.update_muted", "push.test":
             return respondToPush(type, message: message, requestID: requestID, authorization: authorization, settings: settings)
         case "sessions.list":
+            // 測試給了整份回覆(整台主機的清單等)就直接用它。
+            if let reply = state.withLock({ state -> String? in state.settings.usageReplies[type]?.first }),
+               var object = try? JSONSerialization.jsonObject(with: Data(reply.utf8)) as? [String: Any] {
+                object["request_id"] = requestID
+                return [.text(Self.json(object))]
+            }
             // 範例(兩個 session);`cwd` 為 `/empty` 表示資料夾沒有過去的 session(#309)。
             if message["cwd"] as? String == "/empty" { return [.text(Self.example("server.sessions-list-result.json", requestID: requestID, changing: ["sessions": [Any]()]))] }
             return [.text(Self.example("server.sessions-list-result.json", requestID: requestID))]
@@ -869,7 +881,11 @@ case "file.stat", "file.read", "files.roots", "files.list", "files.download", "f
         let code = (try? JSONSerialization.jsonObject(with: body) as? [String: Any])?["pairing_code"] as? String
         switch code {
         case settings.pairingCode:
-            return (.ok, Self.json(["device_id": "5f3a9c2e81d04b7a", "device_token": settings.pairedToken, "read_only": false]))
+            let nonce = pairingHost.begin(url: Self.publicAddress.pairURL, body: body)
+            return (.ok, Self.json([
+                "device_id": "5f3a9c2e81d04b7a", "device_token": settings.pairedToken, "read_only": false,
+                "approval": PairingHostSide.pending(hostNonce: nonce, approvalID: "5f3a9c2e81d04b7a"),
+            ]))
         case settings.expiredPairingCode:
             return (.unauthorized, Self.error(nil, "pairing_code_expired"))
         default:
@@ -877,6 +893,15 @@ case "file.stat", "file.read", "files.roots", "files.list", "files.download", "f
         }
     }
 
+    fileprivate func reveal(_ body: Data, authorization: String?) -> (HTTPResponseStatus, String) {
+        guard Self.token(authorization) == state.withLock({ $0.settings.pairedToken }) else {
+            return (.unauthorized, Self.error(nil, "device_token_invalid"))
+        }
+        guard pairingHost.reveal(body: body) else { return (.badRequest, Self.error(nil, "invalid_message")) }
+        return (.ok, Self.json(PairingHostSide.pending(approvalID: "5f3a9c2e81d04b7a")))
+    }
+
+    fileprivate var pairRedirectLocation: String? { state.withLock { $0.settings.pairRedirectLocation } }
     fileprivate var webSocketRedirectLocation: String? { state.withLock { $0.settings.webSocketRedirectLocation } }
     fileprivate var revokeRedirectLocation: String? { state.withLock { $0.settings.revokeRedirectLocation } }
 
@@ -970,7 +995,7 @@ private final class ServerBox: @unchecked Sendable {
     var server: FakeHostService?
 }
 
-/// `POST /v1/pair`、`POST /v1/revoke`。
+/// `POST /v1/pair`、`POST /v1/pair/reveal`、`POST /v1/revoke`。
 private final class HTTPHandler: ChannelInboundHandler, RemovableChannelHandler {
     typealias InboundIn = HTTPServerRequestPart
     typealias OutboundOut = HTTPServerResponsePart
@@ -995,12 +1020,14 @@ private final class HTTPHandler: ChannelInboundHandler, RemovableChannelHandler 
             var headers = HTTPHeaders()
             let redirectLocation: String? = switch (head.method, head.uri) {
             case (.POST, "/v1/revoke"): server.revokeRedirectLocation
+            case (.POST, "/v1/pair"), (.POST, "/v1/pair/reveal"): server.pairRedirectLocation
             case (.GET, "/v1/ws"): server.webSocketRedirectLocation
             default: nil
             }
             let (status, text): (HTTPResponseStatus, String) = switch (head.method, head.uri, redirectLocation) {
             case (_, _, .some): (.temporaryRedirect, "")
             case (.POST, "/v1/pair", nil): server.pair(body)
+            case (.POST, "/v1/pair/reveal", nil): server.reveal(body, authorization: head.headers.first(name: "Authorization"))
             case (.POST, "/v1/revoke", nil): server.revokeSelf(authorization: head.headers.first(name: "Authorization"))
             default: (.notFound, "")
             }

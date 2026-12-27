@@ -8,7 +8,7 @@ struct TerminalKeyAppearanceTests {
     func enabledKeyUsesPrimaryTextAndSolidRestFill() {
         let appearance = TerminalKeyAppearance(isLocked: false, isEnabled: true, isPressed: false)
 
-        #expect(appearance.text == .primary)
+        #expect(appearance.text == .normal)
         #expect(appearance.fill == .rest)
     }
 
@@ -31,7 +31,7 @@ struct TerminalKeyAppearanceTests {
         let appearance = TerminalKeyAppearance(isLocked: true, isEnabled: true, isPressed: false)
 
         #expect(appearance.fill == .locked)
-        #expect(appearance.text == .primary)
+        #expect(appearance.text == .normal)
     }
 
     @Test("鎖定中再按下，底色比鎖定更深")

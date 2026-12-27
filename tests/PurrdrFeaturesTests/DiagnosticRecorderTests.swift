@@ -81,17 +81,17 @@ struct DiagnosticRecorderTests {
     // MARK: - 事件合併
 
     @Test("連續卡幀合併成一個事件:持續時間與掉幀數相加;中間有正常幀就分成兩個")
-    func mergesConsecutiveHitches() {
+    func mergesConsecutiveHitches() throws {
         var harness = HitchHarness()
         harness.feed([Self.frame120, 0.050, 0.030, Self.frame120, Self.frame120, 0.040, Self.frame120])
         harness.recorder.flush()
 
         #expect(harness.hitches.count == 2)
-        #expect(harness.hitches[0].frames == 2)
-        #expect(abs(harness.hitches[0].milliseconds - 80) < 0.5)
-        #expect(harness.hitches[0].droppedFrames == (6 - 1) + (4 - 1))
-        #expect(harness.hitches[1].frames == 1)
-        #expect(abs(harness.hitches[1].milliseconds - 40) < 0.5)
+        #expect(try harness.hitches.element(at: 0).frames == 2)
+        #expect(try abs(harness.hitches.element(at: 0).milliseconds - 80) < 0.5)
+        #expect(try harness.hitches.element(at: 0).droppedFrames == (6 - 1) + (4 - 1))
+        #expect(try harness.hitches.element(at: 1).frames == 1)
+        #expect(try abs(harness.hitches.element(at: 1).milliseconds - 40) < 0.5)
     }
 
     @Test("事件記下第一個卡幀當時的 scroll 狀態、位置、速度與可見 cell 數,以及系統狀態")
@@ -111,7 +111,7 @@ struct DiagnosticRecorderTests {
     }
 
     @Test("同時在做的事:事件帶出卡幀前累積的內容套用、自適應、位移修正、重新配置次數,之後歸零")
-    func reportsActivity() {
+    func reportsActivity() throws {
         var harness = HitchHarness()
         harness.feed([Self.frame120])
         harness.recorder.note(.batchApply)
@@ -128,7 +128,7 @@ struct DiagnosticRecorderTests {
         harness.feed([0.050, Self.frame120])
         harness.recorder.flush()
 
-        let first = harness.hitches[0]
+        let first = try harness.hitches.element(at: 0)
         #expect(first.activity.batchApplies == 1)
         #expect(first.activity.fitCount == 2)
         #expect(abs(first.activity.fitMilliseconds - 4.0) < 0.01)
@@ -140,12 +140,12 @@ struct DiagnosticRecorderTests {
         #expect(first.activity.contentUpdates == 1)
         #expect(first.olderLoading)
         // 第二個事件沒有新的活動:不沿用上一個。
-        #expect(harness.hitches[1].activity.batchApplies == 0)
-        #expect(harness.hitches[1].activity.fitCount == 0)
+        #expect(try harness.hitches.element(at: 1).activity.batchApplies == 0)
+        #expect(try harness.hitches.element(at: 1).activity.fitCount == 0)
     }
 
     @Test("閒置時的卡幀:沒有同時的活動就不記(系統調降更新率不是卡頓),有活動才記")
-    func idleHitchNeedsActivity() {
+    func idleHitchNeedsActivity() throws {
         var harness = HitchHarness()
         harness.feed([Self.frame120, 0.050, Self.frame120], scroll: .idle)
         harness.recorder.note(.batchApply)
@@ -153,7 +153,7 @@ struct DiagnosticRecorderTests {
         harness.recorder.flush()
 
         #expect(harness.hitches.count == 1)
-        #expect(harness.hitches[0].activity.batchApplies == 1)
+        #expect(try harness.hitches.element(at: 0).activity.batchApplies == 1)
     }
 
     // MARK: - 捲動手勢摘要

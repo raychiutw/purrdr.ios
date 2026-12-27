@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 圖片檢視器(#426)裡的一張圖。
@@ -81,7 +82,7 @@ struct ImageViewer: View {
         // 關閉、頁數、分享是系統導覽列(左上 X、中間標題、右上分享;玻璃由系統合成,不自排按鈕與佔位,#627)。
         NavigationStack {
             ZStack(alignment: .top) {
-                Color.black.opacity(1 - min(0.5, dismissDrag / 600)).ignoresSafeArea()
+                Color.palette(.mediaBackdrop).opacity(1 - min(0.5, dismissDrag / 600)).ignoresSafeArea()
                 pages
                 footer.opacity(1 - min(1, dismissDrag / 200))
             }
@@ -177,7 +178,7 @@ struct ImageViewer: View {
                 HStack(spacing: 8) {
                     ForEach(item.sources) { source in
                         Circle()
-                            .fill(source.id == paging.index ? Color.white : Color.white.opacity(0.3))
+                            .fill(source.id == paging.index ? Color.palette(.onMedia) : .palette(.onMediaDim))
                             .frame(width: 8, height: 8)
                     }
                 }
@@ -186,7 +187,7 @@ struct ImageViewer: View {
             }
             Text("Double-tap to zoom · swipe down to close")
                 .font(.footnote)
-                .foregroundStyle(.white.opacity(0.7))
+                .foregroundStyle(.palette(.onMediaSecondary))
                 .accessibilityIdentifier("imageViewer.hint")
         }
         .padding(.bottom, 24)
@@ -259,13 +260,13 @@ private struct ImageViewerPage: View {
             } else if failed {
                 Text("This image can't be opened.")
                     .font(.subheadline)
-                    .foregroundStyle(.white.opacity(0.8))
+                    .foregroundStyle(.palette(.onMediaCaption))
                     .multilineTextAlignment(.center)
                     .padding()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .accessibilityIdentifier("imageViewer.failed")
             } else {
-                ProgressView().tint(.white).frame(maxWidth: .infinity, maxHeight: .infinity)
+                ProgressView().tint(.palette(.onMedia)).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .task(id: source.id) {

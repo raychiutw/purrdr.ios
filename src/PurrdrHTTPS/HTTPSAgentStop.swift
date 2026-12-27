@@ -1,0 +1,30 @@
+import Foundation
+import PurrdrCore
+
+extension HTTPSHostConnection {
+    public func stopAgent(paneID: String, target: AgentStopTarget, expecting: SendExpectation) async throws -> AgentStopReport {
+        // 撥號、握手就失敗:請求沒送出(`RequestNotSentError`),與送出後沒回覆分開。
+        let session: HostServiceSession
+        let welcome: HostServiceProtocol.Welcome
+        do {
+            welcome = try await withDeadline(HostCommandDeadline.standard) { try await self.hostServiceInfo() }
+            session = try await withDeadline(HostCommandDeadline.standard) { try await self.liveSession() }
+        } catch {
+            throw RequestNotSentError(error)
+        }
+        guard HostServiceFeature.agentStop.isAdvertised(in: welcome.features) else {
+            throw HostServiceError.hostServiceUpdateRequired(.agentStop, installedVersion: welcome.hostServiceVersion)
+        }
+        let wireTarget: HostServiceProtocol.AgentStopTarget = switch target {
+        case .turn: .turn
+        case .background: .background
+        }
+        let reply = try await withDeadline(HostCommandDeadline.standard) {
+            try await self.send(on: session) {
+                .agentStop(.init(requestId: $0, paneId: paneID, target: wireTarget, expectedSession: expecting.session))
+            }
+        }
+        guard case .agentStopResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
+        return AgentStopReport(result)
+    }
+}

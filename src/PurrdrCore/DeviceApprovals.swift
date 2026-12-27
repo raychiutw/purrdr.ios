@@ -48,8 +48,19 @@ public protocol DeviceApprovalHosting: Sendable {
     func hostAdvertises(_ feature: HostServiceFeature) async -> Bool?
     func isReadOnlyDevice() async throws -> Bool
     func subscribeToDeviceApprovals() async throws -> AsyncThrowingStream<DeviceApprovalUpdate, any Error>
+    /// 目前在等的請求(只讀一次;答覆結果不明時向主機要最新狀態)。
+    func pendingDeviceApprovals() async throws -> [DeviceApprovalRequest]
     /// 核准必須帶新裝置畫面上的 6 位數驗證碼;拒絕不用。
     func answerDeviceApproval(id: String, approve: Bool, verificationCode: String?) async throws -> HostServiceProtocol.DeviceApprovalStatus
+}
+
+extension DeviceApprovalHosting {
+    public func pendingDeviceApprovals() async throws -> [DeviceApprovalRequest] {
+        for try await update in try await subscribeToDeviceApprovals() {
+            if case .snapshot(let pending) = update { return pending }
+        }
+        throw HostServiceError.unexpectedResponse
+    }
 }
 
 public enum DeviceApprovalFeature {

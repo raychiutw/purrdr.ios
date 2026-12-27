@@ -1,10 +1,12 @@
 import Foundation
+import PurrdrNotificationContent
 
 /// 在某個 Pane 裡被 herdr 偵測到的 coding agent 程序(GLOSSARY「Agent」)。
 public struct Agent: Sendable, Equatable, Identifiable {
     /// Pane id(例如 `w1:pA`)。同一台主機內唯一。
     public var paneID: String
-    public var workspaceID: String
+    /// 所在的 Workspace;`nil` 是沒有 Workspace 也沒有 Tab(其他來源的對話,自成一列)。分組與找兄弟用 `placement`。
+    public var workspaceID: String?
     /// agent 種類(`claude`、`codex`…),herdr 回報的原文。
     public var kind: String
     public var status: AgentStatus
@@ -26,6 +28,15 @@ public struct Agent: Sendable, Equatable, Identifiable {
     public var session: AgentSessionReference?
     /// 所在的 Tab。
     public var tabID: String?
+    /// 主機給的不透明對話參照(其他 Agent 來源,`agents.list` 的 `conversation`);herdr 的 Agent 沒有。見 `ConversationLocation`。
+    public var conversationReference: String?
+    /// 不經 herdr 的對話來源;herdr 的 Agent 沒有(能做什麼照舊判斷)。
+    public var source: ConversationSource?
+
+    /// 與誰算同一個 Workspace。沒有 Workspace 的自己一個,不和其他沒有 Workspace 的算兄弟。
+    public var placement: AgentPlacement {
+        workspaceID.map(AgentPlacement.workspace) ?? .tabless(paneID: paneID)
+    }
 
     /// session 的值：本機的釘選、靜音以它為 key。沒有 session 時為 `nil`。
     public var sessionID: String? { session?.value }
@@ -33,9 +44,10 @@ public struct Agent: Sendable, Equatable, Identifiable {
     public var id: String { paneID }
 
     public init(
-        paneID: String, workspaceID: String, kind: String, status: AgentStatus,
+        paneID: String, workspaceID: String?, kind: String, status: AgentStatus,
         name: String? = nil, terminalTitle: String? = nil, titleIsDefault: Bool? = nil, userTitle: String? = nil, inputPending: Bool = false,
-        workspaceLabel: String? = nil, cwd: String? = nil, session: AgentSessionReference? = nil, tabID: String? = nil
+        workspaceLabel: String? = nil, cwd: String? = nil, session: AgentSessionReference? = nil, tabID: String? = nil,
+        conversationReference: String? = nil, source: ConversationSource? = nil
     ) {
         self.paneID = paneID
         self.workspaceID = workspaceID
@@ -50,7 +62,34 @@ public struct Agent: Sendable, Equatable, Identifiable {
         self.cwd = cwd
         self.session = session
         self.tabID = tabID
+        self.conversationReference = conversationReference
+        self.source = source
     }
+}
+
+/// 主機回報的對話來源(不經 herdr)。app 不認識各來源怎麼運作:`name` 只用來顯示,能做什麼只看 `capabilities`。
+public struct ConversationSource: Sendable, Equatable, Hashable, Codable {
+    /// 主機給的識別碼:只用來對上快照裡的來源狀態,不依它分支。
+    public var id: String
+    public var name: String
+    /// 現在做得到什麼(來源不能用時是空的)。
+    public var capabilities: Set<ConversationCapability>
+
+    public init(id: String, name: String, capabilities: Set<ConversationCapability>) {
+        self.id = id
+        self.name = name
+        self.capabilities = capabilities
+    }
+}
+
+public enum ConversationCapability: String, Sendable, Hashable, Codable {
+    case read, send, answer, stop, terminal
+}
+
+/// Agent 在列表上和誰一組。
+public enum AgentPlacement: Sendable, Hashable {
+    case workspace(String)
+    case tabless(paneID: String)
 }
 
 /// herdr 回報的 agent session 參照(`agent_session`)。`kind` 為 `id` 時 `value` 是 agent 原生的 session id;
@@ -93,6 +132,28 @@ public struct Workspace: Sendable, Equatable, Identifiable {
     }
 }
 
+/// 一個已設定的對話來源目前的狀態。名稱與識別碼都由主機給,app 只拿來顯示與帶進指令,不依它分支。
+public struct AgentSourceStatus: Sendable, Equatable, Hashable, Identifiable {
+    public enum State: Sendable, Equatable, Hashable {
+        case available
+        case notRunning
+        case reconnectRequired
+        case unsupportedVersion
+        /// 不認得的值(較新的主機服務)。
+        case unknown
+    }
+
+    public var id: String
+    public var name: String
+    public var state: State
+
+    public init(id: String, name: String, state: State) {
+        self.id = id
+        self.name = name
+        self.state = state
+    }
+}
+
 /// 一次 `session.snapshot` 的結果(目前只取 Agent 列表與 Spaces 版面圖需要的部分)。
 public struct HostSnapshot: Sendable, Equatable {
     /// herdr 伺服器版本。
@@ -104,6 +165,33 @@ public struct HostSnapshot: Sendable, Equatable {
     public var panes: [Pane]
     /// 各 tab 的版面。herdr 沒回報(欄位缺席)時為 `nil`,與「真的沒有」的空陣列不同。
     public var layouts: [TabLayout]?
+    /// 有其他來源可列、但 herdr 還沒準備好時的原因(沒有 herdr 事件可訂閱);herdr 正常是 `nil`。
+    public var herdrUnreadiness: HerdrUnreadiness?
+    /// 主機上已設定的其他對話來源與目前狀態(herdr 以外);沒設定是空陣列。
+    public var agentSources: [AgentSourceStatus] = []
+
+    /// herdr 沒好、而且沒有任何東西可看(沒有聊天、沒有可用的來源)時的原因:這時整台主機要先準備 herdr。
+    public var blockingHerdrUnreadiness: HerdrUnreadiness? {
+        guard agents.isEmpty, !agentSources.contains(where: { $0.state == .available }) else { return nil }
+        return herdrUnreadiness
+    }
+
+    /// 能確定這台主機上已經沒有 `paneID` 的對話。只在主機還列其他來源時才算(只用 herdr 的主機維持原本的畫面)。
+    /// 來源的對話看它自己的來源可不可用;其他 pane 要 herdr 在跑、每個來源都可用(清單才完整)。
+    public func conversationIsGone(paneID: String) -> Bool {
+        guard !agentSources.isEmpty,
+              !agents.contains(where: { $0.paneID == paneID }), !panes.contains(where: { $0.id == paneID })
+        else { return false }
+        if let owner = PaneSources.owner(of: paneID, among: agentSources.map(\.id)) {
+            return agentSources.contains { $0.id == owner && $0.state == .available }
+        }
+        return herdrUnreadiness == nil && agentSources.allSatisfy { $0.state == .available }
+    }
+
+    /// 與 `agent` 同一個 Workspace 的 Agent(含自己);沒有 Workspace 的只有自己。
+    public func siblings(of agent: Agent) -> [Agent] {
+        agents.filter { $0.placement == agent.placement }
+    }
 
     public init(
         version: String, workspaces: [Workspace] = [], agents: [Agent],

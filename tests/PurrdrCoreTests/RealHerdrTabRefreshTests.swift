@@ -70,6 +70,7 @@ struct RealHerdrTabRefreshTests {
         case .appDisconnect:
             await connection.disconnect()
             // 斷線後串流結束、退避重連;等重新訂閱好。
+            // 固定等待:本測試只在指定真 herdr 時跑;重連太快時看不到「未訂閱」的瞬間,沒有可等的訊號。
             try await Task.sleep(for: .milliseconds(300))
             try await Self.wait("\(label) 重連並重訂", timeout: .seconds(40)) { updates.isSubscribed }
         case .background, .foregroundRedial:
@@ -77,6 +78,7 @@ struct RealHerdrTabRefreshTests {
             await run.value
         case .herdrRestart:
             try await Self.restartHerdr(session)
+            // 固定等待:同上,外部 herdr 行程重啟沒有可等的訊號。
             try await Task.sleep(for: .milliseconds(500))
             try await Self.wait("\(label) 重連並重訂", timeout: .seconds(60)) { updates.isSubscribed }
         }
@@ -85,6 +87,7 @@ struct RealHerdrTabRefreshTests {
         defer { _ = try? Self.herdr(session, "tab", "close", tabID) }
 
         if disruption == .background || disruption == .foregroundRedial {
+            // 固定等待:斷言背景中「沒有」讀快照,只能給外部 herdr 的變化一段傳到的時間。
             try await Task.sleep(for: .milliseconds(500))
             #expect(!Self.listShows(tabID, model), "背景中不該讀快照")
             run = Task { await model.run() }
@@ -122,11 +125,9 @@ struct RealHerdrTabRefreshTests {
             "new-session", "-d", "-s", session, "-x", "200", "-y", "50",
             "env -u HERDR_ENV -u HERDR_SOCKET_PATH -u HERDR_PANE_ID herdr session attach \(session); sleep 3600",
         ])
-        let back = await pollUntil(limit: .seconds(15), interval: .milliseconds(200)) {
+        try await waitUntil(waitingFor: "herdr 重啟後回來", limit: .seconds(15), interval: .milliseconds(200)) {
             (try? run("/opt/homebrew/bin/herdr", ["--session", session, "tab", "list"]))?.isEmpty == false
         }
-        if back { return }
-        Issue.record("herdr 重啟後 15 秒內沒回來")
     }
 
     private static func run(_ executable: String, _ arguments: [String]) throws -> Data {
@@ -143,9 +144,6 @@ struct RealHerdrTabRefreshTests {
     }
 
     private static func wait(_ what: String, timeout: Duration = .seconds(10), _ condition: @MainActor () -> Bool) async throws {
-        guard await pollUntil(limit: timeout, interval: .milliseconds(50), condition) else {
-            Issue.record("等不到:\(what)")
-            throw CancellationError()
-        }
+        try await waitUntil(waitingFor: what, limit: timeout, interval: .milliseconds(50), condition)
     }
 }

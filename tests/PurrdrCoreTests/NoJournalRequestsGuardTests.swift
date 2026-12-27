@@ -1,4 +1,5 @@
 import Foundation
+import PurrdrTestSupport
 import Testing
 
 /// 事件日誌移除的守門(#820、ADR-0024):主機服務不再有 `journal.*`,app 不能再送出或處理任何一個。

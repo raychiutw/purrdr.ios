@@ -145,7 +145,7 @@ final class PlusUITests: XCTestCase {
 
         // 通知在主機 tab 的主機首頁設定(#742):Plus 頁的通知列只顯示狀態,點了不推入任何頁面,也沒有帳號頁的通知開關。
         notifications.tap()
-        XCTAssertFalse(app.descendants(matching: .any)["account.notifications.page"].firstMatch.waitUntilExists(timeout: 2), "通知列不該再推入通知頁")
+        XCTAssertFalse(app.descendants(matching: .any)["account.notifications.page"].firstMatch.exists, "通知列不該再推入通知頁")
         XCTAssertFalse(app.switches["account.push.\(PushSettingsUITests.seededHost)"].exists, "Plus 頁不該有主機通知開關")
         XCTAssertFalse(app.descendants(matching: .any)["sheet.account"].firstMatch.exists, "點功能列不該換成帳號 sheet")
 
@@ -153,7 +153,7 @@ final class PlusUITests: XCTestCase {
         let devices2 = app.descendants(matching: .any)["plus.feature.devices"].firstMatch
         XCTAssertTrue(app.scrollIntoView(devices2, search: .down, limit: 8), "沒有通知裝置功能列")
         devices2.tap()
-        XCTAssertFalse(app.descendants(matching: .any)["account.pushDevices"].firstMatch.waitUntilExists(timeout: 2), "Plus 頁的通知裝置列不該推頁")
+        XCTAssertFalse(app.descendants(matching: .any)["account.pushDevices"].firstMatch.exists, "Plus 頁的通知裝置列不該推頁")
     }
 
 

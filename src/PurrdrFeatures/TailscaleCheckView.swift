@@ -1,3 +1,4 @@
+import PurrdrDesign
 import SwiftUI
 
 extension View {
@@ -16,6 +17,8 @@ private struct TailscaleCheckPromptModifier: ViewModifier {
             .safeAreaInset(edge: .bottom) {
                 if let url = model.url {
                     TailscaleCheckCard(url: url) { Task { await model.cancel() } }
+                        // 浮在任意內容上,不在任何清單或頁面容器裡(#1592)。
+                        .appContainer(.floating)
                         .padding(.horizontal)
                         .padding(.bottom, 8)
                         .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
@@ -41,13 +44,13 @@ struct TailscaleCheckCard: View {
             .accessibilityAddTraits(.isHeader)
             Text("This host asks you to sign in to Tailscale again. Purrdr continues on its own after you sign in.")
                 .font(.subheadline)
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 8) {
                 ProgressView()
                 Text("Waiting for sign-in…")
                     .font(.footnote)
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
             }
             .accessibilityElement(children: .combine)
             ViewThatFits(in: .horizontal) {
@@ -55,9 +58,7 @@ struct TailscaleCheckCard: View {
                 VStack(alignment: .leading) { buttons }
             }
         }
-        .padding()
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(AppSurface.card, in: .rect(cornerRadius: 16))
+        .guideCard()
         // 容器自己是一個元素，裡面的按鈕保留各自的 identifier(否則容器的 identifier 會蓋掉它們)。
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("tailscaleCheck.prompt")

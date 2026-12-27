@@ -41,7 +41,7 @@ public struct AgentControls: Sendable, Equatable {
         case offline
         /// Agent 在等使用者回覆:Shift+Tab 會變「核准」、`/model` 面板不會出現、`/effort` 也不能切。
         case waitingForYou
-        /// Agent 在工作:`/model`、`/effort` 會排進佇列(權限模式不預先停用,由主機回 busy)。
+        /// Agent 在工作,而主機沒宣告 `agent_controls_switch_working`(權限模式不預先停用,由主機回 busy)。
         case working
         /// 主機服務太舊、不提供控制狀態或不會切換(沒宣告 `agent_controls`、`agent_controls_switch`):請使用者更新主機服務。
         case hostServiceOutdated
@@ -65,6 +65,8 @@ public struct AgentControls: Sendable, Equatable {
 
     private let reported: ReportedAgentControls?
     private let link: Link
+    /// 主機宣告 `agent_controls_switch_working`:模型、effort、Ultracode 在 Agent 工作中也能切(#1577)。
+    private let switchesWhileWorking: Bool
     /// 主機服務沒宣告 `agent_controls`:不顯示任何值,說明需要更新主機服務。
     public let needsHostUpdate: Bool
     /// 主機服務沒宣告 `agent_controls_switch`:看得到值,但切換停用並說明需要更新主機服務。
@@ -76,9 +78,10 @@ public struct AgentControls: Sendable, Equatable {
 
     public init(
         reported: ReportedAgentControls? = nil, needsHostUpdate: Bool = false, switchNeedsHostUpdate: Bool = false,
-        modelSwitchUnsupported: Bool = false, ultracodeUnadvertised: Bool = false, link: Link = Link()
+        modelSwitchUnsupported: Bool = false, ultracodeUnadvertised: Bool = false, switchesWhileWorking: Bool = false, link: Link = Link()
     ) {
         self.ultracodeUnadvertised = ultracodeUnadvertised
+        self.switchesWhileWorking = switchesWhileWorking
         self.reported = needsHostUpdate ? nil : reported
         self.needsHostUpdate = needsHostUpdate
         self.switchNeedsHostUpdate = switchNeedsHostUpdate
@@ -181,7 +184,7 @@ public struct AgentControls: Sendable, Equatable {
         if link.isReadOnly { return .readOnlyDevice }
         if link.isOffline { return .offline }
         if link.agentStatus == .blocked || link.hasPrompt { return .waitingForYou }
-        if blocksWhileWorking, link.agentStatus == .working { return .working }
+        if blocksWhileWorking, !switchesWhileWorking, link.agentStatus == .working { return .working }
         return nil
     }
 

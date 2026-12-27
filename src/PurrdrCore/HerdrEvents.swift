@@ -48,6 +48,8 @@ public struct EventSubscription: Sendable, Equatable, Hashable {
         case paneCreated = "pane.created"
         case paneClosed = "pane.closed"
         case layoutUpdated = "layout.updated"
+        /// 其他對話來源的清單有變(purrdr.host#ADR-0042):只在主機有 `agent_sources` 時訂閱,而且要單獨一條,不能和 herdr 的事件混。
+        case agentSourcesChanged = "agent_sources.changed"
     }
 }
 

@@ -430,7 +430,7 @@ const SCREENS = {
     return { title: name, sections: [
       { rows: [{ t: 'toggle', key: 'ag-' + id, label: '在這台主機使用', on: id !== 'gemini' }, { t: 'info', label: '偵測結果', value: id === 'gemini' ? '沒找到' : '已找到 · 2.1.3' }] },
       { header: '手機核准', rows: [{ t: 'toggle', key: 'hook-' + id, label: '在手機核准權限提示', on: false }], footer: 'ADR-0020，尚未實作；示範第 4 層也能放開關。' },
-      { header: '新聊天預設投入程度', rows: [{ t: 'check', group: 'eff-' + id, value: 'auto', label: '自動', on: true }, { t: 'check', group: 'eff-' + id, value: 'high', label: '高' }, { t: 'check', group: 'eff-' + id, value: 'med', label: '中' }] }
+      { header: '新聊天預設推理強度', rows: [{ t: 'check', group: 'eff-' + id, value: 'auto', label: '自動', on: true }, { t: 'check', group: 'eff-' + id, value: 'high', label: '高' }, { t: 'check', group: 'eff-' + id, value: 'med', label: '中' }] }
     ] };
   },
   hostService: () => ({ title: '主機服務', sections: [

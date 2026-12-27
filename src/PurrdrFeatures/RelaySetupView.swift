@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 #if canImport(UIKit)
 import UIKit
@@ -16,11 +17,13 @@ struct RelaySetupView: View {
     var addition: ConnectionAddition?
     var onCancel: (() -> Void)?
     @State private var copied = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         Group {
             switch model.step {
             case .chooseService: chooseService
+            case .install: install
             case .showCode: showCode
             case .scanning:
                 RelayPairingView(
@@ -29,12 +32,9 @@ struct RelaySetupView: View {
         }
         .toolbar {
             if let addition {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") {
-                        addition.cancel()
-                        onCancel?()
-                    }
-                        .accessibilityIdentifier("connectionAddition.cancel")
+                SheetCloseToolbar(title: "Cancel", identifier: "connectionAddition.cancel") {
+                    addition.cancel()
+                    onCancel?()
                 }
             }
         }
@@ -46,36 +46,68 @@ struct RelaySetupView: View {
 
     private var chooseService: some View {
         List {
-            Section {
-                Text("Relay Mode connects through a relay you run in your own Cloudflare account. No Tailscale needed.")
-                    .accessibilityIdentifier("relaySetup.intro")
-                if model.services.isEmpty {
-                    Text("Paste a Cloudflare token below to set up your relay first.")
-                        .foregroundStyle(.secondaryText)
-                        .accessibilityIdentifier("relaySetup.noServices")
+            Group {
+                Section {
+                    Text("Relay Mode connects through a relay you run in your own Cloudflare account. No Tailscale needed.")
+                        .accessibilityIdentifier("relaySetup.intro")
+                    if model.services.isEmpty {
+                        Text("Paste a Cloudflare token below to set up your relay first.")
+                            .foregroundStyle(.palette(.inkSecondary))
+                            .accessibilityIdentifier("relaySetup.noServices")
+                    }
+                    if model.problem == .invalidServiceURL {
+                        ErrorLabel(
+                            String(localized: "This relay’s address doesn’t look right. Remove it and set it up again."), area: "RelaySetup",
+                            error: ErrorDescriptor(category: "relay_setup", code: "invalidServiceURL"))
+                            .accessibilityIdentifier("relaySetup.invalidService")
+                    }
                 }
-                if model.problem == .invalidServiceURL {
-                    ErrorLabel(
-                        String(localized: "This relay’s address doesn’t look right. Remove it and set it up again."), area: "RelaySetup",
-                        error: ErrorDescriptor(category: "relay_setup", code: "invalidServiceURL"))
-                        .accessibilityIdentifier("relaySetup.invalidService")
+                RelayBindingSection(model: model.binding, onUse: { model.select(accountID: $0.accountID) })
+                Section {
+                    Button("My Host Is Already Set Up") { model.scanExistingHost() }
+                        .listAction()
+                        .accessibilityIdentifier("relaySetup.alreadySetUp")
+                } footer: {
+                    Text("Scan the QR code your host shows. You don’t need a Cloudflare token for this.")
+                        .foregroundStyle(.palette(.inkSecondary))
                 }
             }
-            RelayBindingSection(model: model.binding, onUse: { model.select(accountID: $0.accountID) })
-            Section {
-                Button("My Host Is Already Set Up") { model.scanExistingHost() }
-                    .listAction()
-                    .accessibilityIdentifier("relaySetup.alreadySetUp")
-            } footer: {
-                Text("Scan the QR code your host shows. You don’t need a Cloudflare token for this.")
-                    .foregroundStyle(.secondaryText)
-            }
+            .listRow()
         }
+        .appGroupedList()
         .navigationTitle("Relay Mode")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
         .accessibilityIdentifier("relaySetup.chooseService")
+    }
+
+    // MARK: - 安裝
+
+    private var install: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Install Purrdr on your host")
+                    .font(.title2.weight(.semibold))
+                    .accessibilityAddTraits(.isHeader)
+                Text("Already installed? Tap the button below to skip.")
+                    .foregroundStyle(.palette(.inkSecondary))
+                HostInstallStepsView(system: $model.system, connection: .relay)
+                if dynamicTypeSize.isAccessibilitySize { installBar }
+            }
+            .frame(maxWidth: 560, alignment: .leading)
+            .padding(.horizontal, 16)
+            .padding(.top, 24)
+            .frame(maxWidth: .infinity)
+        }
+        .accessibilityIdentifier("relaySetup.install")
+        .safeAreaInset(edge: .bottom) {
+            if !dynamicTypeSize.isAccessibilitySize { installBar }
+        }
+        .navigationTitle("Relay Mode")
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
     }
 
     // MARK: - 設定碼
@@ -104,7 +136,7 @@ struct RelaySetupView: View {
                     .accessibilityIdentifier("relaySetup.copy")
                     Text("The code is only for this host. Don’t share it.")
                         .font(.footnote) // help:exempt 提醒,非說明
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                 }
                 if confirmHostSet == nil {
                     step("3", Text("Your host shows a QR code. Scan it next."))
@@ -115,6 +147,7 @@ struct RelaySetupView: View {
                 } else {
                     step("3", Text("Purrdr then switches this host to Relay Mode for you. You don’t need to scan anything."))
                 }
+                if dynamicTypeSize.isAccessibilitySize { codeBar }
             }
             .frame(maxWidth: 560, alignment: .leading)
             .padding(.horizontal, 16)
@@ -124,17 +157,7 @@ struct RelaySetupView: View {
         // 識別碼要套在捲動區上、在 safeAreaInset 之前,否則會蓋掉底部兩顆按鈕自己的識別碼。
         .accessibilityIdentifier("relaySetup.showCode")
         .safeAreaInset(edge: .bottom) {
-            VStack(spacing: 10) {
-                Button("I’ve Set Up My Host") {
-                    if let confirmHostSet { confirmHostSet() } else { model.beginScanning() }
-                }
-                    .primaryInlineButton()
-                    .accessibilityIdentifier("relaySetup.next")
-                Button("Choose Another Relay") { model.backToServices() }
-                    .barSecondaryButton()
-                    .accessibilityIdentifier("relaySetup.back")
-            }
-            .bottomActionBar()
+            if !dynamicTypeSize.isAccessibilitySize { codeBar }
         }
         .navigationTitle("Relay Mode")
         #if os(iOS)
@@ -142,11 +165,39 @@ struct RelaySetupView: View {
         #endif
     }
 
+    private var installBar: some View {
+        bottomBar("I’ve Installed It", identifier: "relaySetup.installed", backIdentifier: "relaySetup.installBack") {
+            model.finishInstall()
+        }
+    }
+
+    private var codeBar: some View {
+        bottomBar("I’ve Set Up My Host", identifier: "relaySetup.next", backIdentifier: "relaySetup.back") {
+            if let confirmHostSet { confirmHostSet() } else { model.beginScanning() }
+        }
+    }
+
+    /// 安裝與設定碼兩步共用的底部列:一顆主要按鈕,加回到選中繼服務。
+    /// 一般字級固定在底部;最大幾級字放在內容最後跟著捲,固定會蓋掉大半畫面。
+    private func bottomBar(
+        _ title: LocalizedStringKey, identifier: String, backIdentifier: String, action: @escaping () -> Void
+    ) -> some View {
+        VStack(spacing: 10) {
+            Button(title, action: action)
+                .primaryInlineButton()
+                .accessibilityIdentifier(identifier)
+            Button("Choose Another Relay") { model.backToServices() }
+                .barSecondaryButton()
+                .accessibilityIdentifier(backIdentifier)
+        }
+        .bottomActionBar()
+    }
+
     private func step(_ number: String, _ text: Text) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Text(verbatim: number)
                 .font(.headline.monospacedDigit())
-                .foregroundStyle(.tint)
+                .foregroundStyle(.palette(.accentText))
             text
         }
     }
@@ -155,9 +206,7 @@ struct RelaySetupView: View {
         text
             .font(.purrdr(.command))
             .textSelection(.enabled)
-            .padding(10)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.fill.tertiary, in: .rect(cornerRadius: 12))
+            .commandBox()
             .accessibilityIdentifier(identifier)
     }
 

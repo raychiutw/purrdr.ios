@@ -56,7 +56,7 @@ struct ConversationItemsFromFixtureTests {
     }
 
     @Test("工具串摘要：依種類計數、編輯依路徑去重、失敗另計;skill 不算工具")
-    func toolRunSummaryCountsByCategory() {
+    func toolRunSummaryCountsByCategory() throws {
         let runs = Self.items(Fixtures.transcriptLines()).compactMap { item -> ToolRun? in
             if case .toolRun(let run) = item { return run }
             return nil
@@ -68,13 +68,13 @@ struct ConversationItemsFromFixtureTests {
             ToolRunSummary(commands: 1, editedFiles: 1),
         ])
         // 列 key 與展開狀態 key 都以第一個步驟命名(#481)。
-        #expect(runs[1].id == runs[1].expansionID)
+        #expect(try runs.element(at: 1).id == runs.element(at: 1).expansionID)
     }
 
     @Test("工具結果依 tool_use_id 配對，結果的 is_error 標示失敗")
     func toolResultsPairByID() throws {
         let items = Self.items(Fixtures.transcriptLines())
-        guard case .toolRun(let run) = items[3], case .call(let call) = run.steps.first?.kind else {
+        guard case .toolRun(let run) = try items.element(at: 3), case .call(let call) = run.steps.first?.kind else {
             Issue.record("第 4 項不是工具串")
             return
         }

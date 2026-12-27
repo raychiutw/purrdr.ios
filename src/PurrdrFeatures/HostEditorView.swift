@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 新增主機,或已存主機的「連線設定」(行為規格 F1.2、§8.2、§8.3;HIG 檢核 20.3;#742)。
@@ -60,62 +61,54 @@ struct HostEditorView<Bottom: View>: View {
 
     private var form: some View {
         Form {
-            if showsIdentity {
-                Section {
-                    field("Name", text: $model.name, prompt: "Studio Mac", identifier: "name", focus: .name)
-                } header: {
-                    Text("Host")
-                        .foregroundStyle(.secondaryText)
-                }
-
-                Section {
-                    HostIconGrid(selection: $model.icon)
-                } header: {
-                    Text("Icon")
-                        .foregroundStyle(.secondaryText)
-                }
-            }
-
-            // 編輯既有的一組時不列連線方式三選一、也沒有「先前使用」(#1375)。
-            if model.showsConnectionMethodChoice {
-                connectionMethodSection
-                if !model.previousConnectionMethods.isEmpty { previousConnectionSection }
-            }
-
-            if model.connectionMethod == .relay {
-                relaySection
-            } else if let method = model.connectionMethod {
-                connectionSection(method)
-                if model.connectionFields.contains(.pairingCode) {
-                    pairingSection
-                }
-                if model.connectionFields.contains(.signIn) {
-                    signInSection
-                }
-                if model.connectionFields.contains(.advanced) {
-                    advancedSection
-                }
-            }
-
-            // 中繼模式沒有連線測試:啟用有自己的主要按鈕,已存的中繼主機只能改名稱與圖示(#1045)。
-            if model.connectionMethod != nil, model.connectionMethod != .relay {
-                Section {
-                    testStatus
-                }
-            }
-
-            if let addition {
-                Section {
-                    Button("Cancel", role: .destructive) {
-                        addition.cancel()
-                        onCancelAddition?()
+            Group {
+                if showsIdentity {
+                    Section {
+                        field("Name", text: $model.name, prompt: "Studio Mac", identifier: "name", focus: .name)
+                    } header: {
+                        Text("Host")
+                            .foregroundStyle(.palette(.inkSecondary))
                     }
-                    .destructiveListAction()
-                    .accessibilityIdentifier("connectionAddition.cancel")
-                }
-            }
 
-            bottomSection
+                    Section {
+                        HostIconGrid(selection: $model.icon)
+                    } header: {
+                        Text("Icon")
+                            .foregroundStyle(.palette(.inkSecondary))
+                    }
+                }
+
+                // 編輯既有的一組時不列連線方式三選一、也沒有「先前使用」(#1375)。
+                if model.showsConnectionMethodChoice {
+                    connectionMethodSection
+                    if !model.previousConnectionMethods.isEmpty { previousConnectionSection }
+                }
+
+                if model.connectionMethod == .relay {
+                    relaySection
+                } else if let method = model.connectionMethod {
+                    connectionSection(method)
+                    if model.connectionFields.contains(.pairingCode) {
+                        pairingSection
+                    }
+                    if model.connectionFields.contains(.signIn) {
+                        signInSection
+                    }
+                    if model.connectionFields.contains(.advanced) {
+                        advancedSection
+                    }
+                }
+
+                // 中繼模式沒有連線測試:啟用有自己的主要按鈕,已存的中繼主機只能改名稱與圖示(#1045)。
+                if model.connectionMethod != nil, model.connectionMethod != .relay {
+                    Section {
+                        testStatus
+                    }
+                }
+
+                bottomSection
+            }
+            .listRow()
         }
         .appGroupedList()
         // 捲動表單就收起鍵盤(#312):`.interactively` 只在手指拖進鍵盤時才收，往下捲看下面的按鈕時鍵盤仍擋著。
@@ -130,10 +123,12 @@ struct HostEditorView<Bottom: View>: View {
                 guard !privateKeyFrame.contains(drag.startLocation) else { return }
                 focus = nil
             })
-        .sheet(isPresented: $scanning) {
+        .sheet(isPresented: $scanning, onDismiss: { Task { await model.scannerClosed() } }) {
             PairingCodeScannerView(source: scanSource) { model.applyScannedCode($0) }
                 .interruptionTask()
         }
+        .navigationDestination(isPresented: testPagePresented) { HostConnectionTestPage(model: model) }
+        .onChange(of: model.phase, initial: true) { finishAdditionWhenConnected() }
         .navigationTitle(model.isAddingConnection ? "Add Connection Method" : (model.isEditing ? "Connection Settings" : "Add Host"))
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -141,8 +136,14 @@ struct HostEditorView<Bottom: View>: View {
         // 左上是系統返回鈕;有沒存的修改時,離開前先問要不要放棄(#622)。
         .modifier(EditorDismissal(isSheet: isSheet && addition == nil, hasChanges: addition == nil && model.hasChanges))
         // 離開畫面(返回、存好):配對拿到但沒存下的權杖請主機撤銷;存好的不受影響。
-        .onDisappear { model.screenClosed() }
+        .onDisappear { model.formClosed() }
         .toolbar {
+            if let addition {
+                SheetCloseToolbar(title: "Cancel", identifier: "connectionAddition.cancel") {
+                    addition.cancel()
+                    onCancelAddition?()
+                }
+            }
             #if os(iOS)
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
@@ -166,15 +167,6 @@ struct HostEditorView<Bottom: View>: View {
                 HostTrustView(
                     address: model.address, fingerprint: fingerprint, operatingSystem: model.hostOperatingSystem,
                     trust: { Task { await model.trustPresentedHostKey() } }, cancel: { model.dismissPrompt() })
-                .interruptionTask()
-            }
-        }
-        .sheet(isPresented: presenting(\.isConfirmingTLSFingerprint)) {
-            if case .confirmTLSFingerprint(let fingerprint) = model.phase {
-                TLSFingerprintTrustView(
-                    address: model.address, fingerprint: fingerprint,
-                    trust: { Task { await model.trustPresentedTLSFingerprint() } },
-                    cancel: { model.declinePresentedTLSFingerprint() })
                 .interruptionTask()
             }
         }
@@ -227,7 +219,7 @@ struct HostEditorView<Bottom: View>: View {
                         Text(verbatim: method.title)
                         Text(method.summary)
                             .font(.subheadline)
-                            .foregroundStyle(.secondaryText)
+                            .foregroundStyle(.palette(.inkSecondary))
                     }
                     .tag(Optional(method))
                     .accessibilityIdentifier("hostEditor.method.\(method.rawValue)")
@@ -237,7 +229,7 @@ struct HostEditorView<Bottom: View>: View {
             .labelsHidden()
         } header: {
             Text("Connection")
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
         }
     }
 
@@ -248,7 +240,7 @@ struct HostEditorView<Bottom: View>: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Previously used: \(model.previousConnectionMethods.map(\.title).joined(separator: ", "))")
                     Text("Pick one above. Its details are filled in. Tap Test Connection to use it.")
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("hostEditor.previousConnection.detail")
@@ -262,6 +254,14 @@ struct HostEditorView<Bottom: View>: View {
     /// 位址、Port,SSH 另有帳號。
     private func connectionSection(_ method: HostConfiguration.ConnectionMethod) -> some View {
         Section {
+            if method == .https, model.showsPairingRoute {
+                Picker("How to Connect", selection: $model.pairingRoute) {
+                    Text("Use Tailscale").tag(HostPairingRoute.tailscale)
+                    Text("Your Domain or IP").tag(HostPairingRoute.ownAddress)
+                }
+                .pickerStyle(.inline)
+                .accessibilityIdentifier("pairingRoute")
+            }
             field(
                 "Address", text: $model.address, prompt: method.usesHostService ? "my-mac.tailnet.ts.net" : "my-mac or 100.64.0.1",
                 identifier: "address", focus: .address)
@@ -274,18 +274,20 @@ struct HostEditorView<Bottom: View>: View {
             }
         } header: {
             Text("Connection Details")
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
         } footer: { // help:exempt (c) 主機上的步驟與位址錯誤
             connectionFooter(method)
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
         }
     }
 
     @ViewBuilder
     private func connectionFooter(_ method: HostConfiguration.ConnectionMethod) -> some View {
         switch method {
-        case .tailscaleSSH, .openSSH:
+        case .tailscaleSSH:
             EmptyView()
+        case .openSSH:
+            sameNetworkNotice
         case .relay:
             HStack {
                 Spacer()
@@ -295,15 +297,27 @@ struct HostEditorView<Bottom: View>: View {
             VStack(alignment: .leading, spacing: 8) {
                 if model.addressNeedsHTTPS {
                     Text("The address needs to be https.")
-                        .foregroundStyle(.red)
+                        .foregroundStyle(.palette(.destructive))
                         .accessibilityIdentifier("hostEditor.addressNeedsHTTPS")
                 }
-                Text("On the host, install the Purrdr host service and run the command below. Then scan the QR code it shows.")
-                InstructionView(instruction: AddHostGuideInstruction(text: String(localized: "Run this on the host:"), command: HostEditorModel.hostServicePairCommand))
+                sameNetworkNotice
+                Text("On the host, install the Purrdr host service, then do these steps.")
+                if model.pairingInstructions.isEmpty {
+                    Text("Enter the host’s address above to see the steps.")
+                }
+                ForEach(Array(model.pairingInstructions.enumerated()), id: \.offset) { _, step in
+                    InstructionView(instruction: step)
+                }
                 Link("How to Install the Host Service", destination: PurrdrLinks.hostServiceGuide)
+                    .foregroundStyle(.palette(.accentText))
                     .accessibilityIdentifier("hostEditor.hostServiceGuide")
             }
         }
+    }
+
+    @ViewBuilder
+    private var sameNetworkNotice: some View {
+        if model.worksOnSameNetworkOnly { SameNetworkNotice() }
     }
 
     /// 配對碼，右邊是掃描 QR code 的按鈕(裝置不支援時只能手動輸入)。
@@ -334,7 +348,7 @@ struct HostEditorView<Bottom: View>: View {
             }
         } header: {
             Text("Pairing")
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
         }
     }
 
@@ -395,7 +409,7 @@ struct HostEditorView<Bottom: View>: View {
             }
         } header: {
             Text("Sign In")
-                .foregroundStyle(.secondaryText)
+                .foregroundStyle(.palette(.inkSecondary))
         }
     }
 
@@ -404,13 +418,7 @@ struct HostEditorView<Bottom: View>: View {
         if let publicKey = model.devicePublicKey {
             // 金鑰三步在同一頁(#346):打開終端機、貼上指令、回來測試連線。
             ForEach(Array(model.deviceKeySteps.enumerated()), id: \.offset) { index, step in
-                HStack(alignment: .top, spacing: 12) {
-                    Text(verbatim: "\(index + 1)")
-                        .font(.footnote.bold())
-                        .foregroundStyle(.onProminentFill)
-                        .frame(width: 26, height: 26)
-                        .background(.prominentFill, in: .circle)
-                        .accessibilityHidden(true)
+                NumberedStep(number: index + 1) {
                     InstructionView(instruction: step)
                 }
                 .accessibilityElement(children: .contain)
@@ -449,7 +457,7 @@ struct HostEditorView<Bottom: View>: View {
                     Text("Private key, \(model.privateKeyText.split(whereSeparator: \.isNewline).count) lines")
                     Text(verbatim: publicKey.fingerprint.description)
                         .font(.purrdr(.identifier))
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                         .textSelection(.enabled)
                 }
             }
@@ -458,7 +466,7 @@ struct HostEditorView<Bottom: View>: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Private Key")
                     .font(.subheadline)
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
                 TextEditor(text: $model.privateKeyText)
                     .inputFieldTint()
                     .font(.purrdr(.command))
@@ -505,36 +513,40 @@ struct HostEditorView<Bottom: View>: View {
                 title
                 Text(summary)
                     .font(.subheadline)
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(.palette(.inkSecondary))
             }
         } icon: {
-            Image(systemName: "checkmark.circle.fill").foregroundStyle(.tint) // iconColor:exempt 成功打勾
+            Image(systemName: "checkmark.circle.fill").foregroundStyle(.palette(.accentText)) // iconColor:exempt 成功打勾
         }
         .accessibilityIdentifier("hostEditor.result")
+    }
+
+    private var testPagePresented: Binding<Bool> {
+        Binding(get: { model.showsTestPage }, set: { if !$0 { model.leaveTestPage() } })
+    }
+
+    private func finishAdditionWhenConnected() {
+        guard let addition, addition.httpsForm != nil, case .connected = model.phase, let host = addition.save() else { return }
+        onSaved(host)
     }
 
     @ViewBuilder
     private var testStatus: some View {
         switch model.phase {
-        case .testing:
-            HStack {
-                ProgressView()
-                Text("Connecting to \(model.address)…")
-                Spacer()
-                Button("Cancel") { model.cancelTest() }
-                    .listAction()
+        case .testing where !model.showsTestPage:
+            VStack(spacing: 12) {
+                HStack {
+                    ProgressView()
+                    Text("Connecting to \(model.address)…")
+                    Spacer()
+                }
+                ConnectionCancelButton(identifier: "hostEditor.connectingCancel") { model.cancelTest() }
             }
             .accessibilityElement(children: .contain)
         case .updating:
             HStack {
                 ProgressView()
                 Text("Updating herdr on \(model.address)…")
-            }
-        case .awaitingApproval(let code):
-            VStack(spacing: 12) {
-                DeviceApprovalWaitingContent(code: code)
-                Button("Cancel") { model.cancelTest() }
-                    .listAction()
             }
         default:
             // 編輯主機的主要動作(存檔前要先測):填色底的大按鈕，一眼看得出能點(0.53 截圖：一般文字看不出是按鈕)。
@@ -543,17 +555,20 @@ struct HostEditorView<Bottom: View>: View {
             }
                 .primaryInlineButton()
                 .frame(maxWidth: .infinity)
-                .listRowBackground(Color.clear)
+                .clearRow()
                 .listRowInsets(EdgeInsets())
                 .disabled(!model.canTest)
                 .accessibilityIdentifier("hostEditor.test")
             switch model.phase {
             case .tested(let report):
                 connectedRow(
-                    Text("Connected · herdr \(report.herdrVersion.description) · \(report.operatingSystem.displayName)"),
+                    report.herdrVersion.map { Text("Connected · herdr \($0.description) · \(report.operatingSystem.displayName)") }
+                        ?? Text("Connected · \(report.missingHerdrText)"),
                     summary: report.summary)
             case .connected(let check):
-                connectedRow(Text("Connected · herdr \(check.herdrVersion)"), summary: check.summary)
+                connectedRow(
+                    check.herdrVersion.map { Text("Connected · herdr \($0)") } ?? Text("Connected · herdr isn’t ready yet"),
+                    summary: check.summary)
             case .failed(let message):
                 ConnectionFailureView(
                     message: message, diagnosis: model.failureDiagnosis, details: model.failureDetails,
@@ -563,7 +578,7 @@ struct HostEditorView<Bottom: View>: View {
                 Label {
                     Text("herdr is updated. Restart herdr on this host to use the new version, then test the connection again.")
                 } icon: {
-                    Image(systemName: "arrow.clockwise.circle.fill").foregroundStyle(.orange)
+                    Image(systemName: "arrow.clockwise.circle.fill").foregroundStyle(.palette(.statusNeedsYou))
                 }
                 .accessibilityIdentifier("hostEditor.result")
             default:
@@ -664,7 +679,14 @@ extension HostOperatingSystem {
 
 extension HostProbeReport {
     /// 「herdr 0.9.5」:經 SSH 只看得到安裝的 herdr 版本;Agent 列表在主機服務裝好後才有。
-    var summary: String { "herdr \(herdrVersion)" }
+    var summary: String { herdrVersion.map { "herdr \($0)" } ?? missingHerdrText }
+
+    /// 找不到 herdr 時的說明;填了路徑的先請使用者檢查路徑。
+    var missingHerdrText: String {
+        usesCustomHerdrPath
+            ? String(localized: "herdr wasn’t found. Check herdr Path, or clear it.")
+            : String(localized: "herdr isn’t installed yet")
+    }
 }
 
 extension HostEditorModel.HostServiceCheck {

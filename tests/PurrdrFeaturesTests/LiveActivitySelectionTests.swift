@@ -279,7 +279,7 @@ struct LiveActivityTrackerSelectionTests {
         await LiveActivityTrackerTests.settle()
         #expect(sent.isEmpty, "登出後不該再送清單:\(sent)")
         model.resume()
-        selection.remove(selection.choices[0])
+        try selection.remove(selection.choices.element(at: 0))
         await LiveActivityTrackerTests.settle()
         tracker.drive(isActive: false)
         #expect(sent.last == [])
@@ -336,7 +336,7 @@ struct LiveActivityTrackerSelectionTests {
         let shown = controller.applied.last?.rows.map(\.id)
         #expect(shown == [pane], "只顯示選的那一個聊天,實際是 \(String(describing: shown)),tabs=\(tabs.map { "\($0.key):\(String(describing: $0.agent?.status))" })")
 
-        selection.remove(selection.choices[0])
+        try selection.remove(selection.choices.element(at: 0))
         await LiveActivityTrackerTests.settle()
         #expect(sent.last == [])
 

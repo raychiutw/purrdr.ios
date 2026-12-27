@@ -63,8 +63,8 @@ struct HostServiceProtocolExampleTests {
             return
         }
         #expect(result.agents.map(\.status) == [.idle, .unknown])
-        #expect(result.agents[0].session?.value == "00000000-0000-0000-0000-000000000001")
-        #expect(result.agents[1].agent == nil)
+        #expect(try result.agents.element(at: 0).session?.value == "00000000-0000-0000-0000-000000000001")
+        #expect(try result.agents.element(at: 1).agent == nil)
         #expect(result.workspaces.map(\.label) == ["garden-journal", "scratch"])
     }
 

@@ -35,7 +35,7 @@ struct AgentListPreviewTests {
         let model = AgentListModel(client: HerdrClient(channel: host), transcripts: TranscriptReader(connection: ShellConversationConnection(host: host)), sleep: RecordingSleeper().sleep)
         let task = Task { await model.run() }
         try await waitUntil { await host.bridge.executions.count == 3 }
-        try await waitUntil { await host.bridge.executions[2].closed }
+        try await waitUntil { try await host.bridge.executions.element(at: 2).closed }
         return (model, task)
     }
 
@@ -63,8 +63,8 @@ struct AgentListPreviewTests {
         try await waitUntil { await host.previewReads.count >= 2 }
         let commands = await host.previewReads
         #expect(commands.count == 2)
-        #expect(Self.panes(in: commands[0]) == Self.panes)
-        #expect(Self.panes(in: commands[1]) == ["w1:pA"])
+        #expect(try Self.panes(in: commands.element(at: 0)) == Self.panes)
+        #expect(try Self.panes(in: commands.element(at: 1)) == ["w1:pA"])
         #expect(model.previews["w1:p6"] != nil, "沒有重讀的 Agent 保留預覽")
     }
 
@@ -79,7 +79,7 @@ struct AgentListPreviewTests {
         try await waitUntil { await host.previewReads.count >= 2 }
         let commands = await host.previewReads
         #expect(commands.count == 2)
-        #expect(Self.panes(in: commands[1]) == ["w1:pB"])
+        #expect(try Self.panes(in: commands.element(at: 1)) == ["w1:pB"])
     }
 
     @Test("事件沒指名 pane、快照也沒變：不讀預覽")
@@ -103,37 +103,44 @@ struct AgentListPreviewTests {
             SnapshotEdit.agent("w1:p6", in: &$0) { $0["agent_status"] = "working" }
             SnapshotEdit.agent("w1:pB", in: &$0) { $0["agent_status"] = "blocked" }
         }
-        let host = try await Self.makeHost(thenSnapshots: [changed])
+        let host = try await Self.makeHost(thenSnapshots: [changed, changed])
         let (_, task) = try await Self.start(host)
         defer { task.cancel() }
 
         await host.bridge.send(stdout: Self.workspaceEvent, toExecution: 1)
 
         try await waitUntil { await host.previewReads.count >= 2 }
-        try await Task.sleep(for: .milliseconds(200))
+        // 哨兵:再一個事件的讀取排在後面;前一個事件若多讀了一次,這裡的內容與數量就不同。
+        await host.bridge.send(stdout: Self.paneEvent("w1:p6"), toExecution: 1)
+        try await waitUntil { await host.previewReads.count >= 3 }
         let commands = await host.previewReads
-        #expect(commands.count == 2)
-        #expect(Self.panes(in: commands[1]) == ["w1:p6", "w1:pB"])
+        #expect(commands.count == 3)
+        #expect(try Self.panes(in: commands.element(at: 1)) == ["w1:p6", "w1:pB"])
+        #expect(try Self.panes(in: commands.element(at: 2)) == ["w1:p6"])
     }
 
     @Test("Spaces 檢視的版面事件：只重讀快照，不讀預覽")
     func layoutEventReadsNoPreviews() async throws {
-        let host = try await Self.makeHost(thenSnapshots: [Self.snapshot])
+        let host = try await Self.makeHost(thenSnapshots: [Self.snapshot, Self.snapshot])
         let model = AgentListModel(client: HerdrClient(channel: host), transcripts: TranscriptReader(connection: ShellConversationConnection(host: host)), sleep: RecordingSleeper().sleep)
         model.subscribesToLayout = true
         let task = Task { await model.run() }
         defer { task.cancel() }
         try await waitUntil { await host.bridge.executions.count == 3 }
-        try await waitUntil { await host.bridge.executions[2].closed }
+        try await waitUntil { try await host.bridge.executions.element(at: 2).closed }
         try await waitUntil { await MainActor.run { !model.previews.isEmpty } }
         let readsBefore = await host.previewReads.count
 
         await host.bridge.send(stdout: Self.layoutUpdatedEvent, toExecution: 1)
 
-        try await waitUntil { await host.bridge.consumedAll(executions: 4) }
-        try await Task.sleep(for: .milliseconds(200))
-        #expect(await host.previewReads.count == readsBefore)
-        #expect(await host.bridge.executions[1].stdinText.contains(#""type":"layout.updated""#))
+        try await waitUntil { await host.bridge.executions.count == 4 }
+        // 哨兵:點名 w1:p6 的事件讀一次預覽;版面事件若讀過預覽,數量或內容就不同。
+        await host.bridge.send(stdout: Self.paneEvent("w1:p6"), toExecution: 1)
+        try await waitUntil { await host.previewReads.count > readsBefore }
+        let commands = await host.previewReads
+        #expect(commands.count == readsBefore + 1)
+        #expect(try Self.panes(in: #require(commands.last)) == ["w1:p6"])
+        #expect(try await host.bridge.executions.element(at: 1).stdinText.contains(#""type":"layout.updated""#))
     }
 
     @Test("列表可見時，一直在工作、狀態沒變的 Agent 每 30 秒合併成一個預覽請求(帶已知版本:沒變只回 unchanged,不另外問大小)")
@@ -148,7 +155,7 @@ struct AgentListPreviewTests {
         let task = Task { await model.run() }
         defer { task.cancel() }
         try await waitUntil { await host.bridge.executions.count == 3 }
-        try await waitUntil { await host.bridge.executions[2].closed }
+        try await waitUntil { try await host.bridge.executions.element(at: 2).closed }
         try await waitUntil { await host.previewReads.count == 1 }
         try await waitUntil { await MainActor.run { model.previews["w1:pA"] != nil } }
         let previewBefore = model.previews["w1:pA"]
@@ -160,7 +167,7 @@ struct AgentListPreviewTests {
         try await waitUntil { await clock.nextDeadline == .seconds(60) }
         var commands = await host.previewReads
         #expect(commands.count == 2, "不另外問對話紀錄大小")
-        #expect(Self.panes(in: commands[1]) == ["w1:pA", "w1:pB"])
+        #expect(try Self.panes(in: commands.element(at: 1)) == ["w1:pA", "w1:pB"])
         #expect(model.previews["w1:pA"] == previewBefore, "沒變：保留預覽")
 
         try shell.append(Self.newReply, to: pAPath)
@@ -181,7 +188,7 @@ struct AgentListPreviewTests {
         let task = Task { await model.run() }
         defer { task.cancel() }
         try await waitUntil { await host.bridge.executions.count == 3 }
-        try await waitUntil { await host.bridge.executions[2].closed }
+        try await waitUntil { try await host.bridge.executions.element(at: 2).closed }
         try await waitUntil { await host.previewReads.count == 1 }
         try await waitUntil { await clock.nextDeadline == .seconds(30) }
         await clock.advance(to: .seconds(20))
@@ -192,13 +199,13 @@ struct AgentListPreviewTests {
 
         try await waitUntil { await host.previewReads.count == 3 }
         let commands = await host.previewReads
-        #expect(Self.panes(in: commands[1]) == ["w1:p6"])
-        #expect(Self.panes(in: commands[2]) == ["w1:pA", "w1:pB"])
+        #expect(try Self.panes(in: commands.element(at: 1)) == ["w1:p6"])
+        #expect(try Self.panes(in: commands.element(at: 2)) == ["w1:pA", "w1:pB"])
     }
 
     @Test("預覽重讀沒變(unchanged)：不通知觀察者(#582)")
     func unchangedPreviewReadDoesNotNotifyObservers() async throws {
-        let host = try await Self.makeHost(thenSnapshots: [Self.snapshot])
+        let host = try await Self.makeHost(thenSnapshots: [Self.snapshot, Self.snapshot])
         let (model, task) = try await Self.start(host)
         defer { task.cancel() }
         try await waitUntil { await MainActor.run { model.previews["w1:p6"] != nil } }
@@ -212,9 +219,9 @@ struct AgentListPreviewTests {
         }
         await host.bridge.send(stdout: Self.paneEvent("w1:p6"), toExecution: 1)
         try await waitUntil { await host.previewReads.count > readsBefore }
-        try await Task.sleep(for: .milliseconds(200))
-
-        #expect(await host.previewReads.count > readsBefore, "確實重讀了一次")
+        // 預覽的讀取依序進行:下一次讀取開始,代表上一次的結果已套用完。
+        await host.bridge.send(stdout: Self.paneEvent("w1:p6"), toExecution: 1)
+        try await waitUntil { await host.previewReads.count > readsBefore + 1 }
         #expect(!changed.happened, "主機回 unchanged、預覽沒變，不該通知")
     }
 }

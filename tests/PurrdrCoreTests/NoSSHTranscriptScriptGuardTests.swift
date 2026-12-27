@@ -1,4 +1,5 @@
 import Foundation
+import PurrdrTestSupport
 import Testing
 
 /// SSH 對話紀錄腳本與長駐追蹤通道移除的守門(#783、ADR-0024):app 只剩一份主機協定,

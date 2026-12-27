@@ -41,8 +41,8 @@ struct PushShellDoneTests {
         try await Self.installer(service).install(file)
 
         let sent = service.messages(ofType: "push.install")
-        #expect((sent[0]["pairing"] as? [String: Any])?["notify_shell_done"] as? Bool == true)
-        #expect((sent[1]["pairing"] as? [String: Any])?["notify_shell_done"] as? Bool == false)
+        #expect(try (sent.element(at: 0)["pairing"] as? [String: Any])?["notify_shell_done"] as? Bool == true)
+        #expect(try (sent.element(at: 1)["pairing"] as? [String: Any])?["notify_shell_done"] as? Bool == false)
     }
 
     @Test("主機沒有旗標:安裝不帶欄位;要關閉就丟要更新主機服務,什麼都不送")
@@ -57,7 +57,7 @@ struct PushShellDoneTests {
 
         let sent = service.messages(ofType: "push.install")
         #expect(sent.count == 1)
-        #expect((sent[0]["pairing"] as? [String: Any])?["notify_shell_done"] == nil)
+        #expect(try (sent.element(at: 0)["pairing"] as? [String: Any])?["notify_shell_done"] == nil)
     }
 
     @Test("改設定送 push.update_muted 帶 notify_shell_done;不指定就不帶(主機保留原值)")
@@ -71,8 +71,8 @@ struct PushShellDoneTests {
         try await installer.updateMuted(["s1"])
 
         let sent = service.messages(ofType: "push.update_muted")
-        #expect(sent[0]["notify_shell_done"] as? Bool == false)
-        #expect(sent[1]["notify_shell_done"] == nil)
+        #expect(try sent.element(at: 0)["notify_shell_done"] as? Bool == false)
+        #expect(try sent.element(at: 1)["notify_shell_done"] == nil)
         #expect(try await installer.status().notifyShellDone == false)
     }
 

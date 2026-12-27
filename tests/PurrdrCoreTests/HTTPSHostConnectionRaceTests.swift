@@ -10,8 +10,15 @@ import Testing
 struct HTTPSHostConnectionRaceTests {
     @Test("主機已送出拒絕、app 的握手才送失敗：仍以權杖被拒的種類結束，之後不再撥號")
     func rejectionWinsOverFailedSend() async throws {
-        let transport = RejectingTransport()
-        let client = HerdrClient(connection: HTTPSHostConnection(address: Self.address, deviceToken: { "token-ok" }, transport: transport))
+        // 主機的拒絕等到寫入端已處理送出失敗、開始等讀取端(寬限的計時)才讀到。
+        let graceStarted = Latch()
+        let transport = RejectingTransport(deliverAfter: graceStarted)
+        let client = HerdrClient(connection: HTTPSHostConnection(
+            address: Self.address, deviceToken: { "token-ok" }, transport: transport,
+            sleep: { duration in
+                if duration == HostServiceSession.sendFailureGrace { await graceStarted.open() }
+                try await suspendUntilCancelled()
+            }))
 
         await #expect(throws: HostServiceError.deviceTokenRevoked) { try await client.snapshot() }
         await #expect(throws: HostServiceError.deviceTokenRevoked) { try await client.snapshot() }
@@ -24,7 +31,7 @@ struct HTTPSHostConnectionRaceTests {
         let deadlineGaveUp = Latch()
         let connection = HTTPSHostConnection(address: Self.address, deviceToken: { nil }, sleep: { duration in
             do {
-                try await Task.sleep(for: duration)
+                try await suspendUntilCancelled()
             } catch {
                 await deadlineGaveUp.open()
                 throw error
@@ -158,6 +165,7 @@ private final class RecordingSocket: WebSocketConnecting, WebSocketSession {
         let requestID = message["request_id"] as? String ?? ""
         if type == "events.subscribe" {
             await subscribeStarted.open()
+            // 固定等待:模擬慢的送出,給「插隊直接送出」的錯誤實作機會;正確實作(單一寫入者)的結果與長短無關,沒有可等的訊號。
             try await Task.sleep(for: .milliseconds(200))
         }
         sent.withLock { $0.append(type) }
@@ -225,6 +233,7 @@ private final class ScriptedSocket: WebSocketConnecting, WebSocketSession {
             await closed.wait()
             throw HostServiceError.connectionLost
         }
+        // 固定等待:同 `RecordingSocket`,模擬慢的送出、斷言後來的訊息沒有插隊。
         if slow.contains(sent.type) { try await Task.sleep(for: .milliseconds(200)) }
         recorded.withLock { $0.append(sent) }
         guard !silent.contains(sent.type), let requestID = sent.requestID else { return }
@@ -295,30 +304,34 @@ private actor Mailbox {
 /// 主機服務已拒絕權杖並關閉連線：app 送握手就失敗，主機關閉前送的拒絕稍後才讀到。
 private final class RejectingTransport: WebSocketConnecting {
     private let dialed = Mutex(0)
+    private let deliverAfter: Latch
+
+    init(deliverAfter: Latch) { self.deliverAfter = deliverAfter }
 
     var connections: Int { dialed.withLock { $0 } }
 
     func connect(to url: URL, bearerToken: String) async throws -> any WebSocketSession {
         dialed.withLock { $0 += 1 }
-        return RejectingSocket()
+        return RejectingSocket(deliverAfter: deliverAfter)
     }
 }
 
 private final class RejectingSocket: WebSocketSession {
-    private let sendFailed = Latch()
+    private let deliverAfter: Latch
+
+    init(deliverAfter: Latch) { self.deliverAfter = deliverAfter }
+
     private let arriving = Mutex<[WebSocketMessage]>([
         .text(#"{"type":"error","code":"device_token_revoked","message":"revoked"}"#),
         .closed(code: HostServiceSession.unauthorizedCloseCode),
     ])
 
     func send(_ text: String) async throws {
-        await sendFailed.open()
         throw HostServiceError.connectionLost
     }
 
     func receive() async throws -> WebSocketMessage {
-        await sendFailed.wait()
-        try await Task.sleep(for: .milliseconds(50))
+        await deliverAfter.wait()
         guard let next = arriving.withLock({ $0.isEmpty ? nil : $0.removeFirst() }) else { throw HostServiceError.connectionLost }
         return next
     }

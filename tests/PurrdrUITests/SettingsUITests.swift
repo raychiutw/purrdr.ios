@@ -32,7 +32,7 @@ final class SettingsUITests: XCTestCase {
             XCTAssertTrue(row.exists, "設定根頁沒有 \(page) 這一列")
         }
 
-        // 即時動態(#987):一列狀態加「重新顯示」。這個啟動沒有登入帳號,狀態是「登入後才能使用」、按鈕停用;其餘狀態的規則由 model 單元測試守,系統未允許見 `testLiveActivitySystemDisabledShowsSteps`。
+        // 即時動態(#987):一列狀態加「重新顯示」。這個啟動沒有登入帳號,狀態是「登入後才能使用」、按鈕停用;其餘狀態的規則由 model 單元測試守,系統未允許見 `AccountUITests`。
         app.openSettingsPage("liveActivity")
         XCTAssertTrue(app.element("settings.liveActivity.status").waitUntilExists(timeout: 5), "即時動態沒有狀態列")
         let showAgain = app.buttons["settings.liveActivity.showAgain"].firstMatch
@@ -137,7 +137,7 @@ final class SettingsUITests: XCTestCase {
         // 所以點之前先確認它離頂端夠遠,不夠就往下拉。與 App 鎖或視窗外觀無關(App 鎖的視窗沒有擋住,選取在列離開頂端後正常)。
         let darkRow = app.buttons["Dark"].firstMatch
         app.scrollIntoView(darkRow, search: .both)
-        for _ in 0..<3 where darkRow.frame.minY < 140 { app.swipeDown() }
+        app.scrollUntil(maxDrags: 3, drag: { app.swipeDown() }, done: { darkRow.frame.minY >= 140 })
         darkRow.tap()
         XCTAssertTrue(app.buttons["Dark"].firstMatch.wait(for: NSPredicate(format: "isSelected == true"), timeout: 5), "App 外觀沒有選到深色")
         let solarizedLight = app.buttons["Solarized Light"].firstMatch
@@ -156,18 +156,6 @@ final class SettingsUITests: XCTestCase {
         XCTAssertTrue(back.waitUntilExists(timeout: 5), "終端機頂列沒有返回鈕")
         let darkest = darkestLuminance(of: back)
         XCTAssertLessThan(darkest, 0.45, "淺色配色時終端機頂列的返回鈕不是深色圖示(最暗亮度 \(darkest)),頂列仍是深色外觀")
-    }
-
-    /// 系統設定關掉即時動態(`-uiTestingLiveActivityOff`)時:狀態說明、兩步說明、「打開設定」與停用的「重新顯示」(#987)。
-    @MainActor
-    func testLiveActivitySystemDisabledShowsSteps() {
-        let app = XCUIApplication.launchUITesting(flags: [.uiTestingMember, .uiTestingLiveActivityOff])
-        app.openSettingsPage("liveActivity")
-        XCTAssertTrue(app.element("settings.liveActivity.status").waitUntilExists(timeout: 5), "即時動態沒有狀態列")
-        XCTAssertTrue(app.element("settings.liveActivity.status").label.contains("Off in Settings"), "系統關掉時狀態要說明")
-        XCTAssertTrue(app.element("settings.liveActivity.steps").waitUntilExists(timeout: 5), "系統關掉時要顯示兩步說明")
-        XCTAssertTrue(app.buttons["settings.liveActivity.openSettings"].firstMatch.exists, "沒有「打開設定」")
-        XCTAssertFalse(app.buttons["settings.liveActivity.showAgain"].firstMatch.isEnabled, "系統關掉時「重新顯示」要停用")
     }
 
     /// String Catalog 真的套用到 package 裡的畫面(畫面字串在 PurrdrFeatures,catalog 在 app)。
@@ -233,11 +221,6 @@ final class SettingsUITests: XCTestCase {
     /// 深淺色切換有動畫：等亮度符合條件(最多約 3 秒)。
     @MainActor
     private func waitForLuminance(of element: XCUIElement, _ condition: (Double) -> Bool) -> Bool {
-        for _ in 0..<10 {
-            if condition(luminance(of: element)) { return true }
-            Thread.sleep(forTimeInterval: 0.3)
-        }
-        return false
+        UITestWait.until(timeout: 3) { condition(luminance(of: element)) }
     }
-
 }

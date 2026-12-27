@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrDesign
 import SwiftUI
 
 /// 輸入列上方的 slash 選單(#15;HIG 20.6、DESIGN.md「輸入列」)。
@@ -27,7 +28,7 @@ struct SlashMenuView: View {
                     } else if menu.commands.isEmpty {
                         Text("No Matching Commands")
                             .font(.footnote)
-                            .foregroundStyle(.secondaryText)
+                            .foregroundStyle(.palette(.inkSecondary))
                             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                             .padding(.horizontal, 12)
                     }
@@ -47,19 +48,19 @@ struct SlashMenuView: View {
                         } header: {
                             Text(section.source.title)
                                 .font(.caption.weight(.semibold))
-                                .foregroundStyle(.primary)
+                                .foregroundStyle(.palette(.ink))
                                 // 一般大小寫，不全大寫(HIG 20.2,#35)。
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 6)
-                                .background(AppSurface.page)
+                                .panelHeader()
                                 .accessibilityAddTraits(.isHeader)
                         }
                     }
                     if menu.isIncomplete {
                         Label("This list may be incomplete. The host took too long to list every command.", systemImage: "exclamationmark.circle")
                             .font(.footnote)
-                            .foregroundStyle(.secondaryText)
+                            .foregroundStyle(.palette(.inkSecondary))
                             .keepsIconColor()
                             .padding(12)
                             .accessibilityIdentifier("slash.incomplete")
@@ -75,8 +76,7 @@ struct SlashMenuView: View {
         .frame(maxHeight: 260)
         .fixedSize(horizontal: false, vertical: true)
         // 不透明底：選單蓋在訊息上，半透明的 `.bar` 讓次要色文字對比不足(#35 audit)。
-        .background(AppSurface.page, in: RoundedRectangle(cornerRadius: 16))
-        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(.separator))
+        .panel(RoundedRectangle(cornerRadius: 16))
         .clipShape(RoundedRectangle(cornerRadius: 16))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Commands"))
@@ -102,18 +102,18 @@ struct SlashMenuView: View {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(verbatim: "\(command.prefix)\(command.name)")
                         .font(.purrdr(.inlineCode(of: .body)))
-                        .foregroundStyle(.primary)
+                        .foregroundStyle(.palette(.ink))
                     if let hint = command.argumentHint {
-                        // 淡色但仍承載文字：用 `secondaryText`,不用 tertiary(對比只有約 2:1,#35、#67)。
+                        // 淡色但仍承載文字:用 `ink-secondary`,不用 tertiary(對比只有約 2:1,#35、#67)。
                         Text(verbatim: hint)
                             .font(.purrdr(.command))
-                            .foregroundStyle(.secondaryText)
+                            .foregroundStyle(.palette(.inkSecondary))
                     }
                 }
                 if !command.summary.isEmpty {
                     Text(verbatim: command.summary)
                         .font(.footnote)
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(.palette(.inkSecondary))
                         .lineLimit(2)
                 }
             }
@@ -121,7 +121,7 @@ struct SlashMenuView: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 4)
             .contentShape(Rectangle())
-            .background(menu.highlighted == command.name ? AnyShapeStyle(.fill.tertiary) : AnyShapeStyle(.clear))
+            .background(menu.highlighted == command.name ? AnyShapeStyle(Color.surfaceMark(.chip)) : AnyShapeStyle(.clear))
         }
         .buttonStyle(.pressableRow())
         .accessibilityLabel(Text(verbatim: "\(command.prefix)\(command.name)"))

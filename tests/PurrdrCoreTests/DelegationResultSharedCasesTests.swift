@@ -135,7 +135,7 @@ struct DelegationResultSharedCasesTests {
         let part: [String: Any] = ["type": "toolResult", "callId": "c1", "text": "x", "isError": false, "delegation": ["outcome": "some_future_value"]]
         let object: [String: Any] = ["id": "m1", "role": "user", "isSidechain": false, "parts": [part]]
         let decoded = try #require(JournalMessageDecoder.decode(String(decoding: try JSONSerialization.data(withJSONObject: object), as: UTF8.self)))
-        guard case .toolResult(_, _, _, _, _, let delegation?) = decoded.parts[0] else { Issue.record("沒有委派結果"); return }
+        guard case .toolResult(_, _, _, _, _, let delegation?) = try decoded.parts.element(at: 0) else { Issue.record("沒有委派結果"); return }
         #expect(delegation.outcome == .unknown)
         #expect(UnknownInterpretation.kinds(in: [decoded]) == [.delegationResult])
     }

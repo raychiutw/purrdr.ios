@@ -67,3 +67,46 @@ public actor ScriptedNewChatFolders: NewChatFolderBrowsing {
         try await list(path).path
     }
 }
+
+/// 讀取停在半路、由測試決定何時回覆的資料夾瀏覽:驗證讀取進行中的畫面狀態。`hold` 之後的請求停住,`release` 放行。
+public actor HeldNewChatFolders: NewChatFolderBrowsing {
+    private let base: any NewChatFolderBrowsing
+    private var isHolding = false
+    private var held: [CheckedContinuation<Void, Never>] = []
+    private var arrivals: [CheckedContinuation<Void, Never>] = []
+
+    public init(_ base: any NewChatFolderBrowsing) { self.base = base }
+
+    public nonisolated var canBrowse: Bool { true }
+    public func browsingAvailability() async -> NewChatFolderBrowsingAvailability { .available }
+
+    public func hold() { isHolding = true }
+
+    /// 之後的請求照常回覆,已經停住的繼續停著(晚到的舊結果)。
+    public func letNewRequestsThrough() { isHolding = false }
+
+    /// 等到有請求停住。
+    public func waitUntilHeld() async {
+        guard held.isEmpty else { return }
+        await withCheckedContinuation { arrivals.append($0) }
+    }
+
+    public func release() {
+        isHolding = false
+        for continuation in held { continuation.resume() }
+        held = []
+    }
+
+    public func list(_ path: String?) async throws -> NewChatFolderListing {
+        if isHolding {
+            await withCheckedContinuation { continuation in
+                held.append(continuation)
+                for arrival in arrivals { arrival.resume() }
+                arrivals = []
+            }
+        }
+        return try await base.list(path)
+    }
+
+    public func resolve(_ path: String) async throws -> String { try await base.resolve(path) }
+}

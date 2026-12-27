@@ -119,7 +119,7 @@ struct MarkdownTests {
 
     @Test("真實對話紀錄的 agent 文字：表格、程式碼區塊與連結")
     func fixtureReplyParses() throws {
-        let messages = HostSideClaudeTranscript.messages(in: Fixtures.transcriptLines()[27])
+        let messages = try HostSideClaudeTranscript.messages(in: Fixtures.transcriptLines().element(at: 27))
         guard case .text(let markdown) = try #require(messages.first?.parts.first) else {
             Issue.record("第 27 行不是 agent 文字")
             return
@@ -128,8 +128,8 @@ struct MarkdownTests {
         let blocks = Markdown.parse(markdown)
 
         #expect(blocks.count == 4)
-        #expect(blocks[2] == .code(language: "swift", text: #"static let columns = ["date", "amount", "note"]"#))
-        guard case .paragraph(let last) = blocks[3] else {
+        #expect(try blocks.element(at: 2) == .code(language: "swift", text: #"static let columns = ["date", "amount", "note"]"#))
+        guard case .paragraph(let last) = try blocks.element(at: 3) else {
             Issue.record("最後一段不是段落")
             return
         }

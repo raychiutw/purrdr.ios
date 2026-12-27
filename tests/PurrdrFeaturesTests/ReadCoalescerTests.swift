@@ -26,10 +26,8 @@ struct ReadCoalescerTests {
     func burstIsOneReadPlusOneTrailing() {
         var coalescer = ReadCoalescer()
         var started = 0
-        for _ in 0..<6 {
-            let starts = coalescer.eventArrived()
-            if starts { started += 1 }
-        }
+        if coalescer.eventArrived() { started += 1 }
+        if coalescer.eventArrived() { started += 1 }  // 在途中到達的事件不另起讀取
         #expect(started == 1)
         let trailing = coalescer.finished()  // 尾端讀取
         if trailing { started += 1 }

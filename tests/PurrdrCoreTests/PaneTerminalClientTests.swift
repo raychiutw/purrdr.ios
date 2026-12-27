@@ -45,7 +45,7 @@ struct PaneTerminalClientTests {
         #expect(frames.map(\.full) == [true, false, false])
         #expect(frames.allSatisfy { $0.columns == 40 && $0.rows == 12 })
         // 第三個 frame 是 `echo hello-""world` 的回顯與輸出。
-        #expect(String(decoding: frames[2].bytes, as: UTF8.self).contains("hello-world"))
+        #expect(try String(decoding: frames.element(at: 2).bytes, as: UTF8.self).contains("hello-world"))
         #expect(events.last == .closed(.detached))
     }
 
@@ -101,7 +101,7 @@ struct PaneTerminalClientTests {
         try await connection.send(.scroll(.down, lines: 2, column: 0, row: 0))
         await connection.release()
 
-        let sent = await host.executions[0].stdinText.split(separator: "\n").map(Self.json)
+        let sent = try await host.executions.element(at: 0).stdinText.split(separator: "\n").map(Self.json)
         let recorded = [
             #"{"type": "terminal.input", "bytes": "FQ=="}"#,
             #"{"type": "terminal.resize", "cols": 60, "rows": 15, "cell_width_px": 0, "cell_height_px": 0}"#,
@@ -114,7 +114,7 @@ struct PaneTerminalClientTests {
         })
         #expect(recorded.allSatisfy(fixtureLines.contains))
         #expect(sent == recorded.map(Self.json))
-        #expect(await host.executions[0].closedStdin)
+        #expect(try await host.executions.element(at: 0).closedStdin)
     }
 
     @Test("大量輸入切成每則 ≤ 64 KiB,串起來等於原文(herdr 收到 > 1 MiB 的單則會斷線)")
@@ -126,7 +126,7 @@ struct PaneTerminalClientTests {
 
         try await connection.send(bytes: payload)
 
-        let chunks = await host.executions[0].stdinText.split(separator: "\n").map {
+        let chunks = try await host.executions.element(at: 0).stdinText.split(separator: "\n").map {
             Data(base64Encoded: Self.json($0)["bytes"] as? String ?? "") ?? Data()
         }
         #expect(chunks.count == 4)

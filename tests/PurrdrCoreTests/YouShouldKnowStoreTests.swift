@@ -45,10 +45,10 @@ struct YouShouldKnowStoreTests {
     func notesNewestFirst() throws {
         let notes = try store().notes
         #expect(notes.map(\.sessionID) == [Self.sessionB, Self.sessionA])
-        #expect(notes[0].line == "git worktrees share one object store")
-        #expect(notes[0].explanation == "Each worktree has its own checkout.")
-        #expect(notes[0].canLearnMore == false)
-        #expect(notes[1].canLearnMore == true)
+        #expect(try notes.element(at: 0).line == "git worktrees share one object store")
+        #expect(try notes.element(at: 0).explanation == "Each worktree has its own checkout.")
+        #expect(try notes.element(at: 0).canLearnMore == false)
+        #expect(try notes.element(at: 1).canLearnMore == true)
     }
 
     @Test("以完整 session id 配對註記")

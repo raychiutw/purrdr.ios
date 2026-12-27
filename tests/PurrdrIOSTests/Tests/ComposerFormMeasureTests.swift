@@ -47,7 +47,7 @@ struct ComposerFormMeasureTests {
         var firstExpanded: Int?
         for index in 0..<40 {
             textView.insertText("好")
-            await yieldToMainThread(times: 2)
+            await settle(textView, probe)
             if form(probe, textView) == .expanded, firstExpanded == nil { firstExpanded = index + 1 }
             if firstExpanded == nil { #expect(probe.measure.lines == 1, "第 \(index + 1) 字還在一行內") }
         }
@@ -62,7 +62,7 @@ struct ComposerFormMeasureTests {
         let (window, textView) = try await mount(probe: probe, reduction: 0, width: 250)
         defer { window.isHidden = true }
         textView.setMarkedText("ㄋㄧˇ", selectedRange: NSRange(location: 3, length: 0))
-        await yieldToMainThread(times: 4)
+        await settle(textView, probe)
 
         #expect(textView.markedTextRange != nil, "組字狀態被清掉了")
         #expect(probe.measure.lines == 1)
@@ -70,7 +70,7 @@ struct ComposerFormMeasureTests {
         // 組字文字很長而超過一行：算進行數，展開。
         let long = String(repeating: "ㄋ", count: 40)
         textView.setMarkedText(long, selectedRange: NSRange(location: 40, length: 0))
-        await yieldToMainThread(times: 4)
+        await settle(textView, probe)
         #expect(probe.measure.lines > 1)
         #expect(form(probe, textView) == .expanded)
     }
@@ -86,7 +86,8 @@ struct ComposerFormMeasureTests {
         let (expandedWindow, expandedView) = try await mount(probe: expandedProbe, reduction: Self.reduction, width: 250 + Self.reduction)
         defer { expandedWindow.isHidden = true }
         expandedView.insertText(text)
-        await yieldToMainThread(times: 5)
+        await settle(collapsedView, collapsedProbe)
+        await settle(expandedView, expandedProbe)
 
         #expect(collapsedProbe.measure.lines == 2)
         #expect(expandedProbe.measure.lines == collapsedProbe.measure.lines)
@@ -98,13 +99,13 @@ struct ComposerFormMeasureTests {
         let (window, textView) = try await mount(probe: probe, reduction: 0, width: 250)
         defer { window.isHidden = true }
         textView.insertText(String(repeating: "好", count: 30))
-        await yieldToMainThread(times: 4)
+        await settle(textView, probe)
         var current = form(probe, textView, current: .collapsed)
         #expect(current == .expanded)
         var sawHeld = false
         while (textView.text as NSString).length > 1 {
             textView.deleteBackward()
-            await yieldToMainThread(times: 2)
+            await settle(textView, probe)
             current = form(probe, textView, current: current)
             if probe.measure.lines == 1, probe.measure.fill > ComposerForm.collapseFillLimit {
                 #expect(current == .expanded, "填滿 \(probe.measure.fill) 時應維持展開")
@@ -125,7 +126,7 @@ struct ComposerFormMeasureTests {
         defer { window.isHidden = true }
         #expect(textView.traitCollection.preferredContentSizeCategory == category)
         textView.insertText("一\n二\n三\n四\n五")
-        await yieldToMainThread(times: 10)
+        await settle(textView, probe)
 
         #expect(probe.measure.lines == 5)
         #expect(!textView.isScrollEnabled)
@@ -133,7 +134,7 @@ struct ComposerFormMeasureTests {
                 "高 \(textView.bounds.height) 裝不下內容 \(textView.contentSize.height)")
 
         textView.insertText("\n六")
-        await yieldToMainThread(times: 10)
+        await settle(textView, probe)
 
         #expect(probe.measure.lines == 6)
         #expect(textView.isScrollEnabled)
@@ -154,10 +155,10 @@ struct ComposerFormMeasureTests {
         window.traitOverrides.preferredContentSizeCategory = category
         window.rootViewController = UIHostingController(rootView: Host(probe: probe, reduction: reduction, frameWidth: width))
         window.makeKeyAndVisible()
-        await yieldToMainThread(times: 10)
+        await Settling.wait(window: window) { [Self.find(in: window)?.frame.debugDescription ?? ""] }
         let textView = try #require(Self.find(in: window))
         #expect(textView.becomeFirstResponder())
-        await yieldToMainThread(times: 10)
+        await settle(textView, probe)
         return (window, textView)
     }
 
@@ -169,9 +170,12 @@ struct ComposerFormMeasureTests {
         return nil
     }
 
-    private func yieldToMainThread(times: Int) async {
-        for _ in 0..<times {
-            try? await Task.sleep(for: .milliseconds(30))
+    /// 版面與行數量測停穩為止(#1676)。
+    private func settle(_ textView: UITextView, _ probe: Probe) async {
+        guard let window = textView.window else { return }
+        await Settling.wait(window: window) {
+            [textView.bounds.debugDescription, textView.contentSize.debugDescription, "\(textView.isScrollEnabled)",
+             "\(probe.measure.lines)", "\(probe.measure.fill)"]
         }
     }
 }

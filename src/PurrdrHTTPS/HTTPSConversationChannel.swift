@@ -11,19 +11,19 @@ extension HTTPSHostConnection: ConversationChannel {
         }
     }
 
-    public func openConversation(path: String, limit: Int, maxBytes: Int?, cursor: String?) async throws -> ConversationStream {
-        guard TranscriptReader.isValidPath(path) else { throw TranscriptReadError.invalidReference }
+    public func openConversation(_ location: ConversationLocation, limit: Int, maxBytes: Int?, cursor: String?) async throws -> ConversationStream {
+        guard location.isSafe else { throw TranscriptReadError.invalidReference }
         try await requireConversationChannel()
         let session = try await liveSession()
         let streamID = await session.makeStreamID()
         let messages = await session.openStream(streamID)
         let result: HostServiceProtocol.ConversationOpenResult
         do {
-            let reply = try await relocatingIfNeeded(path: path) {
+            let reply = try await relocatingIfNeeded(location) {
                 try await withDeadline(HostCommandDeadline.maximumRead) {
                     try await self.send(on: session) {
                         .conversationOpen(.init(
-                            requestId: $0, streamId: streamID, path: path, limit: Self.clampedLimit(limit),
+                            requestId: $0, streamId: streamID, path: location.transcriptPath, conversation: location.hostReference, limit: Self.clampedLimit(limit),
                             maxBytes: maxBytes.map(Self.clampedBytes), cursor: cursor))
                     }
                 }
@@ -65,14 +65,14 @@ extension HTTPSHostConnection: ConversationChannel {
         _ = try? await session.request { .conversationClose(.init(requestId: $0, streamId: streamID)) }
     }
 
-    public func readOlderConversation(path: String, cursor: String, limit: Int, maxBytes: Int?) async throws -> HostServiceProtocol.ConversationPage {
-        guard TranscriptReader.isValidPath(path) else { throw TranscriptReadError.invalidReference }
+    public func readOlderConversation(_ location: ConversationLocation, cursor: String, limit: Int, maxBytes: Int?) async throws -> HostServiceProtocol.ConversationPage {
+        guard location.isSafe else { throw TranscriptReadError.invalidReference }
         try await requireConversationChannel()
-        let reply = try await relocatingIfNeeded(path: path) {
+        let reply = try await relocatingIfNeeded(location) {
             try await withDeadline(HostCommandDeadline.maximumRead) {
                 try await self.send {
                     .conversationOlder(.init(
-                        requestId: $0, path: path, cursor: cursor, limit: Self.clampedLimit(limit), maxBytes: maxBytes.map(Self.clampedBytes)))
+                        requestId: $0, path: location.transcriptPath, conversation: location.hostReference, cursor: cursor, limit: Self.clampedLimit(limit), maxBytes: maxBytes.map(Self.clampedBytes)))
                 }
             }
         }
@@ -87,6 +87,12 @@ extension HTTPSHostConnection: ConversationChannel {
         }
         guard case .conversationPreviewsResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
         return result.previews
+    }
+
+    /// 路徑讀取被拒時重新定位再讀一次;不透明參照沒有可重新定位的東西(新的參照來自下一次 Agent 列表)。
+    private func relocatingIfNeeded<T>(_ location: ConversationLocation, _ operation: () async throws -> T) async throws -> T {
+        guard let path = location.transcriptPath else { return try await operation() }
+        return try await relocatingIfNeeded(path: path, operation)
     }
 
     public func readConversationSubagent(

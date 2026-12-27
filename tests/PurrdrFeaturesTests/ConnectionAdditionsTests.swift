@@ -34,6 +34,7 @@ struct ConnectionAdditionsTests {
     func scanQR(_ addition: ConnectionAddition) throws {
         let setup = try #require(addition.relaySetup)
         setup.select(accountID: Self.accountID)
+        setup.finishInstall()
         let roomID = try #require(setup.setupCode?.roomID)
         setup.beginScanning()
         #expect(setup.pairing.scan(RelaySetupModelTests.invitationLink(roomID: roomID)))
@@ -99,9 +100,9 @@ struct ConnectionAdditionsTests {
         #expect(addition.phase == .connecting)
 
         let parts = try #require(built.parts[host.id])
-        await RelayPairingModelTests.waitUntil { parts.pairing.invitations.count == 1 }
+        try await waitUntil { parts.pairing.invitations.count == 1 }
         parts.pairing.send(.pending(verificationCode: "482913", expiresAt: "2099-01-01T00:00:00Z"))
-        await RelayPairingModelTests.waitUntil { addition.phase != .connecting }
+        try await waitUntil { addition.phase != .connecting }
 
         guard case .waitingForApproval(let code, let expiresAt) = addition.phase else {
             Issue.record("沒有進到等核准:\(addition.phase)")
@@ -121,7 +122,7 @@ struct ConnectionAdditionsTests {
         let addition = try #require(additions.begin(.relay, on: host))
 
         try scanQR(addition)
-        await RelayPairingModelTests.waitUntil { addition.phase == .completed }
+        try await waitUntil { addition.phase == .completed }
 
         #expect(addition.phase == .completed)
         #expect(built.parts[host.id]?.saved.hosts.count == 1)
@@ -134,7 +135,7 @@ struct ConnectionAdditionsTests {
         let addition = try #require(additions.begin(.relay, on: host))
 
         try scanQR(addition)
-        await RelayPairingModelTests.waitUntil { addition.phase != .connecting }
+        try await waitUntil { addition.phase != .connecting }
 
         #expect(addition.phase == .failed(.relay(.denied)))
         #expect(additions.inProgress(for: host.id) === addition)
@@ -147,9 +148,9 @@ struct ConnectionAdditionsTests {
         let addition = try #require(additions.begin(.relay, on: host))
         try scanQR(addition)
         let parts = try #require(built.parts[host.id])
-        await RelayPairingModelTests.waitUntil { parts.pairing.invitations.count == 1 }
+        try await waitUntil { parts.pairing.invitations.count == 1 }
         parts.pairing.send(.pending(verificationCode: "482913", expiresAt: "2099-01-01T00:00:00Z"))
-        await RelayPairingModelTests.waitUntil { addition.phase != .connecting }
+        try await waitUntil { addition.phase != .connecting }
 
         addition.cancel()
 
@@ -168,6 +169,7 @@ struct ConnectionAdditionsTests {
         let addition = try #require(additions.begin(.relay, on: host))
         let setup = try #require(addition.relaySetup)
         setup.select(accountID: Self.accountID)
+        setup.finishInstall()
 
         let resumed = try #require(additions.inProgress(for: host.id))
 
@@ -183,6 +185,7 @@ struct ConnectionAdditionsTests {
         let otherAddition = try #require(additions.begin(.relay, on: other))
         let setup = try #require(addition.relaySetup)
         setup.select(accountID: Self.accountID)
+        setup.finishInstall()
         #expect(setup.setupCode != nil)
 
         additions.hostRemoved(host.id)
@@ -217,15 +220,15 @@ struct ConnectionAdditionsTests {
             return stub
         }
         let failed = try #require(additions.begin(.relay, on: host))
-        stubs.made[0].phase = .failed(.relay(.denied))
-
+        stubs.made.update(at: 0) { $0.phase = .failed(.relay(.denied))
+ }
         #expect(additions.begin(.relay, on: host) === failed)
         let https = try #require(additions.begin(.https, on: host))
 
         #expect(https !== failed)
         #expect(https.method == .https)
         #expect(failed.phase == .cancelled)
-        #expect(stubs.made[0].ended)
+        #expect(try stubs.made.element(at: 0).ended)
         #expect(additions.inProgress(for: host.id) === https)
     }
 }
@@ -246,6 +249,7 @@ struct ConnectionAdditionsHostsTests {
         let addition = try #require(model.connectionAdditions.begin(.relay, on: host))
         let setup = try #require(addition.relaySetup)
         setup.select(accountID: RelaySetupModelTests.accountID)
+        setup.finishInstall()
         #expect(setup.setupCode != nil)
         #expect(model.connectionAdditions.inProgress(for: host.id) === addition)
 
@@ -312,6 +316,7 @@ struct ConnectionAdditionsHostsTests {
             let addition = try #require(model.connectionAdditions.begin(.relay, on: host, mode: mode))
             let setup = try #require(addition.relaySetup)
             setup.select(accountID: RelaySetupModelTests.accountID)
+            setup.finishInstall()
 
             try model.removeConnection(relayID, of: host.id)
 

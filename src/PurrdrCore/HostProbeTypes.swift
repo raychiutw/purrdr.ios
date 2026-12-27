@@ -63,11 +63,16 @@ public struct AgentIntegration: Sendable, Hashable {
 public struct HostProbeReport: Sendable, Equatable {
     public var operatingSystem: HostOperatingSystem
     /// 主機上安裝的 herdr 版本(`herdr --version`;經 SSH 只看得到這個,#783)。
-    public var herdrVersion: HerdrVersion
+    /// `nil`:主機上還沒有 herdr(#1580),由連上之後的「還差一步」處理。
+    public var herdrVersion: HerdrVersion?
 
-    public init(operatingSystem: HostOperatingSystem, herdrVersion: HerdrVersion) {
+    /// 找不到 herdr,而且使用者填了自己的 herdr 路徑:可能是路徑不對,不一定沒裝。
+    public var usesCustomHerdrPath: Bool
+
+    public init(operatingSystem: HostOperatingSystem, herdrVersion: HerdrVersion?, usesCustomHerdrPath: Bool) {
         self.operatingSystem = operatingSystem
         self.herdrVersion = herdrVersion
+        self.usesCustomHerdrPath = usesCustomHerdrPath
     }
 }
 
@@ -84,7 +89,6 @@ public enum HostProbeError: Error, Equatable {
     /// 主機不是 macOS、Linux 或 Windows。
     case unsupportedOperatingSystem(String)
     /// 找不到 herdr(exit 127)。
-    case herdrNotInstalled
     /// herdr 路徑跑的不是 herdr(例如 Herdr Desktop 的 `herdr-core`)。
     case notHerdr
     /// herdr 低於 0.9.5。安裝的執行檔或執行中的 herdr server 其中之一太舊。

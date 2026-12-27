@@ -42,7 +42,7 @@ package struct ConnectionBadge: Equatable, Sendable {
             // 狀態列已經寫「連線中」:這一行只補是哪個方式。
             text = name
             voiceOver = String(localized: "Through \(name)")
-        case .online, .readOnly:
+        case .online, .readOnly, .herdrNotReady:
             switch marker {
             case .failedOver:
                 text = String(localized: "Backup in Use · \(name)")

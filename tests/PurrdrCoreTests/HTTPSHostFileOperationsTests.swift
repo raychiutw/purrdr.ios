@@ -46,7 +46,7 @@ struct HTTPSHostFileOperationsTests {
         let sent = try #require(service.messages(ofType: "files.delete").first)
         #expect(sent["dry_run"] == nil)
         #expect(results.map(\.ok) == [true, false])
-        #expect(results[1].errorCode == .filesPermissionDenied)
+        #expect(try results.element(at: 1).errorCode == .filesPermissionDenied)
         let outcome = HostFileBatchOutcome(results: results)
         #expect(!outcome.isCompleteSuccess)
         #expect(outcome.failures.map(\.path) == ["/Users/demo/b.txt"])

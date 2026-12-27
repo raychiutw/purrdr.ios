@@ -47,7 +47,7 @@ final class DailySmokeUITests: XCTestCase {
         step("釘選:長按釘選、左滑取消、左滑釘選、長按取消(#1226)") {
             XCTAssertFalse(app.element("pinned.header").exists, "沒有釘選時不該有已釘選組")
             // 每次都重新查詢列(釘選後列移到已釘選組,舊的查詢結果可能指到舊位置)。
-            func row() -> XCUIElement { app.element("spaces.tab.demo/w1:t1") }
+            @MainActor func row() -> XCUIElement { app.element("spaces.tab.demo/w1:t1") }
             XCTAssertTrue(app.reveal(row()))
             row().press(forDuration: 1.0)
             let pin = app.buttons["Pin"].firstMatch
@@ -208,7 +208,11 @@ final class DailySmokeUITests: XCTestCase {
             let paste = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Paste")).firstMatch
             XCTAssertTrue(paste.waitUntilExists(timeout: 5), "輸入框沒有「Paste」")
             paste.tap()
-            for label in ["Allow Paste", "允許貼上"] where springboard.buttons[label].waitUntilExists(timeout: 2) {
+            // 系統的貼上許可不一定出現:等許可或附件其中一個。
+            _ = UITestWait.until(timeout: 10) {
+                app.element("composer.attachment.0").existsWithoutIdle || ["Allow Paste", "允許貼上"].contains { springboard.buttons[$0].existsWithoutIdle }
+            }
+            for label in ["Allow Paste", "允許貼上"] where springboard.buttons[label].exists {
                 springboard.buttons[label].tap()
             }
             XCTAssertTrue(app.element("composer.attachment.0").waitUntilExists(timeout: 20), "貼上大照片沒有加成附件卡")
@@ -248,7 +252,11 @@ final class DailySmokeUITests: XCTestCase {
         }
         step("用量環與「⋯」→ 權限模式") {
             XCTAssertTrue(app.conversationBar.waitUntilExists(timeout: 10), "沒有聊天頂列")
-            app.buttons["conversation.usage"].firstMatch.tap()
+            // 用量環的 VoiceOver 句子只取 Context(#1500);要讀到數字(不接受空環的「Usage」)。
+            let ring = app.buttons["conversation.usage"].firstMatch
+            XCTAssertTrue(UITestWait.until(timeout: 15) { ring.label.hasPrefix("Usage: Context ") }, "用量環句子不是 Context:\(ring.label)")
+            XCTAssertFalse(ring.label.contains("Weekly") || ring.label.contains("5 Hours"), "用量環不該取方案用量:\(ring.label)")
+            ring.tap()
             XCTAssertTrue(app.element("conversation.panel").waitUntilExists(timeout: 5), "點用量環沒有開出面板")
             XCTAssertTrue(app.element("usage.sheet.context").waitUntilExists(timeout: 5), "面板沒有 Context 卡片")
             let contextLabel = app.element("usage.sheet.context").label
@@ -269,19 +277,20 @@ final class DailySmokeUITests: XCTestCase {
             // 收起「⋯」選單,下一步才能重新打開。
             app.dismissConversationMenu()
         }
-        step("模型選擇 sheet 與投入程度子頁(#384)") {
-            // 輸入列收合時沒有模型膠囊:從「⋯」→ 模型與思考深度開同一張 sheet(#515)。
+        step("模型選擇 sheet 與推理強度子頁(#384)") {
+            // 輸入列收合時沒有模型膠囊:從「⋯」→ 模型與推理強度開同一張 sheet(#515)。
             app.conversationMoreItem("menu.model").tap()
             XCTAssertTrue(app.element("model.picker").waitUntilExists(timeout: 15), "sheet 裡沒有模型勾選列")
             let effortRow = app.element("model.effort")
-            XCTAssertTrue(effortRow.waitUntilExists(timeout: 10), "sheet 裡沒有投入程度列")
+            // 模型清單比半高的 sheet 長時,推理強度列在畫面外(清單是 lazy 的):先捲到位。
+            XCTAssertTrue(app.scrollIntoView(effortRow, timeout: 10), "sheet 裡沒有推理強度列")
             effortRow.tap()
             XCTAssertTrue(app.element("effort.picker").waitUntilExists(timeout: 15), "子頁沒有層級勾選列")
             let high = app.buttons.matching(NSPredicate(format: "label CONTAINS 'High' AND NOT label CONTAINS 'Extra'")).firstMatch
             XCTAssertTrue(high.waitUntilExists(timeout: 5), "子頁沒有 High 層級")
             high.tap()
             XCTAssertTrue(high.wait(for: NSPredicate(format: "isSelected == true"), timeout: 10), "點層級沒有打勾")
-            // 返回確認投入程度並回到模型列。
+            // 返回確認推理強度並回到模型列。
             app.navigationBars.buttons.firstMatch.tap()
             XCTAssertTrue(app.element("model.picker").waitUntilExists(timeout: 15), "返回後沒有回到模型列")
             // Ultracode(#1448):Demo 的 Claude 聊天由主機回報、切換走主機;開關從關變開。
@@ -361,7 +370,7 @@ final class DailySmokeUITests: XCTestCase {
             // 核准卡在對話列表裡,展開結果後要捲到動作看得到才點。
             let allow = app.element("approval.allowOnce")
             XCTAssertTrue(app.revealInConversation(allow), "捲不到核准卡的「允許一次」")
-            // 輸入列送出的文字當拒絕理由(#976):核准等待中輸入列上方說明,送出後卡片顯示已回答、輸入框清空。
+            // 輸入列送出的文字當拒絕理由(#976):核准等待中輸入列上方說明,送出後卡片收掉、輸入框清空。
             XCTAssertTrue(app.element("composer.denyReasonHint").waitUntilExists(timeout: 5), "核准等待中輸入列沒有「當拒絕理由」的說明")
             XCTAssertTrue(app.element("composer.denyReasonHint.cancel").exists, "說明上沒有改回一般訊息的按鈕")
             let text = app.element("composer.text")
@@ -370,12 +379,11 @@ final class DailySmokeUITests: XCTestCase {
             text.typeEnglish("use rg instead")
             app.element("composer.send").tap()
             XCTAssertTrue(app.element("composer.denyReasonHint").waitUntilGone(timeout: 10), "送出後說明還在")
-            // 回答後核准卡立刻收掉(沒有「已回答」結果樣式),只在對話裡留一行所選的內容。
+            // 回答後核准卡立刻收掉(沒有「已回答」結果樣式),對話最底也不留回音(#1593)。
             XCTAssertTrue(card.waitUntilGone(timeout: 10), "回答後核准卡還在")
             XCTAssertFalse(app.element("approval.resolution").exists, "回答後不該再有結果樣式")
             XCTAssertFalse(allow.exists || app.element("approval.deny").exists, "回答後選項按鈕應該收掉")
-            XCTAssertTrue(app.element("prompt.answered").waitUntilExists(timeout: 10), "對話裡沒有留下選了什麼")
-            XCTAssertTrue(app.element("prompt.answered").label.contains("use rg instead"), "回音沒有帶出拒絕理由:\(app.element("prompt.answered").label)")
+            XCTAssertFalse(app.element("prompt.answered").exists || app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "You chose")).firstMatch.exists, "回答後最底不該留「你選了…」回音")
         }
     }
 
@@ -438,14 +446,16 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.buttons["files.row.ledger"].firstMatch.waitUntilExists(timeout: 10), "返回沒有回到第一層")
             // 主機檔案管理(#1137):點檔案以 QuickLook 預覽(經 files.download 分塊下載),關閉後回到列表;允許的根目錄只看、附可拷貝的指令。
             let readme = app.descendants(matching: .any)["files.row.README.md"].firstMatch
-            XCTAssertTrue(readme.waitUntilExists(timeout: 10), "家目錄沒有 README.md")
-            readme.tap()
+            // 列可能在「結束 Demo」膠囊或 tab bar 後面:捲出來再點沒被蓋住的部分。
+            XCTAssertTrue(app.reveal(readme), "家目錄沒有 README.md")
+            app.tapUncovered(readme)
             let preview = app.navigationBars.matching(NSPredicate(format: "identifier BEGINSWITH %@", "README")).firstMatch
             XCTAssertTrue(preview.waitUntilExists(timeout: 15), "點檔案沒有以 QuickLook 預覽")
             let done = preview.buttons["Done"].firstMatch
             (done.exists ? done : preview.buttons.firstMatch).tap()
-            XCTAssertTrue(app.buttons["files.allowedFolders"].firstMatch.waitUntilExists(timeout: 10), "預覽關閉後沒有回到列表")
-            app.buttons["files.allowedFolders"].firstMatch.tap()
+            let allowedFolders = app.buttons["files.allowedFolders"].firstMatch
+            XCTAssertTrue(app.scrollIntoView(allowedFolders, search: .up, limit: 4, timeout: 10), "預覽關閉後沒有回到列表")
+            allowedFolders.tap()
             XCTAssertTrue(app.element("files.allowed.command").waitUntilExists(timeout: 10), "沒有顯示允許的資料夾與設定指令")
             app.buttons["files.allowed.done"].firstMatch.tap()
             app.openHostDetail()
@@ -490,19 +500,28 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.tabBars.firstMatch.exists, "新增聊天是 push,tab bar 要保留")
             XCTAssertTrue(app.buttons["newChat.host"].firstMatch.exists, "新增聊天右上沒有主機選單")
             // 有輸入時離開先確認(action sheet):留在頁面;確認放棄才離開。
-            let folder = app.textFields["newChat.folder"]
-            for _ in 0..<4 where !folder.exists { page.swipeUp() }
-            folder.tap()
-            folder.typeEnglish("~/ledger")
-            // 鍵盤還在時第一下點擊可能只是收鍵盤、確認沒出現;以確認出現為訊號,沒出現就再點(#972)。
+            // 第一步是「新的聊天／舊的 session」;切到舊的 session 讀到整台主機的清單,再切回來打第一則訊息。
+            let mode = app.element("newChat.mode")
+            XCTAssertTrue(mode.waitUntilExists(timeout: 5), "新增聊天沒有「新的聊天／舊的 session」")
+            app.buttons["Old Session"].tap()
+            XCTAssertTrue(app.element("newChat.sessions").waitUntilExists(timeout: 10), "舊的 session 沒有列出整台主機的清單")
+            XCTAssertFalse(app.buttons["newChat.chooseFolder"].exists, "舊的 session 不問資料夾")
+            app.buttons["New Chat"].firstMatch.tap()
+            XCTAssertTrue(app.buttons["newChat.chooseFolder"].waitUntilExists(timeout: 5) || app.scrollIntoView(app.buttons["newChat.chooseFolder"], search: .down), "切回新的聊天沒有 Workspace 清單")
+            let message = app.textViews["newChat.message"].exists ? app.textViews["newChat.message"] : app.textFields["newChat.message"]
+            app.scrollIntoView(message, search: .down)
+            XCTAssertTrue(app.focusTextField(message), "第一則訊息欄沒有取得焦點")
+            message.typeEnglish("ledger")
+            // 鍵盤動畫中的點擊可能落空(#972):等鍵盤停下再點一次。
+            XCTAssertTrue(app.waitForKeyboard(), "鍵盤沒有停下")
             let discard = app.buttons["Discard"].firstMatch
-            XCTAssertTrue(app.buttons["newChat.back"].tapUntil(discard), "有輸入時離開沒有先確認")
+            XCTAssertTrue(app.buttons["newChat.back"].tap(expecting: discard), "有輸入時離開沒有先確認")
             // 從工具列按鈕展開的確認是錨在按鈕上的選單(系統不放取消鈕):點旁邊等於繼續編輯;有取消鈕時點它。
             let keep = app.buttons["Keep Editing"].firstMatch
             if keep.exists { keep.tap() } else { app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.45)).tap() }
             XCTAssertTrue(discard.waitUntilGone(timeout: 5), "確認沒有收起")
             XCTAssertTrue(page.exists, "選了繼續編輯還是離開了")
-            XCTAssertTrue(app.buttons["newChat.back"].tapUntil(discard), "再次離開沒有先確認")
+            XCTAssertTrue(app.buttons["newChat.back"].tap(expecting: discard), "再次離開沒有先確認")
             discard.tap()
             XCTAssertTrue(page.waitUntilGone(timeout: 5), "確認放棄後新增聊天沒有離開")
         }
@@ -612,9 +631,9 @@ final class DailySmokeUITests: XCTestCase {
             let host = PushSettingsUITests.seededHost
             let toggle = app.switches["hosts.notifications.toggle"]
             XCTAssertTrue(app.scrollIntoView(toggle, search: .down, limit: 10, timeout: 10), "主機首頁沒有通知開關")
-            // 開關還 disabled(支援狀態載入中)時點擊無效且不報錯;以 alert 出現為訊號,沒出現就再點(#972)。
+            // 開關還 disabled(支援狀態載入中)時點擊無效且不報錯:等可用再點(#972)。
             let install = app.alerts.buttons["settings.push.install"].firstMatch
-            XCTAssertTrue(toggle.tapSwitchUntil(install), "沒有先確認安裝外掛")
+            XCTAssertTrue(toggle.tapSwitch(expecting: install), "沒有先確認安裝外掛")
             install.tap()
             toggle.expectValue("Notifications On")
             let kinds = app.element("hosts.notifications.kinds")
@@ -739,7 +758,7 @@ final class DailySmokeUITests: XCTestCase {
             app.goBackOnePage()
             app.openUsagePage()
             XCTAssertTrue(app.scrollIntoView(app.element("usage.card.claudeCode.fiveHour"), search: .up, limit: 12, timeout: 10), "Claude 用量被一起關掉了")
-            XCTAssertFalse(app.element("usage.card.codex.fiveHour").waitUntilExists(timeout: 2), "關掉 Codex 後用量頁還列著它")
+            XCTAssertFalse(app.scrollIntoView(app.element("usage.card.codex.fiveHour"), search: .up, limit: 12), "關掉 Codex 後用量頁還列著它")
             app.goBackOnePage()
             app.openHostDetail("Studio Mac")
         }
@@ -861,7 +880,7 @@ final class DailySmokeUITests: XCTestCase {
     /// 聊天空狀態、新增主機引導沒有 Demo 入口 → 帳號與設定的開關開啟再關閉(#741)。
     @MainActor
     func testWelcomeNoHostsGuideAndDemo() {
-        let app = XCUIApplication.launchUITesting(flags: [.uiTestingNoHosts, .showWelcome])
+        let app = XCUIApplication.launchUITesting(flags: [.uiTestingNoHosts, .showWelcome, .demoAgentSources])
         step("導覽頁:新增主機是主按鈕,Demo 是文字連結") {
             XCTAssertTrue(app.descendants(matching: .any)["sheet.welcome"].waitUntilExists(timeout: 10), "沒有歡迎頁")
             // 準備事項的主機包含 Windows(#26 已支援、#35)。
@@ -872,6 +891,67 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.buttons["welcome.addHost"].exists, "導覽頁沒有「Add Host」主按鈕")
             XCTAssertEqual(app.buttons["welcome.demo"].label, "Start Demo Mode")
             app.buttons["welcome.demo"].tap()
+            XCTAssertTrue(app.reveal(app.element("spaces.tab.demo/w1:t1")), "沒有回到列表")
+        }
+        step("其他來源的對話:列上寫明來源,長按沒有改名與關閉(#1601)") {
+            let row = app.element("spaces.tab.demo/orca:demo-1")
+            XCTAssertTrue(app.reveal(row), "沒有 Orca 那一列")
+            XCTAssertTrue(row.label.contains("Orca"), "VoiceOver 沒念到來源:\(row.label)")
+            row.press(forDuration: 1.2)
+            XCTAssertTrue(app.buttons["Pin"].firstMatch.waitUntilExists(timeout: 5), "沒有釘選")
+            XCTAssertFalse(app.buttons["Rename Tab…"].exists || app.buttons["Close Tab…"].exists, "不該有改名與關閉 Tab")
+            // 點列表下方的空白收起(最頂端是動態島,點了不會收);收完才點得到底下的列。
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72)).tap()
+            XCTAssertTrue(app.buttons["Pin"].firstMatch.waitUntilGone(timeout: 5), "選單沒有收起")
+            XCTAssertTrue(UITestWait.until(timeout: 5) { row.isHittable }, "選單收起後點不到列")
+        }
+        step("其他來源的對話:可以讀、送訊息與停止,沒有附件、終端機與用量(#1602、#1605)") {
+            app.element("spaces.tab.demo/orca:demo-1").tapWhenReady()
+            let reply = app.element("conversation.agent")
+            XCTAssertTrue(reply.waitUntilExists(timeout: 10), "沒有讀到對話")
+            XCTAssertFalse(app.element("conversation.more").exists, "沒有資料時不該有「⋯」")
+            XCTAssertFalse(app.element("composer.attach").exists, "不該有附件")
+            XCTAssertFalse(app.element("conversation.usage").exists, "不該有用量環")
+            XCTAssertFalse(app.element("terminal.open").exists, "不該有終端機")
+            let text = app.element("composer.text")
+            XCTAssertTrue(text.waitUntilExists(timeout: 5), "沒有輸入框")
+            text.tap()
+            text.typeEnglish("Add basil too.")
+            app.element("composer.send").tap()
+            app.dismissKeyboard()
+            let stop = app.element("composer.stop")
+            XCTAssertTrue(stop.waitUntilExists(timeout: 15), "送出後應該在工作、有停止鈕")
+            stop.tap()
+            XCTAssertTrue(stop.waitUntilGone(timeout: 15), "停止後停止鈕應該收起")
+            // 回答核准與提問(#1606):只有主機給的選項,沒有固定的「允許一次」「拒絕」;提問不能取消。
+            text.tap()
+            text.typeEnglish("ask approval")
+            app.element("composer.send").tap()
+            app.dismissKeyboard()
+            let allow = app.element("approval.option.0")
+            XCTAssertTrue(app.reveal(allow), "沒有核准卡")
+            XCTAssertFalse(app.element("approval.allowOnce").exists || app.element("approval.deny").exists, "不該有固定的按鈕")
+            allow.tap()
+            let basil = app.element("question.option.0")
+            XCTAssertTrue(app.reveal(basil), "沒有接著的提問")
+            XCTAssertFalse(app.element("question.cancel").exists || app.element("question.discuss").exists, "這種提問只能回答")
+            basil.tap()
+            XCTAssertTrue(app.element("composer.text").waitUntilExists(timeout: 10), "答完沒有回到輸入列")
+            app.goBackOnePage()
+            XCTAssertTrue(app.reveal(app.element("spaces.tab.demo/w1:t1")), "沒有回到列表")
+        }
+        step("只有終端機的來源 Agent:直接開終端機,寬畫面可左右捲,沒有聊天可切(#1607)") {
+            app.element("spaces.tab.demo/orca:demo-2").tapWhenReady()
+            let screen = app.element("terminal.screen")
+            XCTAssertTrue(screen.waitUntilExists(timeout: 10), "沒有直接打開終端機")
+            XCTAssertTrue(screen.wait(timeout: 10) { ($0.value as? String)?.contains("HARVEST") == true }, "寬畫面右側的欄位沒畫出來")
+            XCTAssertFalse(app.element("chat.open").exists, "讀不了對話,不該能切到聊天")
+            let panner = app.scrollViews["terminal.panner"]
+            XCTAssertTrue(panner.exists, "寬畫面沒有可捲動的容器")
+            let left = screen.frame.minX
+            panner.swipeLeft()
+            XCTAssertTrue(UITestWait.until(timeout: 5) { screen.frame.minX < left }, "畫面沒有往左捲")
+            app.goBackOnePage()
             XCTAssertTrue(app.reveal(app.element("spaces.tab.demo/w1:t1")), "沒有回到列表")
         }
         step("每個 tab 都有結束 Demo 的膠囊;主機 tab 沒有「移除範例主機」") {
@@ -941,11 +1021,9 @@ extension XCUIApplication {
     func cancelSearchIfActive() {
         guard !chatListReady.isHittable else { return }
         let cancel = navigationBars.buttons.matching(NSPredicate(format: "label IN {'Cancel', 'Close', 'Dismiss'}")).firstMatch
-        if cancel.waitUntilExists(timeout: 5) {
-            cancel.tap()
-        } else {
-            print("SEARCH-CANCEL-MISSING", navigationBars.firstMatch.debugDescription)
-        }
+        // 搜尋啟用中才會走到這裡,取消鈕一定要在(或頂列已經回來)。
+        XCTAssertTrue(UITestWait.until(timeout: 5) { cancel.existsWithoutIdle || chatListReady.isHittable }, "搜尋啟用中卻沒有取消鈕")
+        if cancel.exists { cancel.tap() }
         _ = chatListReady.waitUntilExists(timeout: 5)
     }
 }

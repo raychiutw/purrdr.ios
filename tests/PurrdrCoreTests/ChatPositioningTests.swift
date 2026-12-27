@@ -319,4 +319,35 @@ struct ChatPositioningTests {
             rowMinY: 1500, oldHeight: 60, newHeight: 460, visibleTop: 1000, contentHeight: 3000, visibleHeight: 700)
         #expect(below == 0)
     }
+
+    struct OpeningStep: CustomTestStringConvertible, Sendable {
+        var testDescription: String
+        var events: [ChatPositioning.Event] = []
+        /// 事件之後依序詢問目標時的離底距離。
+        var gaps: [Double] = []
+        var allows: Bool
+    }
+
+    @Test("開啟定位完成前不自動補讀舊頁:還停在頂端時量到的「接近頂端」不是使用者讀到最舊的內容", arguments: [
+        OpeningStep(testDescription: "剛打開、沒有內容", gaps: [0], allows: false),
+        OpeningStep(testDescription: "套用了空內容", events: [.contentApplied(anchorRowID: nil, hasContent: false)], gaps: [0], allows: false),
+        OpeningStep(testDescription: "有內容、還沒定位", events: [.contentApplied(anchorRowID: nil, hasContent: true)], allows: false),
+        OpeningStep(testDescription: "定位中(還離底很遠)", events: [.contentApplied(anchorRowID: nil, hasContent: true)], gaps: [900], allows: false),
+        OpeningStep(testDescription: "定位收斂(含內容比畫面短)", events: [.contentApplied(anchorRowID: nil, hasContent: true)], gaps: [900, 0], allows: true),
+        OpeningStep(
+            testDescription: "鍵盤動畫中不輸出目標,不算定位完成",
+            events: [.contentApplied(anchorRowID: nil, hasContent: true), .keyboardAnimation(isRunning: true)], gaps: [0], allows: false),
+        OpeningStep(
+            testDescription: "量到已經在最底",
+            events: [.contentApplied(anchorRowID: nil, hasContent: true), .measured(distanceFromBottom: 0)], allows: true),
+        OpeningStep(
+            testDescription: "使用者已經捲去看舊的",
+            events: [.contentApplied(anchorRowID: nil, hasContent: true), .userScrolled(distanceFromBottom: 900)], allows: true),
+    ])
+    func automaticOlderPageWaitsForOpening(step: OpeningStep) {
+        var positioning = ChatPositioning()
+        for event in step.events { positioning.receive(event) }
+        for gap in step.gaps { _ = positioning.nextTarget(distanceFromBottom: gap) }
+        #expect(positioning.allowsAutomaticOlderPage == step.allows)
+    }
 }

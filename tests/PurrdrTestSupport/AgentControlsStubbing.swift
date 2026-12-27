@@ -53,6 +53,11 @@ public actor AgentControlsStub {
 
     public func setAdvertisesUltracode(_ value: Bool?) { advertisesUltracode = value }
 
+    /// 主機有沒有宣告 `agent_controls_switch_working`(預設不知道 `nil`:工作中維持停用)。
+    public private(set) var advertisesSwitchWorking: Bool?
+
+    public func setAdvertisesSwitchWorking(_ value: Bool?) { advertisesSwitchWorking = value }
+
     public func respondSwitch(paneID: String, control: AgentControlKind, value: String, session: String?) throws -> AgentControlSwitchResult {
         switches.append(SwitchCall(paneID: paneID, control: control, value: value, session: session))
         guard let switchReply else { throw HostServiceError.unsupported("agent.controls.switch") }
