@@ -32,6 +32,14 @@ struct HostUnreachableTextTests {
         #expect(HostErrorText.message(for: row.error) == row.other)
     }
 
+    @Test("拒絕連線:只有 Tailscale SSH 提 Tailscale")
+    func refusedFollowsConnection() {
+        let error = SSHConnectionError.connectionRefused
+        #expect(HostErrorText.message(for: error, connection: .tailscaleSSH).contains("Tailscale"))
+        #expect(HostErrorText.message(for: error, connection: .openSSH, authentication: .password) == "The host refused the connection. Check that Remote Login is on.")
+        #expect(HostErrorText.message(for: error) == "The host refused the connection. Make sure it accepts remote connections.")
+    }
+
     @Test("一般 SSH 連到 Tailscale 位址時,步驟才請人開 Tailscale")
     func openSSHStepsFollowAddress() {
         func steps(_ host: String) -> [String] {

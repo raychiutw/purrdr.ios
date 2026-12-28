@@ -20232,6 +20232,17 @@
         }
       }
     },
+    "The host refused the connection. Make sure it accepts remote connections." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機拒絕了連線。請確認主機允許從遠端連線。"
+          }
+        }
+      }
+    },
     "The host restarted before this message finished. Check the chat before sending again." : {
       "extractionState" : "manual",
       "localizations" : {

@@ -315,19 +315,44 @@ struct HostsModelTests {
         #expect(model.agentList.sources.map(\.name) == ["Studio"])
     }
 
-    @Test("連不上選取中主機時，列表說明原因(白話),不是泛用的讀取失敗")
-    func connectionFailureExplainedInAgentList() async {
+    struct FailureCase: CustomTestStringConvertible, Sendable {
+        var testDescription: String
+        var host: HostConfiguration
+        var error: SSHConnectionError
+        var text: String
+    }
+
+    nonisolated static let failureCases: [FailureCase] = {
+        let settings = HostConfiguration.SSHSettings(
+            endpoint: SSHEndpoint(host: "studio", username: "ray"), hostKeyPin: HostKeyFingerprint(stored: "SHA256:studio"))
+        let tailscale = HostConfiguration(name: "Studio", connection: .tailscaleSSH(settings), operatingSystem: .macOS)
+        let password = HostConfiguration(name: "Studio", connection: .openSSH(settings, authentication: .password), operatingSystem: .macOS)
+        return [
+            .init(testDescription: "Tailscale SSH 逾時:請人開 Tailscale", host: tailscale, error: .timedOut,
+                  text: "The host didn’t answer in time. Make sure it’s awake and Tailscale is on for both devices."),
+            .init(testDescription: "Tailscale SSH 拒絕連線:請人開 Tailscale", host: tailscale, error: .connectionRefused,
+                  text: "The host refused the connection. Check that Tailscale is on, on the host."),
+            .init(testDescription: "一般 SSH 逾時:不提 Tailscale", host: password, error: .timedOut,
+                  text: "The host didn’t answer in time. Make sure it’s awake and this device is on a network that can reach it."),
+            .init(testDescription: "一般 SSH 拒絕連線:請人開遠端登入", host: password, error: .connectionRefused,
+                  text: "The host refused the connection. Check that Remote Login is on."),
+            .init(testDescription: "密碼登入失敗:不說成金鑰", host: password, error: .authenticationFailed,
+                  text: "The host didn’t accept this account name and password."),
+        ]
+    }()
+
+    @Test("連不上選取中主機時,列表依連線方式說明原因(白話),不是泛用的讀取失敗", arguments: failureCases)
+    func connectionFailureExplainedInAgentList(_ row: FailureCase) async {
         let store = MemoryHostStore()
-        store.hosts = [Self.studio]
+        store.hosts = [row.host]
         let refused = FakeHost()
-        await refused.failConnection(with: SSHConnectionError.timedOut)
+        await refused.failConnection(with: row.error)
         let model = HostsModel(store: store, demoChannel: InertHostChannel(), makeChannel: ChannelFactory(refused).make)
 
         model.load()
         await model.agentList.load()
 
-        #expect(model.agentList.list(for: model.selection)?.phase == .failed(
-            "The host didn’t answer in time. Make sure it’s awake and this device is on a network that can reach it."))
+        #expect(model.agentList.list(for: model.selection)?.phase == .failed(row.text))
     }
 
     static let httpsStudio = HostConfiguration(

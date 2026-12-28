@@ -13,6 +13,17 @@ package enum HostErrorText {
         resolvedMessage(for: error, connection: connection, authentication: authentication)
     }
 
+    /// 已存主機讀不到時的說明:依它的連線方式與登入方式。
+    /// HTTPS 用一般說法;`message(for:connection: .https)` 是剛填完位址、請人回去檢查欄位用的。
+    package static func message(for error: any Error, savedHost connection: HostConfiguration.Connection?) -> String {
+        switch connection {
+        case .tailscaleSSH?: message(for: error, connection: .tailscaleSSH)
+        case .openSSH(_, let authentication)?: message(for: error, connection: .openSSH, authentication: authentication)
+        case .relay?: message(for: error, connection: .relay)
+        case .https?, nil: message(for: error)
+        }
+    }
+
     private static func resolvedMessage(
         for error: any Error, connection: HostConfiguration.ConnectionMethod?,
         authentication: HostConfiguration.OpenSSHAuthentication?
@@ -28,9 +39,11 @@ package enum HostErrorText {
                 String(localized: "This host doesn’t accept key sign-in. Use a password instead, or turn on key sign-in on the host.")
             }
         case SSHConnectionError.connectionRefused:
-            connection == .openSSH
-                ? String(localized: "The host refused the connection. Check that Remote Login is on.")
-                : String(localized: "The host refused the connection. Check that Tailscale is on, on the host.")
+            switch connection {
+            case .tailscaleSSH?: String(localized: "The host refused the connection. Check that Tailscale is on, on the host.")
+            case .openSSH?: String(localized: "The host refused the connection. Check that Remote Login is on.")
+            case .https?, .relay?, nil: String(localized: "The host refused the connection. Make sure it accepts remote connections.")
+            }
         case SSHConnectionError.hostNotFound, SSHConnectionError.timedOut, SSHConnectionError.unreachable:
             unreachableText(error, viaTailscale: connection == .tailscaleSSH)
         case RelayEndpointError.notConfigured:

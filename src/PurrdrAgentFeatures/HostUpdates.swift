@@ -183,18 +183,22 @@ public final class HostUpdates {
     @ObservationIgnored private var pendingNonLayoutEvent = false
     /// 版面事件限速的等待:等最小間隔,但其他事件一到就叫醒,不被版面限速拖慢(#587)。
     private let layoutThrottle: WakeSignal
+    private let connection: HostConfiguration.Connection?
     /// 這一輪訂閱收到 ack 了(退避歸零)。
     @ObservationIgnored private var subscriptionStarted = false
 
     /// - Parameters:
+    ///   - connection: 這台主機的連線方式,只用來寫讀不到時的說明。
     ///   - sleep: 退避用的等待;測試注入假的。
     ///   - resyncSleep: 訂閱期間每 30 秒重讀一次的計時;測試注入假的。
     ///   - now: 現在時間(連線多久了);測試注入假的。
     public init(
-        client: HerdrClient, sleep: @escaping Sleep = Sleeping.task, resyncSleep: @escaping Sleep = Sleeping.task,
+        client: HerdrClient, connection: HostConfiguration.Connection? = nil,
+        sleep: @escaping Sleep = Sleeping.task, resyncSleep: @escaping Sleep = Sleeping.task,
         now: @escaping @Sendable () -> Date = Date.init
     ) {
         self.client = client
+        self.connection = connection
         self.sleep = sleep
         self.resyncSleep = resyncSleep
         self.now = now
@@ -513,7 +517,7 @@ public final class HostUpdates {
             // 未知碼保留 herdr 原文(行為規格 §3.8)。
             phase = .failed(message)
         case is SSHConnectionError, is HostServiceError, is RelayConnectionError, BackendError.signedOut:
-            phase = .failed(HostErrorText.message(for: error))
+            phase = .failed(HostErrorText.message(for: error, savedHost: connection))
         default:
             phase = .failed(String(localized: "Couldn’t read this host’s status."))
         }

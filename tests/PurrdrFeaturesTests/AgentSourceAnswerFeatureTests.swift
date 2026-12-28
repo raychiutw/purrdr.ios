@@ -101,6 +101,9 @@ struct AgentSourceAnswerFeatureTests {
         defer { setup.task.cancel() }
 
         #expect(setup.model.placeholderKind == row.kind)
+
+        setup.model.cancelDenyReason()
+        #expect(setup.model.placeholderKind == (row.source ? .message : row.kind), "改成一般訊息送出後,來源的聊天不再提示文字會當成回答")
     }
 
     struct TerminalCase: CustomTestStringConvertible, Sendable {
