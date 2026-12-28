@@ -290,7 +290,7 @@ public actor DemoHost: HostChannel {
             sessions.append(DemoTranscripts.Session(
                 sessionID: Self.branchSessionID, cwd: ledger.cwd, paneID: ledger.paneID, messages: ledger.messages, metadata: ledger.metadata))
         }
-        if agentSource == .available { sessions.append(DemoTranscripts.orca) }
+        if agentSource == .available { sessions += [DemoTranscripts.orca, DemoTranscripts.groupMember] }
         return sessions.map { $0.appending(appended[$0.sessionID] ?? []) }
     }
 
@@ -480,6 +480,15 @@ public actor DemoHost: HostChannel {
         // 「ask approval」停在等回答,不進入工作中。
         let waits = await agentRequests.openSourceApproval(text: text, paneID: DemoTranscripts.orca.paneID)
         isOrcaWorking = !waits
+        await notifyAgentSourcesChanged()
+        return true
+    }
+
+    /// 在群組發言(#1698):接上訊息與固定回覆。來源不能用時回 `false`。
+    func postToGroup(_ text: String) async -> Bool {
+        guard agentSource == .available else { return false }
+        prompts += 1
+        appended[DemoTranscripts.groupMember.sessionID, default: []] += DemoTranscripts.groupReply(to: text, number: prompts, at: Date())
         await notifyAgentSourcesChanged()
         return true
     }

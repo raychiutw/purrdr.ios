@@ -954,6 +954,25 @@ final class DailySmokeUITests: XCTestCase {
             app.goBackOnePage()
             XCTAssertTrue(app.reveal(app.element("spaces.tab.demo/w1:t1")), "沒有回到列表")
         }
+        step("群組聊天:輸入框寫明群組,打字後說明整個群組都看得到,送得出去(#1698)") {
+            let row = app.element("spaces.tab.demo/orca:demo-3")
+            XCTAssertTrue(app.reveal(row), "沒有群組成員那一列")
+            row.tapWhenReady()
+            let text = app.element("composer.text")
+            XCTAssertTrue(text.waitUntilExists(timeout: 10), "沒有輸入框")
+            XCTAssertTrue(text.label.contains("Garden Crew"), "VoiceOver 沒念到群組:\(text.label)")
+            XCTAssertFalse(app.element("composer.attach").exists, "群組聊天不該有附件")
+            XCTAssertFalse(app.element("composer.groupHint").exists, "還沒打字時由輸入框的提示說明")
+            text.tap()
+            text.typeEnglish("Friday is mine.")
+            XCTAssertTrue(app.element("composer.groupHint").waitUntilExists(timeout: 5), "打字後沒有群組說明")
+            app.element("composer.send").tap()
+            app.dismissKeyboard()
+            let reply = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'the group didn’t actually get this'")).firstMatch
+            XCTAssertTrue(reply.waitUntilExists(timeout: 10), "送出後沒有回覆")
+            app.goBackOnePage()
+            XCTAssertTrue(app.reveal(app.element("spaces.tab.demo/w1:t1")), "沒有回到列表")
+        }
         step("每個 tab 都有結束 Demo 的膠囊;主機 tab 沒有「移除範例主機」") {
             for tab in [AppTab.chats, .files, .traffic, .settings] {
                 app.openTab(tab)

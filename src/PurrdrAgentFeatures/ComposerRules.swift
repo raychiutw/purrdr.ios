@@ -168,9 +168,12 @@ public enum ComposerForm: Sendable, Equatable {
 public enum ComposerPlaceholderKind: Sendable, Equatable {
     case message
     case tellAgent
+    /// 送出的文字會貼到群組(附名稱)。
+    case group(String?)
 
-    public static func choose(hasPendingPrompt: Bool) -> ComposerPlaceholderKind {
-        return hasPendingPrompt ? .tellAgent : .message
+    public static func choose(hasPendingPrompt: Bool, groupPost: GroupPost? = nil) -> ComposerPlaceholderKind {
+        if hasPendingPrompt { return .tellAgent }
+        return groupPost.map { .group($0.name) } ?? .message
     }
 }
 

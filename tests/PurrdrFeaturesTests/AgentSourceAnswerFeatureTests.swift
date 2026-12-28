@@ -106,6 +106,20 @@ struct AgentSourceAnswerFeatureTests {
         #expect(setup.model.placeholderKind == (row.source ? .message : row.kind), "改成一般訊息送出後,來源的聊天不再提示文字會當成回答")
     }
 
+    @Test("群組聊天等核准時,文字會當成拒絕理由就不說會貼到群組;改成一般訊息後才說")
+    func denyReasonIsNotAGroupPost() async throws {
+        let options = [HostServiceProtocol.PermissionOption(index: 0, suggestionJson: "{}", label: "Deny", semantic: .deny, acceptsText: true)]
+        let setup = try await Self.model(
+            Self.chat([.read, .postToGroup, .answer], status: .blocked), pending: [Self.request(options: options)])
+        defer { setup.task.cancel() }
+
+        #expect(setup.model.groupPost == nil)
+        #expect(setup.model.placeholderKind == .tellAgent)
+
+        setup.model.cancelDenyReason()
+        #expect(setup.model.groupPost == GroupPost(name: nil))
+    }
+
     struct TerminalCase: CustomTestStringConvertible, Sendable {
         var testDescription: String
         var capabilities: Set<ConversationCapability>

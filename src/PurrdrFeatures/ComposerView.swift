@@ -93,11 +93,14 @@ struct ComposerBar: View {
                     guard let insertion else { return }
                     AccessibilityNotification.Announcement(String(localized: "Inserted /\(insertion.name)")).post()
                 }
-        } else if model.showsStopBar {
-            // 能停不能送的對話(其他來源):只有停止。
-            StopBar(model: model, isCompact: false)
-                .padding(.horizontal)
-                .padding(.bottom, 8)
+        } else if model.showsStopBar || model.sendLock != nil {
+            // 不能送的對話(其他來源):停止,加上為什麼不能送。
+            VStack(spacing: ComposerKeyboardLayout.spacing) {
+                if model.showsStopBar { StopBar(model: model, isCompact: false) }
+                if let lock = model.sendLock { SendLockHint(lock: lock) }
+            }
+            .padding(.horizontal)
+            .padding(.bottom, 8)
         }
     }
 
@@ -109,6 +112,10 @@ struct ComposerBar: View {
             }
             if model.isShellMode {
                 ShellModeHint()
+            }
+            // 開始打字後輸入框的提示就看不到了,由這張卡接著說明。
+            if let group = model.groupPost, !model.draft.isEmpty {
+                GroupPostHint(group: group)
             }
             if model.sendsAsDenyReason || model.holdsUnconfirmedDenyReason {
                 DenyReasonHint(isHeld: model.holdsUnconfirmedDenyReason) { model.cancelDenyReason() }
@@ -322,6 +329,8 @@ struct ComposerBar: View {
             }
             if model.draft.isEmpty {
                 Text(verbatim: placeholder)
+                    // 群組名稱可能很長:提示只占一行,全名在朗讀標籤與說明卡。
+                    .lineLimit(1)
                     .foregroundStyle(.palette(.inkSecondary))
                     .padding(.horizontal, 13)
                     .padding(.vertical, 11)
@@ -337,6 +346,8 @@ struct ComposerBar: View {
         switch model.placeholderKind {
         case .message: String(localized: "Message")
         case .tellAgent: String(localized: "Or tell the agent what to do")
+        case .group(let name?): String(localized: "Message the group “\(name)”")
+        case .group(nil): String(localized: "Message the group")
         }
     }
 
@@ -533,6 +544,43 @@ struct ShellModeHint: View {
     }
 }
 
+/// 群組聊天:送出前說明整個群組都看得到、沒有指名時由誰回答。
+struct GroupPostHint: View {
+    let group: GroupPost
+
+    var body: some View {
+        ComposerHintLabel(text: text, symbol: "person.3")
+            .modifier(ComposerHintCard())
+            .accessibilityIdentifier("composer.groupHint")
+    }
+
+    private var text: LocalizedStringKey {
+        if let name = group.name {
+            "Everyone in the group “\(name)” sees this. This agent answers unless you name another with @."
+        } else {
+            "Everyone in the group sees this. This agent answers unless you name another with @."
+        }
+    }
+}
+
+/// 不能從手機送訊息的對話:說明原因與去哪裡送。
+struct SendLockHint: View {
+    let lock: SendLock
+
+    var body: some View {
+        ComposerHintLabel(text: text, symbol: "lock")
+            .modifier(ComposerHintCard())
+            .accessibilityIdentifier("composer.sendLock")
+    }
+
+    private var text: LocalizedStringKey {
+        switch lock {
+        case .group(let name, let source): "You can’t message the group “\(name)” from this device. Open \(source) on your host to send."
+        case .chat(let source): "You can’t send messages in this chat from this device. Open \(source) on your host to send. If this is a group, updating the host service may let you send here."
+        }
+    }
+}
+
 /// 核准等待中(#976):輸入列的文字會當拒絕理由送出;可以取消、改成一般訊息。
 struct DenyReasonHint: View {
     /// 理由送出後結果不明,扣著等使用者決定。
@@ -598,6 +646,7 @@ extension SendNotice {
         case .unconfirmed(.connectionLost): String(localized: "The connection dropped while sending. The message may have arrived; check the chat before sending again.")
         case .unconfirmed(.mayBeInTerminal): String(localized: "Couldn’t confirm delivery. The message may be stuck in the terminal.")
         case .unconfirmed(.codexNoReceipt): String(localized: "Sent to Codex, but Codex hasn’t confirmed it yet. Check the host before trying again.")
+        case .groupRefused: String(localized: "The group didn’t accept the message, so nothing was sent. The group may have changed, or one of its members may be waiting for an answer.")
         case .actionRefused: String(localized: "The app for this chat didn’t accept the message, so nothing was sent.")
         case .unconfirmed(.unproven): String(localized: "Couldn’t confirm delivery. Check the chat before sending again.")
         case .unconfirmed(.hostRestarted): String(localized: "The host restarted before this message finished. Check the chat before sending again.")
@@ -642,7 +691,7 @@ extension SendNotice {
         case .readOnlyDevice: "lock"
         case .denyReasonHasSecret, .denyReasonNotSent, .denyReasonUnconfirmed, .denyReasonUnconfirmedAtSource, .denyReasonTerminalOnly, .denyReasonScreenChanged, .denyReasonRequestChanged, .denyReasonRejected, .denyReasonEnded, .denyReasonTooLong, .denyReasonNotDelivered: "exclamationmark.triangle"
         case .offline, .resending: "wifi.slash"
-        case .rejected, .sourceUnavailable, .actionRefused, .noResponse, .uploadFailed, .modelSwitchFailed: "exclamationmark.triangle"
+        case .rejected, .sourceUnavailable, .actionRefused, .groupRefused, .noResponse, .uploadFailed, .modelSwitchFailed: "exclamationmark.triangle"
         case .attachmentLimit, .imageUnreadable, .imageTooLarge: "photo"
         case .attachOffline: "wifi.slash"
         case .fileTooLarge, .fileUnreadable: "doc"

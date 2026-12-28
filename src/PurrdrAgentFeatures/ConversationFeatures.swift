@@ -40,6 +40,8 @@ public struct ConversationFeatures: Equatable, Sendable {
     /// 打開時直接是終端機:有終端機、讀不了對話的其他來源。
     public var opensInTerminal = false
     public var terminalSizing = TerminalSizing.deviceOwned
+    /// 送出的文字會貼到群組,不是只給這個 Agent。
+    public var postsToGroup = false
 
     public init(
         herdrPane: Bool, composer: Bool, stop: Bool, terminal: Bool, attachments: Bool, slash: Bool, usage: Bool,
@@ -70,7 +72,8 @@ public struct ConversationFeatures: Equatable, Sendable {
         // 還不知道從哪裡來:`herdr` 與能力都是空的。
         let stop = !isReadOnly && (herdr || capabilities.contains(.stop))
         // 佇列屬於「送出」;唯讀裝置仍看得到佇列(動作由畫面停用)。
-        let sends = herdr || capabilities.contains(.send)
+        let posts = capabilities.contains(.postToGroup)
+        let sends = herdr || posts || capabilities.contains(.send)
         self.init(
             herdrPane: herdr,
             // 還不知道時仍放輸入列(可打草稿;要讀到 Agent 才能送)。
@@ -90,6 +93,7 @@ public struct ConversationFeatures: Equatable, Sendable {
             answerAtSource: !herdr && origin != nil && !capabilities.contains(.answer))
         opensInTerminal = !herdr && capabilities.contains(.terminal) && !capabilities.contains(.read)
         chat = !opensInTerminal || capabilities.contains(.answer)
+        postsToGroup = !isReadOnly && posts
         terminalSizing = herdr || origin == nil ? .deviceOwned : .sourceOwned
     }
 }
