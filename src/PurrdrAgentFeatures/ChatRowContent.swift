@@ -4,13 +4,13 @@ import PurrdrNotificationContent
 
 /// 聊天列(#502,設計稿 A 寬鬆版)的內容:純值,不含版面。列 view(`ChatRowView`)只負責把它畫出來。
 ///
-/// 每列三行(#1255、設計稿 A2):第一行 Tab 名稱(沒有名稱時是「Tab N」),第二行「主機 · Workspace」(主機粗體優先,沒有 Agent 短名),
+/// 每列三行(#1255、設計稿 A2):第一行 Tab 名稱(沒有名稱時是「Tab N」),第二行「主機 · 標籤」(標籤是 herdr 或其他來源,#1701;沒有 Workspace 與 Agent 短名),
 /// 第三行預覽;右欄是上色的狀態文字(需要你、工作中)或時間,沒有用量環。
 public struct ChatRowContent: Equatable, Sendable {
     public enum Line: Equatable, Sendable {
         /// 第一行:Tab 名稱(17pt Semibold);沒有 Tab 的 pane 是它的內容標題。
         case title(String)
-        /// 第二行(#1255):「主機 · Workspace」(主機最多 12 字,規則在 `ChatRowLabels`;Agent 名稱只給 VoiceOver)。
+        /// 第二行:「主機 · 標籤」(#1701;主機最多 12 字,規則在 `ChatRowLabels`;Agent 名稱只給 VoiceOver)。
         case location(ChatRowLocation)
         /// 開頭是「離開期間」小標籤(有才有),後面是 session 標題(次要色)。
         case detail(awayBadge: String?, sessionTitle: String?)
@@ -53,7 +53,7 @@ public struct ChatRowContent: Equatable, Sendable {
             avatar = .agent(kind: kind)
             let presentation = AgentCatalog.profile(for: AgentID(herdrName: kind)).presentation
             let agentLetter = AgentAvatarStyle.resolveLetter(presentation.avatar.letter, displayName: presentation.displayName)
-            // 沒有 Workspace 的對話用標題取縮寫(位置那一欄是來源名稱,每列都一樣)。
+            // 沒有 Workspace 的對話用標題取縮寫。
             avatarInitials = WorkspaceInitials.make(
                 workspace: tab.isStandalone ? nil : tab.location?.workspace, tab: tab.isStandalone ? tab.contentTitle : tab.tabName,
                 agentLetter: agentLetter)
@@ -72,9 +72,9 @@ public struct ChatRowContent: Equatable, Sendable {
         let second = first == tab.contentTitle ? nil : tab.contentTitle
         var lines: [Line] = [.title(first)]
         if let location = tab.location {
-            // 單一列表(#1224、ADR-0032;#1255 起三行):Tab 名稱、主機 · Workspace(沒有 Agent 短名)、預覽。
+            // 單一列表(#1224、ADR-0032;#1255 起三行):Tab 名稱、主機 · 標籤、預覽。
             // session 標題與「離開期間」標籤不在列上。
-            lines.append(.location(ChatRowLocation(hostName: location.hostName, workspace: location.workspace)))
+            lines.append(.location(ChatRowLocation(hostName: location.hostName, source: location.source)))
             if let agent = tab.agent, let text = Self.previewText(agent.preview) {
                 lines.append(.preview(text))
             }

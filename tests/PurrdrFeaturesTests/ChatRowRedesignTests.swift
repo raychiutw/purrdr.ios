@@ -16,7 +16,7 @@ struct ChatRowRedesignTests {
             agent: AgentRow(
                 paneID: "w1:p1", title: "x", subtitle: "", preview: preview, time: .now, status: status,
                 progress: AgentProgress(contextPercent: 42)))
-        tab.location = SpacesTab.Location(hostName: host, workspaceID: "w1", workspace: workspace)
+        tab.location = SpacesTab.Location(hostName: host, workspaceID: "w1", workspace: workspace, source: "herdr")
         return tab
     }
 
@@ -33,19 +33,19 @@ struct ChatRowRedesignTests {
         #expect(ChatRowLabels.hostNameLimit == 8)
     }
 
-    @Test("主機極長才省略;12 字以內與 Workspace 原樣")
-    func hostAndWorkspaceText() {
-        let location = ChatRowLocation(hostName: "ray-mac-mini", workspace: "purrdr.ios-fulltest")
+    @Test("主機極長才省略;標籤原樣")
+    func hostAndSourceText() {
+        let location = ChatRowLocation(hostName: "ray-mac-mini", source: "herdr")
         #expect(location.host == "ray-mac-mini")
-        #expect(location.workspace == "purrdr.ios-fulltest")
-        #expect(ChatRowLocation(hostName: "a-very-long-host-name", workspace: "w").host == "a-very-long…")
+        #expect(location.source == "herdr")
+        #expect(ChatRowLocation(hostName: "a-very-long-host-name").host == "a-very-long…")
     }
 
-    @Test("第二行版面(原始碼守門):主機 fixedSize 加較高 layoutPriority,Workspace 一行、尾端省略、較低 priority")
+    @Test("第二行版面(原始碼守門):主機 fixedSize 加較高 layoutPriority,標籤較低 priority")
     func locationLineLayoutIsLocked() throws {
         let row = try SourceScan.file("ChatRowView.swift")
         // 主機:不折行(lineLimit 依 hostWrapsLines)、水平 fixedSize、較高 priority。
-        #expect(ChatRowLocation.hostLayoutPriority > ChatRowLocation.workspaceLayoutPriority)
+        #expect(ChatRowLocation.hostLayoutPriority > ChatRowLocation.sourceLayoutPriority)
         #expect(!ChatRowLocation.hostWrapsLines)
         // 一般版面的主機文字(緊接在 `Text(verbatim: location.host)` 後的修飾鏈)要有水平 fixedSize 與較高 priority。
         let hostChains = row.matches("Text(verbatim: location.host)").map { row.all.modifierChain(after: $0) }
@@ -54,27 +54,25 @@ struct ChatRowRedesignTests {
                 && $0.contains(".layoutPriority(ChatRowLocation.hostLayoutPriority)")
                 && $0.contains(".lineLimit(")
         }, "主機文字要水平 fixedSize 加較高 priority,窄寬度才不被壓縮")
-        // Workspace:緊接在 `Text(verbatim: " · " + location.workspace)` 後的修飾鏈。
-        let hit = try #require(row.matches(#"Text(verbatim: " · " + location.workspace)"#).first)
-        let chain = row.all.modifierChain(after: hit)
+        let tag = try #require(row.matches("Text(verbatim: source)").first)
+        let chain = row.all.modifierChain(after: tag)
         #expect(chain.contains(".lineLimit(1)"))
-        #expect(chain.contains(".truncationMode(.tail)"))
-        #expect(chain.contains(".layoutPriority(ChatRowLocation.workspaceLayoutPriority)"))
-        #expect(!chain.contains("fixedSize"), "Workspace 不能 fixedSize,否則不會先被截")
+        #expect(!chain.contains("fixedSize"), "標籤不能 fixedSize,名稱很長時才會先被截")
     }
 
     // MARK: 行組成
 
-    @Test("有位置資訊的列是三行:Tab 名稱、主機 · Workspace、預覽;沒有 Agent 短名與用量環")
+    @Test("有位置資訊的列是三行:Tab 名稱、主機 · 標籤、預覽;沒有 Agent 短名與用量環")
     func threeLines() {
         let content = ChatRowContent(tab: tab(status: .done))
         #expect(content.lines == [
             .title("修 CSV 匯出"),
-            .location(ChatRowLocation(hostName: "Studio", workspace: "ledger")),
+            .location(ChatRowLocation(hostName: "Studio", source: "herdr")),
             .preview("好,已經改好了"),
         ])
         let flattened = content.lines.map { "\($0)" }.joined()
         #expect(!flattened.contains("Claude"))
+        #expect(!flattened.contains("ledger"), "Workspace 不在列上")
     }
 
     @Test("沒有預覽時只有兩行(不畫空的第三行)")

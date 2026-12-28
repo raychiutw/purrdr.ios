@@ -47,13 +47,15 @@ public struct SpacesTab: Identifiable, Equatable, Sendable {
     public struct Location: Equatable, Sendable {
         public var hostName: String
         public var workspaceID: String?
-        /// Workspace 名稱;沒有 Workspace 時是來源名稱。
-        public var workspace: String
+        public var workspace: String?
+        /// 對話在哪個 ADE(herdr,或主機回報的來源名稱);列表裡只有一種時是 `nil`,不必分辨。
+        public var source: String?
 
-        public init(hostName: String, workspaceID: String?, workspace: String) {
+        public init(hostName: String, workspaceID: String? = nil, workspace: String? = nil, source: String? = nil) {
             self.hostName = hostName
             self.workspaceID = workspaceID
             self.workspace = workspace
+            self.source = source
         }
     }
 
@@ -198,7 +200,7 @@ extension AgentListProjection {
                 let label = labels[workspaceID].flatMap { $0 } ?? agent.map(AgentRowText.workspaceName) ?? workspaceID
                 let located = tabs.map { tab -> SpacesTab in
                     var tab = tab
-                    tab.location = SpacesTab.Location(hostName: source.name, workspaceID: workspaceID, workspace: label)
+                    tab.location = SpacesTab.Location(hostName: source.name, workspaceID: workspaceID, workspace: label, source: "herdr")
                     return tab
                 }
                 return SpacesSection(
@@ -208,7 +210,7 @@ extension AgentListProjection {
         }
     }
 
-    /// 沒有 Workspace 的對話:每則自成一列,依來源名稱分段(段名就是列上「主機 · 」後面的字)。
+    /// 沒有 Workspace 的對話:每則自成一列,依來源名稱分段。
     private static func standaloneSections(source: Source, snapshot: HostSnapshot, visible: Set<ChatRoute>) -> [SpacesSection] {
         let standalone = snapshot.agents.filter { $0.workspaceID == nil }
         var names: [String] = []
@@ -218,7 +220,7 @@ extension AgentListProjection {
         return names.map { name in
             let tabs = standalone.filter { AgentRowText.workspaceName(for: $0) == name }.map { agent -> SpacesTab in
                 var tab = paneRow(key: agent.paneID, agents: [agent], siblings: [agent], pane: nil, source: source, visible: visible)
-                tab.location = SpacesTab.Location(hostName: source.name, workspaceID: nil, workspace: name)
+                tab.location = SpacesTab.Location(hostName: source.name, source: name)
                 return tab
             }
             return SpacesSection(host: source.host, hostName: source.name, hostIcon: source.icon, workspaceID: nil, workspace: name, tabs: tabs)

@@ -59,7 +59,7 @@ struct ChatRowLabelsTests {
             avatar: .agent(kind: "claude", status: .working), tabName: "Tab 2", contentTitle: "Tab 2")
         #expect(ChatRowContent(tab: tab).lines == [.title("Tab 2")])
         tab.location = SpacesTab.Location(hostName: "Studio Mac", workspaceID: "w1", workspace: "ledger")
-        #expect(ChatRowContent(tab: tab).lines == [.title("Tab 2"), .location(ChatRowLocation(hostName: "Studio Mac", workspace: "ledger"))])
+        #expect(ChatRowContent(tab: tab).lines == [.title("Tab 2"), .location(ChatRowLocation(hostName: "Studio Mac"))])
         #expect(ChatRowContent(tab: tab).statusText == String(localized: AgentStatus.working.title))
     }
 }
