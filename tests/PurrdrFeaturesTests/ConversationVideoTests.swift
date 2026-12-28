@@ -113,12 +113,14 @@ struct ConversationVideoTests {
     func lateLoadAfterCancelIsDiscarded() async throws {
         let setup = try await Self.opened(compressor: FakeVideoCompressor())
         let picked = try Self.pickedSource(size: 1_000)
-        let release = Mutex(false)
+        // 放行由獨立的 task 等:`released.value` 不受載入那個 task 被取消影響,和挑選器一樣。
+        let (gate, release) = AsyncStream<Void>.makeStream()
+        let released = Task { for await _ in gate {} }
 
         let adding = Task {
             await setup.model.addPickedVideo(displayName: "Demo.mov") {
                 // 挑選器不回應取消:一直等到放行才回傳。
-                try await pollWhile(interval: .milliseconds(5)) { !release.withLock({ $0 }) }
+                await released.value
                 return VideoSourceFile(picked.file, discarding: picked.folder)
             }
         }
@@ -127,7 +129,7 @@ struct ConversationVideoTests {
 
         setup.model.cancelVideoPreparation()
         #expect(setup.model.videoPreparation == nil, "取消要立刻恢復輸入列,不等挑選器")
-        release.withLock { $0 = true }
+        release.finish()
         await adding.value
 
         #expect(setup.model.attachments.isEmpty)
