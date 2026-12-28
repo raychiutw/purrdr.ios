@@ -2,9 +2,10 @@ import Foundation
 @testable import PurrdrAgentFeatures
 import PurrdrCore
 @testable import PurrdrFeatures
+import PurrdrTestSupport
 import Testing
 
-/// 不經 herdr 的對話在聊天列表(#1599、#1601):自成一列、輔助文字是「主機 · 來源名稱」。
+/// 不經 herdr 的對話在聊天列表(#1599、#1601):自成一列、第二行的標籤是來源名稱(#1701)。
 /// 來源用虛構名稱:功能只依能力,不認名稱。
 @Suite("其他對話來源:聊天列表")
 @MainActor
@@ -38,7 +39,7 @@ struct AgentSourceListTests {
         AgentListProjection.spacesSections(sources: [source(agents, preferences: preferences)], query: query).flatMap(\.tabs)
     }
 
-    @Test("沒有 Tab 的對話自成一列,輔助文字是「主機 · 來源名稱」;herdr 的列不變")
+    @Test("沒有 Tab 的對話自成一列,標籤是來源名稱;herdr 的列標籤是 herdr、不寫 Workspace")
     func standaloneRows() throws {
         let rows = Self.tabs([Self.herdrAgent, Self.chat("n:1"), Self.chat("n:2", title: "Water the plants", session: "s-2")])
 
@@ -46,10 +47,65 @@ struct AgentSourceListTests {
         let row = try rows.element(at: 1)
         #expect(row.tabName == nil)
         #expect(row.target == .pane(ChatRoute(host: Self.host, paneID: "n:1")))
-        #expect(row.location == SpacesTab.Location(hostName: "Studio", workspaceID: nil, workspace: "Nimbus"))
+        #expect(row.location == SpacesTab.Location(hostName: "Studio", source: "Nimbus"))
         let content = ChatRowContent(tab: row)
-        #expect(content.lines.prefix(2) == [.title("整理種子清單"), .location(ChatRowLocation(hostName: "Studio", workspace: "Nimbus"))])
-        #expect(try rows.element(at: 0).location == SpacesTab.Location(hostName: "Studio", workspaceID: "w1", workspace: "ledger"))
+        #expect(content.lines.prefix(2) == [.title("整理種子清單"), .location(ChatRowLocation(hostName: "Studio", source: "Nimbus"))])
+        let herdr = try rows.element(at: 0)
+        #expect(herdr.location == SpacesTab.Location(hostName: "Studio", workspaceID: "w1", workspace: "ledger", source: "herdr"))
+        #expect(try ChatRowContent(tab: herdr).lines.element(at: 1) == .location(ChatRowLocation(hostName: "Studio", source: "herdr")))
+    }
+
+    private static func merged(_ hosts: [(HostSelection, [Agent])], selecting current: HostSelection? = nil, query: String = "") async -> MergedAgentListModel {
+        let model = MergedAgentListModel()
+        var sources: [MergedAgentListModel.Source] = []
+        for (host, agents) in hosts {
+            let connection = FakeHostConnection()
+            await connection.stub(.snapshot, snapshot(agents))
+            sources.append(HerdrNotReadyScreensTests.source(connection, host: host))
+        }
+        model.update(sources: sources, selected: host)
+        await model.load()
+        model.currentHost = current
+        model.query = query
+        return model
+    }
+
+    @Test("列表裡有兩種來源才顯示標籤;只有一種時不顯示")
+    func tagsOnlyWhenMixed() async {
+        let mixed = await Self.merged([(Self.host, [Self.herdrAgent, Self.chat("n:1")])])
+        #expect(Set(mixed.chatRows.map(\.location?.source)) == ["herdr", "Nimbus"])
+
+        for only in [Self.herdrAgent, Self.chat("n:1")] {
+            let model = await Self.merged([(Self.host, [only])])
+            #expect(model.chatRows.map(\.location?.source) == [nil], "\(only.paneID)")
+        }
+    }
+
+    @Test("搜尋縮到只剩一種時標籤還在,不會邊打字邊消失;Workspace 照舊找得到")
+    func searchingKeepsTags() async {
+        let model = await Self.merged([(Self.host, [Self.herdrAgent, Self.chat("n:1")])], query: "ledger")
+
+        #expect(model.chatRows.map(\.key) == ["w1:t1"])
+        #expect(model.chatRows.map(\.location?.source) == ["herdr"])
+    }
+
+    @Test("篩選主機後只看留在列表上的列;別台主機釘選的也算")
+    func filteredHost() async throws {
+        let lab = HostSelection.host(UUID())
+        let model = await Self.merged([(Self.host, [Self.herdrAgent]), (lab, [Self.chat("n:1")])], selecting: Self.host)
+        #expect(model.chatRows.map(\.location?.source) == [nil])
+
+        model.actions(for: lab)?.togglePin(sessionID: "s-1")
+        #expect(model.chatRows.map(\.location?.source) == ["herdr"])
+        #expect(model.pinnedTabs.map(\.location?.source) == ["Nimbus"])
+    }
+
+    @Test("VoiceOver 念出主機、Workspace 與標籤")
+    func spokenLocation() throws {
+        let rows = Self.tabs([Self.herdrAgent, Self.chat("n:1")])
+
+        #expect(try ChatRowView.accessibilityText(rows.element(at: 0)).contains("On Studio, ledger, herdr"))
+        #expect(try ChatRowView.accessibilityText(rows.element(at: 1)).contains("On Studio, Nimbus"))
     }
 
     @Test("沒有標題的對話用 Agent 名稱,不用 pane id;兩則不算兄弟")
@@ -114,7 +170,7 @@ struct AgentSourceListTests {
 
         #expect(rows.map(\.isStandalone) == [true])
         #expect(rows.map(\.chatSessionIDs) == [["s-1"]])
-        #expect(try rows.element(at: 0).location?.workspace == name)
+        #expect(try rows.element(at: 0).location?.source == name)
         #expect(agent.transcriptTarget?.source == .hostReference("ref-n:1"))
     }
 }

@@ -154,6 +154,22 @@ extension HostMember {
         return HostSettings(youShouldKnow: capabilities.youShouldKnow.value == nil ? nil : youShouldKnow)
     }
 
+    /// 這台主機的 ADE 狀態 model:每台主機只建一次;沒有主機服務連線時沒有。
+    package func adeStatusModel() -> ADEStatusModel? {
+        if let adeStatus { return adeStatus }
+        guard let connection = capabilities.hostServiceConnection.value else { return nil }
+        let savedSystem: HostOperatingSystem? = if case .host(let id) = host {
+            environment.roster.configuration(for: id)?.operatingSystem
+        } else { nil }
+        let model = ADEStatusModel(
+            host: connection, savedSystem: savedSystem,
+            reportUnknown: { [reporter = UnknownInterpretationReporter(), environment] kinds in
+                reporter.note(kinds: kinds, to: environment.diagnosticEvents())
+            })
+        adeStatus = model
+        return model
+    }
+
     /// 這台主機的 herdr 準備 model(#1580):每台主機只建一次;沒有主機服務連線時沒有。
     package func herdrSetupModel() -> HerdrSetupModel? {
         if let herdrSetup { return herdrSetup }

@@ -8,6 +8,7 @@ import SwiftUI
 /// (連線狀態、用量、主機通知、Agent、工具、主機服務、主機、移除主機)。順序與出現與否由 `HostHomeLayout` 決定。
 /// 主機服務、名稱、外觀、進階都是子頁(#855),沒有展開列。
 struct HostOverviewView: View {
+    @Environment(\.scenePhase) private var scenePhase
     let hosts: HostsModel
     let overview: HostOverview
     let statusCache: HostStatusCache
@@ -63,6 +64,10 @@ struct HostOverviewView: View {
             if let hostID { await statusCache.models(for: hostID, hosts: hosts)?.refresh() }
             await hosts.rereadIfHerdrOutdated(overview)
             await hosts.refreshOverviewFacts(for: overview.host)
+            await adeStatus?.refresh()
+        }
+        .task(id: scenePhase == .active) {
+            if scenePhase == .active { await adeStatus?.run() }
         }
         .task {
             // 主機服務狀態在首頁就讀一次:舊主機各問一次的自動詢問(#779)靠它;之前只有進子頁才讀,詢問永遠不會觸發。
@@ -105,6 +110,8 @@ struct HostOverviewView: View {
         switch section {
         case .status:
             HostStatusRow(overview: overview)
+        case .ades:
+            ADESection(overview: overview, content: homeContent.ades)
         case .settings:
             settingsSection
         case .agents:
@@ -122,8 +129,11 @@ struct HostOverviewView: View {
             notificationsEntry: HostHomeContent.notificationsEntry(
                 needsSignIn: HostAccountRequirement.needsSignIn(.notifications, phase: member.phase), hasPushState: pushState != nil),
             hostServiceModel: hostID.flatMap { statusCache.models(for: $0, hosts: hosts)?.hostService } != nil,
-            agentSettingsModel: statusCache.agentSettings(for: overview.host, hosts: hosts) != nil)
+            agentSettingsModel: statusCache.agentSettings(for: overview.host, hosts: hosts) != nil,
+            ades: adeStatus?.content ?? .unavailable)
     }
+
+    private var adeStatus: ADEStatusModel? { hosts.member(for: overview.host).adeStatusModel() }
 
     private var pushState: HostPush? { hosts.hostPushes.first { $0.host == overview.host } }
 
@@ -281,7 +291,7 @@ struct HostRowLabel: View {
     }
 }
 
-/// 「ADE」列(#1417):主機上的 ADE 與版本,比照「主機通知」列(左標題、右值),不可點、沒有圖示。
+/// 舊版主機服務的「ADE」列(#1417;查得到 `ade.status` 的主機是 `ADESection`):主機上的 ADE 與版本,比照「主機通知」列(左標題、右值),不可點、沒有圖示。
 struct HostADERow: View {
     let value: String
     /// herdr 太舊(#1492):列尾加提示標記,點進去更新。

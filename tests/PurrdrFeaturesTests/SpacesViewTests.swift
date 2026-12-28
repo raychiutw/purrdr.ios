@@ -91,7 +91,7 @@ struct SpacesViewTests {
         let tabs = try #require(model.agentList.spacesSections.first).tabs
         let named = try ChatRowContent(tab: tabs.element(at: 1))
         #expect(named.lines.first == .title("CSV 匯出"))
-        #expect(named.lines.contains { if case .location(let location) = $0 { !location.host.isEmpty && !location.workspace.isEmpty } else { false } })
+        #expect(named.lines.contains { if case .location(let location) = $0 { !location.host.isEmpty && location.source == "herdr" } else { false } })
         #expect(try tabs.element(at: 1).agent != nil, "代表 Agent 要帶進來,時間與預覽才有資料")
         if case .title(let first) = try ChatRowContent(tab: tabs.element(at: 0)).lines.first { #expect(first.hasPrefix("Tab ")) }
     }

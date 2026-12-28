@@ -355,14 +355,25 @@ public final class MergedAgentListModel {
                 .map { ChatRoute(host: source.host, paneID: $0.paneID) }
         }
         // 已釘選組不受主機篩選影響(ADR-0032),只套用搜尋;在排序(之後的聊天排序)之前就從全部 Tab 切出來。
-        let pinned = AgentListProjection.pinnedTabs(from: AgentListProjection.filter(base, query: query).flatMap(\.tabs))
+        let allPinned = AgentListProjection.pinnedTabs(from: AgentListProjection.filter(base, query: query).flatMap(\.tabs))
         // 已釘選的 Tab 只出現在已釘選組;其餘依聊天排序排成單一列表(「需要你優先」是順序、不是段落)。
         // 需要你的聊天不受目前主機篩選(像已釘選組):別台主機需要你的列也在,否則返回鈕小點與橫幅會指向找不到的聊天;搜尋仍照搜尋規則。
+        let isInRows = { [currentHost] (tab: SpacesTab) in
+            tab.pinnedAt == nil && (currentHost == nil || tab.host == currentHost || ChatStatusOrder.tier(of: tab) == 0)
+        }
         let searched = AgentListProjection.filter(base, query: query).flatMap(\.tabs)
-        let rows = ChatSort.ordered(
-            searched.filter { tab in
-                tab.pinnedAt == nil && (currentHost == nil || tab.host == currentHost || ChatStatusOrder.tier(of: tab) == 0)
-            }, by: chatSort)
+        // 列表裡只有一種來源就不標(#1701)。以搜尋前的列表算,標籤才不會邊打字邊消失。
+        let listed = base.flatMap(\.tabs).filter { $0.pinnedAt != nil || isInRows($0) }
+        let isMixed = Set(listed.compactMap(\.location?.source)).count > 1
+        let labeled = { (tabs: [SpacesTab]) in
+            isMixed ? tabs : tabs.map { tab in
+                var tab = tab
+                tab.location?.source = nil
+                return tab
+            }
+        }
+        let rows = labeled(ChatSort.ordered(searched.filter(isInRows), by: chatSort))
+        let pinned = labeled(allPinned)
         let justNowTabID = key.justNow.flatMap { route in
             (rows + pinned).first { $0.host == route.host && $0.blockedPaneIDs.contains(route.paneID) }?.id
         }

@@ -107,13 +107,24 @@
         }
       }
     },
-    "%@ is connected." : {
+    "%@ is installed but not paired with Purrdr yet." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 已連線。"
+            "value" : "這台主機已安裝 %@，還沒和 Purrdr 配對。"
+          }
+        }
+      }
+    },
+    "%@ is paired with Purrdr." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 已經和 Purrdr 配對。"
           }
         }
       }
@@ -148,6 +159,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 目前無法使用。畫面上是先前讀到的內容。"
+          }
+        }
+      }
+    },
+    "%@ isn’t installed on this host yet." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機還沒安裝 %@。"
           }
         }
       }
@@ -219,13 +241,13 @@
         }
       }
     },
-    "%@ needs to be connected again." : {
+    "%@ needs to be paired again." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 需要重新連接。"
+            "value" : "%@ 需要重新配對。"
           }
         }
       }
@@ -2009,6 +2031,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "快完成了"
+          }
+        }
+      }
+    },
+    "Already Installed?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已經安裝了？"
           }
         }
       }
@@ -5083,13 +5116,13 @@
         }
       }
     },
-    "Copy the link that appears." : {
+    "Copy the link that appears. It works like a password, so don’t share it." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "拷貝畫面上出現的連結。"
+            "value" : "拷貝出現的連結。這個連結等同密碼，不要分享給別人。"
           }
         }
       }
@@ -9115,6 +9148,17 @@
         }
       }
     },
+    "If you only have the herdr desktop app, do this step too." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只裝了 herdr 桌面版的話，也要做這一步。"
+          }
+        }
+      }
+    },
     "If you’re not sure, tap Cancel." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10974,6 +11018,17 @@
         }
       }
     },
+    "Needs Pairing Again" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要重新配對"
+          }
+        }
+      }
+    },
     "Needs Purrdr Plus" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10981,17 +11036,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "需要 Purrdr Plus"
-          }
-        }
-      }
-    },
-    "Needs Reconnecting" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "需要重新連接"
           }
         }
       }
@@ -11739,7 +11783,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "尚未安裝"
+            "value" : "未安裝"
           }
         }
       }
@@ -11751,6 +11795,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "稍後再說"
+          }
+        }
+      }
+    },
+    "Not Paired" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未配對"
           }
         }
       }
@@ -12382,17 +12437,6 @@
         }
       }
     },
-    "On %@, %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在 %1$@,%2$@"
-          }
-        }
-      }
-    },
     "On Windows hosts, notifications may be delayed." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12499,6 +12543,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在那台 Windows 主機上打開開始選單，輸入 PowerShell，然後按 Enter。"
+          }
+        }
+      }
+    },
+    "On that host, install %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在那台主機上安裝 %@。"
           }
         }
       }
@@ -12653,6 +12708,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在那台主機打開「終端機」。Windows 請打開 PowerShell。"
+          }
+        }
+      }
+    },
+    "On that host, open this page in a browser, then download and install %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在那台主機上用瀏覽器打開這個網頁，下載並安裝 %@。"
           }
         }
       }
@@ -13511,6 +13577,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "主機裝主機服務後配對;不能用登入 Shell 與檔案。"
+          }
+        }
+      }
+    },
+    "Paired" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已配對"
           }
         }
       }
@@ -23390,6 +23467,17 @@
         }
       }
     },
+    "To Pair Again" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要重新配對時"
+          }
+        }
+      }
+    },
     "To check it yourself, run this on that host and compare:" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -25047,6 +25135,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "版本"
+          }
+        }
+      }
+    },
+    "Version %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "版本 %@"
           }
         }
       }

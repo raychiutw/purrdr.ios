@@ -625,7 +625,7 @@ extension HostServiceProtocol.ServerMessage {
              .queueAddResult,
              .queueRemoveResult,
              .queueReorderResult,
-             .herdrSetupResult, .herdrSetupStatusResult,
+             .herdrSetupResult, .herdrSetupStatusResult, .adeStatusResult,
              .usageAntigravityResult, .antigravityUsageStatusResult, .antigravityUsageInstallResult, .antigravityUsageRemoveResult,
              .claudeHooksStatusResult, .claudeHooksInstallResult, .claudeHooksRemoveResult,
              .codexPaneTitleStatusResult, .codexPaneTitleInstallResult, .codexPaneTitleRestoreResult,
@@ -735,6 +735,7 @@ extension HostServiceProtocol.ServerMessage {
         case .queueReorderResult(let message): message.requestId
         case .herdrSetupResult(let message): message.requestId
         case .herdrSetupStatusResult(let message): message.requestId
+        case .adeStatusResult(let message): message.requestId
         case .directoryListResult(let message): message.requestId
         case .slashListResult(let message): message.requestId
         case .usageCodexResult(let message): message.requestId

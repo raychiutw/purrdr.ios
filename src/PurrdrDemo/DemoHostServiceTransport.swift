@@ -135,6 +135,22 @@ actor DemoHostServiceSession: WebSocketSession {
             let herdr = await host.protocolState.herdr
             reply(.herdrSetupStatusResult(.init(
                 requestId: request.requestId, phase: herdr.phase, herdrState: herdr.readiness, failure: herdr.failure, detail: herdr.detail)))
+        case .adeStatus(let request):
+            let readiness = await host.protocolState.herdr.readiness
+            let state: HostServiceProtocol.AdeState = switch readiness {
+            case .ready: .available
+            case .notRunning: .notRunning
+            case .notInstalled: .notInstalled
+            case .unknown, .unrecognized: .unknown
+            }
+            var ades = [HostServiceProtocol.Ade(
+                id: "herdr", name: "herdr", state: state, version: state == .available || state == .notRunning ? "0.9.5" : nil)]
+            if let source = host.agentSource {
+                ades.append(.init(id: "orca", name: "Orca", state: .init(rawValue: source.rawValue) ?? .unknown, version: "1.4.324"))
+            } else {
+                ades.append(.init(id: "orca", name: "Orca", state: .notInstalled))
+            }
+            reply(.adeStatusResult(.init(requestId: request.requestId, ades: ades)))
         case .agentsList(let request):
             let readiness = await host.protocolState.herdr.readiness
             guard readiness == .ready else {
@@ -533,6 +549,7 @@ actor DemoHostServiceSession: WebSocketSession {
     ) -> HostServiceProtocol.Welcome {
         var features = ["herdr_theme", "agent_requests", "agent_questions", "codex_launcher", "conversation_channel", "paged_tool_output", "you_should_know_actions", "folder_upload", "file_management", "pane_presence", "slash_list_context", "slash_list_agents", "authorized_key_restore", "device_revoke_self", "deny_reason", "push_preview", "push_shell_done", "screen_requests", "agent_controls", "agent_controls_switch", "agent_controls_switch_working", "agent_controls_ultracode", "agent_stop", "pane_screen_state", "pane_screen_agents_status", "sessions_list_all", "agent_launch_options"]
         features.append("herdr_setup")
+        features.append("ade_status")
         if includesAgentSources { features.append("agent_sources") }
         // 啟用 Agent(purrdr.host#378):開關送啟用與停用,主機把設定全部裝好或撤掉。
         features.append("agent_activation")

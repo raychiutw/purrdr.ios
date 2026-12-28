@@ -265,7 +265,7 @@ final class AddHostGuideUITests: XCTestCase {
         step("中繼主機詳細頁沒有用量列;服務頁有額度,點主機看長條圖") {
             app.openHostDetail("relay-mac.tail1234.ts.net")
             XCTAssertFalse(app.element("hosts.relayUsage").exists, "中繼用量是整支手機的,不該在主機頁")
-            XCTAssertTrue(app.element("hosts.ade").exists || app.scrollIntoView(app.element("hosts.ade"), timeout: 5), "主機頁沒有 ADE 列")
+            XCTAssertTrue(app.element("hosts.ade.herdr").exists || app.scrollIntoView(app.element("hosts.ade.herdr"), timeout: 5), "主機頁沒有 ADE 列")
             app.openSettingsTab()
             let relayServices = app.buttons["settings.nav.relayServices"].firstMatch
             XCTAssertTrue(app.scrollIntoView(relayServices, timeout: 10) || relayServices.exists, "設定根頁沒有中繼服務")

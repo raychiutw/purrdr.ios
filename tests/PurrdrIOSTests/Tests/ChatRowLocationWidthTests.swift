@@ -6,26 +6,26 @@ import UIKit
 
 @testable import PurrdrFeatures
 
-/// 聊天列第二行「主機 · Workspace」的真實版面(#1255):窄寬度下主機的寬度不縮、Workspace 先被截;
-/// 輔助使用字級(AX5)加 12 字主機不超出列寬、不被裁切。把真的視圖放進 UIWindow 量文字寬度(`ChatRowLocationView.probe`)。
+/// 聊天列第二行「主機 · 標籤」的真實版面(#1701):一般寬度標籤完整、窄寬度下主機的寬度不縮、標籤先被截;
+/// 輔助使用字級(AX5)加 12 字主機不超出列寬,標籤完整。把真的視圖放進 UIWindow 量文字寬度(`ChatRowLocationView.probe`)。
 @Suite(.serialized)
 @MainActor
 struct ChatRowLocationWidthTests {
     private final class Box {
         var host: CGFloat = 0
-        var workspace: CGFloat = 0
+        var source: CGFloat = 0
     }
 
-    private static let location = ChatRowLocation(hostName: "ray-mac-mini", workspace: "purrdr.ios-fulltest-with-a-very-long-workspace-name")
+    private static let location = ChatRowLocation(hostName: "ray-mac-mini", source: "herdr")
 
-    private func measure(width: CGFloat, size: DynamicTypeSize) async -> (host: CGFloat, workspace: CGFloat) {
+    private func measure(width: CGFloat, size: DynamicTypeSize) async -> (host: CGFloat, source: CGFloat) {
         let box = Box()
         let view = ChatRowLocationView(
             location: Self.location, isStacked: size.isAccessibilitySize,
             probe: { part, value in
                 switch part {
                 case .host: box.host = value
-                case .workspace: box.workspace = value
+                case .source: box.source = value
                 }
             }
         )
@@ -36,30 +36,30 @@ struct ChatRowLocationWidthTests {
         window.rootViewController = host
         window.makeKeyAndVisible()
         host.view.layoutIfNeeded()
-        await Settling.wait(window: window, pending: { box.host > 0 && box.workspace > 0 ? [] : ["寬度還沒回報"] }) {
-            ["\(box.host) \(box.workspace)"]
+        await Settling.wait(window: window, pending: { box.host > 0 && box.source > 0 ? [] : ["寬度還沒回報"] }) {
+            ["\(box.host) \(box.source)"]
         }
         window.isHidden = true
-        return (box.host, box.workspace)
+        return (box.host, box.source)
     }
 
-    @Test("窄寬度:主機寬度與寬鬆時相同(不縮),Workspace 被截得比完整短,兩者加起來不超過列寬")
-    func narrowWidthTruncatesWorkspaceFirst() async {
+    @Test("最窄機型的列放得下完整的標籤;更窄時先截標籤,主機不縮")
+    func hostKeepsItsWidth() async {
         let wide = await measure(width: 700, size: .large)
-        #expect(wide.host > 0 && wide.workspace > 0, "量不到寬度:\(wide)")
-        let narrow = await measure(width: 170, size: .large)
+        #expect(wide.host > 0 && wide.source > 0, "量不到寬度:\(wide)")
+        let phone = await measure(width: 260, size: .large)
+        #expect(abs(phone.source - wide.source) < 0.5, "標籤被截:\(phone.source) < \(wide.source)")
+        let narrow = await measure(width: wide.host + 30, size: .large)
         #expect(abs(narrow.host - wide.host) < 0.5, "主機被壓縮:\(narrow.host) < \(wide.host)")
-        #expect(narrow.workspace < wide.workspace - 20, "Workspace 沒有被截:\(narrow.workspace) vs \(wide.workspace)")
-        #expect(narrow.host + narrow.workspace <= 170.5, "超出列寬:\(narrow)")
+        #expect(narrow.source < wide.source, "標籤沒有被截:\(narrow.source)")
     }
 
-    @Test("AX5 加 12 字主機:主機與 Workspace 都不超出列寬(不被裁切)")
-    func accessibilityFiveStaysInsideRow() async {
-        let width: CGFloat = 300
-        let ax5 = await measure(width: width, size: .accessibility5)
-        #expect(ax5.host > 0, "量不到主機寬度")
-        #expect(ax5.host <= width + 0.5, "AX5 的主機超出列寬:\(ax5.host)")
-        #expect(ax5.workspace <= width + 0.5, "AX5 的 Workspace 超出列寬:\(ax5.workspace)")
+    @Test("AX5 加 12 字主機:不超出列寬,標籤完整")
+    func accessibilityFiveKeepsTheTag() async {
+        let wide = await measure(width: 2000, size: .accessibility5)
+        let row = await measure(width: 300, size: .accessibility5)
+        #expect(row.host > 0 && row.host <= 300.5, "AX5 的主機超出列寬:\(row.host)")
+        #expect(abs(row.source - wide.source) < 0.5, "AX5 的標籤被截:\(row.source) < \(wide.source)")
     }
 }
 #endif

@@ -30,7 +30,7 @@ struct SettingsRouteTests {
             "hostService": .hostService(id),
             "nameAndAppearance": .nameAndAppearance(id),
             "herdrUpdate": .herdrUpdate(id),
-            "agentSource": .agentSource(.host(id), "nimbus"),
+            "ade": .ade(.host(id), "nimbus"),
             "liveActivity": .liveActivity,
             "relayServices": .relayServices,
             "relayUsage": .relayUsage(id),

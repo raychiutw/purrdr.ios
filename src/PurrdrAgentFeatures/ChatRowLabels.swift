@@ -33,20 +33,20 @@ public enum ChatRowLabels {
     }
 }
 
-/// 聊天列第二行「主機 · Workspace」(#1255):主機粗體、主要文字色、永遠一行不折行;Workspace 次要色,
-/// 空間不夠時先被截(一般字級尾端省略,輔助使用字級可折行),主機完整保留。
+/// 聊天列第二行「主機 · 標籤」(#1701):標籤是對話所在的 ADE(herdr 或其他來源),列表裡只有一種時沒有標籤。
+/// 主機一般字重、主要文字色、永遠一行不折行;空間不夠時標籤先被截,輔助使用字級改成兩行、都不截。
 public struct ChatRowLocation: Equatable, Sendable {
     public var host: String
-    public var workspace: String
+    public var source: String?
 
-    public init(hostName: String, workspace: String) {
+    public init(hostName: String, source: String? = nil) {
         host = ChatRowLabels.rowHostName(hostName)
-        self.workspace = workspace
+        self.source = source
     }
 
-    /// 版面優先序(`layoutPriority`):主機高於 Workspace,所以 Workspace 先被截。
+    /// 版面優先序(`layoutPriority`):主機高於標籤。
     public static let hostLayoutPriority: Double = 1
-    public static let workspaceLayoutPriority: Double = 0
+    public static let sourceLayoutPriority: Double = 0
     /// 主機永遠一行。
     public static let hostWrapsLines = false
 }

@@ -32,6 +32,8 @@ public enum InterpretationKind: String, Sendable, Equatable, CaseIterable {
     case agentActivation = "agent_activation"
     /// herdr 準備的狀態、進度、失敗原因或作業系統有認不得的值(`herdr.setup*`、`welcome.host_os`)。
     case herdrSetup = "herdr_setup"
+    /// ADE 的狀態或作業系統有認不得的值(`ade.status`、`welcome.host_os`)。
+    case adeStatus = "ade_status"
 }
 
 public enum UnknownInterpretation {

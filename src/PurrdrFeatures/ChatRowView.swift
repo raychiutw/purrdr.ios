@@ -6,7 +6,7 @@ import SwiftUI
 /// 共用聊天列(#502;#1255 起依設計稿 A2「三行」;Tab 名稱只有未看過的新動態才粗體):Spaces 的 Tab 列與載入骨架(#496)都用它。
 ///
 /// 左邊是 36pt 圓形頭像(右下角四色狀態圓點),中間三行:Tab 名稱(16pt Semibold)靠左加狀態文字(需要你、工作中上色)
-/// 或時間靠右;「主機 · Workspace」(主機名稱一般字重、不折行,Workspace 次要色先被截);預覽一行。
+/// 或時間靠右;「主機 · 標籤」(#1701:標籤是 herdr 或其他來源);預覽一行。
 /// 沒有用量環與 Agent 短名(VoiceOver 句子仍念 Agent 名稱)。輔助使用字級時右欄堆到標題下方。內容在 `ChatRowContent`,這裡只有版面。
 struct ChatRowView: View {
     let content: ChatRowContent
@@ -154,7 +154,7 @@ struct ChatRowView: View {
         }
     }
 
-    /// VoiceOver 句子:(有新動態時先念「New Activity」)Tab 名稱、session 標題、主機與 Workspace、Agent 名稱、狀態、離開期間、預覽、時間(列上沒有用量環,#1255)。狀態圓點不另成元素,由這句念出。
+    /// VoiceOver 句子:(有新動態時先念「New Activity」)Tab 名稱、session 標題、主機、Workspace 與標籤、Agent 名稱、狀態、離開期間、預覽、時間(列上沒有用量環,#1255)。狀態圓點不另成元素,由這句念出。
     static func accessibilityText(_ tab: SpacesTab, justNow: Bool = false, hasUnseenActivity: Bool = false) -> String {
         let first = tab.tabName ?? tab.contentTitle
         // 有新動態時句首先念「New Activity」,使用者在列表上先知道哪一列有新動態(粗體不是唯一差異)。
@@ -162,9 +162,11 @@ struct ChatRowView: View {
             hasUnseenActivity ? String(localized: "New Activity") : nil, first, first == tab.contentTitle ? nil : tab.contentTitle,
         ]
         if tab.pinnedAt != nil { parts.append(String(localized: "Pinned")) }
-        // 單一列表(#1224):一列一句,念完整主機名(縮寫只給畫面)與 Workspace;沒有段落標題,所以沒有 VoiceOver 標題轉子。
+        // 單一列表(#1224):一列一句,念完整主機名(縮寫只給畫面)、Workspace 與標籤;沒有段落標題,所以沒有 VoiceOver 標題轉子。
         if let location = tab.location {
-            parts.append(String(localized: "On \(location.hostName), \(location.workspace)"))
+            // Workspace 不在畫面上,但仍念出來:看得到的人能從頭像縮寫分辨。
+            let place = [location.hostName, location.workspace, location.source].compactMap { $0 }.joined(separator: ", ")
+            parts.append(String(localized: "On \(place)"))
         }
         switch tab.avatar {
         case .agent(let kind, let status):
@@ -198,33 +200,29 @@ extension ChatRowContent {
             agent: AgentRow(
                 paneID: "placeholder-\(index)", title: "Agent name placeholder", subtitle: "",
                 preview: .message("The latest message from this agent", fromYou: false), time: .now, status: .idle))
-        tab.location = SpacesTab.Location(hostName: "Host name", workspaceID: "placeholder", workspace: "Workspace")
+        tab.location = SpacesTab.Location(hostName: "Host name", workspaceID: "placeholder", workspace: "Workspace", source: "herdr")
         return ChatRowContent(tab: tab)
     }
 }
 
-/// 聊天列第二行「主機 · Workspace」(#1255):主機一般字重、主要色、不折行且完整保留;Workspace 次要色,空間不夠先被截。
-/// 一行放得下就一行;輔助使用字級放不下時改成主機一行、Workspace 在下面可折行(主機超過列寬才尾端省略,不裁切)。
+/// 聊天列第二行「主機 · 標籤」(#1701):主機不折行且完整保留;標籤是外框小字。
+/// 一行放得下就一行;輔助使用字級放不下時改成主機一行、標籤在下面。
 struct ChatRowLocationView: View {
     /// 量測的部位(測試用,`probe` 回報各部位的實際寬度)。
-    enum Part { case host, workspace }
+    enum Part { case host, source }
 
     let location: ChatRowLocation
     let isStacked: Bool
-    /// 測試接點:有值時回報主機與 Workspace 文字的實際寬度(正式程式不設,不量測)。
+    /// 測試接點:有值時回報主機與標籤的實際寬度(正式程式不設,不量測)。
     var probe: (@MainActor (Part, CGFloat) -> Void)?
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
             locationLine
             if isStacked {
-                VStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: 4) {
                     hostText(truncatable: true)
-                    Text(verbatim: location.workspace)
-                        .font(.footnote)
-                        .foregroundStyle(.palette(.inkSecondary))
-                        .fixedSize(horizontal: false, vertical: true)
-                        .measured(.workspace, probe)
+                    if let source = location.source { sourceTag(source) }
                 }
             }
         }
@@ -252,16 +250,27 @@ struct ChatRowLocationView: View {
         }
     }
 
+    private func sourceTag(_ source: String) -> some View {
+        Text(verbatim: source)
+            .font(.caption)
+            .foregroundStyle(.palette(.ink))
+            .lineLimit(1)
+            .truncationMode(.tail)
+            .padding(.horizontal, 5)
+            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(.palette(.inkSecondary)))
+            .measured(.source, probe)
+    }
+
     private var locationLine: some View {
         HStack(alignment: .firstTextBaseline, spacing: 0) {
             hostText(truncatable: false)
-            Text(verbatim: " · " + location.workspace)
-                .font(.footnote)
-                .foregroundStyle(.palette(.inkSecondary))
-                .lineLimit(1)
-                .truncationMode(.tail)
-                .layoutPriority(ChatRowLocation.workspaceLayoutPriority)
-                .measured(.workspace, probe)
+            if let source = location.source {
+                Text(verbatim: " · ")
+                    .font(.footnote)
+                    .foregroundStyle(.palette(.inkSecondary))
+                sourceTag(source)
+                    .layoutPriority(ChatRowLocation.sourceLayoutPriority)
+            }
         }
     }
 }

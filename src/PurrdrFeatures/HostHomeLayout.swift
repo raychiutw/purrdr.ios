@@ -1,9 +1,10 @@
 import Foundation
+import PurrdrAgentFeatures
 import PurrdrCore
 
-/// 主機詳細頁的區塊(#742、#851、#1490):狀態 → 合併的設定區塊(沒有標題) → Agent → 移除主機。
+/// 主機詳細頁的區塊(#742、#851、#1490、#1700):狀態 → ADE → 合併的設定區塊(沒有標題) → Agent → 移除主機。
 enum HostHomeSection: Equatable, CaseIterable {
-    case status, settings, agents, remove
+    case status, ades, settings, agents, remove
 }
 
 /// 只有畫面層才知道的有無(推播狀態、主機服務與 Agent 的 model),收成純值交給 `HostHomeLayout`,列的可見性只在那裡判斷。
@@ -11,6 +12,8 @@ struct HostHomeContent: Equatable {
     var notificationsEntry: Bool
     var hostServiceModel: Bool
     var agentSettingsModel: Bool
+    /// 每個 ADE 的狀態;主機不能查詢時是 `.unavailable`,改用合併區塊裡的列。
+    var ades: ADEStatusModel.Content = .unavailable
 
     /// 測試與「全都有」的情形。
     static let all = HostHomeContent(notificationsEntry: true, hostServiceModel: true, agentSettingsModel: true)
@@ -21,8 +24,8 @@ struct HostHomeContent: Equatable {
 
 /// 合併的設定區塊裡的列(#1490),依宣告順序由上到下。
 enum HostHomeRow: Hashable {
+    /// 舊版主機服務才有這兩種:herdr 版本,與一個已設定來源的狀態(#1603)。
     case ade
-    /// 一個對話來源的狀態(#1603);沒設定來源就沒有。
     case source(AgentSourceStatus)
     case connection, notifications, fileManagement, loginShell, hostService, nameAndAppearance
 }
@@ -68,10 +71,11 @@ enum HostHomeLayout {
         }
     }
 
-    /// 依這台主機的狀態決定首頁有哪些區塊(順序固定:狀態、合併區塊、Agent、移除主機)。
+    /// 依這台主機的狀態決定首頁有哪些區塊(順序固定:狀態、ADE、合併區塊、Agent、移除主機)。
     /// 各列的可見性沿用既有規則(`HostOverview`、`HostState.supports`),不在這裡新增判斷。
     static func sections(for overview: HostOverview, content: HostHomeContent) -> [HostHomeSection] {
         var result: [HostHomeSection] = [.status]
+        if showsADEs(overview, content: content) { result.append(.ades) }
         if !settingsRows(for: overview, content: content).isEmpty { result.append(.settings) }
         if overview.status == .demo { return result }
         if showsAgents(overview), content.agentSettingsModel { result.append(.agents) }
@@ -79,13 +83,13 @@ enum HostHomeLayout {
         return result
     }
 
-    /// 合併區塊內的列(#1490):ADE、其他對話來源(#1603)、連線方式、主機通知、檔案管理、登入 Shell、(分享,#1491 移除)、主機服務、名稱與外觀。
+    /// 合併區塊內的列(#1490):(舊版主機服務才有)ADE 與其他對話來源、連線方式、主機通知、檔案管理、登入 Shell、(分享,#1491 移除)、主機服務、名稱與外觀。
     /// 只回真的會畫的列(畫面層的有無由 `content` 帶進來),畫面照畫、不再判斷。範例主機只有登入 Shell。
     static func settingsRows(for overview: HostOverview, content: HostHomeContent) -> [HostHomeRow] {
-        let sources = showsSources(overview) ? overview.sources.map(HostHomeRow.source) : []
+        let sources = showsSources(overview) && content.ades == .unavailable ? overview.sources.map(HostHomeRow.source) : []
         if overview.status == .demo { return sources + (overview.showsLoginShell ? [.loginShell] : []) }
         var rows: [HostHomeRow] = []
-        if overview.adeValue != nil { rows.append(.ade) }
+        if overview.adeValue != nil, content.ades == .unavailable { rows.append(.ade) }
         rows += sources
         if overview.isSaved { rows.append(.connection) }
         if reachableForNotifications(overview.status), content.notificationsEntry { rows.append(.notifications) }
@@ -94,6 +98,10 @@ enum HostHomeLayout {
         if overview.showsHostService, content.hostServiceModel { rows.append(.hostService) }
         if overview.isSaved { rows.append(.nameAndAppearance) }
         return rows
+    }
+
+    static func showsADEs(_ overview: HostOverview, content: HostHomeContent) -> Bool {
+        showsSources(overview) && content.ades != .unavailable
     }
 
     /// 來源狀態是主機回報的:讀不到主機時舊的狀態不拿出來。
