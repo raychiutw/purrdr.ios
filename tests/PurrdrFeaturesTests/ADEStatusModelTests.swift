@@ -12,7 +12,7 @@ struct ADEStatusModelTests {
         private var replies: [Result<ADEReport?, any Error>]
         init(_ replies: [Result<ADEReport?, any Error>]) { self.replies = replies }
         func readADEs() throws -> ADEReport? {
-            try (replies.count > 1 ? replies.removeFirst() : replies[0]).get()
+            try (replies.count > 1 ? replies.removeFirst() : replies.element(at: 0)).get()
         }
     }
 

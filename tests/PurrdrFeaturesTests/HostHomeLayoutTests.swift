@@ -30,9 +30,9 @@ struct HostHomeLayoutTests {
                 == [.ade, .connection, .notifications, .fileManagement, .loginShell, .hostService, .nameAndAppearance])
     }
 
-    @Test("區塊只有四種:狀態、合併區塊、Agent、移除主機(沒有「工具」「主機」小標題的區塊)")
-    func onlyFourSections() {
-        #expect(HostHomeSection.allCases == [.status, .settings, .agents, .remove])
+    @Test("區塊只有五種:狀態、ADE、合併區塊、Agent、移除主機(沒有「工具」「主機」小標題的區塊)")
+    func onlyFiveSections() {
+        #expect(HostHomeSection.allCases == [.status, .ades, .settings, .agents, .remove])
     }
 
     @Test("畫面層才知道的條件由純值輸入:沒有通知入口、沒有主機服務 model 時,對應的列不出現")

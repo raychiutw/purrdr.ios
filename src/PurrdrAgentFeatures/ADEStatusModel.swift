@@ -10,6 +10,12 @@ public final class ADEStatusModel {
         /// 主機服務太舊,或一次都沒讀到:照主機清單帶的狀態顯示。
         case unavailable
         case loaded([ADEStatus])
+
+        /// 主機能查詢時以查到的為準;舊版主機服務用主機清單帶的來源狀態。
+        public func ade(_ id: String, sources: [AgentSourceStatus]) -> ADEStatus? {
+            if case .loaded(let ades) = self { return ades.first { $0.id == id } }
+            return sources.first { $0.id == id }.map { ADEStatus($0) }
+        }
     }
 
     public nonisolated static let interval: Duration = .seconds(5)

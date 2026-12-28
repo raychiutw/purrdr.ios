@@ -233,10 +233,10 @@ struct HostADEGuideTests {
     @Test("頁面以查到的為準;查不到時用主機清單帶的來源狀態")
     func pageContent() {
         let sources = [AgentSourceStatus(id: "orca", name: "Orca", state: .notRunning)]
-        #expect(ADEPage.ade("orca", content: .loaded(Self.ades), sources: sources)?.state == .notInstalled)
-        #expect(ADEPage.ade("orca", content: .unavailable, sources: sources)?.state == .notRunning)
-        #expect(ADEPage.ade("orca", content: .loaded([]), sources: sources) == nil)
-        #expect(ADEPage.ade("herdr", content: .unavailable, sources: sources) == nil)
+        #expect(ADEStatusModel.Content.loaded(Self.ades).ade("orca", sources: sources)?.state == .notInstalled)
+        #expect(ADEStatusModel.Content.unavailable.ade("orca", sources: sources)?.state == .notRunning)
+        #expect(ADEStatusModel.Content.loaded([]).ade("orca", sources: sources) == nil)
+        #expect(ADEStatusModel.Content.unavailable.ade("herdr", sources: sources) == nil)
     }
 
     @Test("讀得到主機時狀態是最新的:有事要做的頁面說會自己更新;讀不到時改說不是最新的", arguments: [

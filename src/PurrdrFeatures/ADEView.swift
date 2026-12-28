@@ -216,7 +216,7 @@ struct ADEPage: View {
     var body: some View {
         let model = hosts.member(for: host).adeStatusModel()
         Group {
-            if let overview = hosts.overview(for: host), let ade = Self.ade(id, content: model?.content, sources: overview.sources) {
+            if let overview = hosts.overview(for: host), let ade = (model?.content ?? .unavailable).ade(id, sources: overview.sources) {
                 page(ade, ADEGuide(ade, system: model?.system, isCurrent: overview.sourcesAreCurrent))
             } else {
                 SettingsPageUnavailable()
@@ -225,12 +225,6 @@ struct ADEPage: View {
         .task(id: scenePhase == .active) {
             if scenePhase == .active { await model?.run() }
         }
-    }
-
-    /// 主機能查詢時以查到的為準;舊版主機服務用主機清單帶的來源狀態。
-    static func ade(_ id: String, content: ADEStatusModel.Content?, sources: [AgentSourceStatus]) -> ADEStatus? {
-        if case .loaded(let ades) = content { return ades.first { $0.id == id } }
-        return sources.first { $0.id == id }.map(ADEStatus.init)
     }
 
     private func page(_ ade: ADEStatus, _ guide: ADEGuide) -> some View {

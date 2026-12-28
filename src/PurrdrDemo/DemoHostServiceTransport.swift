@@ -147,6 +147,8 @@ actor DemoHostServiceSession: WebSocketSession {
                 id: "herdr", name: "herdr", state: state, version: state == .available || state == .notRunning ? "0.9.5" : nil)]
             if let source = host.agentSource {
                 ades.append(.init(id: "orca", name: "Orca", state: .init(rawValue: source.rawValue) ?? .unknown, version: "1.4.324"))
+            } else {
+                ades.append(.init(id: "orca", name: "Orca", state: .notInstalled))
             }
             reply(.adeStatusResult(.init(requestId: request.requestId, ades: ades)))
         case .agentsList(let request):

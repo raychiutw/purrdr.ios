@@ -108,10 +108,26 @@
       }
     },
     "%@ is installed but not paired with Purrdr yet." : {
-      "extractionState" : "manual"
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機已安裝 %@，還沒和 Purrdr 配對。"
+          }
+        }
+      }
     },
     "%@ is paired with Purrdr." : {
-      "extractionState" : "manual"
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 已經和 Purrdr 配對。"
+          }
+        }
+      }
     },
     "%@ is still waiting for you." : {
       "extractionState" : "manual",
@@ -148,7 +164,15 @@
       }
     },
     "%@ isn’t installed on this host yet." : {
-      "extractionState" : "manual"
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機還沒安裝 %@。"
+          }
+        }
+      }
     },
     "%@ isn’t running on this host." : {
       "extractionState" : "manual",
@@ -218,7 +242,15 @@
       }
     },
     "%@ needs to be paired again." : {
-      "extractionState" : "manual"
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 需要重新配對。"
+          }
+        }
+      }
     },
     "%@ needs you" : {
       "extractionState" : "manual",
@@ -2004,7 +2036,15 @@
       }
     },
     "Already Installed?" : {
-      "extractionState" : "manual"
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已經安裝了？"
+          }
+        }
+      }
     },
     "Already Linked" : {
       "extractionState" : "manual",
@@ -5077,7 +5117,15 @@
       }
     },
     "Copy the link that appears. It works like a password, so don’t share it." : {
-      "extractionState" : "manual"
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拷貝出現的連結。這個連結等同密碼，不要分享給別人。"
+          }
+        }
+      }
     },
     "Copy to Clipboard?" : {
       "extractionState" : "manual",
@@ -10960,7 +11008,15 @@
       }
     },
     "Needs Pairing Again" : {
-      "extractionState" : "manual"
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要重新配對"
+          }
+        }
+      }
     },
     "Needs Purrdr Plus" : {
       "extractionState" : "manual",
@@ -11716,7 +11772,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "尚未安裝"
+            "value" : "未安裝"
           }
         }
       }
@@ -11733,7 +11789,15 @@
       }
     },
     "Not Paired" : {
-      "extractionState" : "manual"
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未配對"
+          }
+        }
+      }
     },
     "Not Paired on This Device" : {
       "extractionState" : "manual",
@@ -12473,7 +12537,15 @@
       }
     },
     "On that host, install %@." : {
-      "extractionState" : "manual"
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在那台主機上安裝 %@。"
+          }
+        }
+      }
     },
     "On that host, open %@ and connect it to Purrdr again." : {
       "extractionState" : "manual",
@@ -12630,7 +12702,15 @@
       }
     },
     "On that host, open this page in a browser, then download and install %@." : {
-      "extractionState" : "manual"
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在那台主機上用瀏覽器打開這個網頁，下載並安裝 %@。"
+          }
+        }
+      }
     },
     "On the host, create a new pairing code. Don’t choose read-only." : {
       "extractionState" : "manual",
@@ -13491,7 +13571,15 @@
       }
     },
     "Paired" : {
-      "extractionState" : "manual"
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已配對"
+          }
+        }
+      }
     },
     "Paired %@" : {
       "extractionState" : "manual",
@@ -19738,7 +19826,15 @@
       }
     },
     "The herdr desktop app alone isn’t enough. Purrdr uses the herdr command." : {
-      "extractionState" : "manual"
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只裝 herdr 桌面版還不夠，Purrdr 要用的是 herdr 指令。"
+          }
+        }
+      }
     },
     "The herdr on this host is too old. Update herdr first, then try again." : {
       "extractionState" : "manual",
@@ -23372,7 +23468,15 @@
       }
     },
     "To Pair Again" : {
-      "extractionState" : "manual"
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要重新配對時"
+          }
+        }
+      }
     },
     "To check it yourself, run this on that host and compare:" : {
       "extractionState" : "manual",
@@ -25036,7 +25140,15 @@
       }
     },
     "Version %@" : {
-      "extractionState" : "manual"
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "版本 %@"
+          }
+        }
+      }
     },
     "Vertical Bar" : {
       "extractionState" : "manual",

@@ -212,7 +212,7 @@ struct HerdrPage: View {
     }
 
     private var version: String? {
-        ADEPage.ade(ADEStatus.herdrID, content: hosts.member(for: .host(host.id)).adeStatusModel()?.content, sources: [])?.version
+        hosts.member(for: .host(host.id)).adeStatusModel()?.content.ade(ADEStatus.herdrID, sources: [])?.version
     }
 
     private var showsSetupTitle: Bool {

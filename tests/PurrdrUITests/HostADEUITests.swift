@@ -1,20 +1,20 @@
 import XCTest
 
-/// 主機頁的 Orca 狀態(#1603),最大字級。四種狀態各啟動一次(狀態由啟動旗標決定)。
-final class HostAgentSourcesUITests: XCTestCase {
+/// 主機頁的 ADE 區(#1603、#1700),最大字級。每種狀態各啟動一次(狀態由啟動旗標決定)。
+final class HostADEUITests: XCTestCase {
     private static let xxxl = "UICTContentSizeCategoryAccessibilityXXXL"
 
     override func setUp() {
         continueAfterFailure = false
     }
 
-    /// 開範例主機頁,回傳來源那一列。
+    /// 開範例主機頁,回傳 Orca 那一列。
     @MainActor
     private func openHost(_ flag: LaunchFlag) -> (XCUIApplication, XCUIElement) {
         let app = XCUIApplication.launchUITesting(flags: [flag], contentSize: Self.xxxl)
         app.openHostDetail()
-        let row = app.element("hosts.source.orca")
-        XCTAssertTrue(app.scrollIntoView(row, search: .down, limit: 12, timeout: 10), "主機頁沒有來源列")
+        let row = app.element("hosts.ade.orca")
+        XCTAssertTrue(app.scrollIntoView(row, search: .down, limit: 12, timeout: 10), "主機頁沒有 Orca 那一列")
         return (app, row)
     }
 
@@ -52,13 +52,39 @@ final class HostAgentSourcesUITests: XCTestCase {
         XCTAssertTrue(app.element("conversation.list").waitUntilExists(timeout: 15), "沒有開出 Orca 對話")
     }
 
+    /// 兩個 ADE 都在同一區;已配對的點進去有版本與重新配對的指令。
     @MainActor
-    func testConnectedSourceIsAPlainRow() {
+    func testPairedADEsShowVersionAndPairingCommands() {
         let (app, row) = openHost(.demoAgentSources)
-
-        XCTAssertTrue(row.label.contains("Orca") && row.label.contains("Connected"), "VoiceOver 沒念出名稱與狀態:\(row.label)")
+        XCTAssertTrue(row.label.contains("Orca") && row.label.contains("Paired"), "VoiceOver 沒念出名稱與狀態:\(row.label)")
         row.tap()
-        XCTAssertFalse(app.element("agentSource.page").exists, "已連接不該進步驟頁")
+        XCTAssertTrue(app.element("ade.page").waitUntilExists(timeout: 10))
+        XCTAssertEqual(app.element("ade.version").label, "Version 1.4.324")
+        assertCommand(app, "orca pair --mobile --address 127.0.0.1")
+        assertCommand(app, "purrdr orca connect")
+
+        app.navigationBars.buttons.firstMatch.tap()
+        let herdr = app.element("hosts.ade.herdr")
+        XCTAssertTrue(app.scrollIntoView(herdr, search: .up, limit: 12, timeout: 10), "主機頁沒有 herdr 那一列")
+        herdr.tap()
+        XCTAssertTrue(app.element("ade.version").waitUntilExists(timeout: 10))
+        XCTAssertEqual(app.element("ade.version").label, "Version 0.9.5")
+        assertCommand(app, "herdr")
+    }
+
+    /// 沒裝:先請使用者安裝,配對步驟收在「已經安裝了？」。
+    @MainActor
+    func testMissingADEAsksToInstallFirst() {
+        let (app, row) = openHost(.seedHost)
+        XCTAssertTrue(row.label.contains("Not Installed"), row.label)
+        row.tap()
+        XCTAssertTrue(app.element("ade.page").waitUntilExists(timeout: 10))
+        assertCommand(app, "https://github.com/stablyai/orca/releases/latest")
+        XCTAssertFalse(app.staticTexts["purrdr orca connect"].exists, "還沒裝就給了配對指令")
+        let installed = app.buttons["Already Installed?"].firstMatch
+        XCTAssertTrue(app.scrollIntoView(installed, search: .down, limit: 12, timeout: 5))
+        installed.tap()
+        assertCommand(app, "purrdr orca connect")
     }
 
     @MainActor
@@ -66,7 +92,7 @@ final class HostAgentSourcesUITests: XCTestCase {
         let (app, row) = openHost(.demoAgentSourceNotRunning)
 
         row.tap()
-        XCTAssertTrue(app.element("agentSource.page").waitUntilExists(timeout: 10))
+        XCTAssertTrue(app.element("ade.page").waitUntilExists(timeout: 10))
         XCTAssertTrue(app.staticTexts["On that host, open Orca."].waitUntilExists(timeout: 5))
     }
 
@@ -75,7 +101,7 @@ final class HostAgentSourcesUITests: XCTestCase {
         let (app, row) = openHost(.demoAgentSourceReconnect)
 
         row.tap()
-        XCTAssertTrue(app.element("agentSource.page").waitUntilExists(timeout: 10))
+        XCTAssertTrue(app.element("ade.page").waitUntilExists(timeout: 10))
         assertCommand(app, "orca pair --mobile --address 127.0.0.1")
         assertCommand(app, "purrdr orca connect")
     }
@@ -85,7 +111,7 @@ final class HostAgentSourcesUITests: XCTestCase {
         let (app, row) = openHost(.demoAgentSourceUnsupported)
 
         row.tap()
-        XCTAssertTrue(app.element("agentSource.page").waitUntilExists(timeout: 10))
+        XCTAssertTrue(app.element("ade.page").waitUntilExists(timeout: 10))
         assertCommand(app, "purrdr update --yes")
     }
 }
