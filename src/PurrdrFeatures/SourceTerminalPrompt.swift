@@ -14,7 +14,7 @@ struct SourceTerminalPrompt: ViewModifier {
     func body(content: Content) -> some View {
         content
             .safeAreaInset(edge: .top, spacing: 0) {
-                if let prompt = model.terminalPrompt { banner(prompt) }
+                if let prompt = model.terminalPrompt { SourceTerminalBanner(prompt: prompt) { isAnswering = true } }
             }
             .task(id: scenePhase == .active && follows) {
                 guard scenePhase == .active, follows else { return }
@@ -25,38 +25,6 @@ struct SourceTerminalPrompt: ViewModifier {
             .onChange(of: model.hasNeedsYouContent) { _, has in
                 if !has { isAnswering = false }
             }
-    }
-
-    private func banner(_ prompt: ConversationModel.TerminalPrompt) -> some View {
-        HStack(spacing: 12) {
-            Label {
-                Text(text(for: prompt))
-                    .font(.subheadline)
-                    .fixedSize(horizontal: false, vertical: true)
-            } icon: {
-                Image(systemName: "exclamationmark.circle.fill")
-                    .foregroundStyle(AgentStatus.blocked.tone.style)
-            }
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("terminal.waiting")
-            Spacer(minLength: 0)
-            if prompt == .card {
-                Button("Answer") { isAnswering = true }
-                    .primaryInlineButton(size: .compact)
-                    .accessibilityIdentifier("terminal.answer")
-            }
-        }
-        .padding(.horizontal)
-        .padding(.vertical, 8)
-        .background(.bar)
-    }
-
-    private func text(for prompt: ConversationModel.TerminalPrompt) -> String {
-        switch prompt {
-        case .card: String(localized: "This agent is waiting for you.")
-        case .answerInTerminal: String(localized: "This agent is waiting for you. Answer it here in this terminal.")
-        case .answerOnHost: String(localized: "This agent is waiting for you. Answer it on your host.")
-        }
     }
 
     private var answerSheet: some View {
@@ -74,6 +42,46 @@ struct SourceTerminalPrompt: ViewModifier {
                     Button("Close") { isAnswering = false }
                 }
             }
+        }
+    }
+}
+
+/// 終端機頂端「這個 Agent 正在等你」。底色會延伸到導覽列後面,所以深淺和導覽列一樣跟終端機配色走。
+struct SourceTerminalBanner: View {
+    let prompt: ConversationModel.TerminalPrompt
+    let onAnswer: () -> Void
+    @AppStorage(TerminalColorPreference.storageKey) private var colorSchemeID = TerminalColorScheme.defaultID
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Label {
+                Text(text)
+                    .font(.subheadline)
+                    .fixedSize(horizontal: false, vertical: true)
+            } icon: {
+                Image(systemName: "exclamationmark.circle.fill")
+                    .foregroundStyle(AgentStatus.blocked.tone.style)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("terminal.waiting")
+            Spacer(minLength: 0)
+            if prompt == .card {
+                Button("Answer") { onAnswer() }
+                    .primaryInlineButton(size: .compact)
+                    .accessibilityIdentifier("terminal.answer")
+            }
+        }
+        .padding(.horizontal)
+        .padding(.vertical, 8)
+        .background(.bar)
+        .environment(\.colorScheme, TerminalColorScheme.scheme(for: colorSchemeID).appearance)
+    }
+
+    private var text: String {
+        switch prompt {
+        case .card: String(localized: "This agent is waiting for you.")
+        case .answerInTerminal: String(localized: "This agent is waiting for you. Answer it here in this terminal.")
+        case .answerOnHost: String(localized: "This agent is waiting for you. Answer it on your host.")
         }
     }
 }
