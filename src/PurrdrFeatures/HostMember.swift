@@ -100,6 +100,7 @@ package final class HostMember {
     var agentIntegration: AgentIntegrationModel?
     /// 這台主機的 herdr 準備(#1580):新增主機引導與主機頁共用一份。
     var herdrSetup: HerdrSetupModel?
+    var adeStatus: ADEStatusModel?
 
     /// 成員只依能力組建立畫面 model(#563):不看連線方式;`connectionForErrorText` 只用來寫連不上時的說明。
     init(

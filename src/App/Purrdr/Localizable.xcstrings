@@ -107,16 +107,11 @@
         }
       }
     },
-    "%@ is connected." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 已連線。"
-          }
-        }
-      }
+    "%@ is installed but not paired with Purrdr yet." : {
+      "extractionState" : "manual"
+    },
+    "%@ is paired with Purrdr." : {
+      "extractionState" : "manual"
     },
     "%@ is still waiting for you." : {
       "extractionState" : "manual",
@@ -151,6 +146,9 @@
           }
         }
       }
+    },
+    "%@ isn’t installed on this host yet." : {
+      "extractionState" : "manual"
     },
     "%@ isn’t running on this host." : {
       "extractionState" : "manual",
@@ -219,16 +217,8 @@
         }
       }
     },
-    "%@ needs to be connected again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 需要重新連接。"
-          }
-        }
-      }
+    "%@ needs to be paired again." : {
+      "extractionState" : "manual"
     },
     "%@ needs you" : {
       "extractionState" : "manual",
@@ -2012,6 +2002,9 @@
           }
         }
       }
+    },
+    "Already Installed?" : {
+      "extractionState" : "manual"
     },
     "Already Linked" : {
       "extractionState" : "manual",
@@ -5083,16 +5076,8 @@
         }
       }
     },
-    "Copy the link that appears." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "拷貝畫面上出現的連結。"
-          }
-        }
-      }
+    "Copy the link that appears. It works like a password, so don’t share it." : {
+      "extractionState" : "manual"
     },
     "Copy to Clipboard?" : {
       "extractionState" : "manual",
@@ -10974,6 +10959,9 @@
         }
       }
     },
+    "Needs Pairing Again" : {
+      "extractionState" : "manual"
+    },
     "Needs Purrdr Plus" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10981,17 +10969,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "需要 Purrdr Plus"
-          }
-        }
-      }
-    },
-    "Needs Reconnecting" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "需要重新連接"
           }
         }
       }
@@ -11755,6 +11732,9 @@
         }
       }
     },
+    "Not Paired" : {
+      "extractionState" : "manual"
+    },
     "Not Paired on This Device" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12382,17 +12362,6 @@
         }
       }
     },
-    "On %@, %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在 %1$@,%2$@"
-          }
-        }
-      }
-    },
     "On Windows hosts, notifications may be delayed." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12502,6 +12471,9 @@
           }
         }
       }
+    },
+    "On that host, install %@." : {
+      "extractionState" : "manual"
     },
     "On that host, open %@ and connect it to Purrdr again." : {
       "extractionState" : "manual",
@@ -12656,6 +12628,9 @@
           }
         }
       }
+    },
+    "On that host, open this page in a browser, then download and install %@." : {
+      "extractionState" : "manual"
     },
     "On the host, create a new pairing code. Don’t choose read-only." : {
       "extractionState" : "manual",
@@ -13514,6 +13489,9 @@
           }
         }
       }
+    },
+    "Paired" : {
+      "extractionState" : "manual"
     },
     "Paired %@" : {
       "extractionState" : "manual",
@@ -19759,6 +19737,9 @@
         }
       }
     },
+    "The herdr desktop app alone isn’t enough. Purrdr uses the herdr command." : {
+      "extractionState" : "manual"
+    },
     "The herdr on this host is too old. Update herdr first, then try again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -23390,6 +23371,9 @@
         }
       }
     },
+    "To Pair Again" : {
+      "extractionState" : "manual"
+    },
     "To check it yourself, run this on that host and compare:" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -25050,6 +25034,9 @@
           }
         }
       }
+    },
+    "Version %@" : {
+      "extractionState" : "manual"
     },
     "Vertical Bar" : {
       "extractionState" : "manual",

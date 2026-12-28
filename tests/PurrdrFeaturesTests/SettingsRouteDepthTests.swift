@@ -41,7 +41,7 @@ struct SettingsRouteDepthTests {
             ("hostService", [.host(h), .hostService(id)]),
             ("nameAndAppearance", [.host(h), .nameAndAppearance(id)]),
             ("herdrUpdate", [.host(h), .herdrUpdate(id)]),
-            ("agentSource", [.host(h), .agentSource(h, "nimbus")]),
+            ("ade", [.host(h), .ade(h, "nimbus")]),
             ("liveActivity", [.liveActivity]),
             ("relayServices", [.relayServices]),
             ("relayUsage", [.relayServices, .relayUsage(id)]),
