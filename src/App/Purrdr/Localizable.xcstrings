@@ -9148,6 +9148,17 @@
         }
       }
     },
+    "If you only have the herdr desktop app, do this step too." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只裝了 herdr 桌面版的話，也要做這一步。"
+          }
+        }
+      }
+    },
     "If you’re not sure, tap Cancel." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19821,17 +19832,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "群組沒有收下這則訊息，所以沒有送出。可能是群組剛變更，或有成員正在等回答。"
-          }
-        }
-      }
-    },
-    "The herdr desktop app alone isn’t enough. Purrdr uses the herdr command." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "只裝 herdr 桌面版還不夠，Purrdr 要用的是 herdr 指令。"
           }
         }
       }

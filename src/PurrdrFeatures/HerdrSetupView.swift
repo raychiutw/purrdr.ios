@@ -64,7 +64,7 @@ struct HerdrSetupContent: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("herdrSetup.headline")
             if reason == .notInstalled {
-                Text("The herdr desktop app alone isn’t enough. Purrdr uses the herdr command.")
+                Text("If you only have the herdr desktop app, do this step too.")
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("herdrSetup.desktopOnly")
             }
@@ -212,8 +212,10 @@ struct HerdrPage: View {
     }
 
     private var version: String? {
-        hosts.member(for: .host(host.id)).adeStatusModel()?.content.ade(ADEStatus.herdrID, sources: [])?.version
+        ades?.content.ade(ADEStatus.herdrID, sources: [])?.version
     }
+
+    private var ades: ADEStatusModel? { hosts.member(for: .host(host.id)).adeStatusModel() }
 
     private var showsSetupTitle: Bool {
         switch content {
@@ -234,16 +236,20 @@ struct HerdrPage: View {
         case .setup(let model):
             ScrollView {
                 VStack(spacing: GuideMetrics.cardSpacing) {
-                    HerdrSetupContent(model: model)
                     if let version { ADEVersionText(version: version).frame(maxWidth: .infinity, alignment: .leading) }
+                    HerdrSetupContent(model: model)
                 }
-                    .frame(maxWidth: 560)
-                    .padding(16)
-                    .frame(maxWidth: .infinity)
+                .frame(maxWidth: 560)
+                .padding(16)
+                .frame(maxWidth: .infinity)
             }
             // 只在前景輪詢;離開畫面不影響主機上的安裝。
             .task(id: scenePhase == .active) {
                 if scenePhase == .active { await model.run() }
+            }
+            // 裝好後版本要跟著出現。
+            .task(id: scenePhase == .active) {
+                if scenePhase == .active { await ades?.run() }
             }
             .accessibilityIdentifier("herdrSetup.page")
         case .update:

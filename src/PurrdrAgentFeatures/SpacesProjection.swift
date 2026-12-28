@@ -200,7 +200,7 @@ extension AgentListProjection {
                 let label = labels[workspaceID].flatMap { $0 } ?? agent.map(AgentRowText.workspaceName) ?? workspaceID
                 let located = tabs.map { tab -> SpacesTab in
                     var tab = tab
-                    tab.location = SpacesTab.Location(hostName: source.name, workspaceID: workspaceID, workspace: label, source: "herdr")
+                    tab.location = SpacesTab.Location(hostName: source.name, workspaceID: workspaceID, workspace: label, source: ADEStatus.herdrID)
                     return tab
                 }
                 return SpacesSection(
