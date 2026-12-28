@@ -175,7 +175,7 @@ public struct TerminalSessionView: View {
             }
         }
         .background(SwiftUI.Color(terminalColors.background))
-        .environment(\.colorScheme, terminalColors.isLight ? .light : .dark)
+        .environment(\.colorScheme, terminalColors.appearance)
         // 從聊天進來(終端機模式)頂列沒有標題與副標題(#1193);其他終端機用系統標題(#621),連線狀態當副標題。
         .modifier(TerminalNavigationTitle(isChatMode: openChat != nil, title: paneWindowTitle ?? model.title, connectionText: model.statusText))
         // 往上捲時用系統的方式隱藏導覽列,點一下或捲回最底恢復;減少動態效果時直接切換(#920)。
@@ -203,7 +203,7 @@ public struct TerminalSessionView: View {
         .toolbarBackground(.visible, for: .navigationBar)
         // 導覽列(含系統返回鈕與工具列按鈕)跟配色走:`environment(\.colorScheme)` 只影響內容,不影響導覽列,
         // 所以另用 `toolbarColorScheme` 讓淺色配色得到淺色導覽列、App 外觀是深色時也不會白字配淺底。
-        .toolbarColorScheme(terminalColors.isLight ? .light : .dark, for: .navigationBar)
+        .toolbarColorScheme(terminalColors.appearance, for: .navigationBar)
     }
 }
 

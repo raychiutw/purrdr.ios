@@ -482,9 +482,9 @@ public final class ConversationModel {
         return false
     }
 
-    /// 輸入框提示文字的種類(#382)。
+    /// 輸入框提示文字的種類(#382)。來源的聊天要送出的文字真的會當成回答(能附文字的拒絕選項)才提示「告訴 Agent 怎麼做」。
     public var placeholderKind: ComposerPlaceholderKind {
-        ComposerPlaceholderKind.choose(hasPendingPrompt: hasAwaitingRequest)
+        ComposerPlaceholderKind.choose(hasPendingPrompt: hasAwaitingRequest && (sourceName == nil || sendsAsDenyReason))
     }
 
     /// 移除附件。送出(上傳)中不能移除。

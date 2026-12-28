@@ -25,7 +25,7 @@ final class ConnectionAdditionUITests: XCTestCase {
         XCTAssertEqual(rows.count, 1, "刪除後連線方式頁應該只剩一組")
 
         rows.firstMatch.swipeLeft()
-        app.buttons["Remove"].firstMatch.tapWhenReady()
+        app.buttons["Delete Connection"].firstMatch.tapWhenReady()
         let confirm = app.buttons["hosts.delete.confirm"].firstMatch
         XCTAssertTrue(confirm.waitUntilExists(timeout: 5), "左滑刪最後一組沒有問要不要移除主機\n\(app.debugDescription)")
         XCTAssertTrue(

@@ -78,6 +78,34 @@ struct AgentSourceAnswerFeatureTests {
         #expect(setup.model.isReadingSourceRequest == row.reading)
     }
 
+    struct PlaceholderCase: CustomTestStringConvertible, Sendable {
+        var testDescription: String
+        var options: [HostServiceProtocol.PermissionOption]
+        var source = true
+        var kind: ComposerPlaceholderKind
+    }
+
+    nonisolated static let placeholderCases: [PlaceholderCase] = [
+        .init(testDescription: "來源的拒絕選項能附文字:送出的文字就是理由",
+              options: [.init(index: 0, suggestionJson: "{}", label: "Deny", semantic: .deny, acceptsText: true)], kind: .tellAgent),
+        .init(testDescription: "來源沒有能附文字的拒絕選項:文字只會當一般訊息",
+              options: [.init(index: 0, suggestionJson: "{}", label: "Allow", semantic: .allow),
+                        .init(index: 1, suggestionJson: "{}", label: "Stop", semantic: .other)], kind: .message),
+        .init(testDescription: "herdr 照舊", options: [], source: false, kind: .tellAgent),
+    ]
+
+    @Test("等核准時輸入框的提示要和送出後的作用一致", arguments: placeholderCases)
+    func placeholder(_ row: PlaceholderCase) async throws {
+        let setup = try await Self.model(
+            Self.chat([.read, .send, .answer], status: .blocked, source: row.source), pending: [Self.request(options: row.options)])
+        defer { setup.task.cancel() }
+
+        #expect(setup.model.placeholderKind == row.kind)
+
+        setup.model.cancelDenyReason()
+        #expect(setup.model.placeholderKind == (row.source ? .message : row.kind), "改成一般訊息送出後,來源的聊天不再提示文字會當成回答")
+    }
+
     struct TerminalCase: CustomTestStringConvertible, Sendable {
         var testDescription: String
         var capabilities: Set<ConversationCapability>

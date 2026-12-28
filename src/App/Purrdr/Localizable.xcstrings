@@ -5457,6 +5457,17 @@
         }
       }
     },
+    "Couldn’t find this host. Check the address, and that this device is on a network that can reach it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "找不到這台主機。請確認位址，以及這支裝置所在的網路連得到它。"
+          }
+        }
+      }
+    },
     "Couldn’t install the notification helper: %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5662,6 +5673,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法連上這台主機。請確認兩台裝置都開著 Tailscale。"
+          }
+        }
+      }
+    },
+    "Couldn’t reach this host. Make sure it’s awake and this device is on a network that can reach it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連不上這台主機。請確認主機沒有睡眠，而且這支裝置所在的網路連得到它。"
           }
         }
       }
@@ -15553,17 +15575,6 @@
         }
       }
     },
-    "Remove this connection method?" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "要移除這組連線方式嗎？"
-          }
-        }
-      }
-    },
     "Remove this relay from this device? The token saved here is deleted. The relay in Cloudflare and your other devices aren’t affected." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19924,6 +19935,17 @@
         }
       }
     },
+    "The host didn’t answer in time. Make sure it’s awake and this device is on a network that can reach it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機沒有及時回應。請確認主機沒有睡眠，而且這支裝置所在的網路連得到它。"
+          }
+        }
+      }
+    },
     "The host didn’t answer with a list of folders." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -20206,6 +20228,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "主機拒絕了連線。請確認那台主機開著 Tailscale。"
+          }
+        }
+      }
+    },
+    "The host refused the connection. Make sure it accepts remote connections." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機拒絕了連線。請確認主機允許從遠端連線。"
           }
         }
       }

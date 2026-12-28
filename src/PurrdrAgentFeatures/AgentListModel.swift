@@ -33,10 +33,10 @@ public final class AgentListModel {
 
     /// - Parameter sleep: 退避用的等待;測試注入假的。
     public convenience init(
-        client: HerdrClient, transcripts: TranscriptReader? = nil, host: HostSelection = .demo,
+        client: HerdrClient, transcripts: TranscriptReader? = nil, host: HostSelection = .demo, connection: HostConfiguration.Connection? = nil,
         sleep: @escaping Sleep = Sleeping.task
     ) {
-        self.init(updates: HostUpdates(client: client, sleep: sleep), transcripts: transcripts, host: host, sleep: sleep)
+        self.init(updates: HostUpdates(client: client, connection: connection, sleep: sleep), transcripts: transcripts, host: host, sleep: sleep)
     }
 
     /// - Parameter sleep: 預覽定期更新的等待;測試注入假的。

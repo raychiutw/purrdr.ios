@@ -289,7 +289,7 @@ package struct ConnectionDiagnosis: Equatable, Sendable {
         if method == .relay { return [Step(String(localized: "Check this iPhone’s internet connection.")), awake] }
         let sameNetwork = Step(String(localized: "Make sure this iPhone is on the same network as the host."))
         let router = Step(String(localized: "Set up your router first so connections from outside can reach this host."))
-        if method == .openSSH { return [awake, reach == .anywhere ? router : sameNetwork] }
+        if method == .openSSH, reach != .tailscale { return [awake, reach == .anywhere ? router : sameNetwork] }
         if method == .https, reach == .sameNetwork {
             return [sameNetwork, awake, Step(String(localized: "On the host, run this to check Purrdr:"), command: "purrdr status")]
         }

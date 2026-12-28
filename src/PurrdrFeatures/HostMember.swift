@@ -101,11 +101,11 @@ package final class HostMember {
     /// 這台主機的 herdr 準備(#1580):新增主機引導與主機頁共用一份。
     var herdrSetup: HerdrSetupModel?
 
-    /// 成員只依能力組建立畫面 model(#563):不看連線方式。
+    /// 成員只依能力組建立畫面 model(#563):不看連線方式;`connectionForErrorText` 只用來寫連不上時的說明。
     init(
         host: HostSelection, hostID: String, capabilities: HostCapabilities, preferences: any ChatPreferencesStore, push pushService: PushService?,
         environment: HostMemberEnvironment = .inert, state: HostState = HostState(), traits: HostAdapterTraits = .ssh,
-        approvalClaims: DeviceApprovalClaims = .none
+        approvalClaims: DeviceApprovalClaims = .none, connectionForErrorText: HostConfiguration.Connection? = nil
     ) {
         self.host = host
         self.state = state
@@ -137,7 +137,7 @@ package final class HostMember {
         client = HerdrClient(connection: connection)
         transcripts = TranscriptReader(connection: connection)
         terminals = PaneTerminalClient(connection: connection)
-        let list = AgentListModel(client: client, transcripts: transcripts, host: host)
+        let list = AgentListModel(client: client, transcripts: transcripts, host: host, connection: connectionForErrorText)
         self.list = list
         actions = WorkspaceActionsModel(client: client, preferences: preferences, refresh: { await list.load() })
         let installer = pushService.flatMap { service in capabilities.pushInstaller.value.map { $0(service) } }

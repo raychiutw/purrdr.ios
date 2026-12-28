@@ -85,9 +85,9 @@ struct ConnectionMethodsPage: View {
         .sheet(item: resumedAdditionItem) { addition in resumedAdditionSheet(addition) }
         // confirmationDialog:anchor 從左滑與長按選單觸發,沒有單一按鈕可掛,掛在整頁
         .confirmationDialog(
-            "Remove this connection method?", isPresented: removalPresented, titleVisibility: .visible, presenting: removing
+            "Delete this connection?", isPresented: removalPresented, titleVisibility: .visible, presenting: removing
         ) { row in
-            Button("Remove", systemImage: "trash", role: .destructive) { remove(row) }
+            Button("Delete Connection", systemImage: "trash", role: .destructive) { remove(row) }
             Button("Cancel", role: .cancel) { removing = nil }
         } message: { _ in
             Text("You can add it again later.")
@@ -175,7 +175,7 @@ struct ConnectionMethodsPage: View {
             }
         }
         .swipeActions(edge: .trailing) {
-            Button("Remove", systemImage: "trash") { requestRemoval(row) }
+            Button("Delete Connection", systemImage: "trash") { requestRemoval(row) }
                 .redSwipeAction()
         }
         .contextMenu {
@@ -183,11 +183,11 @@ struct ConnectionMethodsPage: View {
             if !row.isCurrent {
                 Button("Use This One", systemImage: "checkmark.circle") { use(row) }
             }
-            Button("Remove", systemImage: "trash", role: .destructive) { requestRemoval(row) }
+            Button("Delete Connection", systemImage: "trash", role: .destructive) { requestRemoval(row) }
         }
         .accessibilityAction(named: Text("Use This One")) { if !row.isCurrent { use(row) } }
         .accessibilityAction(named: Text("Edit")) { onEdit(row.id) }
-        .accessibilityAction(named: Text("Remove")) { requestRemoval(row) }
+        .accessibilityAction(named: Text("Delete Connection")) { requestRemoval(row) }
     }
 
     // MARK: - 自動備援

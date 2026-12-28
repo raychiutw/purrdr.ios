@@ -1782,7 +1782,8 @@ public final class HostsModel {
         return HostMember(
             host: host, hostID: configuration.id.uuidString, capabilities: capabilities,
             preferences: preferences.store(for: host), push: pushService, environment: memberEnvironment, state: state(for: configuration.id),
-            traits: adapter(for: configuration).traits, approvalClaims: connectionAdditions.approvalClaims(forHost: configuration.id))
+            traits: adapter(for: configuration).traits, approvalClaims: connectionAdditions.approvalClaims(forHost: configuration.id),
+            connectionForErrorText: configuration.connection)
     }
 
     /// 連線方式 → adapter:全 app 唯一依連線方式分派的地方。
