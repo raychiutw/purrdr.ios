@@ -840,8 +840,15 @@ public final class ConversationModel {
     private var currentAgent: Agent? {
         didSet {
             preloadSlash()
+            // 送出的去處變了(例如改成貼到群組):畫面上的選單不能再用。
+            if let oldValue, let currentAgent, Self.offersSkills(oldValue) != Self.offersSkills(currentAgent) {
+                slash.markStale()
+                slash.refreshIfNeeded()
+            }
         }
     }
+
+    private static func offersSkills(_ agent: Agent) -> Bool { ConversationFeatures(origin: ConversationOrigin(agent)).skills }
 
     /// 預載 slash 清單:要等 Agent 已知、對話紀錄路徑也找到(session 內的 skill 才讀得到)才開始,
     /// 不為預載自己讀 snapshot 或定位。
@@ -1036,10 +1043,11 @@ public final class ConversationModel {
             agent = snapshot?.agents.first { $0.paneID == paneID }
         }
         guard let agent else { return nil }
-        let features = ConversationFeatures(origin: ConversationOrigin(agent))
-        guard features.skills else { return nil }
-        guard features.herdrPane else { return await sourceSkills(of: agent) }
-        switch AgentCatalog.profile(forHerdrName: agent.kind).transcript?.slashMenu ?? .none {
+        // 確定沒有選單是「完整的空清單」:換得掉先前載入的,也不重試。
+        guard Self.offersSkills(agent) else { return SlashCatalog(sections: [], isComplete: true) }
+        let menu = AgentCatalog.profile(forHerdrName: agent.kind).transcript?.slashMenu ?? .none
+        if agent.source != nil, menu != .none { return await sourceSkills(of: agent) }
+        switch menu {
         case .none:
             return nil
         case .fixed(let commands):
@@ -1054,7 +1062,7 @@ public final class ConversationModel {
                 return SlashCatalog(sections: fixed.sections, isComplete: false)
             }
             guard let list else { return fixed }
-            guard isListed(list, for: agent) else { return fixed }
+            guard belongs(list, to: agent) else { return fixed }
             let skills = list.catalog
             let builtIn = commands.map { (source: SlashSource.builtIn, command: $0) }
             let listed = skills.sections.flatMap { section in section.commands.map { (source: section.source, command: $0) } }
@@ -1070,11 +1078,11 @@ public final class ConversationModel {
         guard let slashDiscovery, await client.hostAdvertises(.slashListSources) == true,
               let list = try? await slashDiscovery.agentSkills(paneID: paneID)
         else { return nil }
-        return isListed(list, for: agent) ? list.catalog : nil
+        return belongs(list, to: agent) ? list.catalog : nil
     }
 
     /// 主機回的必須是這個聊天的 Agent;不符就不用這份清單,並記診斷。
-    private func isListed(_ list: AgentSkillList, for agent: Agent) -> Bool {
+    private func belongs(_ list: AgentSkillList, to agent: Agent) -> Bool {
         let mismatch = UnknownInterpretation.kinds(slashListAgent: list.agent, expected: agent.kind)
         unknownInterpretations.note(mismatch, agent: agentKind, to: diagnosticEvents)
         return mismatch.isEmpty

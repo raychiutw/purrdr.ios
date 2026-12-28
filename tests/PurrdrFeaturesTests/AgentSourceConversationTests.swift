@@ -317,10 +317,14 @@ struct AgentSourceConversationTests {
         }
     }
 
-    private static func slashModel(_ kind: String, _ skills: HostSkills, _ features: Set<HostServiceFeature>) async -> ConversationModel {
+    private static func slashModel(
+        _ kind: String, _ skills: HostSkills, _ features: Set<HostServiceFeature>, over time: [Set<ConversationCapability>] = [[.send]]
+    ) async -> ConversationModel {
         let fake = FakeHostConnection()
         await fake.setAdvertisedFeatures(features)
-        await fake.stub(.snapshot, HostSnapshot(version: "", agents: [chat([.send], kind: kind)]))
+        for capabilities in time {
+            await fake.stub(.snapshot, HostSnapshot(version: "", agents: [chat(capabilities, kind: kind)]))
+        }
         return ConversationModel(
             client: HerdrClient(connection: fake), transcripts: TranscriptReader(connection: fake), paneID: paneID, knownSessionID: nil,
             cache: InMemoryConversationCache(), clock: TestClock().clock, slashDiscovery: skills)
@@ -337,6 +341,31 @@ struct AgentSourceConversationTests {
 
         #expect(model.slash.isVisible)
         #expect(model.slash.commands.map(\.name) == ["seed-plan"])
+    }
+
+    @Test("這種 Agent 沒有 skill 選單:主機回了清單也不用")
+    func noMenuForAgentsWithoutSkills() async {
+        let model = await Self.slashModel("opencode", HostSkills(agent: "opencode"), [.slashListAgents, .slashListSources])
+
+        model.draft = "/"
+        await model.slash.load()
+
+        #expect(!model.slash.isVisible)
+    }
+
+    @Test("對話改成貼到群組:已載入的選單跟著收掉")
+    func menuGoesAwayWhenPostingToGroup() async {
+        let model = await Self.slashModel(
+            "claude", HostSkills(agent: "claude_code"), [.slashListAgents, .slashListSources], over: [[.send], [.postToGroup]])
+        await model.poll()
+        model.draft = "/"
+        await model.slash.load()
+        #expect(model.slash.isVisible)
+
+        await model.poll()
+        await model.slash.backgroundReload?.wait()
+
+        #expect(!model.slash.isVisible)
     }
 
     @Test("主機服務還不能列其他來源的 skill,或回了別的 Agent:沒有選單", arguments: [
