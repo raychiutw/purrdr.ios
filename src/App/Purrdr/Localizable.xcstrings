@@ -7548,6 +7548,28 @@
         }
       }
     },
+    "Everyone in the group sees this. This agent answers unless you name another with @." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "整個群組都看得到這則訊息。沒有用 @ 指名時，由這個 Agent 回答。"
+          }
+        }
+      }
+    },
+    "Everyone in the group “%@” sees this. This agent answers unless you name another with @." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "群組「%@」的成員都看得到這則訊息。沒有用 @ 指名時，由這個 Agent 回答。"
+          }
+        }
+      }
+    },
     "Everything running in this tab will stop, including its agents. Chat history stays on the host." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10695,6 +10717,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "通知內容已開啟"
+          }
+        }
+      }
+    },
+    "Message the group" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "傳給群組"
+          }
+        }
+      }
+    },
+    "Message the group “%@”" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "傳給群組「%@」"
           }
         }
       }
@@ -19704,6 +19748,17 @@
         }
       }
     },
+    "The group didn’t accept the message, so nothing was sent. The group may have changed, or one of its members may be waiting for an answer." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "群組沒有收下這則訊息，所以沒有送出。可能是群組剛變更，或有成員正在等回答。"
+          }
+        }
+      }
+    },
     "The herdr on this host is too old. Update herdr first, then try again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -25740,6 +25795,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這支裝置不能回答這個請求。"
+          }
+        }
+      }
+    },
+    "You can’t message the group “%@” from this device. Open %@ on your host to send." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置無法傳訊息給群組「%@」。請在主機上打開 %@ 再送。"
+          }
+        }
+      }
+    },
+    "You can’t send messages in this chat from this device. Open %@ on your host to send." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置無法在這個聊天送訊息。請在主機上打開 %@ 再送。"
           }
         }
       }
