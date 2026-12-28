@@ -49,6 +49,8 @@ struct ConversationFeaturesTests {
         Case(testDescription: "可送出", origin: source([.read, .send]), expected: entries(composer: true, skills: true, sendWhenDone: true, answerAtSource: true)),
         Case(testDescription: "可在群組發言:有輸入列,沒有附件與 skill 選單", origin: source([.read, .postToGroup, .stop, .answer]),
              expected: entries(composer: true, stop: true, sendWhenDone: true, answer: true, postsToGroup: true)),
+        Case(testDescription: "同時能送出與在群組發言:文字會貼到群組,沒有 skill 選單", origin: source([.send, .postToGroup]),
+             expected: entries(composer: true, sendWhenDone: true, answerAtSource: true, postsToGroup: true)),
         Case(testDescription: "可在群組發言、唯讀:沒有輸入列", origin: source([.read, .postToGroup]), readOnly: true,
              expected: entries(sendWhenDone: true, answerAtSource: true)),
         Case(testDescription: "可停止:沒有強制結束", origin: source([.read, .stop]), expected: entries(stop: true, answerAtSource: true)),
