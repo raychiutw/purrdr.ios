@@ -840,8 +840,15 @@ public final class ConversationModel {
     private var currentAgent: Agent? {
         didSet {
             preloadSlash()
+            // 送出的去處變了(例如改成貼到群組):畫面上的選單不能再用。
+            if let oldValue, let currentAgent, Self.offersSkills(oldValue) != Self.offersSkills(currentAgent) {
+                slash.markStale()
+                slash.refreshIfNeeded()
+            }
         }
     }
+
+    private static func offersSkills(_ agent: Agent) -> Bool { ConversationFeatures(origin: ConversationOrigin(agent)).skills }
 
     /// 預載 slash 清單:要等 Agent 已知、對話紀錄路徑也找到(session 內的 skill 才讀得到)才開始,
     /// 不為預載自己讀 snapshot 或定位。
@@ -1035,8 +1042,12 @@ public final class ConversationModel {
             if snapshot == nil { snapshot = try? await client.snapshot() }
             agent = snapshot?.agents.first { $0.paneID == paneID }
         }
-        guard let agent, ConversationFeatures(origin: ConversationOrigin(agent)).herdrPane else { return nil }
-        switch AgentCatalog.profile(forHerdrName: agent.kind).transcript?.slashMenu ?? .none {
+        guard let agent else { return nil }
+        // 確定沒有選單是「完整的空清單」:換得掉先前載入的,也不重試。
+        guard Self.offersSkills(agent) else { return SlashCatalog(sections: [], isComplete: true) }
+        let menu = AgentCatalog.profile(forHerdrName: agent.kind).transcript?.slashMenu ?? .none
+        if agent.source != nil, menu != .none { return await sourceSkills(of: agent) }
+        switch menu {
         case .none:
             return nil
         case .fixed(let commands):
@@ -1051,12 +1062,7 @@ public final class ConversationModel {
                 return SlashCatalog(sections: fixed.sections, isComplete: false)
             }
             guard let list else { return fixed }
-            // 主機回的必須是這個聊天的 Agent;不符就不併任何 skill,並記診斷。
-            let mismatch = UnknownInterpretation.kinds(slashListAgent: list.agent, expected: agent.kind)
-            guard mismatch.isEmpty else {
-                unknownInterpretations.note(mismatch, agent: agentKind, to: diagnosticEvents)
-                return fixed
-            }
+            guard belongs(list, to: agent) else { return fixed }
             let skills = list.catalog
             let builtIn = commands.map { (source: SlashSource.builtIn, command: $0) }
             let listed = skills.sections.flatMap { section in section.commands.map { (source: section.source, command: $0) } }
@@ -1065,6 +1071,21 @@ public final class ConversationModel {
             guard let slashDiscovery else { return SlashCatalog(sections: [SlashSection(source: .builtIn, commands: ClaudeBuiltinCommands.all)], isComplete: false) }
             return await slashDiscovery.catalog(cwd: agent.cwd, transcriptPath: feed.path, paneID: paneID)
         }
+    }
+
+    /// 其他來源的對話只列主機回報的 skill 與自訂指令。`nil` 是沒讀到或主機服務還不能列,由選單照既有間隔重試。
+    private func sourceSkills(of agent: Agent) async -> SlashCatalog? {
+        guard let slashDiscovery, await client.hostAdvertises(.slashListSources) == true,
+              let list = try? await slashDiscovery.agentSkills(paneID: paneID)
+        else { return nil }
+        return belongs(list, to: agent) ? list.catalog : nil
+    }
+
+    /// 主機回的必須是這個聊天的 Agent;不符就不用這份清單,並記診斷。
+    private func belongs(_ list: AgentSkillList, to agent: Agent) -> Bool {
+        let mismatch = UnknownInterpretation.kinds(slashListAgent: list.agent, expected: agent.kind)
+        unknownInterpretations.note(mismatch, agent: agentKind, to: diagnosticEvents)
+        return mismatch.isEmpty
     }
 
     /// 快取 key。目前一個聊天對應一個 pane;多 agent 的 workspace 聊天(合併多個 pane)是之後的票。
@@ -1846,7 +1867,7 @@ public final class ConversationModel {
 
     /// Shell 模式(F6.4):Claude 聊天的草稿以 `!` 開頭，輸入列上方提示會在 agent 的 shell 執行。
     public var isShellMode: Bool {
-        guard features.slash, let kind = currentAgent?.kind else { return false }
+        guard features.shellMode, let kind = currentAgent?.kind else { return false }
         return PromptDelivery.isShellCommand(draft, kind: kind)
     }
 
