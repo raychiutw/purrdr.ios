@@ -157,9 +157,9 @@ actor DemoHostServiceSession: WebSocketSession {
             await answer(request.requestId, method: "pane.send_text", params: ["pane_id": request.paneId, "text": request.text]) { _ in
                 .paneSendTextResult(.init(requestId: request.requestId))
             }
-        case .agentPrompt(let request) where request.paneId == DemoTranscripts.orca.paneID:
+        case .agentPrompt(let request) where [DemoTranscripts.orca.paneID, DemoTranscripts.groupMember.paneID].contains(request.paneId):
             await serve(request.requestId) {
-                await host.promptOrca(request.text)
+                await (request.paneId == DemoTranscripts.orca.paneID ? host.promptOrca(request.text) : host.postToGroup(request.text))
                     ? .agentPromptResult(.init(requestId: request.requestId, outcome: .accepted))
                     : .errorMessage(.init(requestId: request.requestId, code: .agentSourceUnavailable, message: "demo source not running"))
             }
@@ -668,7 +668,12 @@ actor DemoHostServiceSession: WebSocketSession {
 
     /// 讀取位置:herdr 的對話給路徑,其他來源給主機自己發的參照。
     private static func path(_ path: String?, or reference: String?) -> String? {
-        path ?? (reference == DemoTranscripts.orcaReference ? DemoTranscripts.orca.path : nil)
+        if let path { return path }
+        return switch reference {
+        case DemoTranscripts.orcaReference: DemoTranscripts.orca.path
+        case DemoTranscripts.groupReference: DemoTranscripts.groupMember.path
+        default: nil
+        }
     }
 
     private func metadata(ofPath path: String, in sessions: [DemoTranscripts.Session]) -> TranscriptMetadata {
@@ -1415,6 +1420,13 @@ actor DemoHostServiceSession: WebSocketSession {
             paneId: DemoTranscripts.orcaTerminalPaneID, workspaceId: "", tabId: "", agent: "codex", status: isAvailable ? .idle : .unknown, titleIsDefault: false,
             sessionTitle: "Plan garden beds", cwd: DemoTranscripts.orca.cwd,
             source: "orca", sourceName: "Orca", capabilities: isAvailable ? [.terminal] : []))
+        // 群組成員:送出的訊息貼到群組。
+        result.agents.append(.init(
+            paneId: DemoTranscripts.groupMember.paneID, workspaceId: "", tabId: "", agent: "claude", status: isAvailable ? .idle : .unknown, titleIsDefault: false,
+            sessionTitle: "Watering rota", cwd: DemoTranscripts.groupMember.cwd,
+            session: .init(source: "orca", agent: "claude", kind: "id", value: DemoTranscripts.groupMember.sessionID),
+            source: "orca", sourceName: "Orca", capabilities: isAvailable ? [.read, .postToGroup] : [],
+            groupName: DemoTranscripts.groupName, conversation: isAvailable ? DemoTranscripts.groupReference : nil))
         result.agentSources = [.init(id: "orca", name: "Orca", state: state)]
     }
 

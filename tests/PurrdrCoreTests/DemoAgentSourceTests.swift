@@ -72,6 +72,21 @@ struct DemoAgentSourceTests {
         await connection.disconnect()
     }
 
+    @Test("另有一個群組成員:在群組發言後接得上訊息")
+    func groupMember() async throws {
+        let connection = Self.connection(.available)
+        let member = try #require(try await connection.readSnapshot().agents.first { $0.source?.groupName != nil })
+        #expect(member.source?.capabilities == [.read, .postToGroup])
+
+        #expect(await PromptDelivery(client: HerdrClient(connection: connection)).send("Friday is mine.", to: member) == .delivered)
+
+        let reference = try #require(member.conversationReference)
+        let stream = try await connection.openConversation(.hostReference(reference), limit: 40, maxBytes: nil, cursor: nil)
+        #expect(stream.page.messages.count == 4)
+        await connection.closeConversation(streamID: stream.streamID)
+        await connection.disconnect()
+    }
+
     @Test("另有一個只有終端機的來源 Agent:畫面比手機寬,打的字看得到,關掉就結束")
     func terminalOnlyAgent() async throws {
         let connection = Self.connection(.available)

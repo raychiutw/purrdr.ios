@@ -46,6 +46,16 @@ enum DemoTranscripts {
             assistantText("d3m0-o-02", "2026-11-16T07:11:00.000Z", "Done. The seed list is sorted by sowing month and two duplicate entries are gone."),
         ])
 
+    /// 群組成員的示範對話(#1698):送出的訊息整個群組都看得到。
+    static let groupReference = "demo-orca-3"
+    static let groupName = "Garden Crew"
+    static let groupMember = Session(
+        sessionID: "d3m0d3m0-0000-4000-8000-000000000010", cwd: "/Users/demo/garden", paneID: "orca:demo-3",
+        messages: [
+            user("d3m0-g-01", "2026-11-16T07:20:00.000Z", "Who is watering the beds this week?"),
+            assistantText("d3m0-g-02", "2026-11-16T07:21:00.000Z", "I have Monday and Thursday. The other days are still open."),
+        ])
+
     /// 只有終端機的來源 Agent(讀不了對話):畫面照它自己的欄列數,比手機寬。
     static let orcaTerminalPaneID = "orca:demo-2"
     static let orcaTerminalSize = (columns: 132, rows: 30)
@@ -263,6 +273,14 @@ enum DemoTranscripts {
         [
             userPrompt("d3m0-o-\(number)-u", date, prompt),
             assistantText("d3m0-o-\(number)-a", date.addingTimeInterval(2), "This is the demo host, so nothing actually ran. Press Stop to end this turn."),
+        ]
+    }
+
+    /// 群組成員的示範對話收到訊息後接上的兩則。
+    static func groupReply(to prompt: String, number: Int, at date: Date) -> [TranscriptMessage] {
+        [
+            userPrompt("d3m0-g-\(number)-u", date, prompt),
+            assistantText("d3m0-g-\(number)-a", date.addingTimeInterval(2), "This is the demo host, so the group didn’t actually get this."),
         ]
     }
 

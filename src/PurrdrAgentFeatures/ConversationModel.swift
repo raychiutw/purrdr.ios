@@ -484,7 +484,20 @@ public final class ConversationModel {
 
     /// 輸入框提示文字的種類(#382)。來源的聊天要送出的文字真的會當成回答(能附文字的拒絕選項)才提示「告訴 Agent 怎麼做」。
     public var placeholderKind: ComposerPlaceholderKind {
-        ComposerPlaceholderKind.choose(hasPendingPrompt: hasAwaitingRequest && (sourceName == nil || sendsAsDenyReason))
+        ComposerPlaceholderKind.choose(hasPendingPrompt: hasAwaitingRequest && (sourceName == nil || sendsAsDenyReason), groupPost: groupPost)
+    }
+
+    /// 現在送出的文字會貼到哪個群組;不是群組聊天,或文字會當成拒絕理由時是 `nil`。
+    public var groupPost: GroupPost? {
+        guard features.postsToGroup, !sendsAsDenyReason, !holdsUnconfirmedDenyReason else { return nil }
+        return GroupPost(name: currentAgent?.source?.groupName)
+    }
+
+    /// 為什麼這段對話不能從手機送訊息;能送、唯讀裝置(另有說明)或還不知道時是 `nil`。
+    public var sendLock: SendLock? {
+        guard !isReadOnly, !features.composer, let source = currentAgent?.source,
+              source.capabilities.contains(.read), !source.capabilities.contains(.terminal) else { return nil }
+        return source.groupName.map { .group(name: $0, source: source.name) } ?? .chat(source: source.name)
     }
 
     /// 移除附件。送出(上傳)中不能移除。
@@ -2313,7 +2326,7 @@ public final class ConversationModel {
             setEcho(id, state: .failed(.unconfirmed(reason)))
             notice = .unconfirmed(reason)
         case .notSent(let reason):
-            notice = Self.notice(for: reason)
+            notice = reason == .actionRefused && features.postsToGroup ? .groupRefused : Self.notice(for: reason)
             if reason == .readOnlyDevice { readOnlyState.observe(.sendRejected) }
             if isRetry {
                 // 主機回覆的拒絕會記在這個識別碼上,下次重試換新的。
@@ -2917,6 +2930,20 @@ public struct BackgroundStopRequest: Sendable, Equatable {
 }
 
 /// 送出與中斷的提示(對話畫面上的非干擾式標示)。
+/// 送出的文字會貼到的群組。
+public struct GroupPost: Sendable, Equatable {
+    /// 主機沒回報名稱時是 `nil`。
+    public var name: String?
+
+    public init(name: String?) { self.name = name }
+}
+
+/// 對話來源的聊天為什麼不能從手機送訊息。`source` 是可以送的那個工具的名稱。
+public enum SendLock: Sendable, Equatable {
+    case group(name: String, source: String)
+    case chat(source: String)
+}
+
 public enum SendNotice: Sendable, Equatable {
     /// agent 正在等一個問題：先回答它再送(什麼都沒送出)。
     case needsAnswer
@@ -2932,6 +2959,8 @@ public enum SendNotice: Sendable, Equatable {
     case sourceUnavailable
     /// 對話來源拒絕了這則訊息(什麼都沒送出)。
     case actionRefused
+    /// 群組沒有收下這則訊息(什麼都沒貼上)。
+    case groupRefused
     /// agent 沒接住(停滯)。
     case noResponse
     /// 不知道有沒有送到。

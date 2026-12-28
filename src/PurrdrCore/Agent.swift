@@ -74,16 +74,21 @@ public struct ConversationSource: Sendable, Equatable, Hashable, Codable {
     public var name: String
     /// 現在做得到什麼(來源不能用時是空的)。
     public var capabilities: Set<ConversationCapability>
+    /// 這段對話所屬群組的名稱。能不能在群組發言只看 `capabilities` 的 `postToGroup`。
+    public var groupName: String?
 
-    public init(id: String, name: String, capabilities: Set<ConversationCapability>) {
+    public init(id: String, name: String, capabilities: Set<ConversationCapability>, groupName: String? = nil) {
         self.id = id
         self.name = name
         self.capabilities = capabilities
+        self.groupName = groupName
     }
 }
 
 public enum ConversationCapability: String, Sendable, Hashable, Codable {
     case read, send, answer, stop, terminal
+    /// 送出的訊息貼到所屬的群組,整個群組都看得到;與 `send` 不會同時出現。
+    case postToGroup = "post_to_group"
 }
 
 /// Agent 在列表上和誰一組。

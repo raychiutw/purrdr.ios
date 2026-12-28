@@ -54,6 +54,16 @@ struct AgentSourceTests {
         #expect(snapshot.siblings(of: chat).map(\.paneID) == ["orca:chat-7f3a"])
     }
 
+    @Test("群組的對話帶群組名稱與「在群組發言」,不是「送訊息」;其他對話沒有群組")
+    func mapsGroupMember() async throws {
+        let snapshot = try await Self.host("server.agents-list-result-agent-sources").connection().readSnapshot()
+
+        let member = try #require(snapshot.agents.first { $0.source?.groupName != nil })
+        #expect(member.source?.capabilities.contains(.postToGroup) == true)
+        #expect(member.source?.capabilities.contains(.send) == false)
+        #expect(snapshot.agents.first { $0.paneID == "orca:chat-7f3a" }?.source?.groupName == nil)
+    }
+
     @Test("沒有 herdr 但有其他可用來源:照常回清單")
     func listsSourcesWithoutHerdr() async throws {
         let snapshot = try await Self.host("server.agents-list-result-agent-sources-without-herdr").connection().readSnapshot()

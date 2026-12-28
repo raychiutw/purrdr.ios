@@ -348,7 +348,8 @@ extension HTTPSHostConnection {
                         ConversationSource(
                             id: id,
                             name: nonEmpty(agent.sourceName) ?? id,
-                            capabilities: Set((agent.capabilities ?? []).compactMap { ConversationCapability(rawValue: $0.rawValue) }))
+                            capabilities: Set((agent.capabilities ?? []).compactMap { ConversationCapability(rawValue: $0.rawValue) }),
+                            groupName: nonEmpty(agent.groupName))
                     })
             },
             // 0.17.0 起一律帶 tabs、panes、layouts;更舊的主機服務沒有,tabs、panes 留空、layouts 為 nil(與 SSH 的「沒回報」相同)。

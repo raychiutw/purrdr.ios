@@ -18,12 +18,14 @@ struct ConversationFeaturesTests {
     static func entries(
         herdrPane: Bool = false, composer: Bool = false, stop: Bool = false, terminal: Bool = false, attachments: Bool = false,
         slash: Bool = false, usage: Bool = false, modelAndPermission: Bool = false, forceQuit: Bool = false,
-        sendWhenDone: Bool = false, gitChanges: Bool = false, answer: Bool = false, answerAtSource: Bool = false
+        sendWhenDone: Bool = false, gitChanges: Bool = false, answer: Bool = false, answerAtSource: Bool = false, postsToGroup: Bool = false
     ) -> ConversationFeatures {
-        ConversationFeatures(
+        var features = ConversationFeatures(
             herdrPane: herdrPane, composer: composer, stop: stop, terminal: terminal, attachments: attachments, slash: slash,
             usage: usage, modelAndPermission: modelAndPermission, forceQuit: forceQuit, sendWhenDone: sendWhenDone,
             gitChanges: gitChanges, answer: answer, answerAtSource: answerAtSource)
+        features.postsToGroup = postsToGroup
+        return features
     }
 
     /// herdr 的對話(沒有能力清單):與原本相同。
@@ -45,6 +47,10 @@ struct ConversationFeaturesTests {
         Case(testDescription: "來源斷線(沒有能力)", origin: source([]), expected: entries(answerAtSource: true)),
         Case(testDescription: "只能讀", origin: source([.read]), expected: entries(answerAtSource: true)),
         Case(testDescription: "可送出", origin: source([.read, .send]), expected: entries(composer: true, sendWhenDone: true, answerAtSource: true)),
+        Case(testDescription: "可在群組發言:有輸入列,沒有附件", origin: source([.read, .postToGroup, .stop, .answer]),
+             expected: entries(composer: true, stop: true, sendWhenDone: true, answer: true, postsToGroup: true)),
+        Case(testDescription: "可在群組發言、唯讀:沒有輸入列", origin: source([.read, .postToGroup]), readOnly: true,
+             expected: entries(sendWhenDone: true, answerAtSource: true)),
         Case(testDescription: "可停止:沒有強制結束", origin: source([.read, .stop]), expected: entries(stop: true, answerAtSource: true)),
         Case(testDescription: "有終端機", origin: source([.read, .terminal]), expected: entries(terminal: true, answerAtSource: true)),
         Case(testDescription: "唯讀裝置沒有輸入列與停止", origin: source([.read, .send, .stop, .terminal]), readOnly: true,
