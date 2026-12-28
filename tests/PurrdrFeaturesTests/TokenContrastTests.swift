@@ -75,6 +75,25 @@ struct TokenContrastTests {
         #expect(missing.isEmpty, "\(missing.map(\.rawValue))")
     }
 
+    @Test("半透明的底要標它疊在哪些不透明底上,否則對比會拿沒疊色的值算")
+    func translucentBackgroundsDeclareUnderlays() {
+        for token in Set(Token.allCases.flatMap(\.spec.on)) where token.opacity != .opaque {
+            #expect(!token.spec.over.isEmpty, "\(token.rawValue)")
+            #expect(token.spec.over.allSatisfy { $0.opacity == .opaque }, "\(token.rawValue) 的底下要是不透明色")
+        }
+    }
+
+    /// 桌面版 macOS 27 樣式的三個用途(#1711):字疊在兩種半透明底上,由下面的「對比」驗實際疊出來的顏色。
+    @Test("桌面版的文字與底色成對", arguments: [
+        ("ink", "capsule-wash"), ("ink-placeholder", "capsule-wash"), ("destructive", "destructive-wash"),
+    ])
+    func desktopPairs(ink: String, wash: String) throws {
+        let ink = try #require(Token(rawValue: ink))
+        let wash = try #require(Token(rawValue: wash))
+        #expect(ink.spec.on.contains(wash))
+        #expect(wash.opacity.light < 1 && wash.opacity.dark < 1, "淺色與深色是半透明底")
+    }
+
     @Test("例外的底色要是該 token 標註的底色,否則例外永遠不會被算到")
     func exceptionsNameDeclaredBackgrounds() {
         for exception in Self.exceptions + Self.trackExceptions {
@@ -98,16 +117,27 @@ struct TokenContrastTests {
         case .text, .graphic:
             for background in token.spec.on {
                 for (appearance, elevated) in Self.levels {
-                    let under = Self.color(background, appearance, elevated: elevated)
-                    // 半透明的前景(系統的次要文字)先疊在底上再算。
-                    let over = Self.composite(
-                        Self.color(token, appearance, elevated: elevated), over: under, alpha: appearance.value(of: token.opacity))
-                    let ratio = over.contrastRatio(with: under)
-                    let minimum = token.spec.role == .graphic ? 3.0 : appearance.isHighContrast ? 7.0 : 4.5
-                    let label = "\(token.rawValue) 對 \(background.rawValue) \(appearance) elevated=\(elevated)"
-                    Self.expect(ratio, minimum: minimum, floor: Self.floor(Self.exceptions, token, background, appearance, elevated: elevated), label)
+                    for (underlay, under) in Self.painted(background, appearance, elevated: elevated) {
+                        // 半透明的前景(系統的次要文字)先疊在底上再算。
+                        let over = Self.composite(
+                            Self.color(token, appearance, elevated: elevated), over: under, alpha: appearance.value(of: token.opacity))
+                        let ratio = over.contrastRatio(with: under)
+                        let minimum = token.spec.role == .graphic ? 3.0 : appearance.isHighContrast ? 7.0 : 4.5
+                        let label = "\(token.rawValue) 對 \(background.rawValue)\(underlay) \(appearance) elevated=\(elevated)"
+                        Self.expect(ratio, minimum: minimum, floor: Self.floor(Self.exceptions, token, background, appearance, elevated: elevated), label)
+                    }
                 }
             }
+        }
+    }
+
+    /// 底實際畫出來的顏色:半透明的底要疊在它標的每一個底下色(`over`)上。
+    static func painted(_ background: Token, _ appearance: Appearance, elevated: Bool) -> [(underlay: String, color: ThemeColor)] {
+        let top = color(background, appearance, elevated: elevated)
+        guard !background.spec.over.isEmpty else { return [("", top)] }
+        return background.spec.over.map { under in
+            (" 疊在 \(under.rawValue)", composite(
+                top, over: color(under, appearance, elevated: elevated), alpha: appearance.value(of: background.opacity)))
         }
     }
 

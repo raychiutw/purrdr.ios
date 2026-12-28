@@ -99,4 +99,9 @@ enum Token: String, CaseIterable, Sendable {
     case syntaxVariable = "syntax-variable"
     case syntaxBuiltIn = "syntax-built-in"
 
+    // MARK: 桌面版 macOS 27 樣式(#1711;經匯出檔給 purrdr.desktop,iOS 畫面不用)
+    case inkPlaceholder = "ink-placeholder"
+    case capsuleWash = "capsule-wash"
+    case destructiveWash = "destructive-wash"
+
 }

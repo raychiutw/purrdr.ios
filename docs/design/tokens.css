@@ -72,6 +72,9 @@
   --syntax-literal: #6B2FC2;
   --syntax-variable: #005F8F;
   --syntax-built-in: #9A1F5E;
+  --ink-placeholder: #636366;
+  --capsule-wash: rgba(255, 255, 255, 0.75);
+  --destructive-wash: rgba(199, 0, 20, 0.075);
 }
 [data-theme="dark"] {
   --page: #000000;
@@ -146,6 +149,9 @@
   --syntax-literal: #C4A0FF;
   --syntax-variable: #6FC3F5;
   --syntax-built-in: #FF8FC0;
+  --ink-placeholder: #A4A4AB;
+  --capsule-wash: rgba(255, 255, 255, 0.08);
+  --destructive-wash: rgba(255, 138, 130, 0.15);
 }
 /* 增加對比 */
 @media (prefers-contrast: more) {
@@ -203,6 +209,9 @@
   --syntax-literal: #4E1E96;
   --syntax-variable: #004468;
   --syntax-built-in: #75103F;
+  --ink-placeholder: #48484A;
+  --capsule-wash: #FFFFFF;
+  --destructive-wash: rgba(156, 0, 16, 0.02);
 }
 [data-theme="dark"] {
   --page: #000000;
@@ -262,6 +271,9 @@
   --syntax-literal: #E4D4FF;
   --syntax-variable: #B6E1FA;
   --syntax-built-in: #FFCEE2;
+  --ink-placeholder: #DBDBDF;
+  --capsule-wash: rgba(255, 255, 255, 0.1);
+  --destructive-wash: rgba(255, 211, 207, 0.08);
 }
 }
 /* 深色 sheet(elevated) */

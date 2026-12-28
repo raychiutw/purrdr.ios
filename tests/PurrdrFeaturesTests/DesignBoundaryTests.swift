@@ -68,6 +68,8 @@ struct DesignBoundaryTests {
             .bubbleUser, .bubbleAgent, .disabledFill,
             // 只由 `PurrdrDesign` 的修飾用到。
             .switchOn, .terminalKey, .terminalKeyPressed, .terminalKeyLocked, .terminalKeyLockedPressed,
+            // 只給匯出檔(桌面版,#1711),iOS 畫面不用。
+            .inkPlaceholder, .capsuleWash, .destructiveWash,
         ]
         #expect(PaletteColor.allCases.map(\.token) == Token.allCases.filter { !surfaces.contains($0) })
         #expect(PaletteColor.allCases.allSatisfy { "\($0)" == "\($0.token)" })
