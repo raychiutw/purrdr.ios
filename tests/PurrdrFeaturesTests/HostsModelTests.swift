@@ -327,7 +327,7 @@ struct HostsModelTests {
         await model.agentList.load()
 
         #expect(model.agentList.list(for: model.selection)?.phase == .failed(
-            "The host didn’t answer in time. Make sure it’s awake and Tailscale is on for both devices."))
+            "The host didn’t answer in time. Make sure it’s awake and this device is on a network that can reach it."))
     }
 
     static let httpsStudio = HostConfiguration(

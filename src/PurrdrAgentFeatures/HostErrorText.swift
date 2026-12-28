@@ -31,6 +31,8 @@ package enum HostErrorText {
             connection == .openSSH
                 ? String(localized: "The host refused the connection. Check that Remote Login is on.")
                 : String(localized: "The host refused the connection. Check that Tailscale is on, on the host.")
+        case SSHConnectionError.hostNotFound, SSHConnectionError.timedOut, SSHConnectionError.unreachable:
+            unreachableText(error, viaTailscale: connection == .tailscaleSSH)
         case RelayEndpointError.notConfigured:
             String(localized: "Relay Mode needs to be set up on this host again.")
         case HostCredentialError.missingSecret:
@@ -78,6 +80,24 @@ package enum HostErrorText {
             String(localized: "This key has a passphrase, which isn’t supported. On your computer, run this, then paste the key again: ssh-keygen -p -N \"\" -f <key file>")
         case .malformed:
             String(localized: "This key is incomplete or damaged. Paste the whole file again.")
+        }
+    }
+
+    /// 連不上主機(#1627):確定經 Tailscale 連線才請人開 Tailscale;一般 SSH 與不知道連線方式時用都適用的說法。
+    private static func unreachableText(_ error: any Error, viaTailscale: Bool) -> String {
+        switch error {
+        case SSHConnectionError.hostNotFound:
+            viaTailscale
+                ? String(localized: "Couldn’t find this host. Check the address, and that Tailscale is on for this device.")
+                : String(localized: "Couldn’t find this host. Check the address, and that this device is on a network that can reach it.")
+        case SSHConnectionError.timedOut:
+            viaTailscale
+                ? String(localized: "The host didn’t answer in time. Make sure it’s awake and Tailscale is on for both devices.")
+                : String(localized: "The host didn’t answer in time. Make sure it’s awake and this device is on a network that can reach it.")
+        default:
+            viaTailscale
+                ? String(localized: "Couldn’t reach this host. Make sure Tailscale is on for both devices.")
+                : String(localized: "Couldn’t reach this host. Make sure it’s awake and this device is on a network that can reach it.")
         }
     }
 
@@ -299,12 +319,6 @@ package enum HostErrorText {
             String(localized: "This host looks different from before. If you didn’t reinstall or reset it, stop and check it in Settings > Hosts.")
         case SSHConnectionError.hostKeyUnverified:
             String(localized: "This host hasn’t been confirmed yet. Test the connection in Settings > Hosts.")
-        case SSHConnectionError.hostNotFound:
-            String(localized: "Couldn’t find this host. Check the address, and that Tailscale is on for this device.")
-        case SSHConnectionError.timedOut:
-            String(localized: "The host didn’t answer in time. Make sure it’s awake and Tailscale is on for both devices.")
-        case SSHConnectionError.unreachable:
-            String(localized: "Couldn’t reach this host. Make sure Tailscale is on for both devices.")
         case SSHConnectionError.tailscaleCheckCancelled:
             String(localized: "Tailscale sign-in was canceled. Try again when you’re ready to sign in.")
         case SSHConnectionError.tailscaleCheckTimedOut:

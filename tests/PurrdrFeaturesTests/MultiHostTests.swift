@@ -53,7 +53,7 @@ struct MultiHostTests {
         name: "Lab", endpoint: SSHEndpoint(host: "lab", username: "demo"), operatingSystem: .linux, hostKeyPin: pin)
     /// 錄製 snapshot 裡的 session(兩台主機都回同一份錄製，所以 pane id 與 session 都相同)。
     static let sessionA = "00000000-0000-0000-0000-000000000002"
-    static let timedOut = "The host didn’t answer in time. Make sure it’s awake and Tailscale is on for both devices."
+    static let timedOut = "The host didn’t answer in time. Make sure it’s awake and this device is on a network that can reach it."
 
     static func model(
         _ channels: BridgesByAddress, preferences: any HostChatPreferencesStore = InMemoryHostChatPreferencesStore(),

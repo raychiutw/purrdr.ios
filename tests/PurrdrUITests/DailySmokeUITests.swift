@@ -834,8 +834,8 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(rows.element(boundBy: 1).label.contains("In Use"), "啟用後第 2 組沒有標示使用中")
             // 刪除現在不是使用中的那一組:長按選單 → 移除 → 確認;只剩一組時開關消失。
             rows.element(boundBy: 0).press(forDuration: 1.0)
-            app.buttons["Remove"].firstMatch.tapWhenReady()
-            app.buttons["Remove"].firstMatch.tapWhenReady()
+            app.buttons["Delete Connection"].firstMatch.tapWhenReady()
+            app.buttons["Delete Connection"].firstMatch.tapWhenReady()
             XCTAssertTrue(UITestWait.until(timeout: 5) { rows.count == 1 }, "刪除後沒有剩一組連線方式")
             XCTAssertTrue(failover.waitUntilGone(timeout: 5), "只剩一組時自動備援開關還在")
             app.goBackOnePage()
