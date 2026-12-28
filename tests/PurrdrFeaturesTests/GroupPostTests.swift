@@ -89,4 +89,33 @@ struct GroupPostTests {
         #expect(setup.model.notice == notice)
         #expect(setup.model.draft == "Add basil")
     }
+
+    @Test("送出前群組變更了:用群組的說明,文字留在輸入框")
+    func groupChanged() async {
+        let setup = await Self.model(Self.agent([.read, .postToGroup]))
+        await setup.fake.stub(.snapshot, HostSnapshot(version: "", agents: [Self.agent([.read, .postToGroup])]))
+        await setup.fake.stub(.agentPrompt, failure: HostServiceError.paneChanged)
+        setup.model.draft = "Add basil"
+
+        await setup.model.send()
+
+        #expect(setup.model.notice == .groupRefused)
+        #expect(setup.model.draft == "Add basil")
+    }
+
+    @Test("無法確認有沒有貼上:訊息留在對話裡標示失敗,只送一次,不放回輸入框以免重複貼到群組")
+    func unproven() async {
+        let setup = await Self.model(Self.agent([.read, .postToGroup]))
+        await setup.fake.stub(.snapshot, HostSnapshot(version: "", agents: [Self.agent([.read, .postToGroup])]))
+        await setup.fake.stub(.agentPrompt, failure: HostRequestOutcomeUnknown(cause: HostActionUnproven()))
+        setup.model.draft = "Add basil"
+
+        await setup.model.send()
+
+        #expect(setup.model.notice == .unconfirmed(.unproven))
+        #expect(setup.model.echoes.map(\.text) == ["Add basil"])
+        #expect(setup.model.echoes.map(\.state) == [.failed(.unconfirmed(.unproven))])
+        #expect(setup.model.draft.isEmpty)
+        #expect(await setup.fake.promptKeys.count == 1)
+    }
 }

@@ -576,7 +576,7 @@ struct SendLockHint: View {
     private var text: LocalizedStringKey {
         switch lock {
         case .group(let name, let source): "You can’t message the group “\(name)” from this device. Open \(source) on your host to send."
-        case .chat(let source): "You can’t send messages in this chat from this device. Open \(source) on your host to send."
+        case .chat(let source): "You can’t send messages in this chat from this device. Open \(source) on your host to send. If this is a group, updating the host service may let you send here."
         }
     }
 }

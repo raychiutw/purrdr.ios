@@ -25810,13 +25810,13 @@
         }
       }
     },
-    "You can’t send messages in this chat from this device. Open %@ on your host to send." : {
+    "You can’t send messages in this chat from this device. Open %@ on your host to send. If this is a group, updating the host service may let you send here." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這支裝置無法在這個聊天送訊息。請在主機上打開 %@ 再送。"
+            "value" : "這支裝置無法在這個聊天送訊息。請在主機上打開 %@ 再送。如果這是群組，更新主機服務後可能就能從這裡送。"
           }
         }
       }

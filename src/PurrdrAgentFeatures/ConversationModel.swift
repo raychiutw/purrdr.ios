@@ -2326,7 +2326,9 @@ public final class ConversationModel {
             setEcho(id, state: .failed(.unconfirmed(reason)))
             notice = .unconfirmed(reason)
         case .notSent(let reason):
-            notice = reason == .actionRefused && features.postsToGroup ? .groupRefused : Self.notice(for: reason)
+            // 群組聊天沒有 Pane 可言:主機說對話已變更,指的是群組變更了。
+            let isGroupRefusal = features.postsToGroup && (reason == .actionRefused || reason == .conversationChanged)
+            notice = isGroupRefusal ? .groupRefused : Self.notice(for: reason)
             if reason == .readOnlyDevice { readOnlyState.observe(.sendRejected) }
             if isRetry {
                 // 主機回覆的拒絕會記在這個識別碼上,下次重試換新的。
@@ -2929,7 +2931,6 @@ public struct BackgroundStopRequest: Sendable, Equatable {
     }
 }
 
-/// 送出與中斷的提示(對話畫面上的非干擾式標示)。
 /// 送出的文字會貼到的群組。
 public struct GroupPost: Sendable, Equatable {
     /// 主機沒回報名稱時是 `nil`。
@@ -2944,6 +2945,7 @@ public enum SendLock: Sendable, Equatable {
     case chat(source: String)
 }
 
+/// 送出與中斷的提示(對話畫面上的非干擾式標示)。
 public enum SendNotice: Sendable, Equatable {
     /// agent 正在等一個問題：先回答它再送(什麼都沒送出)。
     case needsAnswer
