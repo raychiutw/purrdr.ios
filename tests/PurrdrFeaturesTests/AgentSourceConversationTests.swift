@@ -303,4 +303,51 @@ struct AgentSourceConversationTests {
 
         #expect(outcome == .sourceUnavailable)
     }
+
+    private struct HostSkills: SlashDiscovering {
+        var agent: String
+        var prefix = "/"
+        func catalog(cwd: String?, transcriptPath: String?, paneID: String?) async -> SlashCatalog {
+            SlashCatalog.merged([(.builtIn, SlashCommand(name: "model", summary: "Built-in"))], isComplete: true)
+        }
+        func agentSkills(paneID: String) async throws -> AgentSkillList? {
+            AgentSkillList(
+                catalog: SlashCatalog.merged([(.project, SlashCommand(name: "seed-plan", summary: "Plan seeds", prefix: prefix))], isComplete: true),
+                agent: agent)
+        }
+    }
+
+    private static func slashModel(_ kind: String, _ skills: HostSkills, _ features: Set<HostServiceFeature>) async -> ConversationModel {
+        let fake = FakeHostConnection()
+        await fake.setAdvertisedFeatures(features)
+        await fake.stub(.snapshot, HostSnapshot(version: "", agents: [chat([.send], kind: kind)]))
+        return ConversationModel(
+            client: HerdrClient(connection: fake), transcripts: TranscriptReader(connection: fake), paneID: paneID, knownSessionID: nil,
+            cache: InMemoryConversationCache(), clock: TestClock().clock, slashDiscovery: skills)
+    }
+
+    @Test("選單列出這個 Agent 自己的 skill;內建指令是終端機的操作,不列", arguments: [
+        ("claude", "claude_code", "/"), ("codex", "codex", "$"), ("antigravity", "antigravity", "/"),
+    ])
+    func listsTheAgentsSkills(_ kind: String, _ reported: String, _ prefix: String) async {
+        let model = await Self.slashModel(kind, HostSkills(agent: reported, prefix: prefix), [.slashListAgents, .slashListSources])
+
+        model.draft = prefix
+        await model.slash.load()
+
+        #expect(model.slash.isVisible)
+        #expect(model.slash.commands.map(\.name) == ["seed-plan"])
+    }
+
+    @Test("主機服務還不能列其他來源的 skill,或回了別的 Agent:沒有選單", arguments: [
+        (Set<HostServiceFeature>([.slashListAgents]), "claude_code"), (Set<HostServiceFeature>([.slashListAgents, .slashListSources]), "codex"),
+    ])
+    func noMenuWithoutSupport(_ features: Set<HostServiceFeature>, _ reported: String) async {
+        let model = await Self.slashModel("claude", HostSkills(agent: reported), features)
+
+        model.draft = "/"
+        await model.slash.load()
+
+        #expect(!model.slash.isVisible)
+    }
 }

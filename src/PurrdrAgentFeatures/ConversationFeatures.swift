@@ -12,7 +12,7 @@ public enum ConversationOrigin: Equatable, Sendable {
 }
 
 public struct ConversationFeatures: Equatable, Sendable {
-    /// 是不是 herdr 的 Pane:畫面判讀、`agent.controls`、在場回報、status line、slash 清單與整合狀態都只有 herdr 有。
+    /// 是不是 herdr 的 Pane:畫面判讀、`agent.controls`、在場回報、status line、內建 slash 指令與整合狀態都只有 herdr 有。
     public var herdrPane: Bool
     /// 輸入列(唯讀裝置沒有)。
     public var composer: Bool
@@ -20,8 +20,10 @@ public struct ConversationFeatures: Equatable, Sendable {
     public var stop: Bool
     public var terminal: Bool
     public var attachments: Bool
-    /// slash 指令與 `!` shell 模式。
-    public var slash: Bool
+    /// `/` 與 `$` 選單。只有 herdr 的 Pane 另列內建指令(那是終端機的操作);貼到群組的文字不會執行 skill,沒有選單。
+    public var skills: Bool
+    /// `!` shell 模式。
+    public var shellMode: Bool
     /// 用量環與用量面板。
     public var usage: Bool
     /// 模型、effort 與權限模式。
@@ -44,7 +46,7 @@ public struct ConversationFeatures: Equatable, Sendable {
     public var postsToGroup = false
 
     public init(
-        herdrPane: Bool, composer: Bool, stop: Bool, terminal: Bool, attachments: Bool, slash: Bool, usage: Bool,
+        herdrPane: Bool, composer: Bool, stop: Bool, terminal: Bool, attachments: Bool, skills: Bool, shellMode: Bool, usage: Bool,
         modelAndPermission: Bool, forceQuit: Bool, sendWhenDone: Bool, gitChanges: Bool, answer: Bool, answerAtSource: Bool
     ) {
         self.answer = answer
@@ -57,7 +59,8 @@ public struct ConversationFeatures: Equatable, Sendable {
         self.stop = stop
         self.terminal = terminal
         self.attachments = attachments
-        self.slash = slash
+        self.skills = skills
+        self.shellMode = shellMode
         self.usage = usage
         self.modelAndPermission = modelAndPermission
     }
@@ -81,7 +84,8 @@ public struct ConversationFeatures: Equatable, Sendable {
             stop: stop,
             terminal: herdr || capabilities.contains(.terminal),
             attachments: herdr && supportsAttachments,
-            slash: herdr, usage: herdr, modelAndPermission: herdr,
+            skills: herdr || (capabilities.contains(.send) && !posts),
+            shellMode: herdr, usage: herdr, modelAndPermission: herdr,
             // 強制結束是送 ctrl+c 給 herdr 的 Pane;其他來源只有停止。
             forceQuit: herdr && stop,
             // 其他來源排隊時主機要比對 session,沒有 session 的對話排不進去。
