@@ -287,6 +287,14 @@ enum DemoTranscripts {
         ]
     }
 
+    /// 新建出來的聊天收到訊息後接上的兩則。
+    static func createdReply(to prompt: String, number: Int, at date: Date) -> [TranscriptMessage] {
+        [
+            userPrompt("d3m0-n-\(number)-u", date, prompt),
+            assistantText("d3m0-n-\(number)-a", date.addingTimeInterval(2), "This is the demo host, so nothing actually ran."),
+        ]
+    }
+
     /// 群組成員的示範對話收到訊息後接上的兩則。
     static func groupReply(to prompt: String, number: Int, at date: Date) -> [TranscriptMessage] {
         [

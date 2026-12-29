@@ -947,6 +947,13 @@ final class DailySmokeUITests: XCTestCase {
             app.buttons["welcome.demo"].tap()
             XCTAssertTrue(app.reveal(app.element("spaces.tab.demo/w1:t1")), "沒有回到列表")
         }
+        step("「＋」先選要新增什麼(#1712)") {
+            app.buttons["toolbar.newChat"].firstMatch.tapWhenReady()
+            XCTAssertTrue(app.buttons["Bot Group"].firstMatch.waitUntilExists(timeout: 10), "「＋」沒有選單")
+            XCTAssertTrue(app.buttons["Project"].firstMatch.exists && app.buttons["Bot"].firstMatch.exists, "選單少了種類")
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72)).tap()
+            XCTAssertTrue(app.buttons["Bot Group"].firstMatch.waitUntilGone(timeout: 5), "選單沒有收起")
+        }
         step("其他來源的對話:列上寫明來源,長按沒有改名與關閉(#1601)") {
             let row = app.element("spaces.tab.demo/orca:demo-1")
             XCTAssertTrue(app.reveal(row), "沒有 Orca 那一列")

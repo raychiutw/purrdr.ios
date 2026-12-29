@@ -201,7 +201,7 @@ enum UITestingEnvironment {
                 channel: demo, files: DemoHostFileFetcher(),
                 // 示範主機在 UI 測試要明確開啟(`-demoCompanions`),其他測試的列表才不會多出它們的列(正式的 Demo 模式一律有)。
                 companions: configuration.showsDemoCompanions ? DemoCompanions.make(demo) : [], reset: { await demo.resetSession() },
-                hostService: DemoHostServiceTransport(host: demo)),
+                hostService: DemoHostServiceTransport(host: demo), creator: DemoSourceCreator(host: demo)),
             connectivity: HostsConnectivity(
                 connection: connection,
                 // 最新的主機服務版本固定,不連 GitHub(#362)。

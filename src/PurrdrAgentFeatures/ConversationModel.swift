@@ -983,7 +983,7 @@ public final class ConversationModel {
 
     public init(
         client: HerdrClient, transcripts: TranscriptReader, paneID: String, knownSessionID: String?, knownTarget: TranscriptTarget? = nil, knownAgent: Agent? = nil,
-        cache: any ConversationCache, clock: ConversationClock = ConversationClock(), openLines: Int? = nil,
+        awaitsNewAgent: Bool = false, cache: any ConversationCache, clock: ConversationClock = ConversationClock(), openLines: Int? = nil,
         openMaxBytes: Int? = nil, pageLines: Int = 200,
         drafts: DraftStore = DraftStore(), slashDiscovery: (any SlashDiscovering)? = nil, haptics: any Haptics = SilentHaptics(),
         hostName: @escaping @MainActor () -> String? = { nil },
@@ -995,6 +995,7 @@ public final class ConversationModel {
         sleep: @escaping Sleep = Sleeping.task,
         readOnlyDevice: ReadOnlyDeviceTracker = ReadOnlyDeviceTracker()
     ) {
+        self.awaitsNewAgent = awaitsNewAgent
         self.readOnlyState = readOnlyDevice
         self.modelCatalogProvider = modelCatalog
         self.updates = updates
@@ -1310,6 +1311,9 @@ public final class ConversationModel {
         loadingIndicatorArmed = true
     }
 
+    /// 剛建立的聊天:列表還沒出現時先重讀一次清單,仍沒有才說明 Agent 不在了。
+    @ObservationIgnored private var awaitsNewAgent = false
+
     /// 手上的對話參照主機不認得了,下一次輪詢先重讀 Agent 清單。
     @ObservationIgnored private var needsFreshAgents = false
 
@@ -1371,9 +1375,15 @@ public final class ConversationModel {
         readOnlyState.observe(.reported((try? await client.isReadOnlyDevice()) == true))
         currentAgent = snapshot.agents.first { $0.paneID == paneID }
         controlSwitcher.noteSession(controlSessionKey)
+        if currentAgent != nil { awaitsNewAgent = false }
         // 清單與停止識別碼只屬於取得它們的那個 session(#1722)。
         if currentAgent?.sessionID != agentsPaneSession { dropSubagentList() }
         guard let agent = currentAgent else {
+            if awaitsNewAgent {
+                awaitsNewAgent = false
+                needsFreshAgents = true
+                return
+            }
             clearSuggestion()
             unbind()
             phase = .agentGone

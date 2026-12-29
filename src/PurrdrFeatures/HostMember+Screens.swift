@@ -84,7 +84,7 @@ extension HostMember {
             client: client, transcripts: transcripts, paneID: route.paneID, knownSessionID: sessionID,
             // 列表已有這個 pane 的 Agent:快取用它的對話鍵;找對話檔與讀主機狀態並行(#661)。
             knownAgent: list.updates.snapshot?.agents.first { $0.paneID == route.paneID },
-            cache: conversationCache, drafts: drafts,
+            awaitsNewAgent: createdPaneIDs.contains(route.paneID), cache: conversationCache, drafts: drafts,
             slashDiscovery: capabilities.slashDiscovery.value,
             haptics: environment.haptics(),
             // 標題列副標一律是聊天所在主機的名稱(#270)。
@@ -131,6 +131,43 @@ extension HostMember {
             supportsExistingWorkspaces: supportsNewChatInWorkspace, integration: agentIntegrationModel())
         if let workspaceID { model.preselectWorkspace(workspaceID) }
         return model
+    }
+
+    /// 這台主機的對話來源能新增什麼(#1712):每台主機只建一次;沒有主機服務連線時沒有。
+    package func creationCatalogModel() -> CreationCatalogModel? {
+        if let creationCatalog { return creationCatalog }
+        guard let creator = capabilities.creator ?? capabilities.hostServiceConnection.value else { return nil }
+        let model = CreationCatalogModel(creator: creator)
+        creationCatalog = model
+        return model
+    }
+
+    /// 在對話來源新增專案、Bot 或群組的表單;結果不明的那一份會原樣回來。
+    package func sourceCreation(kind: CreationKind, source: CreationSource) -> SourceCreationModel? {
+        let sourceID = source.id
+        guard let fallback = creationConnections(sourceID: sourceID) else { return nil }
+        // 不能持有成員本身:表單由 `HostsModel` 保存,要跟著目前的成員。
+        let currentMember = currentMember
+        return creationForms.model(kind: kind, source: source) {
+            SourceCreationModel(
+                kind: kind, source: source,
+                connect: { currentMember?()?.creationConnections(sourceID: sourceID) ?? fallback })
+        }
+    }
+
+    private func creationConnections(sourceID: String) -> SourceCreationModel.Connections? {
+        guard let catalog = creationCatalogModel() else { return nil }
+        let connection = capabilities.connection
+        // 當場新增資料夾走檔案管理(`files.mkdir`)。
+        let makeFolder: (@Sendable (String) async throws -> Void)? = capabilities.hostServiceConnection.value
+            .map { files in { @Sendable path in _ = try await files.filesMkdir(path: path) } }
+        return .init(
+            creator: catalog.creator, isReadOnlyDevice: { (try? await connection.isReadOnlyDevice()) == true },
+            folders: capabilities.folders, makeFolder: makeFolder, folderGate: fileManagementGate,
+            reload: {
+                await catalog.load()
+                return catalog.source(sourceID)
+            })
     }
 
     /// 用量區(#389):面板(單一 Agent)與主機 tab(Claude 與 Codex)共用。HTTPS 主機沒有來源,整區是「等主機服務支援」。
