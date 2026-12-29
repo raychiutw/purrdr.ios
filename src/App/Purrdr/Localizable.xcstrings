@@ -25334,7 +25334,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "請先更新主機上的主機服務,才能只停一個子 Agent。什麼都沒停。"
+            "value" : "請先更新主機上的主機服務，才能只停一個子 Agent。什麼都沒停。"
           }
         }
       }
