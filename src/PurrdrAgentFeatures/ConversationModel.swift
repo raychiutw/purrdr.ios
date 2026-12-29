@@ -201,6 +201,8 @@ public final class ConversationModel {
 
     /// Claude 的背景 agents 窗格(F10「背景 agents 列」),由主機判讀(`pane.screen_state` 的 agents_pane,ADR-0037);沒有窗格是 `nil`。
     public private(set) var agentsPane: ReportedAgentsPane?
+    /// 最近一次讀窗格是主機看不懂(不是沒有):此時 `agentsPane` 為 `nil` 不代表子 Agent 結束了(#1722)。
+    private var agentsPaneUnreadable = false
     /// 上次讀到窗格的時間：執行中列的經過時間 = 畫面值 + 之後經過的秒數。
     public private(set) var agentsPaneReadAt: Date?
 
@@ -1482,6 +1484,7 @@ public final class ConversationModel {
         defer { lastPolledStatus = agentStatus }
         guard agentsPaneRequested, let state = await screens.screenState(for: .agentsPane), let reading = state.agentsPane else { return }
         agentsPane = reading.value
+        agentsPaneUnreadable = reading == .unknown || reading == .unsupported
         agentsPaneReadAt = clock.now()
     }
 
@@ -2264,7 +2267,7 @@ public final class ConversationModel {
         subagentStopRequest = nil
         guard canStopSubagent else { return nil }
         guard let row = agentsPane?.rows.first(where: { $0.stopID == request.stopID }) else {
-            subagentStop = SubagentStop(request: request, outcome: .alreadyEnded)
+            subagentStop = SubagentStop(request: request, outcome: agentsPaneUnreadable ? .unreadable : .alreadyEnded)
             return nil
         }
         guard row.kind == request.kind, row.task == request.task else {

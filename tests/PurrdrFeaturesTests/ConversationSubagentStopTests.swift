@@ -98,6 +98,20 @@ struct ConversationSubagentStopTests {
         #expect(await Self.stops(connection).isEmpty)
     }
 
+    @Test("確認期間清單讀不懂了:照實說讀不到,不說已經結束")
+    func listUnreadableWhileConfirming() async throws {
+        let (connection, model) = await Self.working()
+        model.requestSubagentStop(try Self.row(model, 0))
+
+        await connection.setScreenState(ReportedScreenState(agent: "claude", agentsPane: .unknown))
+        await connection.expect(.snapshot, wire: ConversationSendExpectationTests.snapshot("idle"))
+        await model.poll()
+        await model.acceptSubagentStop()?.value
+
+        #expect(model.subagentStop?.outcome == .unreadable)
+        #expect(await Self.stops(connection).isEmpty)
+    }
+
     @Test("確認期間同一個識別碼指到別的:什麼都不送")
     func targetChangedWhileConfirming() async throws {
         let (connection, model) = await Self.working()
