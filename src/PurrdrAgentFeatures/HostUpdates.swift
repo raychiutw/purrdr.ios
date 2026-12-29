@@ -262,7 +262,7 @@ public final class HostUpdates {
             var resubscribeNow = false
             let readBeforeSubscribing = needsSnapshot
             do {
-                if needsSnapshot { try await refresh() }
+                if needsSnapshot { try await followingRefresh() }
                 needsSnapshot = false
                 let panes = agentPaneIDs
                 let layout = subscribesToLayout
@@ -307,7 +307,7 @@ public final class HostUpdates {
                     pendingNamedPanes = []
                     let layoutOnly = !pendingNonLayoutEvent
                     pendingNonLayoutEvent = false
-                    try await refresh(namedPanes: namedPanes)
+                    try await followingRefresh(namedPanes: namedPanes)
                     // 拖動分隔線時 layout.updated 每一步都送:讀完後先等最小間隔,期間的事件併成下一次(尾端)讀取。
                     if layoutOnly, !pendingNonLayoutEvent { try await layoutThrottle.wait(atMost: Self.layoutMinimumInterval) }
                     if subscriptionStarted { isSubscribed = true }
@@ -408,8 +408,14 @@ public final class HostUpdates {
     /// herdr 的 Agent 的 Pane:只有它們能訂 herdr 的狀態事件。
     private var agentPaneIDs: [String] { snapshot?.agents.filter { $0.source == nil }.map(\.paneID) ?? [] }
 
-    /// 有一段時間沒在收事件,還沒讀快照補上。訂閱一結束(或主機不能訂閱)就成立,讀到快照才清掉。
+    /// 有一段時間沒在收事件,還沒讀快照補上。訂閱一結束(或主機不能訂閱)就成立,只有更新迴圈自己讀到快照才清掉。
     @ObservationIgnored private var hasEventGap = true
+
+    /// 更新迴圈的讀取:讀到就補上了缺口。
+    private func followingRefresh(namedPanes: Set<String> = []) async throws {
+        try await refresh(namedPanes: namedPanes)
+        hasEventGap = false
+    }
 
     private func refresh(namedPanes: Set<String> = []) async throws {
         isReading = true
@@ -434,7 +440,6 @@ public final class HostUpdates {
         lastLoadedAt = now()
         for id in paneWatchers.keys { paneWatchers[id]?.publish(from: fresh) }
         for reader in snapshotReaders.values { reader.yield(SnapshotRead(namedPanes: namedPanes, followsGap: hasEventGap)) }
-        hasEventGap = false
         onSnapshot?(fresh)
         if isNewConnection {
             onConnected?()

@@ -349,6 +349,27 @@ struct HostUpdatesTests {
         #expect(gaps.values == [true, true])
     }
 
+    @Test("訂閱之前另外讀過一次快照:訂閱後的第一份仍標明中間沒收到事件")
+    func readsOutsideTheSubscriptionDoNotCloseTheGap() async throws {
+        let connection = FakeHostConnection()
+        await Self.expectSnapshots(connection, count: 2)
+        await connection.expectSubscription(wire: Self.started)
+        let updates = HostUpdates(client: HerdrClient(connection: connection), sleep: RecordingSleeper { _ in true }.sleep)
+        await updates.load()
+        let reads = updates.snapshotReads()
+        let gaps = GapLog()
+        let collecting = Task { for await read in reads { gaps.values.append(read.followsGap) } }
+        let task = Task { await updates.run() }
+        defer {
+            collecting.cancel()
+            task.cancel()
+        }
+
+        try await waitUntil { await MainActor.run { !gaps.values.isEmpty } }
+
+        #expect(gaps.values == [true])
+    }
+
     @Test("連不上時退避 1 秒起倍增、上限 30 秒")
     func failuresBackOff() async throws {
         let connection = FakeHostConnection()

@@ -298,16 +298,11 @@ public struct AgentListView: View {
         if !waiting.isEmpty {
             Section {
                 ForEach(waiting, id: \.host) { waiting in
-                    let known = hostTools?.ades(waiting.host)?.nextStep
-                    let next = known ?? .none
-                    let text = HostNotReadyText(known, reason: waiting.reason)
+                    let next = hostTools?.ades(waiting.host)?.nextStep
+                    let text = HostNotReadyText(next, reason: waiting.reason)
                     Button {
                         guard case .host(let id) = waiting.host else { return }
-                        switch next {
-                        case .setUp(let tool): window?.openToolSetup(tool, of: id)
-                        case .choose: window?.openHostPage(id)
-                        case .none: window?.openHerdrSetup(of: id)
-                        }
+                        window?.continueSetup(next, of: id)
                     } label: {
                         LabeledContent {
                             Text(verbatim: text.shortTitle).foregroundStyle(.palette(.inkSecondary))

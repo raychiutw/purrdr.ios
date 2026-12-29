@@ -424,6 +424,11 @@ public final class TopNavigationModel {
         sheet = nil
     }
 
+    /// 主機還不能用時的下一步:知道要設定哪一個工具就開它的頁;還沒讀到工具清單、要使用者選、或沒有明確的一個,開主機頁。
+    package func continueSetup(_ next: HostADEs.NextStep?, of id: UUID) {
+        if case .setUp(let tool) = next { openToolSetup(tool, of: id) } else { openHostPage(id) }
+    }
+
     /// 開所有主機用量頁:切到設定 tab。
     public func openAllUsage() {
         pendingAllUsage = true

@@ -34,7 +34,7 @@ struct HerdrNotReadyEmptyState: View {
                     }
                 } else {
                     Button("Finish Setup") {
-                        if case .setUp(let tool) = next { window.openToolSetup(tool, of: id) } else { window.openHerdrSetup(of: id) }
+                        window.continueSetup(next, of: id)
                     }
                     .primaryInlineButton()
                     .accessibilityIdentifier("agentList.finishSetup")

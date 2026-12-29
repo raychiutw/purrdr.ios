@@ -375,4 +375,23 @@ struct NewChatBlockerTests {
         try navigation.openToolSetup(tools.element(at: 1), of: host)
         #expect(navigation.pendingADEPage == .init(host: host, ade: "orca"))
     }
+
+    @Test("工具清單還沒讀到、或要使用者選:開主機頁,不假設是 herdr")
+    func unknownNextStepOpensHostPage() {
+        let host = UUID()
+        for next in [nil, Self.ades(herdr: .notInstalled, orca: .notInstalled).nextStep] {
+            let navigation = TopNavigationModel()
+            navigation.continueSetup(next, of: host)
+            #expect(navigation.pendingSettingsHost == host)
+            #expect(navigation.pendingHerdrSetup == nil)
+        }
+    }
+
+    @Test("只有一個工具要設定:直接開它的頁")
+    func singleNextStepOpensThatTool() {
+        let host = UUID()
+        let navigation = TopNavigationModel()
+        navigation.continueSetup(Self.ades(herdr: .notInstalled, orca: .notPaired).nextStep, of: host)
+        #expect(navigation.pendingADEPage == .init(host: host, ade: "orca"))
+    }
 }
