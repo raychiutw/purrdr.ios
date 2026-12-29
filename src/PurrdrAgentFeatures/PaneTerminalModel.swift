@@ -14,6 +14,8 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
     /// 格數上限：herdr 會接受 5000 欄並回很大的 full frame。
     package static let maxColumns = 500
     package static let maxRows = 200
+    /// 來源終端機的主機(raychiutw/purrdr.host#521)接受的最小格數。
+    package static let sourceMinimum = TerminalGrid(columns: 20, rows: 8)
     /// 貼上的上限。貼上必須一則送完(切塊後就不是完整的 bracketed paste);herdr 單則上限 1 MiB(含 base64 膨脹)。
     package static let maxPasteBytes = 256 * 1024
     /// 模擬器接上前暫存的輸出上限，超過丟最舊的。
@@ -392,7 +394,9 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
     /// 回報的一律是手機放得下的格數(畫面照來源的欄列數排時也是);來源持有尺寸時只記下、不送。
     public func viewDidResize(columns: Int, rows: Int) {
         guard columns > 0, rows > 0 else { return }
-        let clamped = (columns: min(columns, Self.maxColumns), rows: min(rows, Self.maxRows))
+        // 來源的終端機:主機把太小的格數拉到它的下限,照下限要,回來的畫面才不會被當成別處改的。
+        let minimum = isSourceTerminal ? Self.sourceMinimum : TerminalGrid(columns: 1, rows: 1)
+        let clamped = (columns: min(max(columns, minimum.columns), Self.maxColumns), rows: min(max(rows, minimum.rows), Self.maxRows))
         measuredSize = (columns, rows)
         size = clamped
         if status == .waitingForSize {

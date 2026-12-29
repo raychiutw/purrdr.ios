@@ -639,6 +639,18 @@ struct SourceTerminalResizedElsewhereTests {
         #expect(model.canTakeOver)
     }
 
+    @Test("手機放得下的格數比主機的下限小:照下限要,主機回來的畫面不算別處改的")
+    func hostMinimum() async throws {
+        let (connection, model, recorder) = try await Self.connected()
+
+        await Self.resize(model, 12, 5)
+        try await Self.frame(20, 8, connection, recorder)
+
+        try await waitUntil { await !connection.paneTerminalInputs.isEmpty }
+        #expect(await connection.paneTerminalInputs == [.resize(columns: 20, rows: 8)])
+        #expect(!model.canTakeOver)
+    }
+
     @Test("接管:先放開再以手機目前的格數接上,只帶 takeover")
     func takeOver() async throws {
         let (connection, model, recorder) = try await Self.connected()
