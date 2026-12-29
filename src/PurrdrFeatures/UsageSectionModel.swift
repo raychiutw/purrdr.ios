@@ -42,6 +42,8 @@ public final class UsageSectionModel {
         case rows
         /// 還沒回報過,或所有用量週期都已過重設時間。
         case noData
+        /// 其他對話來源的聊天,主機沒回任何週期:判斷不出它用哪個帳號。
+        case unknownAccount
         /// 主機還沒同意包裝腳本:顯示「啟用用量顯示」。
         case needsEnable
         case failed(PlanUsageFailure)
@@ -121,7 +123,8 @@ public final class UsageSectionModel {
             guard let source = source(agent), isListed(agent, source) else { return nil }
             switch raw[agent] ?? .loading {
             case .loading: return Entry(agent: agent, state: .loading, rows: [], staleMinutes: nil)
-            case .noData: return Entry(agent: agent, state: .noData, rows: [], staleMinutes: nil)
+            case .noData:
+                return Entry(agent: agent, state: source.asksForPane ? .unknownAccount : .noData, rows: [], staleMinutes: nil)
             case .needsEnable: return Entry(agent: agent, state: .needsEnable, rows: [], staleMinutes: nil)
             case .failed(let failure): return Entry(agent: agent, state: .failed(failure), rows: [], staleMinutes: nil)
             case .loaded(let usage):

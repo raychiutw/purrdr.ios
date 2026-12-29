@@ -186,6 +186,8 @@ public final class ConversationModel {
         if let percent = sessionStatus?.contextPercent { result.contextPercent = Int(percent.rounded()) }
         return result
     }
+    /// 查方案用量要帶的 Pane:其他來源的聊天用的帳號可能和主機登入的不同;herdr 的 Pane 與省略一樣,不帶。
+    public var sourceUsagePaneID: String? { features.isSourceTerminal ? paneID : nil }
     /// context 用量(用量 sheet):有上限時有百分比,查不到上限只給 token 數;什麼都沒讀到是 `nil`。
     public var contextUsage: ContextUsage? { ContextUsage(progress: progress, status: sessionStatus) }
     /// context 的已用 token 數與視窗上限(用量 sheet 的「已用／總 token」);讀不到上限時是 `nil`。

@@ -86,7 +86,9 @@ public struct ConversationFeatures: Equatable, Sendable {
             terminal: herdr || capabilities.contains(.terminal),
             attachments: herdr && supportsAttachments,
             skills: herdr || (capabilities.contains(.send) && !posts),
-            shellMode: herdr, usage: herdr, modelAndPermission: herdr,
+            shellMode: herdr,
+            // 其他來源的聊天也看得到(帶 Pane 查那段對話的帳號);唯讀裝置一樣看得到。
+            usage: origin != nil, modelAndPermission: herdr,
             // 強制結束是送 ctrl+c 給 herdr 的 Pane;其他來源只有停止。
             forceQuit: herdr && stop,
             // 其他來源排隊時主機要比對 session,沒有 session 的對話排不進去。
