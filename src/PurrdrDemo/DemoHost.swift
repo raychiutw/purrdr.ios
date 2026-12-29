@@ -259,6 +259,8 @@ public actor DemoHost: HostChannel {
         var deviceApprovalMismatches = 0
         var deviceApprovalSubscriptions = 0
         var uploads = 0
+        /// 單獨讀 CSV 匯出差異的次數(變更頁送出評論前的重新確認)。
+        var csvDiffReads = 0
         /// 推播外掛是否已安裝(主頁開通知的 UI 測試,#246)。
         var pushPluginInstalled = false
         /// 已配對的裝置 id → 靜音清單。

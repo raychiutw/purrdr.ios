@@ -39,12 +39,12 @@ struct GitDiffTests {
         let readme = GitDiffLines.parse(Self.example)
         let swift = GitDiffLines.parse("@@ -40,2 +40,2 @@\n func field() {\n-  return v\n+  guard ok else { return v }\n")
         let comments = try [
-            GitReviewComment(path: "Sources/CSVExport.swift", line: swift.element(at: 3), body: "換行 \\r 也要算進去"),
-            GitReviewComment(path: "README.md", line: readme.element(at: 4), body: "  改成一天三次  \n"),
-            GitReviewComment(path: "README.md", line: readme.element(at: 3), body: "這行為什麼刪掉？"),
+            GitReviewComment(path: "Sources/CSVExport.swift", line: swift.element(at: 3), body: "換行 \\r 也要算進去", file: GitReviewFile(kind: .modified, lines: [])),
+            GitReviewComment(path: "README.md", line: readme.element(at: 4), body: "  改成一天三次  \n", file: GitReviewFile(kind: .modified, lines: [])),
+            GitReviewComment(path: "README.md", line: readme.element(at: 3), body: "這行為什麼刪掉？", file: GitReviewFile(kind: .modified, lines: [])),
         ]
 
-        let message = GitReviewMessage.compose(comments, fileOrder: ["README.md", "Sources/CSVExport.swift"])
+        let message = GitReviewMessage.compose(comments, fileOrder: ["README.md", "Sources/CSVExport.swift"]) { _, _ in "" }
 
         #expect(message == """
             README.md:3
@@ -64,6 +64,19 @@ struct GitDiffTests {
     @Test("空白評論不組進訊息")
     func blankCommentsAreSkipped() throws {
         let line = try GitDiffLines.parse(Self.example).element(at: 4)
-        #expect(GitReviewMessage.compose([GitReviewComment(path: "README.md", line: line, body: " \n ")], fileOrder: ["README.md"]).isEmpty)
+        #expect(GitReviewMessage.compose([GitReviewComment(path: "README.md", line: line, body: " \n ", file: GitReviewFile(kind: .modified, lines: []))], fileOrder: ["README.md"]) { _, _ in "" }.isEmpty)
+    }
+
+    @Test("CRLF 的差異一行一行切開,內容不帶 \\r")
+    func parsesCRLF() {
+        let lines = GitDiffLines.parse("@@ -1,2 +1,2 @@\r\n one\r\n-two\r\n+three\r\n")
+        #expect(lines.map(\.text) == ["@@ -1,2 +1,2 @@", "one", "two", "three"])
+        #expect(lines.map(\.newLine) == [nil, 1, nil, 2])
+    }
+
+    @Test("第一個 @@ 之前的檔頭不是差異的行")
+    func skipsFileHeaders() {
+        let lines = GitDiffLines.parse("diff --git a/a b/a\nindex 1..2 100644\n--- a/a\n+++ b/a\n@@ -1 +1 @@\n-x\n+y\n")
+        #expect(lines.map(\.text) == ["@@ -1 +1 @@", "x", "y"])
     }
 }

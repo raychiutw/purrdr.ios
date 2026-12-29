@@ -32,7 +32,7 @@ struct ConversationReviewTests {
         setup.model.draft = "還沒打完"
 
         #expect(setup.model.canSendReview)
-        await setup.model.sendReview(Self.review)
+        await setup.model.sendReview(Self.review, sessionID: ConversationModelTests.sessionID)?.value
 
         #expect(seen == [Self.review])
         let prompts = await ConversationSendTests.promptRequests(setup)
@@ -47,7 +47,7 @@ struct ConversationReviewTests {
         let setup = try await Self.opened(steps: [SendStepClosure { _, _ in .halt(SendHalt(restoresDraft: true)) }])
         setup.model.draft = "還沒打完"
 
-        await setup.model.sendReview(Self.review)
+        await setup.model.sendReview(Self.review, sessionID: ConversationModelTests.sessionID)?.value
 
         #expect(await ConversationSendTests.promptRequests(setup).isEmpty)
         #expect(setup.model.draft == Self.review + "\n還沒打完")
@@ -75,6 +75,120 @@ struct ConversationReviewTests {
         #expect(requests.contains { if case .status = $0 { true } else { false } }, "沒有讀變更清單")
         #expect(cwds.count == 2 && cwds.allSatisfy { $0.hasPrefix("/") })
         #expect(changes.canSendReview)
+    }
+
+    @Test("還有沒送出的評論時,離開變更頁再進來是同一份")
+    func changesKeepUnsentComments() async throws {
+        let git = FakeGitChanges(
+            status: GitWorkingTreeStatus(branch: nil, files: []), diffs: GitDiffSet(files: [], truncated: false))
+        let setup = try await Self.opened(steps: [], git: git)
+        let first = try #require(setup.model.makeChanges())
+        first.setComment("改", on: try GitDiffLines.parse("@@ -1 +1 @@\n+a\n").element(at: 1), in: "a")
+
+        let again = try #require(setup.model.makeChanges())
+
+        #expect(again === first)
+        #expect(again.phase == .loading)
+        #expect(again.comments.count == 1)
+    }
+
+    @Test("換了 Agent session 就不沿用舊評論")
+    func newSessionDropsComments() async throws {
+        let git = FakeGitChanges(
+            status: GitWorkingTreeStatus(branch: nil, files: []), diffs: GitDiffSet(files: [], truncated: false))
+        let setup = try await Self.opened(steps: [], git: git)
+        let first = try #require(setup.model.makeChanges())
+        first.setComment("改", on: try GitDiffLines.parse("@@ -1 +1 @@\n+a\n").element(at: 1), in: "a")
+        await setup.host.bridge.expect(ConversationSendTests.bridge, reply: ConversationSendTests.snapshot {
+            $0["agent_session"] = ["source": "herdr:claude", "agent": "claude", "kind": "id", "value": "00000000-0000-0000-0000-0000000000ff"]
+        })
+        await setup.model.poll()
+
+        let second = try #require(setup.model.makeChanges())
+        #expect(second !== first)
+    }
+
+    @Test("聊天不能送出時不收下評論")
+    func rejectsReviewWithoutTarget() async throws {
+        let setup = try await ConversationSendTests.setup()
+
+        #expect(!setup.model.canSendReview)
+        #expect(setup.model.sendReview(Self.review, sessionID: ConversationModelTests.sessionID) == nil)
+    }
+
+    static let otherSession = "00000000-0000-0000-0000-0000000000ff"
+
+    /// 開著變更頁、寫好一則評論;主機上的差異沒變。
+    private static func commenting() async throws -> (ConversationSendTests.Setup, ChangesModel) {
+        let hunks = "@@ -1 +1,2 @@\n keep()\n+added()\n"
+        let git = FakeGitChanges(
+            status: GitWorkingTreeStatus(branch: nil, files: []),
+            diffs: GitDiffSet(files: [GitFileDiff(path: "a", kind: .modified, content: .hunks(hunks))], truncated: false))
+        let setup = try await opened(steps: [], git: git)
+        let changes = try #require(setup.model.makeChanges())
+        changes.setComment("改", on: try GitDiffLines.parse(hunks).element(at: 2), in: "a")
+        return (setup, changes)
+    }
+
+    private static func switchedSnapshot() -> FakeReply {
+        ConversationSendTests.snapshot {
+            $0["agent_session"] = ["source": "herdr:claude", "agent": "claude", "kind": "id", "value": otherSession]
+        }
+    }
+
+    @Test("變更頁開著時聊天讀到新的 session:不能送、評論留著")
+    func polledSessionChangeBlocksReview() async throws {
+        let (setup, changes) = try await Self.commenting()
+        await setup.host.bridge.expect(ConversationSendTests.bridge, reply: Self.switchedSnapshot())
+        await setup.model.poll()
+
+        #expect(!changes.canSendReview)
+        #expect(await changes.prepareReview() == nil)
+        #expect(changes.reviewAsIs() == nil)
+        #expect(changes.comments.count == 1)
+    }
+
+    @Test("變更頁蓋住聊天、沒有輪詢時換了 session:確認時重讀,不送")
+    func unpolledSessionChangeBlocksReview() async throws {
+        let (setup, changes) = try await Self.commenting()
+        await setup.host.bridge.expect(ConversationSendTests.bridge, reply: Self.switchedSnapshot())
+
+        #expect(await changes.prepareReview() == nil)
+
+        #expect(!changes.canSendReview)
+        #expect(changes.comments.count == 1)
+    }
+
+    @Test("別的對話的評論聊天不收")
+    func rejectsReviewFromAnotherSession() async throws {
+        let setup = try await Self.opened(steps: [])
+
+        #expect(setup.model.sendReview(Self.review, sessionID: Self.otherSession) == nil)
+    }
+
+    @Test("交出去之後、送出前換了 session:主機的新鮮快照擋下,不送給新對話")
+    func sessionSwitchDuringDeliveryDoesNotSend() async throws {
+        let setup = try await Self.opened(steps: [])
+        await setup.host.bridge.expect(ConversationSendTests.bridge, reply: Self.switchedSnapshot())
+
+        await setup.model.sendReview(Self.review, sessionID: ConversationModelTests.sessionID)?.value
+
+        #expect(await ConversationSendTests.promptRequests(setup).isEmpty)
+        #expect(setup.model.draft == Self.review)
+    }
+
+    @Test("「照樣送出」也先確認對話沒換")
+    func sendAnywayRereadsSession() async throws {
+        let (setup, changes) = try await Self.commenting()
+        await setup.host.bridge.expect(ConversationSendTests.bridge, reply: Self.switchedSnapshot())
+        var sent: [ChangesModel.PreparedReview?] = []
+
+        changes.startSendAnyway { sent.append($0) }
+        await changes.reviewCheck?.value
+
+        #expect(sent == [nil])
+        #expect(changes.isConversationChanged)
+        #expect(changes.comments.count == 1)
     }
 
     // MARK: - 更多選單的 Git 變更項目(#381)

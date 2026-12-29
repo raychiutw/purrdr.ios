@@ -6,6 +6,23 @@
       "shouldTranslate" : false,
       "localizations" : {}
     },
+    "%@ (originally line %lld)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ (originally line %2$lld)"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@(原本的第 %2$lld 行)"
+          }
+        }
+      }
+    },
     "%@ Isn’t Connected Yet" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3747,6 +3764,17 @@
         }
       }
     },
+    "Check Again" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新確認"
+          }
+        }
+      }
+    },
     "Check Host" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3765,6 +3793,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "請再確認這台主機"
+          }
+        }
+      }
+    },
+    "Check Your Comments" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確認評論"
           }
         }
       }
@@ -3853,6 +3892,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "只在這支裝置上檢查，內容沒有送到任何地方。"
+          }
+        }
+      }
+    },
+    "Checking Changes…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在確認差異…"
           }
         }
       }
@@ -5510,6 +5560,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法檢查主機上的工具。"
+          }
+        }
+      }
+    },
+    "Couldn’t check this line again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒辦法重新確認這一行。"
           }
         }
       }
@@ -7557,6 +7618,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "編輯"
+          }
+        }
+      }
+    },
+    "Edit Comment" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "修改評論"
           }
         }
       }
@@ -16611,6 +16683,17 @@
         }
       }
     },
+    "Review Comments" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看評論"
+          }
+        }
+      }
+    },
     "Review your answers" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -20278,6 +20361,17 @@
         }
       }
     },
+    "The conversation has changed, so these comments can’t be sent to it. Copy what you need, or delete them." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "對話已經換了，這些評論不能送給新的對話。需要的內容請拷貝，或把評論刪除。"
+          }
+        }
+      }
+    },
     "The current model doesn’t offer that effort level, so nothing was changed." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -22687,6 +22781,17 @@
         }
       }
     },
+    "This file was removed or renamed, or no longer has changes." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個檔案已刪除或改名，或已經沒有變更。"
+          }
+        }
+      }
+    },
     "This folder is outside the folders you allowed for file management." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -23410,6 +23515,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "不支援這種金鑰。請改用這支裝置的金鑰。"
+          }
+        }
+      }
+    },
+    "This line changed or is gone." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這一行已經改了或不見了。"
           }
         }
       }
@@ -26848,6 +26964,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的評論 · 第 %lld 行"
+          }
+        }
+      }
+    },
+    "Your Comment · Line %lld Changed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的評論・第 %lld 行已經變了"
           }
         }
       }

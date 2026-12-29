@@ -605,10 +605,9 @@ private struct ConversationContent: View {
             }
             .navigationDestination(isPresented: Binding(get: { changes != nil }, set: { if !$0 { changes = nil } })) {
                 if let changes {
-                    ChangesView(model: changes) { message in
-                        // 先回到聊天再送：機密偵測的確認在聊天畫面。
-                        self.changes = nil
-                        Task { await model.sendReview(message) }
+                    ChangesView(model: changes) { review in
+                        // 聊天收下了才清評論並回到聊天(機密偵測的確認在聊天畫面);沒收下就留在原頁。
+                        if changes.handOff(review, to: { model.sendReview($0, sessionID: $1) != nil }) { self.changes = nil }
                     }
                 }
             }
