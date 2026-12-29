@@ -89,6 +89,7 @@ extension HostsModel {
         chatModes: any ChatModeStoring = InMemoryChatModes(),
         agentRegistrations: any AgentRegistrationStoring = InMemoryAgentRegistrations(),
         questionDraftsDirectory: URL? = nil,
+        answerHoldSleep: Sleep? = nil,
         diagnostics: DiagnosticLog = .system(category: "hosts"),
         publicModelCatalog: (any PublicModelCatalogFetching)? = nil, sleep: @escaping Sleep = Sleeping.task,
         deviceApprovalModels: (@MainActor (UUID) -> DeviceApprovalsModel?)? = nil,
@@ -135,7 +136,8 @@ extension HostsModel {
             publicModelCatalog: publicModelCatalog,
             sleep: sleep,
             deviceApprovalModels: deviceApprovalModels,
-            relayPairing: relayPairing)
+            relayPairing: relayPairing,
+            answerHoldSleep: answerHoldSleep)
     }
 }
 

@@ -73,10 +73,10 @@ struct ConversationDenyReasonSendTests {
     /// 聊天開好、核准請求訂閱完成(`pending` 為空就沒有核准卡)。
     static func fixture(
         host: Host = Host(), pending: [HostServiceProtocol.AgentRequest]? = nil,
-        make: ConversationSendTests.MakeModel? = nil
+        make: ConversationSendTests.MakeModel? = nil, answerHoldSleep: Sleep? = nil
     ) async throws -> Fixture {
         let setup = try await ConversationSendTests.opened(make: make)
-        let requests = AgentRequestsModel(host: host)
+        let requests = AgentRequestsModel(host: host, answerHoldSleep: answerHoldSleep)
         setup.model.agentRequests = requests
         let observing = Task { await requests.observe() }
         try await pollWhile(interval: .milliseconds(10)) { !host.subscribed.withLock({ $0 }) }
@@ -105,6 +105,20 @@ struct ConversationDenyReasonSendTests {
         #expect(f.setup.model.draft.isEmpty)
         #expect(await ConversationSendTests.promptRequests(f.setup).isEmpty)
         #expect(f.requests.board.cards.first?.resolution == .answered)
+        #expect(f.setup.model.notice == nil)
+    }
+
+    @Test("核准卡剛換上來:按送出什麼都不送(也不當一般訊息),文字留著、不另外提示(#1705)")
+    func justArrivedCardKeepsDraft() async throws {
+        let f = try await Self.fixture(answerHoldSleep: { _ in try await suspendUntilCancelled() })
+        defer { f.observing.cancel() }
+        f.setup.model.draft = "改用 rg"
+
+        await f.setup.model.send()
+
+        #expect(f.host.answers.withLock { $0 }.isEmpty)
+        #expect(await ConversationSendTests.promptRequests(f.setup).isEmpty)
+        #expect(f.setup.model.draft == "改用 rg")
         #expect(f.setup.model.notice == nil)
     }
 

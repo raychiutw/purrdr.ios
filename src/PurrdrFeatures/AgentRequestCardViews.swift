@@ -337,7 +337,7 @@ struct PermissionApprovalCard: View {
     @ViewBuilder
     private var denyWithReason: some View {
         NoteEntry(
-            isWriting: isWriting(.denyReason), text: binding(\.reason), notice: reasonNotice, isBusy: sendingChoice != nil, isSending: sendingChoice != nil,
+            isWriting: isWriting(.denyReason), text: binding(\.reason), notice: reasonNotice, isBusy: isBusy, isSending: sendingChoice != nil,
             startTitle: String(localized: "Deny with Note…"), sendTitle: String(localized: "Deny with Note"),
             identifiers: .init(start: "approval.denyWithReason", field: "approval.reason.field", send: "approval.reason.send")
         ) {
@@ -354,7 +354,7 @@ struct PermissionApprovalCard: View {
         if option.acceptsText == true, model.supportsDenyReason {
             NoteEntry(
                 isWriting: isWriting(.option(option.index)),
-                text: binding(\.optionNote), notice: draft.writing == .option(option.index) ? reasonNotice : nil, isBusy: sendingChoice != nil,
+                text: binding(\.optionNote), notice: draft.writing == .option(option.index) ? reasonNotice : nil, isBusy: isBusy,
                 isSending: sendingChoice == .optionWithText(option.index, draft.optionNote),
                 detail: option.description, startTitle: title + "…", sendTitle: title,
                 identifiers: .init(start: identifier, field: identifier + ".field", send: identifier + ".send")
@@ -367,10 +367,13 @@ struct PermissionApprovalCard: View {
     }
 
     private func row(_ title: String, detail: String? = nil, choice: PermissionChoice, identifier: String) -> some View {
-        AgentRequestActionRow(title: title, detail: detail, isSending: sendingChoice == choice, isDisabled: sendingChoice != nil, identifier: identifier) {
+        AgentRequestActionRow(title: title, detail: detail, isSending: sendingChoice == choice, isDisabled: isBusy, identifier: identifier) {
             submit(choice)
         }
     }
+
+    /// 回答送出中,或這張卡剛換上來還不收回答。
+    private var isBusy: Bool { sendingChoice != nil || model.isAnswerHeld(card.id) }
 
     /// 所有回答共用的送出與回饋。卡片自己會因請求結束、離線或唯讀改變(`.ended`、`.blocked`),不需另外提示。
     private func submit(_ choice: PermissionChoice) {
@@ -397,7 +400,7 @@ struct PermissionApprovalCard: View {
             case .rejected(let message):
                 failureNotice = message
             // 收起的選項畫面上沒有按鈕,卡片上的提醒已經說明。
-            case .sent, .sentReasonNotDelivered, .approvalWithheld, .blocked, .ended, .terminalOnly, .timedOut, .unconfirmed, .answeredElsewhere:
+            case .sent, .sentReasonNotDelivered, .approvalWithheld, .tooSoon, .blocked, .ended, .terminalOnly, .timedOut, .unconfirmed, .answeredElsewhere:
                 break
             }
         }
@@ -438,9 +441,14 @@ extension ApprovalResolutionText {
 struct AgentRequestsRunning: ViewModifier {
     let requests: AgentRequestsModel?
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverEnabled
+    @Environment(\.accessibilitySwitchControlEnabled) private var isSwitchControlEnabled
 
     func body(content: Content) -> some View {
-        content.task(id: scenePhase == .active) {
+        content.onChange(of: isVoiceOverEnabled || isSwitchControlEnabled, initial: true) { _, isActive in
+            requests?.setAssistiveControlActive(isActive)
+        }
+        .task(id: scenePhase == .active) {
             guard scenePhase == .active else { return }
             await requests?.run()
         }

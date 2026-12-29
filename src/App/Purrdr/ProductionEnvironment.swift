@@ -147,7 +147,7 @@ enum ProductionEnvironment {
                         push: push, attachmentStore: FileAttachmentStore.app(),
                         // 模型目錄的公開來源(#385)。
                         publicModelCatalog: URLSessionPublicModelCatalog(),
-                        diagnostics: diagnostics, sleep: Sleeping.task))
+                        diagnostics: diagnostics, sleep: Sleeping.task, answerHoldSleep: Sleeping.task))
             },
             // 正式啟動一律在非 Demo 模式(#741):避免把範例當真資料。
             startsInDemoMode: false,
