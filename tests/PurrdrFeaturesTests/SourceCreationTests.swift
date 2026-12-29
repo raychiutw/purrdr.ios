@@ -634,7 +634,7 @@ struct CreationPendingTests {
         let new = FakeCreator([.success(.unknown)])
         let current = Current(old)
         let form = SourceCreationModel(
-            kind: .bot, source: source(), connect: { .init(creator: current.creator) }, makeID: SequenceID().next)
+            kind: .bot, source: source(), connect: { .init(creator: current.creator, isReadOnlyDevice: { false }) }, makeID: SequenceID().next)
         form.name = "Keeper"
         _ = await form.submit()
 

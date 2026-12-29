@@ -85,7 +85,7 @@ public final class SourceCreationModel {
         var reload: (@MainActor () async -> CreationSource?)?
 
         public init(
-            creator: any SourceCreating, isReadOnlyDevice: @escaping @Sendable () async -> Bool = { false },
+            creator: any SourceCreating, isReadOnlyDevice: @escaping @Sendable () async -> Bool,
             folders: (any NewChatFolderBrowsing)? = nil, makeFolder: (@Sendable (String) async throws -> Void)? = nil,
             folderGate: FileManagementGate? = nil, reload: (@MainActor () async -> CreationSource?)? = nil
         ) {
