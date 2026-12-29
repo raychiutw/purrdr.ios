@@ -169,7 +169,7 @@ struct ChatRowView: View {
         let first = tab.tabName ?? tab.contentTitle
         // 有新動態時句首先念「New Activity」,使用者在列表上先知道哪一列有新動態(粗體不是唯一差異)。
         var parts: [String?] = [
-            hasUnseenActivity ? String(localized: "New Activity") : nil, first, first == tab.contentTitle ? nil : tab.contentTitle,
+            hasUnseenActivity || tab.isMarkedUnread ? String(localized: "New Activity") : nil, first, first == tab.contentTitle ? nil : tab.contentTitle,
         ]
         if tab.pinnedAt != nil { parts.append(String(localized: "Pinned")) }
         // 單一列表(#1224):一列一句,念完整主機名(縮寫只給畫面)、Workspace 與標籤;沒有段落標題,所以沒有 VoiceOver 標題轉子。

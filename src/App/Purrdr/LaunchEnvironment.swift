@@ -53,6 +53,8 @@ struct LaunchEnvironment {
     var disablesAnimations: Bool
     /// 聊天列「未看過的動態」記錄的存放處:正式存 UserDefaults(本機、不同步),UI 測試在記憶體。
     var chatSeenStore: any ChatSeenStoring
+    /// 離線內容(#1724):與 `makeHosts` 交給主機的對話快取是同一份。
+    var offlineContent: OfflineContentModel
     var memberSession: MemberSession
     /// 帳號頁的中繼服務清單(#1311、#1329):正式有,UI 測試只在 `-uiTestingRelayMode` 有(不連 Cloudflare)。
     var relayBinding: RelayBindingModel?

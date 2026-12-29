@@ -4,7 +4,7 @@ import Synchronization
 
 /// 在對話快取前面放一層主執行緒也能同步讀的記憶體快取(最近開過的聊天):打開聊天時 model 直接有內容,不閃骨架。
 /// 寫入與移除同步更新兩層;`load` 讀過底層後也放進記憶體(Agent 列表預先載入就是呼叫它)。
-public final class MemoryFrontedConversationCache: ConversationCache {
+public final class MemoryFrontedConversationCache: ConversationStorage {
     /// 記憶體最多保留的聊天數。
     public static let defaultCapacity = 12
 
@@ -14,10 +14,10 @@ public final class MemoryFrontedConversationCache: ConversationCache {
         var revision = 0
     }
 
-    private let base: any ConversationCache
+    private let base: any ConversationStorage
     private let state: Mutex<State>
 
-    public init(base: any ConversationCache, capacity: Int = MemoryFrontedConversationCache.defaultCapacity) {
+    public init(base: any ConversationStorage, capacity: Int = MemoryFrontedConversationCache.defaultCapacity) {
         self.base = base
         state = Mutex(State(recent: RecentCache(capacity: capacity)))
     }
@@ -58,5 +58,17 @@ public final class MemoryFrontedConversationCache: ConversationCache {
             state.recent.removeAll(keyPrefix: prefix)
         }
         await base.removeAll(chatKeyPrefix: prefix)
+    }
+
+    public func usage() async -> ConversationCacheUsage? {
+        await base.usage()
+    }
+
+    public func eraseAll() async -> Bool {
+        state.withLock { state in
+            state.revision &+= 1
+            state.recent = RecentCache(capacity: state.recent.capacity)
+        }
+        return await base.eraseAll()
     }
 }
