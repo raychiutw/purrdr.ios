@@ -1,4 +1,5 @@
 import Foundation
+import PurrdrCore
 
 /// 主機頁最上面的狀態區塊(#1492):只有燈號與狀態名稱,沒有副標題、備援說明、按鈕與診斷。
 /// 補救動作在連線方式頁(`ConnectionAttention`)與「ADE」列。
@@ -21,6 +22,7 @@ struct HostStatusPresentation: Equatable {
     /// 連線中、離線等其他狀態不加(手動指定非第一組不算備援)。
     init(_ overview: HostOverview) {
         self.init(overview.status)
+        if case .herdrNotReady(let reason) = overview.status { title = overview.ades.nextStep.connectedTitle(reason) }
         guard overview.failoverNote?.kind == .failedOver else { return }
         switch overview.status {
         case .online: title = String(localized: "Online · Failed Over")
@@ -93,6 +95,18 @@ struct ConnectionAttention: Equatable {
 }
 
 extension HostOverview {
+    /// 主機上看得到的、與工具有關的狀態。讀不到主機時不拿舊的來源出來。
+    package var adeLink: HostADEs.Link {
+        var unreadiness = herdrUnreadiness
+        var version = herdrVersion
+        if case .herdrNotReady(let reason) = status { unreadiness = reason }
+        if case .herdrTooOld(let found) = status { version = found }
+        return HostADEs.Link(herdrUnreadiness: unreadiness, herdrVersion: version, sources: sourcesAreCurrent ? sources : [])
+    }
+
+    /// 這台主機的工具清單:畫面一律讀它。
+    package var ades: HostADEs { HostADEs(reported: reportedADEs, link: adeLink) }
+
     /// 主機頁「連線方式」列要不要加提示標記(#1492):需要配對、需要重新確認、離線(補救在連線方式頁)。
     package var connectionNeedsAttention: Bool {
         switch status {
@@ -108,6 +122,6 @@ extension HostOverview {
 
     /// herdr 太舊:「ADE」列照樣顯示且可點,進去是更新 herdr。
     package var herdrNeedsUpdate: Bool {
-        if case .herdrTooOld = status { true } else { false }
+        sourcesAreCurrent && ades.purrdrManaged?.needsUpdate == true
     }
 }

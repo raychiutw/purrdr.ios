@@ -152,8 +152,9 @@ struct HostOverviewView: View {
         switch row {
         case .ade:
             if let value = overview.adeValue {
-                if overview.herdrNeedsUpdate || overview.needsHerdrSetup, let hostID {
-                    NavigationLink(value: SettingsRoute.herdrUpdate(hostID)) { HostADERow(value: value, needsUpdate: true) }
+                let needsAction = overview.herdrNeedsUpdate || overview.needsHerdrSetup
+                if needsAction || overview.herdrUnreadiness != nil, let hostID {
+                    NavigationLink(value: SettingsRoute.herdrUpdate(hostID)) { HostADERow(value: value, needsUpdate: needsAction) }
                         .accessibilityIdentifier("hosts.ade.update")
                 } else {
                     HostADERow(value: value)
@@ -385,7 +386,8 @@ extension HostOverview {
 
     /// 只在連線中、線上才顯示(連不上時版本可能是舊的,不當成現況)。
     package var adeValue: String? {
-        switch status {
+        if let herdrUnreadiness, sourcesAreCurrent { return herdrUnreadiness.shortTitle }
+        return switch status {
         case .connecting, .online, .readOnly: herdrLine
         case .herdrTooOld(let version): herdrLine ?? "herdr \(version)"
         case .herdrNotReady(let reason): reason.shortTitle

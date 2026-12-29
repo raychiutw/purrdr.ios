@@ -18,6 +18,8 @@ struct NoAgentTextParsingGuardTests {
     struct Rule: Sendable, CustomTestStringConvertible {
         let pattern: String
         let reason: String
+        /// 只有這些檔案(相對路徑或以 `/` 結尾的資料夾)可以出現。
+        var allowedIn: [String] = []
         var testDescription: String { pattern }
     }
 
@@ -51,7 +53,11 @@ struct NoAgentTextParsingGuardTests {
     /// 禁用名單。每條都是 #1404–#1412 已刪除、不能加回來的比對入口或 Agent 文字字面值。
     static let rules: [Rule] = [
         // 對話來源(#1601):能做什麼只看主機給的能力,不以來源名稱分支。
-        Rule(pattern: #"(source|sourceName)\??(\.name)?\s*(==|!=)\s*"|case "[Oo]rca"|(==|!=)\s*"[Oo]rca""#, reason: "來源名稱只用來顯示,畫面與 model 不以名稱分支"),
+        Rule(pattern: #"(source|sourceName)\??(\.name)?\s*(==|!=)\s*"|case "[Oo]rca"|(==|!=)\s*"[Oo]rca""#, reason: "來源名稱只用來顯示,畫面與 model 不以名稱分支", allowedIn: ["src/PurrdrCore/HostADEs.swift"]),
+        // 主機上的工具(#1716):只有 `HostADEs` 認得 herdr 與 Orca;Demo 扮演主機、要送出識別碼。
+        Rule(
+            pattern: #"\bherdrID\b|\b(id|ade)\s*(==|!=)\s*"([Hh]erdr|[Oo]rca)"|case "([Hh]erdr|[Oo]rca)"|source:\s*"([Hh]erdr|[Oo]rca)""#,
+            reason: "畫面與 model 只讀 HostADEs,不以工具名稱分支", allowedIn: ["src/PurrdrCore/HostADEs.swift", "src/PurrdrDemo/"]),
         // 對話紀錄解析(#819、ADR-0024)
         Rule(pattern: #"\bClaudeTranscriptParser\b"#, reason: "Swift 對話紀錄解析器已刪,解析只在主機服務"),
         Rule(pattern: #"\bclaudeToolResultFiles\b"#, reason: "對話紀錄檔案路徑辨識歸主機"),
@@ -173,6 +179,7 @@ struct NoAgentTextParsingGuardTests {
             .filter { source in
                 let path = Self.relativePath(of: source)
                 return !compiled.matches(in: source.text).isEmpty
+                    && !rule.allowedIn.contains { $0.hasSuffix("/") ? path.hasPrefix($0) : path == $0 }
                     && !Self.knownExceptions.contains { $0.path == path && $0.pattern == rule.pattern }
             }
             .map { Self.relativePath(of: $0) }

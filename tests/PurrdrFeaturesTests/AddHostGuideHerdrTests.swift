@@ -109,6 +109,89 @@ struct AddHostGuideHerdrTests {
     }
 }
 
+/// 主機裝了哪些工具決定存好主機後要不要、以及要設定哪一個(#1716)。
+@MainActor
+@Suite("新增主機引導：依主機上的工具")
+struct AddHostGuideToolTests {
+    /// 依序回報工具清單;用完一直回最後一份。
+    actor ADEHost: ADEStatusReading {
+        private var reports: [[ADEStatus]]
+        init(_ reports: [[ADEStatus]]) { self.reports = reports }
+        func readADEs() async throws -> ADEReport? {
+            let ades = reports.count > 1 ? reports.removeFirst() : reports.first
+            return ades.map { ADEReport(ades: $0) }
+        }
+    }
+
+    static func ades(herdr: ADEStatus.State, orca: ADEStatus.State) -> [ADEStatus] {
+        [ADEStatus(id: "herdr", name: "herdr", state: herdr), ADEStatus(id: "orca", name: "Cumulus", state: orca)]
+    }
+
+    static func guide(
+        _ reports: [[ADEStatus]], sleeper: SteppingSleeper = SteppingSleeper()
+    ) async throws -> AddHostGuideModel {
+        let setup = FakeHerdrSetupHost(statuses: [.init(.notReady(.notInstalled, .idle))])
+        let (model, _) = try await AddHostGuideHerdrTests.savedGuide(setup)
+        let host = ADEHost(reports)
+        model.attachADEStatus({ _ in ADEStatusModel(host: host) }, sleep: sleeper.sleep)
+        return model
+    }
+
+    static func tool(_ model: AddHostGuideModel, _ id: String) throws -> HostADEs.Tool {
+        guard case .choose(let tools) = model.toolPage else { throw CancellationError() }
+        return try #require(tools.first { $0.id == id })
+    }
+
+    @Test("主機上有別的工具能用:不要求安裝 herdr,直接完成")
+    func otherToolSkipsSetup() async throws {
+        let model = try await Self.guide([Self.ades(herdr: .notInstalled, orca: .available)])
+
+        await model.runHerdrSetup()
+
+        #expect(model.step == .finished)
+        #expect(!model.pages.contains(.herdrSetup))
+    }
+
+    @Test("裝了還沒連接:直接是那個工具的連接步驟,連好自動往下")
+    func connectsInstalledTool() async throws {
+        let sleeper = SteppingSleeper()
+        let model = try await Self.guide(
+            [Self.ades(herdr: .notInstalled, orca: .notPaired), Self.ades(herdr: .notInstalled, orca: .available)], sleeper: sleeper)
+
+        let running = Task { await model.runHerdrSetup() }
+        try #require(await pollUntil { await sleeper.waiting == 1 })
+        guard case .connect(let tool) = model.toolPage else { Issue.record("\(String(describing: model.toolPage))"); return }
+        #expect(tool.id == "orca")
+        try await sleeper.advance()
+        await running.value
+
+        #expect(model.step == .finished)
+    }
+
+    @Test("都沒有:兩個工具地位相同請使用者選;選了才進它的步驟,還能改選")
+    func choosesATool() async throws {
+        let sleeper = SteppingSleeper()
+        let model = try await Self.guide(
+            [Self.ades(herdr: .notInstalled, orca: .notInstalled), Self.ades(herdr: .notInstalled, orca: .available)], sleeper: sleeper)
+
+        let running = Task { await model.runHerdrSetup() }
+        try #require(await pollUntil { await sleeper.waiting == 1 })
+        guard case .choose(let tools) = model.toolPage else { Issue.record("\(String(describing: model.toolPage))"); return }
+        #expect(tools.map(\.id) == ["herdr", "orca"])
+
+        try model.chooseTool(Self.tool(model, "herdr"))
+        #expect(model.toolPage == .purrdr)
+        model.chooseAnotherTool()
+        try model.chooseTool(Self.tool(model, "orca"))
+        guard case .connect(let chosen) = model.toolPage else { Issue.record("\(String(describing: model.toolPage))"); return }
+        #expect(chosen.id == "orca")
+
+        try await sleeper.advance()
+        await running.value
+        #expect(model.step == .finished)
+    }
+}
+
 @MainActor
 @Suite("連線測試:herdr 還沒準備好")
 struct HerdrNotReadyConnectionTestTests {

@@ -18,38 +18,25 @@ struct ADEGuide: Equatable {
     /// 頁面底部的一句:狀態是不是最新的。
     var note: String?
 
-    /// 某個 ADE 要在主機上執行的指令。**只用來決定說明內容,不得用來決定任何功能**(ADR-0037 的例外),
-    /// 以 purrdr.host 的 `purrdr orca connect` 與 Orca、herdr 自己的指令為準。
-    private struct Manual {
-        var installPage: String?
-        /// 在這個 ADE 自己的終端機執行,印出配對連結。
-        var pair: (@Sendable (HostOperatingSystem?) -> String)?
-        /// 把連結交給主機服務;沒有配對連結的 ADE 只要執行它。
-        var connect: String
+    init(_ ade: ADEStatus, system: HostOperatingSystem? = nil, isCurrent: Bool = true) {
+        self.init(HostADEs.Tool(ade), system: system, isCurrent: isCurrent)
     }
 
-    private static let manuals: [String: Manual] = [
-        ADEStatus.herdrID: Manual(connect: HerdrInstallCommand.start),
-        "orca": Manual(
-            installPage: "https://github.com/stablyai/orca/releases/latest",
-            // Linux 的 `orca` 是系統的螢幕報讀器。
-            pair: { "\($0 == .linux ? "orca-ide" : "orca") pair --mobile --address 127.0.0.1" },
-            connect: "purrdr orca connect"),
-    ]
-
-    init(_ ade: ADEStatus, system: HostOperatingSystem? = nil, isCurrent: Bool = true) {
+    init(_ tool: HostADEs.Tool, system: HostOperatingSystem? = nil, isCurrent: Bool = true) {
+        let ade = tool.status
         let name = ade.name
-        let manual = Self.manuals[ade.id]
-        let pairing = Self.pairingSteps(ade, manual: manual, system: system)
+        let pairing = Self.pairingSteps(tool, system: system)
+        // Purrdr 代為處理的工具沒有配對連結,啟動就是配對。
+        let startingPairs = if case .byPurrdr = tool.setup { true } else { false }
+        let pairsByLink = if case .byLink = tool.setup { true } else { false }
         needsAttention = false
         switch ade.state {
         case .available:
             value = String(localized: "Paired")
             headline = String(localized: "\(name) is paired with Purrdr.")
-            steps = manual == nil ? [] : pairing
+            steps = tool.setup == .unknown ? [] : pairing
             stepsTitle = steps.isEmpty ? nil : String(localized: "To Pair Again")
-        case .notRunning where manual != nil && manual?.pair == nil:
-            // 沒有配對連結的 ADE,啟動就是配對。
+        case .notRunning where startingPairs:
             value = String(localized: "Not Paired")
             headline = String(localized: "\(name) isn’t running on this host.")
             steps = pairing
@@ -79,13 +66,13 @@ struct ADEGuide: Equatable {
         case .notInstalled:
             value = String(localized: "Not Installed")
             headline = String(localized: "\(name) isn’t installed on this host yet.")
-            steps = [Self.installStep(ade, manual: manual)]
+            steps = [Self.installStep(tool)]
             alreadyInstalledSteps = pairing
         case .unknown:
             value = String(localized: "Unknown")
             headline = String(localized: "Purrdr can’t tell how \(name) is doing.")
             steps = []
-            alreadyInstalledSteps = manual?.pair == nil ? [] : pairing
+            alreadyInstalledSteps = pairsByLink ? pairing : []
         }
         note = if !isCurrent {
             String(localized: "Purrdr can’t reach this host right now, so this may be out of date.")
@@ -104,32 +91,32 @@ struct ADEGuide: Equatable {
         }
     }
 
-    private static func installStep(_ ade: ADEStatus, manual: Manual?) -> AddHostGuideInstruction {
-        guard let page = manual?.installPage else {
-            return AddHostGuideInstruction(text: String(localized: "On that host, install \(ade.name)."))
+    private static func installStep(_ tool: HostADEs.Tool) -> AddHostGuideInstruction {
+        guard case .byLink(let page, _, _, _) = tool.setup else {
+            return AddHostGuideInstruction(text: String(localized: "On that host, install \(tool.name)."))
         }
         return AddHostGuideInstruction(
-            text: String(localized: "On that host, open this page in a browser, then download and install \(ade.name)."), command: page)
+            text: String(localized: "On that host, open this page in a browser, then download and install \(tool.name)."), command: page)
     }
 
-    private static func pairingSteps(_ ade: ADEStatus, manual: Manual?, system: HostOperatingSystem?) -> [AddHostGuideInstruction] {
-        guard let manual else {
-            return [AddHostGuideInstruction(text: String(localized: "On that host, open \(ade.name) and connect it to Purrdr again."))]
+    private static func pairingSteps(_ tool: HostADEs.Tool, system: HostOperatingSystem?) -> [AddHostGuideInstruction] {
+        switch tool.setup {
+        case .unknown:
+            return [AddHostGuideInstruction(text: String(localized: "On that host, open \(tool.name) and connect it to Purrdr again."))]
+        case .byPurrdr(let command):
+            return [AddHostGuideInstruction(text: pasteInTerminal(system), command: command)]
+        case .byLink(_, let program, let linuxProgram, let connect):
+            let pair = "\(system == .linux ? linuxProgram : program) pair --mobile --address 127.0.0.1"
+            return [
+                // 用它自己的終端機:那裡一定有它的指令,一般終端機要另外設定才有。
+                AddHostGuideInstruction(
+                    text: String(localized: "On that host, open \(tool.name). In \(tool.name), open a new terminal, paste this line, then press Enter."),
+                    command: pair),
+                AddHostGuideInstruction(text: String(localized: "Copy the link that appears. It works like a password, so don’t share it.")),
+                AddHostGuideInstruction(text: String(localized: "In the same window, paste this line, then press Enter."), command: connect),
+                AddHostGuideInstruction(text: String(localized: "Paste the link you copied, then press Enter. The link stays hidden while you paste.")),
+            ]
         }
-        guard let pair = manual.pair else {
-            return [AddHostGuideInstruction(text: pasteInTerminal(system), command: manual.connect)]
-        }
-        return [
-            // 用它自己的終端機:那裡一定有它的指令,一般終端機要另外設定才有。
-            AddHostGuideInstruction(
-                text: String(localized: "On that host, open \(ade.name). In \(ade.name), open a new terminal, paste this line, then press Enter."),
-                command: pair(system)),
-            AddHostGuideInstruction(text: String(localized: "Copy the link that appears. It works like a password, so don’t share it.")),
-            AddHostGuideInstruction(
-                text: String(localized: "In the same window, paste this line, then press Enter."), command: manual.connect),
-            AddHostGuideInstruction(
-                text: String(localized: "Paste the link you copied, then press Enter. The link stays hidden while you paste.")),
-        ]
     }
 }
 
@@ -141,19 +128,22 @@ struct ADERowContent: Equatable {
     var route: SettingsRoute
 
     init(_ ade: ADEStatus, overview: HostOverview) {
-        let guide = ADEGuide(ade)
-        self.ade = ade
+        // 連線上看到的比查到的新,由 `HostADEs` 併起來。
+        let tool = HostADEs(reported: [ade], link: overview.adeLink).tools.first { $0.id == ade.id } ?? HostADEs.Tool(ade)
+        let guide = ADEGuide(tool)
+        self.ade = tool.status
         value = guide.value
         needsAttention = guide.needsAttention
         route = .ade(overview.host, ade.id)
-        // herdr 還沒好或太舊時,由 Purrdr 代為安裝、啟動與更新的頁處理。
-        guard ade.id == ADEStatus.herdrID, case .host(let hostID) = overview.host else { return }
+        // Purrdr 代為安裝、啟動與更新的工具沒好或太舊時,進那一頁。
+        guard tool.startsChats, case .host(let hostID) = overview.host else { return }
         if overview.herdrNeedsUpdate {
             value = String(localized: "Update Needed")
             needsAttention = true
             route = .herdrUpdate(hostID)
-        } else if ade.state != .available {
-            needsAttention = true
+        } else if tool.status.state != .available {
+            // 沒裝不是提醒:使用者可能只用別的工具。
+            needsAttention = tool.status.state != .notInstalled
             route = .herdrUpdate(hostID)
         }
     }
@@ -175,7 +165,7 @@ struct ADESection: View {
                     .accessibilityIdentifier("hosts.ade.\(ade.id)")
                 }
             } else {
-                HostRowLabel(verbatim: ADEStatus.herdrID, detail: Text("Paired"), attention: false)
+                HostRowLabel(verbatim: "Tool", detail: Text("Paired"), attention: false)
                     .skeleton(identifier: "hosts.ade.loading", announces: false)
             }
         } header: {
@@ -283,5 +273,40 @@ struct ADEVersionText: View {
         Text("Version \(version)")
             .foregroundStyle(.palette(.inkSecondary))
             .accessibilityIdentifier("ade.version")
+    }
+}
+
+extension HostADEs.NextStep {
+    /// 沒有能用的工具時主機的狀態(#1716):看下一步要設定哪一個;一個都沒裝時不點名。
+    func connectedTitle(_ reason: HerdrUnreadiness) -> String {
+        switch self {
+        case .setUp(let tool) where !tool.startsChats:
+            String(localized: "Connected · \(tool.name) Isn’t Connected Yet")
+        case .choose(let tools) where tools.allSatisfy({ $0.status.state == .notInstalled }):
+            String(localized: "Connected · No Agent Tool Yet")
+        case .none, .setUp, .choose:
+            reason.connectedTitle
+        }
+    }
+}
+
+/// 一個工具都沒裝(或裝了好幾個都不能用):請使用者選,每個地位相同。
+struct ToolChoiceButtons: View {
+    let tools: [HostADEs.Tool]
+    let choose: (HostADEs.Tool) -> Void
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Text("Pick the tool you want to use on this host. You can add the other one later.")
+                .multilineTextAlignment(.center)
+            ForEach(tools) { tool in
+                Button { choose(tool) } label: {
+                    Text(verbatim: tool.name)
+                        .frame(maxWidth: .infinity)
+                }
+                .barSecondaryButton()
+                .accessibilityIdentifier("toolChoice.\(tool.id)")
+            }
+        }
     }
 }

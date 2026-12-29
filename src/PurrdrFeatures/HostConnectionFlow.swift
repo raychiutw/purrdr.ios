@@ -215,6 +215,10 @@ package final class HostConnectionFlow {
         guard let tested, let draft else { return false }
         switch phase {
         case .tested, .connected: return tested.draft == draft
+        case .needsUpdate:
+            // 只有 SSH:HTTPS 的儲存還需要配對好的權杖。
+            if case .ssh = tested.draft.connection { return tested.draft == draft }
+            return false
         default: return false
         }
     }
@@ -265,6 +269,8 @@ package final class HostConnectionFlow {
         case .failure(SSHConnectionError.hostKeyChanged(let presented, let pinned)):
             phase = .hostKeyChanged(presented: presented, pinned: pinned)
         case .failure(HostProbeError.herdrOutdated(let version)):
+            // 連得上、登入也過了:仍可儲存,主機上的其他工具照常能用(#1716)。
+            tested = (draft, nil)
             phase = .needsUpdate(version)
         case .failure(let error):
             fail(error, connection: ssh.method, authentication: ssh.authentication, host: ssh.settings.endpoint.host)

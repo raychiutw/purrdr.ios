@@ -11,8 +11,6 @@ public struct ADEStatus: Sendable, Equatable, Hashable, Identifiable {
         case unknown
     }
 
-    public static let herdrID = "herdr"
-
     public var id: String
     public var name: String
     public var state: State

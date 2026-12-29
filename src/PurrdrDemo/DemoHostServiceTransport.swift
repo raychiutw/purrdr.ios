@@ -156,12 +156,19 @@ actor DemoHostServiceSession: WebSocketSession {
             if let source = host.agentSource {
                 ades.append(.init(id: "orca", name: "Orca", state: .init(rawValue: source.rawValue) ?? .unknown, version: "1.4.324"))
             } else {
-                ades.append(.init(id: "orca", name: "Orca", state: .notInstalled))
+                ades.append(.init(id: "orca", name: "Orca", state: host.hasUnpairedOrca ? .notPaired : .notInstalled))
             }
             reply(.adeStatusResult(.init(requestId: request.requestId, ades: ades)))
         case .agentsList(let request):
             let readiness = await host.protocolState.herdr.readiness
             guard readiness == .ready else {
+                // 只靠其他來源的主機(#1716):herdr 沒好仍回清單。
+                if let state = host.agentSource {
+                    var result = Self.agentsList(from: [:], requestID: request.requestId)
+                    Self.appendOrca(to: &result, state: state, isWorking: false, isWaiting: false)
+                    result.herdrState = readiness
+                    return reply(.agentsListResult(result))
+                }
                 return reply(.errorMessage(.init(
                     requestId: request.requestId, code: .herdrUnavailable, message: "demo herdr not ready", herdrState: readiness)))
             }
