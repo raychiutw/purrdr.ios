@@ -108,14 +108,16 @@ public final class AgentListModel {
         let interval = Self.workingPreviewInterval
         // 聊天畫面已經讓主機更新來源讀到快照：不等下一份。
         if updates.snapshot != nil {
+            // 訂閱由聊天畫面維持著,就不會再有「中斷後的第一份快照」:列表沒在看的這段自己補。
+            if updates.isSubscribed { isPreviewRecheckDue = true }
             hasPendingSnapshot = true
             previewsDue.wake()
         }
         await withTaskGroup(of: Void.self) { group in
             group.addTask { await updates.liveUpdates.attach() }
             group.addTask {
-                for await namedPanes in snapshotReads {
-                    await self.noteSnapshotRead(namedPanes: namedPanes)
+                for await read in snapshotReads {
+                    await self.noteSnapshotRead(read)
                     previewsDue.wake()
                 }
             }
@@ -138,6 +140,7 @@ public final class AgentListModel {
                 hasPendingSnapshot = false
                 pendingNamedPanes = []
                 isWorkingPreviewRefreshDue = false
+                if isPreviewRecheckDue { recheckAllPreviews() }
                 await refreshPreviews(namedPanes: namedPanes)
             }
             group.cancelAll()
@@ -149,9 +152,20 @@ public final class AgentListModel {
     /// 還沒更新預覽的快照讀取裡，事件指名的 pane。
     @ObservationIgnored private var pendingNamedPanes: Set<String> = []
 
-    private func noteSnapshotRead(namedPanes: Set<String>) {
+    private func noteSnapshotRead(_ read: SnapshotRead) {
+        if read.followsGap { isPreviewRecheckDue = true }
         hasPendingSnapshot = true
-        pendingNamedPanes.formUnion(namedPanes)
+        pendingNamedPanes.formUnion(read.namedPanes)
+    }
+
+    /// 有一段時間沒跟到事件,下一次更新要核對全部的預覽。
+    @ObservationIgnored private var isPreviewRecheckDue = false
+
+    /// 有一段時間沒跟到事件:這期間跑完一輪又回到原本狀態的聊天,看狀態看不出來。忘掉讀取時的狀態,下一次全部帶已知版本核對
+    /// (沒變的主機只回 unchanged);讀失敗的仍沒有狀態,會再讀。
+    private func recheckAllPreviews() {
+        isPreviewRecheckDue = false
+        previewStatuses = [:]
     }
 
     /// 定期更新的時間到了，還沒更新預覽。

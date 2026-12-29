@@ -2,6 +2,14 @@ import Foundation
 import Observation
 import PurrdrCore
 
+/// 讀到一份快照。
+public struct SnapshotRead: Sendable, Equatable {
+    /// 觸發這次讀取的事件指名的 pane。
+    public var namedPanes: Set<String>
+    /// 上一份之後有一段時間沒在收事件:狀態相同不代表沒變。
+    public var followsGap: Bool
+}
+
 /// 主機更新來源：每台主機一個，訂閱 herdr 事件並維持最新的主機快照;畫面都從它讀，不各自讀快照(#160)。
 @MainActor
 @Observable
@@ -145,16 +153,16 @@ public final class HostUpdates {
 
     @ObservationIgnored private var paneWatchers: [UUID: PaneWatcher] = [:]
 
-    /// 每讀到一份快照給一次：觸發這次讀取的事件指名的 pane(Agent 列表據此更新預覽)。不等收的一方，快照讀取不被拖慢。
-    public func snapshotReads() -> AsyncStream<Set<String>> {
-        let (stream, continuation) = AsyncStream<Set<String>>.makeStream()
+    /// 每讀到一份快照給一次(Agent 列表據此更新預覽)。不等收的一方，快照讀取不被拖慢。
+    public func snapshotReads() -> AsyncStream<SnapshotRead> {
+        let (stream, continuation) = AsyncStream<SnapshotRead>.makeStream()
         let id = UUID()
         snapshotReaders[id] = continuation
         continuation.onTermination = { [weak self] _ in Task { @MainActor [weak self] in self?.snapshotReaders[id] = nil } }
         return stream
     }
 
-    @ObservationIgnored private var snapshotReaders: [UUID: AsyncStream<Set<String>>.Continuation] = [:]
+    @ObservationIgnored private var snapshotReaders: [UUID: AsyncStream<SnapshotRead>.Continuation] = [:]
 
     /// 每讀到一份快照就同步呼叫(離線佇列重連後補送,#301)。
     @ObservationIgnored public var onSnapshot: (@MainActor (HostSnapshot) -> Void)?
@@ -272,11 +280,13 @@ public final class HostUpdates {
                 } catch HostServiceError.herdrCapabilityMissing {
                     try await sleep(Self.pollingInterval)
                     needsSnapshot = true
+                    hasEventGap = true
                     continue
                 }
                 if streams.isEmpty {
                     try await sleep(Self.pollingInterval)
                     needsSnapshot = true
+                    hasEventGap = true
                     continue
                 }
                 let subscription = Self.merged(streams)
@@ -288,6 +298,7 @@ public final class HostUpdates {
                     endSubscription?()
                     endSubscription = nil
                     isSubscribed = false
+                    hasEventGap = true
                 }
                 for try await _ in triggers {
                     if subscriptionStarted { failures = 0 }
@@ -397,6 +408,9 @@ public final class HostUpdates {
     /// herdr 的 Agent 的 Pane:只有它們能訂 herdr 的狀態事件。
     private var agentPaneIDs: [String] { snapshot?.agents.filter { $0.source == nil }.map(\.paneID) ?? [] }
 
+    /// 有一段時間沒在收事件,還沒讀快照補上。訂閱一結束(或主機不能訂閱)就成立,讀到快照才清掉。
+    @ObservationIgnored private var hasEventGap = true
+
     private func refresh(namedPanes: Set<String> = []) async throws {
         isReading = true
         defer { isReading = false }
@@ -419,7 +433,8 @@ public final class HostUpdates {
         if isNewConnection { phase = .loaded }
         lastLoadedAt = now()
         for id in paneWatchers.keys { paneWatchers[id]?.publish(from: fresh) }
-        for reader in snapshotReaders.values { reader.yield(namedPanes) }
+        for reader in snapshotReaders.values { reader.yield(SnapshotRead(namedPanes: namedPanes, followsGap: hasEventGap)) }
+        hasEventGap = false
         onSnapshot?(fresh)
         if isNewConnection {
             onConnected?()
