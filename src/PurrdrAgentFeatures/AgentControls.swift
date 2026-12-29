@@ -114,13 +114,18 @@ public struct AgentControls: Sendable, Equatable {
     }
 
     public static func effortName(of level: String) -> String? {
+        knownEffortName(of: level) ?? (level.isEmpty ? nil : level)
+    }
+
+    /// app 認得的推理強度名稱;不認得的是 `nil`。
+    public static func knownEffortName(of level: String) -> String? {
         switch level.lowercased() {
         case "low": String(localized: "Low")
         case "medium": String(localized: "Medium")
         case "high": String(localized: "High")
         case "xhigh": String(localized: "Extra High")
         case "max": String(localized: "Max")
-        default: level.isEmpty ? nil : level
+        default: nil
         }
     }
 

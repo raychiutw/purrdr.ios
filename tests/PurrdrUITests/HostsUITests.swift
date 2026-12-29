@@ -35,7 +35,7 @@ final class HostsUITests: XCTestCase {
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 3), "返回後 app 不在前景(閃退) \(label) edits=\(edits)")
         if edits {
             let discard = app.buttons["Discard Changes"].firstMatch
-            let discardZh = app.buttons["放棄變更"].firstMatch
+            let discardZh = app.buttons["捨棄變更"].firstMatch
             XCTAssertTrue(UITestWait.until(timeout: 5) { discard.exists || discardZh.exists }, "沒有放棄確認")
             (discard.exists ? discard : discardZh).tap()
         }

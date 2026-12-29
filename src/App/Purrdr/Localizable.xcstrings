@@ -610,6 +610,54 @@
     "%lld comments in %lld files" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@comments@ in %#@files@"
+          },
+          "substitutions" : {
+            "comments" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg comment"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg comments"
+                    }
+                  }
+                }
+              }
+            },
+            "files" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg file"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg files"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
@@ -7353,7 +7401,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "放棄"
+            "value" : "捨棄"
           }
         }
       }
@@ -7364,7 +7412,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "放棄變更"
+            "value" : "捨棄變更"
           }
         }
       }
@@ -7375,7 +7423,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "放棄並新增那台主機"
+            "value" : "捨棄並新增那台主機"
           }
         }
       }
@@ -7386,7 +7434,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "要放棄正在新增的主機嗎？"
+            "value" : "要捨棄正在新增的主機嗎？"
           }
         }
       }
@@ -7397,7 +7445,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "要放棄這個新聊天嗎?"
+            "value" : "要捨棄這個新聊天嗎?"
           }
         }
       }
@@ -7430,7 +7478,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "要放棄這台主機的變更嗎?"
+            "value" : "要捨棄這台主機的變更嗎?"
           }
         }
       }

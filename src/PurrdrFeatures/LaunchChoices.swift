@@ -1,3 +1,4 @@
+import PurrdrAgentFeatures
 import PurrdrCore
 
 /// 模型與推理強度能選什麼、預設是什麼;新增聊天與在其他來源新增共用。
@@ -29,11 +30,20 @@ public struct LaunchChoices {
 
     public var showsEffortRow: Bool { allowsEffort && effortModel?.efforts.isEmpty == false }
 
-    public var effortChoices: [AgentLaunchOptions.Effort] { showsEffortRow ? effortModel?.efforts ?? [] : [] }
+    public var effortChoices: [AgentLaunchOptions.Effort] { showsEffortRow ? named(effortModel?.efforts ?? []) : [] }
 
     public var defaultEffortDisplay: String? {
         guard let value = effortModel?.defaultEffort else { return nil }
-        return effortModel?.efforts.first { $0.value == value }?.display
+        return named(effortModel?.efforts ?? []).first { $0.value == value }?.display
+    }
+
+    /// 認得的等級用聊天推理強度頁的同一份名稱,不認得的照主機給的。
+    private func named(_ efforts: [AgentLaunchOptions.Effort]) -> [AgentLaunchOptions.Effort] {
+        efforts.map {
+            var effort = $0
+            effort.display = AgentControls.knownEffortName(of: $0.value) ?? $0.display
+            return effort
+        }
     }
 
     /// 選的推理強度可能被主機環境設定蓋過。

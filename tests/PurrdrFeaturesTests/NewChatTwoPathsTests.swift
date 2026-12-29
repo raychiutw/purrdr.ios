@@ -344,3 +344,21 @@ struct NewChatTwoPathsTests {
         #expect(model.folder == "/Users/demo/other")
     }
 }
+
+/// 推理強度的名稱和聊天的推理強度頁同一份(新增聊天與其他來源的新增表單共用 `LaunchChoices`)。
+@Suite("新增表單:推理強度名稱")
+struct LaunchEffortNameTests {
+    @Test("認得的等級用 app 的名稱,不認得的照主機給的;預設值的名稱同一套")
+    func names() {
+        let options = AgentLaunchOptions(
+            kind: "claude",
+            models: [.init(
+                value: "opus", display: "Opus", defaultEffort: "low",
+                efforts: [.init(value: "low", display: "host-low"), .init(value: "turbo", display: "Turbo Mode")])],
+            defaultModel: "opus")
+        let choices = LaunchChoices(options: options, model: nil)
+
+        #expect(choices.effortChoices.map(\.display) == [AgentControls.effortName(of: "low"), "Turbo Mode"])
+        #expect(choices.defaultEffortDisplay == AgentControls.effortName(of: "low"))
+    }
+}
