@@ -75,7 +75,7 @@ public final class SourceCreationModel {
 
     public init(
         kind: CreationKind, source: CreationSource, creator: any SourceCreating,
-        isReadOnlyDevice: @escaping @Sendable () async -> Bool = { false },
+        isReadOnlyDevice: @escaping @Sendable () async -> Bool,
         makeID: @escaping @Sendable () -> String = { UUID().uuidString },
         folders: (any NewChatFolderBrowsing)? = nil, makeFolder: (@Sendable (String) async throws -> Void)? = nil,
         folderCreationNeedsFileManagement: Bool = false

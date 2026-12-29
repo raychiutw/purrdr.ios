@@ -613,6 +613,7 @@ struct FolderPickerView: View {
                     let name = newFolderName
                     Task { if await model.createFolder(named: name) { newFolderName = "" } }
                 }
+                .listAction()
                 .buttonStyle(.borderless)
                 .disabled(!model.canCreateFolder(named: newFolderName))
                 .accessibilityIdentifier("folderPicker.create")

@@ -56,43 +56,6 @@ struct NewItemLabel: View {
     }
 }
 
-/// 「＋」:能新增不只一種時是選單,否則按下去直接新增。
-struct NewItemPlusButton: View {
-    let title: LocalizedStringKey
-    let identifier: String
-    let sections: [NewItemSection]?
-    let choose: (NewItemChoice) -> Void
-    let action: () -> Void
-
-    var body: some View {
-        if let sections {
-            Menu {
-                ForEach(sections) { section in
-                    Section {
-                        ForEach(section.entries) { entry in
-                            Button { choose(entry.choice) } label: { NewItemLabel(entry: entry) }
-                                .disabled(entry.unavailable != nil)
-                                .accessibilityIdentifier(entry.choice.identifier)
-                        }
-                    } header: {
-                        if let title = section.title { Text(verbatim: title) }
-                    }
-                }
-            } label: {
-                Image(systemName: "plus")
-                    .brandSolidLabel()
-            }
-            .menuStyle(.button)
-            .brandSolidButtonStyle(isCircle: true)
-            .buttonBorderShape(.circle)
-            .accessibilityLabel(Text(title))
-            .accessibilityIdentifier(identifier)
-        } else {
-            TopBarPlusButton(title: title, identifier: identifier, action: action)
-        }
-    }
-}
-
 /// 沒經過「＋」選單進來(鍵盤快捷鍵等)、又不只一種可新增:先問要新增什麼。
 struct NewItemChooserView: View {
     let sections: [NewItemSection]
@@ -300,7 +263,11 @@ struct SourceCreationView: View {
                         Text(mode == .chat ? "Chat" : "Command Line").tag(Optional(mode))
                     }
                 }
+                .pickerStyle(.inline)
+                .labelsHidden()
                 .accessibilityIdentifier("newItem.openMode")
+            } header: {
+                header("Open As")
             }
         }
 
@@ -345,7 +312,11 @@ struct SourceCreationView: View {
                         Text(verbatim: project.name).tag(Optional(project.id))
                     }
                 }
+                .pickerStyle(.inline)
+                .labelsHidden()
                 .accessibilityIdentifier("newItem.botProject")
+            } header: {
+                header("Project")
             } footer: {
                 Text("With a project, your Bot can use what’s in it. Without one, it works in its own folder.")
             }
@@ -360,7 +331,11 @@ struct SourceCreationView: View {
                         Text(verbatim: mode.name).tag(Optional(mode.id))
                     }
                 }
+                .pickerStyle(.inline)
+                .labelsHidden()
                 .accessibilityIdentifier("newItem.permissionMode")
+            } header: {
+                header("Permissions")
             }
         }
     }
