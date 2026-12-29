@@ -54,12 +54,23 @@ public final class AgentRequestsModel {
         case requestChanged
         /// 這張核准的放行選項收起來了(`ApprovalRestriction`),放行的回答什麼都不送。
         case approvalWithheld
+        /// 這張請求剛出現或剛換上來(`answerHold`),什麼都沒送。
+        case tooSoon
         /// 主機或來源明確拒收,附白話說明。
         case rejected(String)
         case failed
     }
 
-    public private(set) var board = AgentRequestBoard()
+    public private(set) var board = AgentRequestBoard() {
+        didSet { holdAnswers(replacing: oldValue) }
+    }
+    /// 剛出現或剛換上來、還不收回答的請求;值是第幾次擋,只有最後一次的計時能放行。
+    private var heldRequests: [String: Int] = [:]
+    private var isAssistiveControlActive = false
+    @ObservationIgnored private var holdCount = 0
+    /// 每個 Pane 上次擺在卡片位置的請求:換成別的才重新擋,同一個請求只是更新狀態不算。
+    @ObservationIgnored private var frontRequestIDs: [String: String] = [:]
+    @ObservationIgnored private let answerHoldSleep: Sleep?
     /// 主機宣告了哪些能力(`hostAdvertises`):`nil` 是還不知道,不提示更新也不擋。
     public private(set) var capabilities = AdvertisedCapabilities()
     public var requestsAdvertised: Bool? { capabilities[.agentRequests] }
@@ -90,13 +101,56 @@ public final class AgentRequestsModel {
 
     public init(
         host: any AgentRequestHosting, draftStore: (any QuestionDraftStoring)? = nil, hostSettingsURL: URL? = nil,
-        haptics: @escaping @MainActor () -> any Haptics = { SilentHaptics() }, announceSent: @escaping @MainActor () -> Void = {}
+        haptics: @escaping @MainActor () -> any Haptics = { SilentHaptics() }, announceSent: @escaping @MainActor () -> Void = {},
+        answerHoldSleep: Sleep? = nil
     ) {
+        self.answerHoldSleep = answerHoldSleep
         self.host = host
         self.draftStore = draftStore
         self.hostSettingsURL = hostSettingsURL
         self.haptics = haptics
         self.announceSent = announceSent
+    }
+
+    /// 請求剛出現或剛換上來之後,這麼久之內不收回答(#1705):手指正要按舊卡時不會按到新的。
+    public nonisolated static let answerHold: Duration = .milliseconds(700)
+    /// 有接時鐘(正式組合要有);沒接就不擋。
+    package var holdsNewRequests: Bool { answerHoldSleep != nil }
+
+    public func isAnswerHeld(_ requestID: String) -> Bool {
+        !isAssistiveControlActive && heldRequests[requestID] != nil
+    }
+
+    /// VoiceOver 或切換控制開著時不擋:它們是先移到目標再啟動,不會按到剛換上來的東西。狀態由畫面告知。
+    public func setAssistiveControlActive(_ active: Bool) {
+        guard isAssistiveControlActive != active else { return }
+        isAssistiveControlActive = active
+    }
+
+    /// 看板改變後找出要擋的請求:新出現的,以及某個 Pane 的卡片位置換成另一個的(含舊卡露出來)。
+    private func holdAnswers(replacing old: AgentRequestBoard) {
+        guard answerHoldSleep != nil else { return }
+        let known = Set(old.cards.map(\.id))
+        var arrived = Set(board.cards.filter { $0.isAwaiting && !known.contains($0.id) }.map(\.id))
+        for paneID in Set(board.cards.map(\.request.paneId)) {
+            // 和畫面同一個順序(`NeedsYouRow`):提問優先,否則最新要顯示的一張。
+            guard let front = awaitingQuestionCard(forPane: paneID) ?? board.card(forPane: paneID), frontRequestIDs[paneID] != front.id else { continue }
+            frontRequestIDs[paneID] = front.id
+            if front.isAwaiting { arrived.insert(front.id) }
+        }
+        for requestID in arrived { hold(requestID) }
+    }
+
+    private func hold(_ requestID: String) {
+        guard let sleep = answerHoldSleep else { return }
+        holdCount += 1
+        let generation = holdCount
+        heldRequests[requestID] = generation
+        Task { [weak self] in
+            try? await sleep(Self.answerHold)
+            guard self?.heldRequests[requestID] == generation else { return }
+            self?.heldRequests[requestID] = nil
+        }
     }
 
     /// 主機服務能收發提問(`agent_questions`);沒有就只能到終端機回答。
@@ -254,6 +308,7 @@ public final class AgentRequestsModel {
         }
         let current = availability
         guard current == .canAnswer else { return .blocked(current) }
+        guard !isAnswerHeld(card.id) else { return .tooSoon }
         if let permission = card.request.permission, !ApprovalRestriction(permission, source: card.request.source).permits(choice) {
             return .approvalWithheld
         }
@@ -351,6 +406,8 @@ public final class AgentRequestsModel {
         /// 送出前主機比對發現畫面已變(`pane_changed`):這張請求過期,草稿留著,等主機送新的請求。
         case screenChanged
         case requestChanged
+        /// 這張請求剛出現或剛換上來,什麼都沒送;草稿留著。
+        case tooSoon
         case rejected(String)
         case failed
     }
@@ -373,6 +430,7 @@ public final class AgentRequestsModel {
         let current = availability
         guard current == .canAnswer else { return .blocked(current) }
         if question.terminalOnly == true { return .terminalOnly }
+        guard !isAnswerHeld(requestID) else { return .tooSoon }
         unprovenRequestIDs.remove(requestID)
         do {
             let result = try await host.answerQuestion(agentRequestID: requestID, action: action, answers: answers, note: note)

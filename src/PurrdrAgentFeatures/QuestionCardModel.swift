@@ -33,9 +33,9 @@ public final class QuestionCardModel {
         self.requests = requests
     }
 
-    /// 還在等、不是唯讀、這題能在手機答、沒在送出:可以改草稿(離線也行)。
+    /// 還在等、不是唯讀、這題能在手機答、沒在送出、不是剛換上來:可以改草稿(離線也行)。
     public var canEdit: Bool {
-        guard !isSending, let requests, requests.isAwaitingAnswerableQuestion(requestID) else { return false }
+        guard !isSending, let requests, requests.isAwaitingAnswerableQuestion(requestID), !requests.isAnswerHeld(requestID) else { return false }
         return requests.availability == .canAnswer || requests.availability == .offline
     }
 

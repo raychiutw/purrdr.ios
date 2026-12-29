@@ -282,6 +282,7 @@ public final class HostsModel {
         publicModelCatalog: (any PublicModelCatalogFetching)? = nil, sleep: @escaping Sleep = Sleeping.task,
         deviceApprovalModels: (@MainActor (UUID) -> DeviceApprovalsModel?)? = nil,
         relayPairing: RelayPairingModel.Pair? = nil,
+        answerHoldSleep: Sleep? = nil,
     ) {
         // 憑證模組由 composition root 建好傳進來(`hostService` 已換上它的撥號閘門);這裡沒有預設值、不自建、不換實例(ADR-0036)。
         self.connectionDependencies = connection
@@ -349,6 +350,7 @@ public final class HostsModel {
             roster: roster, offlineQueues: self.offlineQueues, agentList: agentList,
             conversationCache: conversationCache,
             haptics: { [weak self] in self?.haptics ?? SilentHaptics() },
+            answerHoldSleep: answerHoldSleep,
             attachmentStore: attachmentStore,
             trafficMeter: { [weak self] in self?.trafficMeter },
             operationTimings: { [weak self] in self?.operationTimings },
