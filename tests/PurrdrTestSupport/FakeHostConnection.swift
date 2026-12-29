@@ -728,15 +728,18 @@ public actor FakeHostConnection: HostConnection {
     /// 依發生順序的 `open` 與 `released`(release 送完,擋著的要放行後才算)。
     public private(set) var paneTerminalLifecycle: [String] = []
 
-    public func openPaneTerminal(target: String, columns: Int, rows: Int, takeover: Bool) async throws -> PaneTerminalConnection {
+    public func openPaneTerminal(target: String, columns: Int, rows: Int, takeover: Bool, userOpened: Bool) async throws -> PaneTerminalConnection {
         paneTerminalLifecycle.append("open")
-        paneTerminalOpenings.append(PaneTerminalOpening(target: target, columns: columns, rows: rows, takeover: takeover))
+        paneTerminalOpenings.append(PaneTerminalOpening(target: target, columns: columns, rows: rows, takeover: takeover, userOpened: userOpened))
         if !paneTerminalOpenFailures.isEmpty { throw paneTerminalOpenFailures.removeFirst() }
         guard !paneTerminalExpectations.isEmpty else { throw FakeHostConnectionError.unsupported }
         let expectation = paneTerminalExpectations.removeFirst()
         let (events, continuation) = AsyncStream<PaneTerminalEvent>.makeStream()
+        paneTerminalContinuation = continuation
         for line in Fixtures.sessionControlLines(expectation.fixture) {
             guard let frame = Self.frame(line) else { continue }
+            // 之後自己送的畫面接著編號(斷號在 debug build 會中止)。
+            emittedFrames = frame.seq
             continuation.yield(.frame(frame))
         }
         // 主機給的結構化結束(取代以文字扮演 herdr 的 terminal.closed):送完 frame 就結束。
@@ -752,6 +755,16 @@ public actor FakeHostConnection: HostConnection {
             continuation.finish()
         })
         return PaneTerminalConnection(events: events, transport: transport, isViewOnly: expectation.readOnly)
+    }
+
+    private var paneTerminalContinuation: AsyncStream<PaneTerminalEvent>.Continuation?
+    private var emittedFrames: UInt64 = 0
+
+    /// 最近一條 Pane 終端機連線收到一個指定格數的畫面(模擬電腦或別的手機改了尺寸)。
+    public func emitPaneTerminalFrame(columns: Int, rows: Int) {
+        emittedFrames += 1
+        paneTerminalContinuation?.yield(.frame(TerminalFrame(
+            seq: emittedFrames, columns: columns, rows: rows, full: true, bytes: Data("x".utf8))))
     }
 
     private var holdsPaneTerminalReleases = false
@@ -848,12 +861,14 @@ public struct PaneTerminalOpening: Sendable, Equatable {
     public var columns: Int
     public var rows: Int
     public var takeover: Bool
+    public var userOpened: Bool
 
-    public init(target: String, columns: Int, rows: Int, takeover: Bool) {
+    public init(target: String, columns: Int, rows: Int, takeover: Bool, userOpened: Bool = false) {
         self.target = target
         self.columns = columns
         self.rows = rows
         self.takeover = takeover
+        self.userOpened = userOpened
     }
 }
 

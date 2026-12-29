@@ -895,6 +895,8 @@ struct TerminalScreen: UIViewRepresentable {
         }
         // 來源持有尺寸:格數在那批輸出之前套到畫面(要在 attach 之前登記)。
         (model as? any SourceSizedTerminal)?.attachSourceGrid { [weak screen] grid in screen?.sourceGrid = grid }
+        // 照來源的欄列數排時,模擬器回報的是來源的格數:手機放得下幾格改由容器回報。
+        screen.onDeviceGrid = { [model] grid in model.viewDidResize(columns: grid.columns, rows: grid.rows) }
         model.attach { [weak view] bytes in
             guard let view else { return }
             view.feed(byteArray: ArraySlice(bytes))
@@ -1050,10 +1052,11 @@ struct TerminalScreen: UIViewRepresentable {
             let rows = stepper.consume(distance: distance, speed: speed)
             guard rows != 0 else { return }
             let terminal = view.getTerminal()
-            let cellHeight = view.bounds.height / CGFloat(max(terminal.rows, 1))
-            let cellWidth = view.bounds.width / CGFloat(max(terminal.cols, 1))
-            model.scroll(rows > 0 ? .up : .down, rows: abs(rows),
-                         column: Int(location.x / max(cellWidth, 1)), row: Int((location.y - view.bounds.minY) / max(cellHeight, 1)))
+            let cell = TerminalCellPosition(
+                x: location.x, y: location.y - view.bounds.minY,
+                cellWidth: view.bounds.width / CGFloat(max(terminal.cols, 1)),
+                cellHeight: view.bounds.height / CGFloat(max(terminal.rows, 1)))
+            model.scroll(rows > 0 ? .up : .down, rows: abs(rows), column: cell.column, row: cell.row)
         }
 
         private func startMomentum(in view: PurrdrTerminalView, releaseVelocity: Double, at location: CGPoint) {
@@ -1133,7 +1136,10 @@ struct TerminalScreen: UIViewRepresentable {
         }
 
         nonisolated func sizeChanged(source: TerminalView, newCols: Int, newRows: Int) {
-            MainActor.assumeIsolated { model.viewDidResize(columns: newCols, rows: newRows) }
+            MainActor.assumeIsolated {
+                guard (source as? PurrdrTerminalView)?.showsSourceGrid != true else { return }
+                model.viewDidResize(columns: newCols, rows: newRows)
+            }
         }
 
         /// 只開 http(s) 連結。
@@ -1199,13 +1205,19 @@ final class TerminalScreenContainer: UIView, UIScrollViewDelegate {
     /// 來源持有尺寸時的欄列數(#1607);`nil` 是手機持有尺寸(終端機視圖跟著容器)。
     var sourceGrid: TerminalGrid? {
         didSet {
-            guard sourceGrid != oldValue, sourceGrid != nil else { return }
+            guard sourceGrid != oldValue else { return }
+            guard sourceGrid != nil else { return removePanner() }
+            // 要在改視圖大小之前:模擬器回報的格數不再是手機的。
+            terminalView.showsSourceGrid = true
             installPanner()
             setNeedsLayout()
             // 這批輸出接著就要餵進去,格數要先到位。
             layoutSourceGrid()
         }
     }
+    /// 照來源的欄列數排時,手機放得下幾格(轉向、鍵盤以外的版面變化、字級改了才會不同)。
+    var onDeviceGrid: ((TerminalGrid) -> Void)?
+    private var deviceGrid: TerminalGrid?
     /// 來源持有尺寸時包住終端機視圖的捲動容器:畫面比手機大時可上下左右移動。
     private(set) var panner: UIScrollView?
     /// 上次為它捲動過的游標位置;沒變就不動,使用者自己移開的畫面不被拉回去。
@@ -1253,6 +1265,26 @@ final class TerminalScreenContainer: UIView, UIScrollViewDelegate {
         self.panner = panner
     }
 
+    /// 換回手機持有尺寸:拿掉捲動容器,終端機視圖重新跟著容器(那批輸出接著就要餵進去,格數要先到位)。
+    private func removePanner() {
+        guard let panner else { return }
+        terminalView.showsSourceGrid = false
+        deviceGrid = nil
+        insertSubview(terminalView, at: 0)
+        panner.removeFromSuperview()
+        self.panner = nil
+        cursorFollow = TerminalCursorFollow()
+        terminalView.bounces = true
+        terminalView.autoresizingMask = pinsAgainstKeyboard ? [] : [.flexibleWidth, .flexibleHeight]
+        if pinsAgainstKeyboard {
+            layoutTerminalAgainstKeyboard()
+        } else {
+            terminalView.frame = bounds
+        }
+        terminalView.layoutIfNeeded()
+        setNeedsLayout()
+    }
+
     /// 終端機視圖排成來源的欄列數(SwiftTerm 由視圖大小算格數),超出容器的部分由外層捲動;游標保持看得到。
     private func layoutSourceGrid() {
         guard let sourceGrid, let panner, bounds.width > 0, bounds.height > 0 else { return }
@@ -1270,6 +1302,17 @@ final class TerminalScreenContainer: UIView, UIScrollViewDelegate {
         terminalView.layoutIfNeeded()
         if panner.contentSize != size { panner.contentSize = size }
         revealCursor(cell: cell)
+        reportDeviceGrid(cell: cell)
+    }
+
+    private func reportDeviceGrid(cell: CGSize) {
+        let height = pinsAgainstKeyboard
+            ? viewport.terminalHeight(container: .init(width: bounds.width, height: bounds.height), keyboardVisible: keyboardVisible)
+            : bounds.height
+        let grid = TerminalGrid.fitting(width: bounds.width, height: height, cellWidth: cell.width, cellHeight: cell.height)
+        guard grid != deviceGrid else { return }
+        deviceGrid = grid
+        onDeviceGrid?(grid)
     }
 
     private func revealCursor(cell: CGSize) {
@@ -1388,6 +1431,8 @@ final class TerminalScreenContainer: UIView, UIScrollViewDelegate {
 /// 鍵盤焦點在 `TerminalTextInputView`;它自己不當 first responder,但點畫面、游標樣式照「聚焦」處理。
 final class PurrdrTerminalView: TerminalView {
     weak var textInput: TerminalTextInputView?
+    /// 視圖排成來源的欄列數中:這時回報的格數不是手機的。
+    var showsSourceGrid = false
     /// 目前套用的 16 色(組字浮層取游標格子的顏色用)。
     var installedPalette = SwiftTerm.Color.defaultInstalledColors
     /// 目前套用的配色識別(#1506;換了才重套)。

@@ -209,18 +209,24 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
     public let paneID: String
     public let title: String
     public let isSourceTerminal: Bool
-    /// 尺寸由誰決定。來源的終端機開起來才知道:主機能排成手機尺寸(`agent_terminal_fit`)且可以輸入時是手機。
-    public private(set) var sizing: TerminalSizing
+    /// 尺寸由誰決定。來源的終端機開起來才知道:主機能排成手機尺寸(`agent_terminal_fit`)且可以輸入時是手機,
+    /// 但畫面的格數不是手機要的期間以畫面為準。
+    public var sizing: TerminalSizing { fitsDevice && !isResizedElsewhere ? .deviceOwned : .sourceOwned }
+    /// 能不能排成手機尺寸。herdr 的 Pane 一律可以;來源的終端機連上時決定。
+    private var fitsDevice: Bool
+    /// 能排成手機尺寸的來源終端機,畫面卻不是手機要的格數:電腦收回控制,或別的手機選了尺寸。
+    private var isResizedElsewhere = false
+    private var askedSizes = AskedTerminalSizes()
     /// 畫面回報模擬器目前的模式。來源的終端機開了滑鼠回報時,一般畫面的捲動也交給主機送進程式。
     public func setTerminalModes(alternateScreen: Bool, mouseReporting: Bool) {
         setProgramHandlesScroll(alternateScreen || (isSourceTerminal && sizing == .deviceOwned && mouseReporting))
     }
-    public func attachSourceGrid(_ renderer: @escaping (TerminalGrid) -> Void) {
+    public func attachSourceGrid(_ renderer: @escaping (TerminalGrid?) -> Void) {
         gridRenderer = renderer
         // 晚接上(或畫面重建)的 view 沒看過之前的格數,一律補送。
         if let appliedGrid { renderer(appliedGrid) }
     }
-    private var gridRenderer: ((TerminalGrid) -> Void)?
+    private var gridRenderer: ((TerminalGrid?) -> Void)?
     /// 上次交給畫面的來源格數。
     private var appliedGrid: TerminalGrid?
 
@@ -292,7 +298,7 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
         self.client = client
         self.paneID = paneID
         self.title = title
-        self.sizing = sizing
+        fitsDevice = sizing == .deviceOwned
         isSourceTerminal = sizing == .sourceOwned
         self.resizeDebounce = resizeDebounce
         self.sleep = sleep
@@ -324,6 +330,8 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
         case .connected where isViewOnly && isSourceTerminal:
             String(localized: "This device is paired read-only. You can watch this screen but not type.")
         case .connected where isViewOnly: String(localized: "This device is paired read-only. You can watch this pane but not type.")
+        case .connected where isResizedElsewhere:
+            String(localized: "This terminal was resized on your computer or another phone. Tap Take Over to fit it to this phone again.")
         case .waitingForSize, .connecting, .connected: nil
         // 自己放開、等 resume() 接回的空檔不是連線中斷:不顯示橫幅(回前景到接回之間不閃出「重新連線」)。
         case .disconnected where isSuspended: nil
@@ -353,7 +361,9 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
         }
     }
     /// 只有被拒或被接管時才提供接管——首次開啟與重新連線都不自動搶(行為規格 §6.3)。
-    public var canTakeOver: Bool { status == .inUse || status == .takenOver }
+    public var canTakeOver: Bool {
+        status == .inUse || status == .takenOver || (status == .connected && isResizedElsewhere && !isAwaitingIdentity)
+    }
     /// 按鍵列與貼上是否可用。唯讀裝置只能看。
     public var isInteractive: Bool { status == .connected && !isViewOnly && !isAwaitingIdentity }
     /// 這條連線是唯讀裝置的(HTTPS 以 observe 接上)。
@@ -379,15 +389,14 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
     }
 
     /// 畫面依字級與邊界算出的格數。第一次回報時才開連線;之後去抖再送給主機。
-    /// 來源持有尺寸時格數只用來開連線,之後不送;畫面排成來源的欄列數後回報的也不記。
+    /// 回報的一律是手機放得下的格數(畫面照來源的欄列數排時也是);來源持有尺寸時只記下、不送。
     public func viewDidResize(columns: Int, rows: Int) {
-        // 來源的終端機在知道尺寸由誰決定前(`appliedGrid` 還沒有)回報的仍是手機格數,要記下。
-        guard columns > 0, rows > 0, sizing == .deviceOwned || status == .waitingForSize || appliedGrid == nil else { return }
+        guard columns > 0, rows > 0 else { return }
         let clamped = (columns: min(columns, Self.maxColumns), rows: min(rows, Self.maxRows))
         measuredSize = (columns, rows)
         size = clamped
         if status == .waitingForSize {
-            connect(takeover: false)
+            connect(takeover: false, userOpened: true)
             return
         }
         guard sizing == .deviceOwned else { return }
@@ -404,6 +413,7 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
     private func sendResizeIfNeeded() {
         guard sizing == .deviceOwned, let size, isInteractive, sentSize.map({ $0 != size }) ?? true else { return }
         sentSize = size
+        askedSizes.ask(TerminalGrid(columns: size.columns, rows: size.rows))
         outbox?.yield(.input(.resize(columns: size.columns, rows: size.rows)))
     }
 
@@ -416,6 +426,8 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
 
     public func takeOver() {
         guard canTakeOver else { return }
+        // 還連著(尺寸被別處改掉):舊連線的 release 要先送完。
+        if status == .connected { releaseControl() }
         connect(takeover: true)
     }
 
@@ -538,7 +550,8 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
         return false
     }
 
-    private func connect(takeover: Bool) {
+    /// `userOpened`:使用者剛打開終端機畫面,主機才會把電腦收回的終端機再排回手機尺寸;自動重接、回前景不帶。
+    private func connect(takeover: Bool, userOpened: Bool = false) {
         guard let size else { return }
         outbox?.finish()
         generation += 1
@@ -551,6 +564,9 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
         frameSequence.reset()
         status = .connecting
         sentSize = size
+        askedSizes = AskedTerminalSizes()
+        askedSizes.ask(TerminalGrid(columns: size.columns, rows: size.rows))
+        let userOpened = userOpened && isSourceTerminal
         let (outgoing, outbox) = AsyncStream<Outgoing>.makeStream()
         self.outbox = outbox
         let client = client
@@ -567,7 +583,7 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
             let connection: PaneTerminalConnection
             do {
                 connection = try await client.control(
-                    target: paneID, columns: size.columns, rows: size.rows, takeover: takeover
+                    target: paneID, columns: size.columns, rows: size.rows, takeover: takeover, userOpened: userOpened
                 )
             } catch {
                 self?.openFailed(error, generation: generation)
@@ -575,8 +591,10 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
             }
             if let self, self.generation == generation {
                 self.isViewOnly = connection.isViewOnly
-                // 畫面已經照來源的欄列數排過就維持原樣,回不到手機尺寸。
-                if isSource { self.sizing = hostFits && !connection.isViewOnly && self.appliedGrid == nil ? .deviceOwned : .sourceOwned }
+                if isSource {
+                    self.fitsDevice = hostFits && !connection.isViewOnly
+                    if !self.fitsDevice { self.isResizedElsewhere = false }
+                }
                 // 主機認得重播:先擋住 frame,等重播畫出再放行(連線與重連都一樣)。
                 self.isLocalScrollback = false
                 self.earliestReported = false
@@ -634,11 +652,13 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
                 Self.reportFrameGap(expected: expected, received: received)
             }
             screenMayHaveChanged(generation: generation)
+            follow(TerminalGrid(columns: frame.columns, rows: frame.rows))
             if status == .connecting {
                 status = .connected
-                // 開啟期間尺寸變了：handshake 用的是舊格數，補送一次。
-                sendResizeIfNeeded()
+                // 開啟期間尺寸變了:handshake 用的是舊格數,下面補送。
             }
+            // 換回手機尺寸後補送期間變過的格數。
+            sendResizeIfNeeded()
             render(Output(grid: grid(columns: frame.columns, rows: frame.rows), bytes: frame.bytes))
         case .closed(let reason):
             noteUnknown(reason)
@@ -654,6 +674,19 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
             bannerDetails = trimmed.isEmpty ? nil : trimmed
             finish(Self.failureStatus(for: reason), generation: generation)
             confirmAfterEnding()
+        }
+    }
+
+    /// 能排成手機尺寸的來源終端機以畫面的格數為準;剛改尺寸、畫面還沒跟上的過渡期不切換。
+    private func follow(_ frame: TerminalGrid) {
+        guard isSourceTerminal, fitsDevice else { return }
+        switch askedSizes.verdict(of: frame) {
+        case .current: isResizedElsewhere = false
+        case .behind: break
+        case .elsewhere:
+            isResizedElsewhere = true
+            resizeTask?.cancel()
+            clearPendingScrolls()
         }
     }
 
@@ -752,7 +785,7 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
         self.status = status
     }
 
-    /// 一批輸出與它的來源格數(手機持有尺寸時沒有)。
+    /// 一批輸出與它的來源格數(手機持有尺寸時是 `nil`)。
     private struct Output {
         let grid: TerminalGrid?
         let bytes: Data
@@ -764,7 +797,7 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
     }
 
     private func apply(_ grid: TerminalGrid?) {
-        guard let grid, grid != appliedGrid else { return }
+        guard grid != appliedGrid else { return }
         appliedGrid = grid
         gridRenderer?(grid)
     }

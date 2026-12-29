@@ -26,8 +26,9 @@ struct SourceTerminalTests {
 
     /// 畫面收到的東西,依送達順序:格數一定要在那批 bytes 之前。
     final class Recorder {
-        enum Item: Equatable { case grid(TerminalGrid), output }
+        enum Item: Equatable { case grid(TerminalGrid), device, output }
         var items: [Item] = []
+        var outputs: Int { items.filter { $0 == .output }.count }
     }
 
     static func model(
@@ -37,7 +38,7 @@ struct SourceTerminalTests {
             client: PaneTerminalClient(connection: connection), paneID: "nimbus:1", title: "Seed list", sizing: sizing,
             resizeDebounce: .zero, sleep: sleeper.sleep)
         let recorder = Recorder()
-        model.attachSourceGrid { recorder.items.append(.grid($0)) }
+        model.attachSourceGrid { recorder.items.append($0.map(Recorder.Item.grid) ?? .device) }
         model.attach { _ in recorder.items.append(.output) }
         model.attachReplayRenderer { _ in recorder.items.append(.output) }
         return (model, recorder)
@@ -366,7 +367,7 @@ struct SourceTerminalIdentityTests {
         let first = recorder.items.first
         let late = Base.Recorder()
 
-        model.attachSourceGrid { late.items.append(.grid($0)) }
+        model.attachSourceGrid { late.items.append($0.map(Base.Recorder.Item.grid) ?? .device) }
 
         #expect(late.items.first == first)
     }
@@ -415,7 +416,7 @@ struct SourceTerminalFitTests {
         await connection.expectPaneTerminal(replaying: Base.fixture, readOnly: readOnly, replay: replay, ending: ending)
         // 只讓改尺寸的去抖到期,其他等待(捲動拍子、重播期限)不到。
         let (model, recorder) = Base.model(connection, sleeper: RecordingSleeper(fires: { $0 == .zero }))
-        model.viewDidResize(columns: 30, rows: 50)
+        model.viewDidResize(columns: 40, rows: 12)
         try await waitUntil { recorder.items.contains(.output) && (ending == nil || model.status != .connected) }
         return (connection, model, recorder)
     }
@@ -429,7 +430,7 @@ struct SourceTerminalFitTests {
     func opensWithDeviceGrid() async throws {
         let (connection, _, recorder) = try await Self.connected()
 
-        #expect(await connection.paneTerminalOpenings.map { [$0.columns, $0.rows] } == [[30, 50]])
+        #expect(await connection.paneTerminalOpenings.map { [$0.columns, $0.rows] } == [[40, 12]])
         #expect(!recorder.items.contains { $0 != .output })
     }
 
@@ -458,7 +459,7 @@ struct SourceTerminalFitTests {
         model.resume()
         try await waitUntil { model.status == .connected }
 
-        #expect(await connection.paneTerminalOpenings.map { [$0.columns, $0.rows] } == [[30, 50], [60, 20]])
+        #expect(await connection.paneTerminalOpenings.map { [$0.columns, $0.rows] } == [[40, 12], [60, 20]])
     }
 
     @Test("一般畫面手機自己捲;程式接手捲動時送給主機", arguments: [
@@ -541,5 +542,189 @@ struct SourceTerminalFitTests {
 
         #expect(model.bannerText == "This terminal can’t be opened. It may have already ended.")
         #expect(await connection.paneTerminalOpenings.isEmpty)
+    }
+}
+
+/// 手機開著時電腦收回控制、或別的手機選了尺寸:以畫面的格數為準(#1712)。
+@MainActor
+@Suite("來源終端機被別處改了尺寸")
+struct SourceTerminalResizedElsewhereTests {
+    typealias Base = SourceTerminalTests
+    typealias Fit = SourceTerminalFitTests
+
+    nonisolated static let banner = "This terminal was resized on your computer or another phone. Tap Take Over to fit it to this phone again."
+    nonisolated static let computer = TerminalGrid(columns: 132, rows: 30)
+
+    /// 送一個指定格數的畫面,等畫面收到那批輸出。
+    static func frame(
+        _ columns: Int, _ rows: Int, _ connection: FakeHostConnection, _ recorder: Base.Recorder
+    ) async throws {
+        let before = recorder.outputs
+        await connection.emitPaneTerminalFrame(columns: columns, rows: rows)
+        try await waitUntil { recorder.outputs > before }
+    }
+
+    /// 錄製檔的三個畫面都收完。
+    static func connected() async throws -> (FakeHostConnection, PaneTerminalModel, Base.Recorder) {
+        let (connection, model, recorder) = try await Fit.connected()
+        try await waitUntil { recorder.outputs == 3 }
+        return (connection, model, recorder)
+    }
+
+    static func resize(_ model: PaneTerminalModel, _ columns: Int, _ rows: Int) async {
+        model.viewDidResize(columns: columns, rows: rows)
+        await model.pendingResize?.wait()
+    }
+
+    @Test("畫面的格數不是手機要的:照那個格數畫,提供「接管」")
+    func followsTheFrame() async throws {
+        let (connection, model, recorder) = try await Self.connected()
+
+        try await Self.frame(132, 30, connection, recorder)
+
+        #expect(recorder.items.suffix(2) == [.grid(Self.computer), .output])
+        #expect(model.sizing == .sourceOwned)
+        #expect(model.canTakeOver)
+        #expect(model.bannerText == Self.banner)
+        #expect(model.isInteractive)
+        #expect(!model.usesRemoteScroll)
+    }
+
+    @Test("被改尺寸期間手機的格數變了:不要求改尺寸;尺寸符合時自動換回,再送目前的格數")
+    func comesBack() async throws {
+        let (connection, model, recorder) = try await Self.connected()
+        try await Self.frame(132, 30, connection, recorder)
+
+        await Self.resize(model, 60, 20)
+        #expect(!model.hasScheduledResize)
+        try await Self.frame(40, 12, connection, recorder)
+
+        #expect(recorder.items.suffix(2) == [.device, .output])
+        #expect(model.sizing == .deviceOwned)
+        #expect(!model.canTakeOver)
+        #expect(model.bannerText == nil)
+        try await waitUntil { await !connection.paneTerminalInputs.isEmpty }
+        #expect(await connection.paneTerminalInputs == [.resize(columns: 60, rows: 20)])
+    }
+
+    @Test("剛改尺寸、畫面還沒跟上:不切換", arguments: [
+        // 手機依序要過的格數,與之後依序到的畫面格數
+        ([[60, 20]], [[40, 12], [60, 20]]),
+        ([[60, 20], [40, 12]], [[40, 12], [60, 20], [40, 12]]),
+        ([[60, 20], [70, 25]], [[70, 25]]),
+    ])
+    func transition(asked: [[Int]], frames: [[Int]]) async throws {
+        let (connection, model, recorder) = try await Self.connected()
+        for size in asked { await Self.resize(model, size[0], size[1]) }
+
+        for size in frames {
+            try await Self.frame(size[0], size[1], connection, recorder)
+            #expect(!model.canTakeOver)
+        }
+
+        #expect(recorder.items.allSatisfy { $0 == .output })
+    }
+
+    @Test("新尺寸的畫面到了之後又出現舊尺寸:是別處改的")
+    func oldSizeAfterwards() async throws {
+        let (connection, model, recorder) = try await Self.connected()
+        await Self.resize(model, 60, 20)
+        try await Self.frame(60, 20, connection, recorder)
+
+        try await Self.frame(40, 12, connection, recorder)
+
+        #expect(model.canTakeOver)
+    }
+
+    @Test("接管:先放開再以手機目前的格數接上,只帶 takeover")
+    func takeOver() async throws {
+        let (connection, model, recorder) = try await Self.connected()
+        try await Self.frame(132, 30, connection, recorder)
+        await Self.resize(model, 60, 20)
+        await connection.expectPaneTerminal(replaying: Base.fixture)
+        await Base.stubAgent(Base.agent(), on: connection)
+
+        model.takeOver()
+        try await waitUntil { await connection.paneTerminalOpenings.count == 2 }
+
+        #expect(await connection.paneTerminalOpenings.last
+            == PaneTerminalOpening(target: "nimbus:1", columns: 60, rows: 20, takeover: true))
+        let lifecycle = await connection.paneTerminalLifecycle
+        #expect(try lifecycle.element(at: 1) == "released")
+        #expect(lifecycle.last == "open")
+    }
+
+    @Test("herdr 的 Pane 不看畫面的格數")
+    func herdrUnchanged() async throws {
+        let (connection, model, recorder) = try await Base.connected(.deviceOwned)
+
+        try await Self.frame(132, 30, connection, recorder)
+
+        #expect(!model.canTakeOver)
+        #expect(model.sizing == .deviceOwned)
+        #expect(recorder.items.allSatisfy { $0 == .output })
+    }
+}
+
+/// `user_opened`:只有使用者打開終端機畫面的那一次帶(#1712)。
+@MainActor
+@Suite("使用者打開終端機")
+struct SourceTerminalUserOpenedTests {
+    typealias Base = SourceTerminalTests
+    typealias Fit = SourceTerminalFitTests
+
+    @Test("第一次打開帶,放開後回來不帶")
+    func firstOpenOnly() async throws {
+        let (connection, model, _) = try await Fit.connected()
+        model.hangUp()
+        await model.released()
+        await connection.expectPaneTerminal(replaying: Base.fixture)
+        await Base.stubAgent(Base.agent(), on: connection)
+
+        model.resume()
+        try await waitUntil { await connection.paneTerminalOpenings.count == 2 }
+
+        #expect(await connection.paneTerminalOpenings.map(\.userOpened) == [true, false])
+    }
+
+    @Test("斷線後重新連線不帶")
+    func reconnectDoesNot() async throws {
+        let (connection, model, _) = try await Fit.connected(ending: .disconnected)
+        await connection.expectPaneTerminal(replaying: Base.fixture)
+        await Base.stubAgent(Base.agent(), on: connection)
+
+        model.reconnect()
+        try await waitUntil { await connection.paneTerminalOpenings.count == 2 }
+
+        #expect(await connection.paneTerminalOpenings.map(\.userOpened) == [true, false])
+    }
+
+    @Test("herdr 的 Pane 不帶")
+    func herdrNever() async throws {
+        let (connection, _, _) = try await Base.connected(.deviceOwned)
+
+        #expect(await connection.paneTerminalOpenings.map(\.userOpened) == [false])
+    }
+}
+
+@Suite("終端機的格子換算")
+struct TerminalGridMathTests {
+    @Test("手機放得下幾欄幾列:無條件捨去", arguments: [
+        (390.0, 600.0, TerminalGrid(columns: 50, rows: 40)),
+        (396.0, 609.0, TerminalGrid(columns: 50, rows: 40)),
+    ])
+    func fitting(width: Double, height: Double, expected: TerminalGrid) {
+        #expect(TerminalGrid.fitting(width: width, height: height, cellWidth: 7.8, cellHeight: 15) == expected)
+    }
+
+    @Test("手指位置換成格子:扣掉本機 scrollback 捲動的位移", arguments: [
+        (x: 0.0, y: 900.0, originY: 900.0, column: 0, row: 0),
+        (x: 79.0, y: 931.0, originY: 900.0, column: 7, row: 2),
+        (x: -5.0, y: 890.0, originY: 900.0, column: 0, row: 0),
+    ])
+    func cell(x: Double, y: Double, originY: Double, column: Int, row: Int) {
+        let cell = TerminalCellPosition(x: x, y: y - originY, cellWidth: 10, cellHeight: 15)
+
+        #expect(cell == TerminalCellPosition(column: column, row: row))
     }
 }

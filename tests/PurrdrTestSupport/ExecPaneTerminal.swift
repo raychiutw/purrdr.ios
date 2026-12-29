@@ -12,7 +12,7 @@ struct ExecPaneTerminalConnection: ForwardingHostConnection {
     let channel: any HostChannel
     let herdr: HerdrInstallation
 
-    func openPaneTerminal(target: String, columns: Int, rows: Int, takeover: Bool) async throws -> PaneTerminalConnection {
+    func openPaneTerminal(target: String, columns: Int, rows: Int, takeover: Bool, userOpened: Bool) async throws -> PaneTerminalConnection {
         let command = HerdrCommand.terminalSessionControl(target: target, columns: columns, rows: rows, takeover: takeover, herdr: herdr)
         return PaneTerminalConnection.exec(try await channel.execute(command))
     }

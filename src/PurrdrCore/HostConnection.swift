@@ -15,7 +15,8 @@ public protocol HostConnection: Sendable {
     func stopFollowingTranscript(path: String) async
 
     /// Pane 終端機：以 controller 身分接上 `target`(pane id 或 terminal id)。
-    func openPaneTerminal(target: String, columns: Int, rows: Int, takeover: Bool) async throws -> PaneTerminalConnection
+    /// `userOpened` 是使用者自己打開終端機畫面(自動重接不帶)。
+    func openPaneTerminal(target: String, columns: Int, rows: Int, takeover: Bool, userOpened: Bool) async throws -> PaneTerminalConnection
 
     /// 關掉底層連線。下一個操作會重新連線。
     func disconnect() async
@@ -212,8 +213,8 @@ extension ForwardingHostConnection {
         await base.followTranscript(path: path, from: cursor, pace: pace)
     }
     public func stopFollowingTranscript(path: String) async { await base.stopFollowingTranscript(path: path) }
-    public func openPaneTerminal(target: String, columns: Int, rows: Int, takeover: Bool) async throws -> PaneTerminalConnection {
-        try await base.openPaneTerminal(target: target, columns: columns, rows: rows, takeover: takeover)
+    public func openPaneTerminal(target: String, columns: Int, rows: Int, takeover: Bool, userOpened: Bool) async throws -> PaneTerminalConnection {
+        try await base.openPaneTerminal(target: target, columns: columns, rows: rows, takeover: takeover, userOpened: userOpened)
     }
     public func disconnect() async { await base.disconnect() }
     public nonisolated func attachDialEvents(_ sink: (@Sendable (DialEvent) -> Void)?) { base.attachDialEvents(sink) }
@@ -344,4 +345,11 @@ public struct AgentStartRequest: Sendable, Equatable {
 
 extension HostConnection {
     public func stopFollowingTranscript(path: String) async {}
+}
+
+extension HostConnection {
+    /// 不是使用者剛打開畫面的開啟(自動重接、接管、測試)。
+    public func openPaneTerminal(target: String, columns: Int, rows: Int, takeover: Bool) async throws -> PaneTerminalConnection {
+        try await openPaneTerminal(target: target, columns: columns, rows: rows, takeover: takeover, userOpened: false)
+    }
 }
