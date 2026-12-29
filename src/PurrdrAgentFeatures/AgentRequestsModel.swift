@@ -238,6 +238,13 @@ public final class AgentRequestsModel {
         Set(otherAwaitingCards(excludingPane: paneID).map(\.request.paneId)).count
     }
 
+    /// 這張核准能不能允許(`ApprovalRestriction`);卡片與 `answer` 都用這一個,兩邊一致。
+    public func restriction(
+        _ permission: HostServiceProtocol.PermissionContent, source: HostServiceProtocol.AgentRequestSource?
+    ) -> ApprovalRestriction {
+        ApprovalRestriction(permission, source: source, advertisesCompleteness: capabilities[.approvalCompleteness])
+    }
+
     /// 主機沒宣告 `screen_requests`:沒有 hook 的 Pane 不會有結構化請求,只能到終端機回答。
     /// 能力還沒讀到(離線、剛開)時不提示;讀到了而沒有 `screen_requests`(含連 `agent_requests` 都沒有的舊主機)才提示。
     public var needsScreenRequestsUpdate: Bool { capabilities[.screenRequests] == false }
@@ -309,7 +316,7 @@ public final class AgentRequestsModel {
         let current = availability
         guard current == .canAnswer else { return .blocked(current) }
         guard !isAnswerHeld(card.id) else { return .tooSoon }
-        if let permission = card.request.permission, !ApprovalRestriction(permission, source: card.request.source).permits(choice) {
+        if let permission = card.request.permission, !restriction(permission, source: card.request.source).permits(choice) {
             return .approvalWithheld
         }
         var choice = choice
@@ -538,7 +545,7 @@ public final class AgentRequestsModel {
         do {
             // 一次讀完、合併(讀不到的保留舊值)、一次指派:畫面不會看到只讀到一半或被洗成未知的能力。
             capabilities = await capabilities.reading(
-                [.agentRequests, .agentQuestions, .denyReason, .screenRequests], from: host.hostAdvertises)
+                [.agentRequests, .agentQuestions, .denyReason, .screenRequests, .approvalCompleteness], from: host.hostAdvertises)
             isReadOnly = try await host.isReadOnlyDevice()
             guard requestsAdvertised == true else { return false }
             let updates = try await host.subscribeToAgentRequests()

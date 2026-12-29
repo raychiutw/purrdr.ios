@@ -185,10 +185,13 @@ struct PermissionApprovalCard: View {
                 title: title(permission), symbolName: "exclamationmark.circle.fill", identifier: "approval.card",
                 dismiss: card.isAwaiting ? nil : { model.dismiss(card.id) }
             ) {
-                let restriction = ApprovalRestriction(permission, source: card.request.source)
+                let restriction = model.restriction(permission, source: card.request.source)
                 if card.isAwaiting {
                     ForEach(restriction.reasons, id: \.self) { reason in
                         AgentRequestWarning(text: ApprovalText.notice(for: reason), identifier: "approval.warning")
+                    }
+                    if restriction.reasons.contains(.hostOutdated), let link = model.hostSettingsURL {
+                        hostServiceUpdateLink(link, identifier: "approval.warning.updateLink")
                     }
                 }
                 details(permission)
@@ -351,11 +354,7 @@ struct PermissionApprovalCard: View {
                         AgentRequestNote(
                             text: String(localized: "Update the host service to explain why you’re denying."), identifier: "approval.denyReason.updateHint")
                         if let link = model.denyReasonUpdateLink {
-                            // 接到這台主機的詳細頁(主機服務區塊,有新版時有更新說明)。
-                            Link(String(localized: "How to Update the Host Service"), destination: link)
-                                .font(.subheadline.weight(.semibold))
-                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                                .accessibilityIdentifier("approval.denyReason.updateLink")
+                            hostServiceUpdateLink(link, identifier: "approval.denyReason.updateLink")
                         }
                     }
                 }
@@ -367,6 +366,14 @@ struct PermissionApprovalCard: View {
                 }
             }
         }
+    }
+
+    /// 接到這台主機的詳細頁(主機服務區塊,有新版時有更新說明)。
+    private func hostServiceUpdateLink(_ link: URL, identifier: String) -> some View {
+        Link(String(localized: "How to Update the Host Service"), destination: link)
+            .font(.subheadline.weight(.semibold))
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .accessibilityIdentifier(identifier)
     }
 
     /// 拒絕並說明:點開出現說明欄,寫完送出;Agent 看到說明後會照著調整。
