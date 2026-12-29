@@ -17,6 +17,9 @@ extension Token {
         /// 品牌綠的四值(圖形與控制項著色)。
         let brand = Shade(BrandColor.light, BrandColor.dark, BrandColor.lightHighContrast, BrandColor.darkHighContrast)
 
+        /// 灰底上的淡字(深色比 `ink-secondary` 亮一階)。
+        let dimmedInk = Shade(0x636366, 0xA4A4AB, 0x48484A, 0xDBDBDF)
+
         return switch self {
         case .page:
             TokenSpec(
@@ -69,7 +72,7 @@ extension Token {
             TokenSpec(
                 source: .system(.label, approximation: Shade(0x000000, 0xFFFFFF, 0x000000, 0xFFFFFF), elevated: .init(dark: 0xFFFFFF, darkHighContrast: 0xFFFFFF)),
                 role: .text,
-                on: [.page, .surfaceChat, .surfaceCard, .surfaceField, .surfaceList, .surfaceSelected, .surfaceInset, .surfaceRaised, .bubbleAgent],
+                on: [.page, .surfaceChat, .surfaceCard, .surfaceField, .surfaceList, .surfaceSelected, .surfaceInset, .surfaceRaised, .bubbleAgent, .capsuleWash, .searchHighlight],
                 usage: "主要文字")
         case .inkSecondary:
             TokenSpec(
@@ -114,7 +117,7 @@ extension Token {
         case .destructive:
             TokenSpec(
                 source: .fixed(Shade(0xC70014, 0xFF8A82, 0x9C0010, 0xFFD3CF)),
-                role: .text, on: statusBackgrounds, usage: "破壞性動作與錯誤文字")
+                role: .text, on: statusBackgrounds + [.destructiveWash], usage: "破壞性動作與錯誤文字")
         case .usageAmple:
             TokenSpec(source: .fixed(brand), role: .graphic, on: usageBackgrounds, usage: "用量環「充足」(70% 以下)")
         case .usageLow:
@@ -179,7 +182,8 @@ extension Token {
         case .accentWashStrong:
             TokenSpec(source: .faded(.accentText, Opacity(0.16, 0.16, 0.16, 0.16)), role: .surface, usage: "圖示的淡綠圓底")
         case .searchHighlight:
-            TokenSpec(source: .faded(.accentText, Opacity(0.18, 0.18, 0.18, 0.18)), role: .surface, usage: "搜尋命中的高亮")
+            TokenSpec(source: .faded(.accentText, Opacity(0.18, 0.18, 0.18, 0.18)), role: .surface,
+                over: [.page, .surfaceChat, .surfaceList, .surfaceSelected], usage: "搜尋命中的高亮")
         case .needsYouWash:
             TokenSpec(source: .faded(.statusNeedsYou, Opacity(0.25, 0.25, 0.25, 0.25)), role: .surface, usage: "列上「剛剛」標籤的底")
         case .pressedWash:
@@ -230,7 +234,7 @@ extension Token {
                 role: .surface, usage: "終端機按鍵(鎖定且按下)")
         case .terminalKeyInkDimmed:
             TokenSpec(
-                source: .fixed(Shade(0x636366, 0xA4A4AB, 0x48484A, 0xDBDBDF)),
+                source: .fixed(dimmedInk),
                 role: .text, on: [.terminalKey], usage: "終端機停用按鍵的字")
 
         case .syntaxKeyword:
@@ -255,6 +259,21 @@ extension Token {
             TokenSpec(source: .fixed(Shade(0x005F8F, 0x6FC3F5, 0x004468, 0xB6E1FA)), role: .text, on: codeBackgrounds, usage: "程式碼上色:變數")
         case .syntaxBuiltIn:
             TokenSpec(source: .fixed(Shade(0x9A1F5E, 0xFF8FC0, 0x75103F, 0xFFCEE2)), role: .text, on: codeBackgrounds, usage: "程式碼上色:內建")
+
+        case .inkPlaceholder:
+            TokenSpec(source: .fixed(dimmedInk), role: .text, on: [.capsuleWash], usage: "膠囊形搜尋框的提示字")
+        case .capsuleWash:
+            // 白色疊在實際底上;淺色增加對比是不透明白,靠邊框分辨形狀。
+            TokenSpec(
+                source: .fixed(white, opacity: Opacity(0.75, 0.08, 1, 0.1)),
+                role: .surface, over: [.surfaceList, .surfaceChat, .page, .surfaceRaised],
+                usage: "膠囊按鈕與搜尋框的半透明底(上面的字用 `ink` 或 `ink-placeholder`,不用 `ink-secondary`)")
+        case .destructiveWash:
+            // 增加對比時更淡,字才到得了 7:1;形狀靠邊框。
+            TokenSpec(
+                source: .faded(.destructive, Opacity(0.075, 0.15, 0.02, 0.08)),
+                role: .surface, over: [.page, .surfaceChat, .surfaceCard, .surfaceRaised],
+                usage: "破壞性按鈕的淡紅底(上面的字用 `destructive`)")
 
         }
     }

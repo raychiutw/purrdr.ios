@@ -52,12 +52,27 @@ public final class AgentRequestsModel {
         case answeredElsewhere
         /// 請求已換成新的版本,什麼都沒生效;等主機送來新的。
         case requestChanged
+        /// 這張核准的放行選項收起來了(`ApprovalRestriction`),放行的回答什麼都不送。
+        case approvalWithheld
+        /// 這張請求剛出現或剛換上來(`answerHold`),什麼都沒送。
+        case tooSoon
         /// 主機或來源明確拒收,附白話說明。
         case rejected(String)
         case failed
     }
 
-    public private(set) var board = AgentRequestBoard()
+    public private(set) var board = AgentRequestBoard() {
+        didSet { holdAnswers(replacing: oldValue) }
+    }
+    /// 剛出現或剛換上來、還不收回答的請求;值是第幾次擋,只有最後一次的計時能放行。
+    private var heldRequests: [String: Int] = [:]
+    /// 測試接點:還沒跑完的放行計時,以第幾次擋為鍵。
+    @ObservationIgnored package private(set) var holdTimers: [Int: Task<Void, Never>] = [:]
+    private var isAssistiveControlActive = false
+    @ObservationIgnored private var holdCount = 0
+    /// 每個 Pane 上次擺在卡片位置的請求:換成別的才重新擋,同一個請求只是更新狀態不算。
+    @ObservationIgnored private var frontRequestIDs: [String: String] = [:]
+    @ObservationIgnored private let answerHoldSleep: Sleep?
     /// 主機宣告了哪些能力(`hostAdvertises`):`nil` 是還不知道,不提示更新也不擋。
     public private(set) var capabilities = AdvertisedCapabilities()
     public var requestsAdvertised: Bool? { capabilities[.agentRequests] }
@@ -88,13 +103,57 @@ public final class AgentRequestsModel {
 
     public init(
         host: any AgentRequestHosting, draftStore: (any QuestionDraftStoring)? = nil, hostSettingsURL: URL? = nil,
-        haptics: @escaping @MainActor () -> any Haptics = { SilentHaptics() }, announceSent: @escaping @MainActor () -> Void = {}
+        haptics: @escaping @MainActor () -> any Haptics = { SilentHaptics() }, announceSent: @escaping @MainActor () -> Void = {},
+        answerHoldSleep: Sleep? = nil
     ) {
+        self.answerHoldSleep = answerHoldSleep
         self.host = host
         self.draftStore = draftStore
         self.hostSettingsURL = hostSettingsURL
         self.haptics = haptics
         self.announceSent = announceSent
+    }
+
+    /// 請求剛出現或剛換上來之後,這麼久之內不收回答(#1705):手指正要按舊卡時不會按到新的。
+    public nonisolated static let answerHold: Duration = .milliseconds(700)
+    /// 有接時鐘(正式組合要有);沒接就不擋。
+    package var holdsNewRequests: Bool { answerHoldSleep != nil }
+
+    public func isAnswerHeld(_ requestID: String) -> Bool {
+        !isAssistiveControlActive && heldRequests[requestID] != nil
+    }
+
+    /// VoiceOver 或切換控制開著時不擋:它們是先移到目標再啟動,不會按到剛換上來的東西。狀態由畫面告知。
+    public func setAssistiveControlActive(_ active: Bool) {
+        guard isAssistiveControlActive != active else { return }
+        isAssistiveControlActive = active
+    }
+
+    /// 看板改變後找出要擋的請求:新出現的,以及某個 Pane 的卡片位置換成另一個的(含舊卡露出來)。
+    private func holdAnswers(replacing old: AgentRequestBoard) {
+        guard answerHoldSleep != nil else { return }
+        let known = Set(old.cards.map(\.id))
+        var arrived = Set(board.cards.filter { $0.isAwaiting && !known.contains($0.id) }.map(\.id))
+        for paneID in Set(board.cards.map(\.request.paneId)) {
+            guard let front = frontCard(forPane: paneID), frontRequestIDs[paneID] != front.id else { continue }
+            frontRequestIDs[paneID] = front.id
+            if front.isAwaiting { arrived.insert(front.id) }
+        }
+        for requestID in arrived { hold(requestID) }
+    }
+
+    private func hold(_ requestID: String) {
+        guard let sleep = answerHoldSleep else { return }
+        holdCount += 1
+        let generation = holdCount
+        heldRequests[requestID] = generation
+        holdTimers[generation] = Task { [weak self] in
+            try? await sleep(Self.answerHold)
+            guard let self else { return }
+            holdTimers[generation] = nil
+            guard heldRequests[requestID] == generation else { return }
+            heldRequests[requestID] = nil
+        }
     }
 
     /// 主機服務能收發提問(`agent_questions`);沒有就只能到終端機回答。
@@ -124,6 +183,11 @@ public final class AgentRequestsModel {
         let queue = board.cards.filter { $0.request.paneId == card.request.paneId && $0.isAwaiting && $0.request.kind == .question }
         guard let index = queue.firstIndex(where: { $0.id == requestID }) else { return nil }
         return QuestionQueuePosition(index: index + 1, total: queue.count, source: String(card.request.sessionId.prefix(8)))
+    }
+
+    /// 這個 Pane 擺在卡片位置的那一張:等回答的提問優先,否則最新要顯示的一張。畫面與「換上來先不收回答」用同一個。
+    public func frontCard(forPane paneID: String) -> AgentRequestCard? {
+        awaitingQuestionCard(forPane: paneID) ?? card(forPane: paneID)
     }
 
     /// 這個 Pane 等著回答的提問(同一個 Pane 有好幾個時,一次一張,先到的先答)。
@@ -182,6 +246,13 @@ public final class AgentRequestsModel {
         Set(otherAwaitingCards(excludingPane: paneID).map(\.request.paneId)).count
     }
 
+    /// 這張核准能不能允許(`ApprovalRestriction`);卡片與 `answer` 都用這一個,兩邊一致。
+    public func restriction(
+        _ permission: HostServiceProtocol.PermissionContent, source: HostServiceProtocol.AgentRequestSource?
+    ) -> ApprovalRestriction {
+        ApprovalRestriction(permission, source: source, advertisesCompleteness: capabilities[.approvalCompleteness])
+    }
+
     /// 主機沒宣告 `screen_requests`:沒有 hook 的 Pane 不會有結構化請求,只能到終端機回答。
     /// 能力還沒讀到(離線、剛開)時不提示;讀到了而沒有 `screen_requests`(含連 `agent_requests` 都沒有的舊主機)才提示。
     public var needsScreenRequestsUpdate: Bool { capabilities[.screenRequests] == false }
@@ -231,6 +302,16 @@ public final class AgentRequestsModel {
     /// 提示更新主機服務時附的連結:只在提示出現時才有(`showsDenyReasonUpdateHint`),沒有主機頁就是 `nil`。
     package var denyReasonUpdateLink: URL? { showsDenyReasonUpdateHint ? hostSettingsURL : nil }
 
+    /// 舊主機的提醒(看不到要允許什麼)附的更新連結。
+    package func warningUpdateLink(for restriction: ApprovalRestriction) -> URL? {
+        restriction.reasons.contains(.hostOutdated) ? hostSettingsURL : nil
+    }
+
+    /// 拒絕理由提示附的更新連結:卡片上面已經有同一個連結就不再放。
+    package func denyReasonUpdateLink(for restriction: ApprovalRestriction) -> URL? {
+        warningUpdateLink(for: restriction) == nil ? denyReasonUpdateLink : nil
+    }
+
     /// 這張核准卡打到一半的回答。同一個 Pane 上一張卡留下的只有文字可再用,展開的欄位與選的選項不帶過來。
     public func permissionDraft(for card: AgentRequestCard) -> PermissionAnswerDraft {
         let stored = permissionDrafts[card.request.paneId]
@@ -252,6 +333,10 @@ public final class AgentRequestsModel {
         }
         let current = availability
         guard current == .canAnswer else { return .blocked(current) }
+        guard !isAnswerHeld(card.id) else { return .tooSoon }
+        if let permission = card.request.permission, !restriction(permission, source: card.request.source).permits(choice) {
+            return .approvalWithheld
+        }
         var choice = choice
         var carriesReason = false
         let denyOption = card.request.permission?.denyOptionTakingText
@@ -346,6 +431,8 @@ public final class AgentRequestsModel {
         /// 送出前主機比對發現畫面已變(`pane_changed`):這張請求過期,草稿留著,等主機送新的請求。
         case screenChanged
         case requestChanged
+        /// 這張請求剛出現或剛換上來,什麼都沒送;草稿留著。
+        case tooSoon
         case rejected(String)
         case failed
     }
@@ -368,6 +455,7 @@ public final class AgentRequestsModel {
         let current = availability
         guard current == .canAnswer else { return .blocked(current) }
         if question.terminalOnly == true { return .terminalOnly }
+        guard !isAnswerHeld(requestID) else { return .tooSoon }
         unprovenRequestIDs.remove(requestID)
         do {
             let result = try await host.answerQuestion(agentRequestID: requestID, action: action, answers: answers, note: note)
@@ -475,7 +563,7 @@ public final class AgentRequestsModel {
         do {
             // 一次讀完、合併(讀不到的保留舊值)、一次指派:畫面不會看到只讀到一半或被洗成未知的能力。
             capabilities = await capabilities.reading(
-                [.agentRequests, .agentQuestions, .denyReason, .screenRequests], from: host.hostAdvertises)
+                [.agentRequests, .agentQuestions, .denyReason, .screenRequests, .approvalCompleteness], from: host.hostAdvertises)
             isReadOnly = try await host.isReadOnlyDevice()
             guard requestsAdvertised == true else { return false }
             let updates = try await host.subscribeToAgentRequests()

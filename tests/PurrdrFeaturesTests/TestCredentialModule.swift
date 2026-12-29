@@ -87,8 +87,10 @@ extension HostsModel {
         offlineQueues: any OfflineQueueStore = InMemoryOfflineQueueStore(),
         fileManagementSettings: any FileManagementSettingsStoring = InMemoryFileManagementSettings(),
         chatModes: any ChatModeStoring = InMemoryChatModes(),
+        lastChat: any LastChatStore = InMemoryLastChatStore(),
         agentRegistrations: any AgentRegistrationStoring = InMemoryAgentRegistrations(),
         questionDraftsDirectory: URL? = nil,
+        answerHoldSleep: Sleep? = nil,
         diagnostics: DiagnosticLog = .system(category: "hosts"),
         publicModelCatalog: (any PublicModelCatalogFetching)? = nil, sleep: @escaping Sleep = Sleeping.task,
         deviceApprovalModels: (@MainActor (UUID) -> DeviceApprovalsModel?)? = nil,
@@ -129,13 +131,15 @@ extension HostsModel {
             offlineQueues: offlineQueues,
             fileManagementSettings: fileManagementSettings,
             chatModes: chatModes,
+            lastChat: lastChat,
             agentRegistrations: agentRegistrations,
             questionDraftsDirectory: questionDraftsDirectory,
             diagnostics: diagnostics,
             publicModelCatalog: publicModelCatalog,
             sleep: sleep,
             deviceApprovalModels: deviceApprovalModels,
-            relayPairing: relayPairing)
+            relayPairing: relayPairing,
+            answerHoldSleep: answerHoldSleep)
     }
 }
 

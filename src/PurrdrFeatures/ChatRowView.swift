@@ -56,7 +56,7 @@ struct ChatRowView: View {
         case .title(let text):
             // 按鈕列的 label 會被 tint 染成主色,所以指定固定色。
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(verbatim: text)
+                Text(highlightedTitle(text))
                     .font(.callout.weight(content.hasUnseenActivity ? .semibold : .regular))
                     .foregroundStyle(.palette(.ink))
                     .lineLimit(lineLimit)
@@ -100,6 +100,16 @@ struct ChatRowView: View {
                 .lineLimit(lineLimit)
                 .fixedSize(horizontal: false, vertical: isStacked)
                 .accessibilityIdentifier("chatRow.preview")
+        }
+    }
+
+    /// 名稱裡符合搜尋字的部分加底色(#1706,色票 `search-highlight`);字色不變。
+    private func highlightedTitle(_ text: String) -> AttributedString {
+        guard content.titleSegments.contains(where: \.isMatch) else { return AttributedString(text) }
+        return content.titleSegments.reduce(into: AttributedString()) { title, segment in
+            var run = AttributedString(segment.text)
+            if segment.isMatch { run.backgroundColor = PaletteColor.searchHighlight.color }
+            title += run
         }
     }
 

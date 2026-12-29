@@ -50,7 +50,7 @@ struct RaisedSurfaceUsageTests {
         ("VideoAttachmentView.swift", "surface", 1),
         ("AgentFileThumbnailView.swift", "surface", 1),
         ("AgentImageCardView.swift", "surface", 2),
-        ("AgentRequestCardViews.swift", "surface", 2),
+        ("AgentRequestCardViews.swift", "surface", 3),
         ("ConversationView.swift", "surface", 2),
         ("DelegationViews.swift", "surface", 2),
         ("HostSentImageView.swift", "surface", 2),

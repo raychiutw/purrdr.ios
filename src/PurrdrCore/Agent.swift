@@ -182,11 +182,14 @@ public struct HostSnapshot: Sendable, Equatable {
     }
 
     /// 能確定這台主機上已經沒有 `paneID` 的對話。只在主機還列其他來源時才算(只用 herdr 的主機維持原本的畫面)。
-    /// 來源的對話看它自己的來源可不可用;其他 pane 要 herdr 在跑、每個來源都可用(清單才完整)。
     public func conversationIsGone(paneID: String) -> Bool {
-        guard !agentSources.isEmpty,
-              !agents.contains(where: { $0.paneID == paneID }), !panes.contains(where: { $0.id == paneID })
-        else { return false }
+        !agentSources.isEmpty && !panes.contains(where: { $0.id == paneID }) && hasNoChat(paneID: paneID)
+    }
+
+    /// 能確定 `paneID` 上沒有聊天(Pane 還在、只剩終端機也算;#1707 重開 app 回到的聊天是不是已經關閉)。
+    /// 來源的對話看它自己的來源可不可用;其他 pane 要 herdr 在跑、每個來源都可用(清單才完整)。
+    public func hasNoChat(paneID: String) -> Bool {
+        guard !agents.contains(where: { $0.paneID == paneID }) else { return false }
         if let owner = PaneSources.owner(of: paneID, among: agentSources.map(\.id)) {
             return agentSources.contains { $0.id == owner && $0.state == .available }
         }

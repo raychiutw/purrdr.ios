@@ -49,7 +49,7 @@ public struct TopNavigationView: View {
         allowsTestingLinks: Bool = false
     ) {
         self.crashNotice = crashNotice
-        let navigation = TopNavigationModel(appLock: appLock)
+        let navigation = TopNavigationModel(appLock: appLock, hosts: hosts)
         // 冷啟動時 `onOpenURL` 早於任何 `.task`:測試連結的開關要在建立 model 時就設好,不能等環境值的 `.task` 才同步(#723)。
         navigation.allowsTestingLinks = allowsTestingLinks
         navigation.offersPlus = plus != nil
@@ -110,6 +110,8 @@ public struct TopNavigationView: View {
             .interruptionOutlet(navigation.interruptions)
             // 第一次開啟 app:開出歡迎頁(#34)。
             .task { navigation.observeDemoExit(of: hosts) }
+            // 回到上次開著的聊天(#1707);通知與連結的目的地優先。
+            .task { navigation.restoreLastChat() }
             .task { if let welcome { navigation.launched(welcome: welcome) } }
             .onAppear { MainWindowRegistry.shared.navigation = navigation }
             // 冷啟動與從背景回來的深層連結都會走到這裡。
@@ -139,7 +141,9 @@ public struct TopNavigationView: View {
             }
             .onChange(of: scenePhase) { _, phase in
                 switch phase {
-                case .background: hosts.sceneDidEnterBackground(at: .now)
+                case .background:
+                    navigation.enteredBackground()
+                    hosts.sceneDidEnterBackground(at: .now)
                 case .active:
                     Task { await hosts.sceneDidBecomeActive(at: .now) }
                     // 主機同步(開啟時):回到前景拿別台裝置的修改。

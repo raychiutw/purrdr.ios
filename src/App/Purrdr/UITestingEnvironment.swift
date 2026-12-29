@@ -184,7 +184,7 @@ enum UITestingEnvironment {
                 // 檔案管理開關預設關(ADR-0031);UI 測試的檔案流程預設視為已開啟。
                 fileManagementSettings: InMemoryFileManagementSettings(defaultsOn: !configuration.fileManagementStartsOff),
                 // 每次啟動都從「沒有記錄(聊天)」開始(#1193)。
-                agentRegistrations: InMemoryAgentRegistrations(), chatModes: InMemoryChatModes()),
+                agentRegistrations: InMemoryAgentRegistrations(), chatModes: InMemoryChatModes(), lastChat: InMemoryLastChatStore()),
             demo: HostsDemo(
                 channel: demo, files: DemoHostFileFetcher(),
                 // 示範主機在 UI 測試要明確開啟(`-demoCompanions`),其他測試的列表才不會多出它們的列(正式的 Demo 模式一律有)。
@@ -201,7 +201,9 @@ enum UITestingEnvironment {
                 attachmentStore: FileAttachmentStore(directory: FileManager.default.temporaryDirectory.appending(path: "Attachments")),
                 // 模型目錄:UI 測試不給,不連網路。
                 publicModelCatalog: nil,
-                diagnostics: diagnostics, sleep: Sleeping.task))
+                diagnostics: diagnostics, sleep: Sleeping.task,
+                // 剛換上來的請求卡暫不收回答(#1705):UI 測試不擋,規則在 `AnswerHoldTests`。
+                answerHoldSleep: nil))
     }
 
     // MARK: 會員

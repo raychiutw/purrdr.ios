@@ -2024,6 +2024,17 @@
         }
       }
     },
+    "Allowing is turned off for this request." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個請求不能在這裡允許。"
+          }
+        }
+      }
+    },
     "Almost Done" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14583,6 +14594,17 @@
         }
       }
     },
+    "Purrdr can’t see what you’d be allowing. Check it on the host before answering." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 看不到你會允許什麼。請先到主機上看完整內容，再回答。"
+          }
+        }
+      }
+    },
     "Purrdr can’t show this chat yet. This device can only look, so set it up from a device that can make changes." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -22851,6 +22873,17 @@
         }
       }
     },
+    "This may not be the whole request. Check it on the host before answering." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這可能不是完整的內容。請先到主機上看完整內容，再回答。"
+          }
+        }
+      }
+    },
     "This member" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -23159,6 +23192,17 @@
         }
       }
     },
+    "This question has hidden characters, so what you see may not be the real text." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個問題裡有看不見的字元，你看到的可能不是真正的文字。"
+          }
+        }
+      }
+    },
     "This relay’s address doesn’t look right. Remove it and set it up again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -23199,6 +23243,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這個請求已經變了，請看最新的。"
+          }
+        }
+      }
+    },
+    "This request has hidden characters, so what you see may not be what runs." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個請求裡有看不見的字元，你看到的可能和實際執行的不一樣。"
           }
         }
       }
@@ -24699,6 +24754,17 @@
         }
       }
     },
+    "Update the host service to see what you’d be allowing on your phone. For now, check it on the host before answering." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新主機服務後，手機上才看得到要核准什麼。現在請先到主機上看，再回答。"
+          }
+        }
+      }
+    },
     "Update the host service to see when each device last connected." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -25872,6 +25938,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "可以離開這個畫面，主機會繼續做。"
+          }
+        }
+      }
+    },
+    "You can only see the file path here. Check the changes on the host before allowing." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這裡只看得到檔案路徑。允許前請先到主機上確認改了什麼。"
           }
         }
       }

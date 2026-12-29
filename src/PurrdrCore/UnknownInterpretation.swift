@@ -18,6 +18,8 @@ public enum InterpretationKind: String, Sendable, Equatable, CaseIterable {
     case uploadList = "upload_list"
     /// 核准預覽,`state` 是 `unknown`(主機看不懂工具輸入,預覽是備援)。
     case approvalPreview = "approval_preview"
+    /// 核准內容的完整程度(`permission.completeness`)是這版 app 不認得的值。
+    case approvalCompleteness = "approval_completeness"
     /// 即時預覽:畫面有內容但主機看不懂(`pane.screen_state` 的 live_preview 是 `unknown`)。
     case livePreview = "live_preview"
     /// 建議提示詞:畫面有內容但主機看不懂(`pane.screen_state` 的 suggestion 是 `unknown`)。
@@ -51,9 +53,13 @@ public enum UnknownInterpretation {
         return found
     }
 
-    /// 核准請求的預覽主機看不懂(`preview.state` 是 `unknown`,顯示的是備援)。
+    /// 核准請求的預覽主機看不懂(`preview.state` 是 `unknown`,顯示的是備援);完整程度是這版 app 不認得的值另記一類。
     public static func kinds(in permission: HostServiceProtocol.PermissionContent) -> Set<InterpretationKind> {
-        permission.preview.map { $0.state == .unknown || $0.state == .unrecognized } == true ? [.approvalPreview] : []
+        let unreadPreview = permission.preview.map { $0.state == .unknown || $0.state == .unrecognized } == true
+        var found: Set<InterpretationKind> = []
+        if unreadPreview { found.insert(.approvalPreview) }
+        if permission.completeness == .unrecognized { found.insert(.approvalCompleteness) }
+        return found
     }
 
     /// 這批 Agent 請求裡含有哪些「判讀為 unknown」的類別。

@@ -70,7 +70,7 @@ private struct RelayQuotaRow: View {
             case .normal:
                 EmptyView()
             case .warning:
-                RelayWarningLabel { Text("Your relay has used \(Int(service.fraction * 100))% of Cloudflare’s free daily limit.") }
+                CautionLabel { Text("Your relay has used \(Int(service.fraction * 100))% of Cloudflare’s free daily limit.") }
                     .accessibilityIdentifier("relayUsage.warning")
             case .exceeded:
                 ErrorLabel(

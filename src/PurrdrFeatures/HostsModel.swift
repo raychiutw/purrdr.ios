@@ -192,6 +192,10 @@ public final class HostsModel {
     private let fileManagementSettings: any FileManagementSettingsStoring
     /// 每個聊天上次用的模式(聊天或終端機,#1193)。
     private let chatModes: any ChatModeStoring
+    /// 上次開著的聊天(#1707);讀寫只經 `HostsModelLastChat.swift`。
+    let lastChat: any LastChatStore
+    /// 這次啟動已經把上次開著的聊天交給某個視窗了。
+    var didTakeLastChat = false
     private let agentRegistrations: any AgentRegistrationStoring
     private var questionDraftsDirectory: URL?
 
@@ -276,12 +280,14 @@ public final class HostsModel {
         offlineQueues: any OfflineQueueStore = InMemoryOfflineQueueStore(),
         fileManagementSettings: any FileManagementSettingsStoring = InMemoryFileManagementSettings(),
         chatModes: any ChatModeStoring = InMemoryChatModes(),
+        lastChat: any LastChatStore = InMemoryLastChatStore(),
         agentRegistrations: any AgentRegistrationStoring = InMemoryAgentRegistrations(),
         questionDraftsDirectory: URL? = nil,
         diagnostics: DiagnosticLog = .system(category: "hosts"),
         publicModelCatalog: (any PublicModelCatalogFetching)? = nil, sleep: @escaping Sleep = Sleeping.task,
         deviceApprovalModels: (@MainActor (UUID) -> DeviceApprovalsModel?)? = nil,
         relayPairing: RelayPairingModel.Pair? = nil,
+        answerHoldSleep: Sleep? = nil,
     ) {
         // 憑證模組由 composition root 建好傳進來(`hostService` 已換上它的撥號閘門);這裡沒有預設值、不自建、不換實例(ADR-0036)。
         self.connectionDependencies = connection
@@ -321,6 +327,7 @@ public final class HostsModel {
         self.hostConsent = hostConsent
         self.fileManagementSettings = fileManagementSettings
         self.chatModes = chatModes
+        self.lastChat = lastChat
         self.agentRegistrations = agentRegistrations
         self.pushService = pushService
         pushDevices = pushService.map(PushDevicesModel.init(service:))
@@ -349,6 +356,7 @@ public final class HostsModel {
             roster: roster, offlineQueues: self.offlineQueues, agentList: agentList,
             conversationCache: conversationCache,
             haptics: { [weak self] in self?.haptics ?? SilentHaptics() },
+            answerHoldSleep: answerHoldSleep,
             attachmentStore: attachmentStore,
             trafficMeter: { [weak self] in self?.trafficMeter },
             operationTimings: { [weak self] in self?.operationTimings },

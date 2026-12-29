@@ -160,21 +160,26 @@ extension AgentListProjection {
     /// Spaces 檢視(#275):每台主機(順序同合併列表)的每個 workspace(依主機上的順序)一段，段內每個 Tab 一列(依 Tab 順序)。
     /// 沒有任何 pane 的 workspace 不出現。Spaces 檢視沒有釘選。
     /// - Parameter visible: 目前開著的聊天(頭像狀態的未讀折算與 Agents 列相同)。
-    /// - Parameter query: 搜尋(#391、#501):比對主機名稱、workspace、Tab 名稱與 Tab 裡的 Agent 標題。
-    ///   主機或 workspace 名稱符合時整段保留;否則只留符合的 Tab,一個都沒有的段落不出現。空白時不篩選。
+    /// - Parameter query: 搜尋(#391、#501、#1706):見 `filter`。空白時不篩選。
     package static func spacesSections(sources: [Source], visible: Set<ChatRoute> = [], query: String = "") -> [SpacesSection] {
         filter(allSpacesSections(sources: sources, visible: visible), query: query)
     }
 
-    /// 套用搜尋(主機、workspace、Tab 名稱,#391)。基礎投影 `allSpacesSections` 只算一次,
-    /// 「依主機篩選」與「所有主機」兩種結果各自在它上面過濾(#583)。
+    /// 套用搜尋(#391、#1706):主機名稱、workspace、Tab 名稱、Tab 裡的 Agent 標題與列上的最後一句;
+    /// 每個詞都要找得到,可以分散在不同欄位(`ChatSearch`)。一個 Tab 都沒留下的段落不出現。
+    /// 基礎投影 `allSpacesSections` 只算一次,「依主機篩選」與「所有主機」兩種結果各自在它上面過濾(#583)。
     package static func filter(_ sections: [SpacesSection], query: String) -> [SpacesSection] {
-        let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !needle.isEmpty else { return sections }
+        let terms = ChatSearch.terms(query)
+        guard !terms.isEmpty else { return sections }
         return sections.compactMap { section in
-            if contains(needle, in: [section.workspace, section.hostName]) { return section }
             var section = section
-            section.tabs = section.tabs.filter { contains(needle, in: [$0.title, $0.tabName] + $0.searchTerms.map { Optional($0) }) }
+            section.tabs = section.tabs.filter { tab in
+                // 列上顯示的最後一句;「等你回覆」是畫面文字,不比對。
+                var last: String?
+                if case .message(let text, _) = tab.agent?.preview { last = text }
+                return ChatSearch.matches(
+                    terms, in: [section.workspace, section.hostName, tab.title, tab.tabName, last] + tab.searchTerms.map { Optional($0) })
+            }
             return section.tabs.isEmpty ? nil : section
         }
     }

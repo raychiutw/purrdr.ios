@@ -31,6 +31,8 @@ struct TokenSpec: Sendable {
     var role: ColorRole
     /// 這個前景出現在哪些底上。
     var on: [Token] = []
+    /// 半透明的底色疊在哪些不透明底上;底下的字要拿實際疊出來的顏色算對比。
+    var over: [Token] = []
     var standsOut: StandsOut? = nil
     var usage: String
 }

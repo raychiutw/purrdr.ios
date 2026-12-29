@@ -129,7 +129,7 @@ enum ProductionEnvironment {
                         // 升級登記:每台主機只做一次(#1488)。
                         agentRegistrations: UserDefaultsAgentRegistrations(),
                         // 每個聊天上次用的模式(聊天或終端機):存在這支裝置(#1193)。
-                        chatModes: UserDefaultsChatModes(),
+                        chatModes: UserDefaultsChatModes(), lastChat: UserDefaultsLastChatStore(),
                         // 提問草稿(ADR-0020):app 重開還在,每台主機一個資料夾。
                         questionDraftsDirectory: URL.applicationSupportDirectory.appending(path: "QuestionDrafts", directoryHint: .isDirectory)),
                     demo: HostsDemo(
@@ -147,7 +147,7 @@ enum ProductionEnvironment {
                         push: push, attachmentStore: FileAttachmentStore.app(),
                         // 模型目錄的公開來源(#385)。
                         publicModelCatalog: URLSessionPublicModelCatalog(),
-                        diagnostics: diagnostics, sleep: Sleeping.task))
+                        diagnostics: diagnostics, sleep: Sleeping.task, answerHoldSleep: Sleeping.task))
             },
             // 正式啟動一律在非 Demo 模式(#741):避免把範例當真資料。
             startsInDemoMode: false,

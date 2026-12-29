@@ -50,6 +50,11 @@ struct QuestionCard: View {
 
     @ViewBuilder
     private func awaiting(_ content: HostServiceProtocol.QuestionContent) -> some View {
+        if ApprovalText.hasInvisibleCharacters(content) {
+            AgentRequestWarning(
+                text: String(localized: "This question has hidden characters, so what you see may not be the real text."),
+                identifier: "question.warning")
+        }
         if let answerElsewhere {
             ForEach(content.questions.indices, id: \.self) { index in
                 Text(verbatim: content.questions[index].question)

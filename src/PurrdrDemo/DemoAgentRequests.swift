@@ -6,6 +6,7 @@ import PurrdrCore
 /// - weather-app(`w2:p1`)一開始就有一個 Bash 權限請求。
 /// - 在 ledger(`w1:p1`)送出觸發語:「ask one」→ 單題單選;「ask many」→ 多題、含多選與帶預覽的選項;
 ///   「ask race」→ 單題,送出時已被電腦先答(`answered_elsewhere` 與實際答案)。
+/// - 送出「ask partial」→ 內容被收合的畫面核准(`completeness: truncated`),不能允許、可以拒絕(#1703)。
 /// - 在 ledger 送出「trust」→ 資料夾信任,「ask terminal」→ 主機讀不懂畫面、只能到終端機回答;都是主機判讀畫面後送來的
 ///   (`source: screen`,沒有 hook 的 Pane,ADR-0037)。
 /// - `-demoCodexRequests` 情境(#1048):notes(Codex,`w3:p1`)一開始有一張 Bash 核准卡(選項一律空,帶工作資料夾);
@@ -109,7 +110,7 @@ actor DemoAgentRequests {
         return true
     }
 
-    /// 沒有 hook 的 Pane 上,主機讀畫面判讀出的請求(觸發語「trust」「ask terminal」)。
+    /// 沒有 hook 的 Pane 上,主機讀畫面判讀出的請求(觸發語「trust」「ask partial」「ask terminal」)。
     private func screenRequest(for trigger: String, paneID: String) -> HostServiceProtocol.AgentRequest? {
         openedCount += 1
         let openedAt = Int(Date().timeIntervalSince1970)
@@ -118,6 +119,10 @@ actor DemoAgentRequests {
             return HostServiceProtocol.AgentRequest(
                 agentRequestId: "demo-screen-trust-\(openedCount)", kind: .permission, paneId: paneID, sessionId: Self.sessionID,
                 openedAt: openedAt, permission: Self.trustPermission, source: .screen)
+        case "ask partial":
+            return HostServiceProtocol.AgentRequest(
+                agentRequestId: "demo-screen-partial-\(openedCount)", kind: .permission, paneId: paneID, sessionId: Self.sessionID,
+                openedAt: openedAt, permission: Self.partialPermission, source: .screen)
         case "ask terminal":
             return HostServiceProtocol.AgentRequest(
                 agentRequestId: "demo-screen-question-\(openedCount)", kind: .question, paneId: paneID, sessionId: Self.sessionID,
@@ -247,7 +252,19 @@ actor DemoAgentRequests {
         options: [
             .init(index: 0, suggestionJson: "{}", label: "No, exit", semantic: .deny),
             .init(index: 1, suggestionJson: "{}", label: "Yes, I trust this folder", semantic: .allow),
-        ])
+        ],
+        completeness: .complete,
+        screenDetails: .init(question: "Trust /Users/demo/ledger? Claude Code will be able to read, edit, and run files there."))
+
+    /// Agent 自己收合了指令(取自共用案例 `screen-collapsed-by-the-agent`):看到的不是全部。
+    private static let partialPermission = HostServiceProtocol.PermissionContent(
+        toolName: "Bash command", toolInputJson: #"{"question":"Do you want to proceed?"}"#,
+        options: [
+            .init(index: 0, suggestionJson: "{}", label: "Yes", semantic: .allow),
+            .init(index: 1, suggestionJson: "{}", label: "No", semantic: .deny),
+        ],
+        completeness: .truncated,
+        screenDetails: .init(question: "Do you want to proceed?", content: "echo 1\necho 2\n… +12 lines (ctrl+o to expand)"))
 
     /// 主機讀不懂畫面:提問以 `terminal_only` 送來,只顯示題目,到終端機回答(#949)。
     private static let terminalOnlyQuestion = HostServiceProtocol.QuestionContent(
