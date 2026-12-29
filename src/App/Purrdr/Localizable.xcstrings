@@ -14363,6 +14363,17 @@
         }
       }
     },
+    "Purrdr can’t see what you’d be allowing. Check it on the host before answering." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 看不到你會允許什麼。請先到主機上看完整內容，再回答。"
+          }
+        }
+      }
+    },
     "Purrdr Is Locked" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -21024,6 +21035,17 @@
         }
       }
     },
+    "This may not be the whole request. Check it on the host before answering." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這可能不是完整的內容。請先到主機上看完整內容，再回答。"
+          }
+        }
+      }
+    },
     "This Page Isn’t Available" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -25905,6 +25927,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "可以離開這個畫面，主機會繼續做。"
+          }
+        }
+      }
+    },
+    "You can only see the file path here. Check the changes on the host before allowing." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這裡只看得到檔案路徑。允許前請先到主機上確認改了什麼。"
           }
         }
       }

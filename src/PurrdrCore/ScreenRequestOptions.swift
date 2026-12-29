@@ -8,10 +8,16 @@ extension HostServiceProtocol.PermissionContent {
     ///   `deny` 選**第一個不會被記住的 deny**(見 `PermissionOptionSemantic`),這兩個已經是固定的按鈕,不重複列;
     ///   其餘(被記住的允許、其他)才列。app 只看語意與旗標,不比對選項文字。
     public func extraOptions(source: HostServiceProtocol.AgentRequestSource?) -> [HostServiceProtocol.PermissionOption] {
-        guard source == .screen else { return options }
-        let allowOnce = options.first { $0.semantic == .allow && $0.persistent != true }?.index
-        let denyOnce = options.first { $0.semantic == .deny && $0.persistent != true }?.index
-        return options.filter { $0.index != allowOnce && $0.index != denyOnce }
+        let fixed = [fixedOption(.allow, source: source)?.index, fixedOption(.deny, source: source)?.index]
+        return options.filter { !fixed.contains($0.index) }
+    }
+
+    /// 固定的「允許一次」(`allow`)、「拒絕」(`deny`)代表的畫面選項;它的說明要跟著固定按鈕顯示。其他來源沒有。
+    public func fixedOption(
+        _ semantic: HostServiceProtocol.PermissionOptionSemantic, source: HostServiceProtocol.AgentRequestSource?
+    ) -> HostServiceProtocol.PermissionOption? {
+        guard source == .screen else { return nil }
+        return options.first { $0.semantic == semantic && $0.persistent != true }
     }
 
     /// 固定的「允許一次」「拒絕」(含拒絕並說明)要不要出現。其他對話來源只收主機給的選項

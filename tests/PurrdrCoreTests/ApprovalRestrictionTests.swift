@@ -48,6 +48,55 @@ struct ApprovalRestrictionTests {
         #expect(restriction.reasons == (row.restricted ? [.invisibleCharacters] : []))
     }
 
+    struct ContentCase: CustomTestStringConvertible, Sendable {
+        var testDescription: String
+        var completeness: HostServiceProtocol.ApprovalCompleteness?
+        var source: HostServiceProtocol.AgentRequestSource?
+        var preview: String?
+        var details: HostServiceProtocol.ApprovalScreenDetails?
+        var reasons: [ApprovalWithholdingReason]
+    }
+
+    nonisolated static let contents: [ContentCase] = [
+        .init(testDescription: "看得到全部", completeness: .complete, source: .screen, details: .init(question: "Trust?"), reasons: []),
+        .init(testDescription: "主機讀不到", completeness: .missing, source: .screen, details: .init(question: "Proceed?"), reasons: [.unreadContent]),
+        .init(testDescription: "hook 來源讀不到", completeness: .missing, source: nil, preview: "ls", reasons: [.unreadContent]),
+        .init(testDescription: "不認得的完整程度", completeness: .unrecognized, source: nil, preview: "ls", reasons: [.incompleteContent]),
+        .init(testDescription: "舊主機的畫面請求什麼都沒給", source: .screen, reasons: [.unreadContent]),
+        .init(testDescription: "畫面欄位全是空字串", source: .screen, details: .init(question: ""), reasons: [.unreadContent]),
+        .init(testDescription: "舊主機的 hook 請求不變", source: nil, reasons: []),
+        .init(testDescription: "舊主機的其他來源不變", source: .agentSource, reasons: []),
+    ]
+
+    @Test("主機沒說要做什麼、或完整程度看不懂時收起放行", arguments: contents)
+    func unreadContent(_ row: ContentCase) {
+        var content = Self.content(preview: row.preview)
+        content.completeness = row.completeness
+        content.screenDetails = row.details
+
+        #expect(ApprovalRestriction(content, source: row.source).reasons == row.reasons)
+    }
+
+    @Test("畫面欄位的每一段文字都檢查看不見的字元", arguments: [
+        HostServiceProtocol.ApprovalScreenDetails(question: hidden), .init(summary: hidden), .init(content: hidden), .init(note: hidden),
+    ])
+    func screenDetailsAreChecked(_ details: HostServiceProtocol.ApprovalScreenDetails) {
+        var content = Self.content(preview: nil)
+        content.completeness = .complete
+        content.screenDetails = details
+
+        #expect(ApprovalRestriction(content, source: .screen).reasons == [.invisibleCharacters])
+    }
+
+    @Test("固定按鈕代表的畫面選項:第一個不會被記住的 allow 與 deny;其他來源沒有")
+    func fixedOptions() {
+        let content = Self.content(options: Self.options)
+
+        #expect(content.fixedOption(.allow, source: .screen)?.index == 0)
+        #expect(content.fixedOption(.deny, source: .screen)?.index == 2)
+        #expect(content.fixedOption(.allow, source: nil) == nil)
+    }
+
     nonisolated private static let options: [Option] = [
         .init(index: 0, suggestionJson: "{}", label: "Yes", semantic: .allow),
         .init(index: 1, suggestionJson: "{}", label: "Always", semantic: .allow, persistent: true),
