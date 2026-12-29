@@ -151,13 +151,9 @@ struct AgentRequestWarning: View {
     let identifier: String
 
     var body: some View {
-        Label {
+        RelayWarningLabel {
             Text(verbatim: text)
                 .fixedSize(horizontal: false, vertical: true)
-        } icon: {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .foregroundStyle(AgentStatus.blocked.tone.style)
-                .accessibilityHidden(true)
         }
         .font(.subheadline.weight(.semibold))
         .accessibilityElement(children: .combine)
