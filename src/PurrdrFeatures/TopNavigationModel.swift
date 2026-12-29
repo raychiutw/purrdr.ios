@@ -34,14 +34,16 @@ enum SidebarSelection: Hashable {
 @Observable
 public final class TopNavigationModel {
     /// 目前選的 tab。
-    public var tab = TopLevelTab.chats
+    public var tab = TopLevelTab.chats {
+        didSet { if tab != oldValue { acceptsRestore = false } }
+    }
     /// 目前開著的 sheet;`nil` 表示沒有 sheet。
     public var sheet: TopLevelSheet?
     /// 這個 build 有提供 Purrdr Plus 嗎(#676)。`false` 時 `purrdr://plus` 不動作。
     public var offersPlus = true
     /// 新增聊天是不是推入在聊天 tab 上(#621:push,不是 sheet;左上「<」離開)。
     public var isNewChatOpen = false {
-        didSet { if !isNewChatOpen { newChatPreselection = nil } }
+        didSet { if isNewChatOpen { acceptsRestore = false } else { newChatPreselection = nil } }
     }
     /// 新增聊天要預先選好的位置(Spaces 的「在此新增聊天」,#537);新增聊天沒開著時為 `nil`。
     public var newChatPreselection: NewChatPreselection?
@@ -72,7 +74,10 @@ public final class TopNavigationModel {
     public var selectedChat: ChatRoute? {
         // 一次只有一個詳細(行為規格 F20):換聊天時，前一個聊天推入的終端機收起。
         didSet {
-            if selectedChat != oldValue { openedTerminal = nil }
+            if selectedChat != oldValue {
+                openedTerminal = nil
+                chatSelectionChanged(from: oldValue)
+            }
             if selectedChat != nil, selectedLayout != nil { selectedLayout = nil }
             reconcilePathWithSelection()
         }
@@ -80,7 +85,10 @@ public final class TopNavigationModel {
 
     /// 寬視窗對話欄顯示的版面圖(列表欄選了多 Pane 的 Tab,系統選取,不是推入);與 `selectedChat` 互斥。
     var selectedLayout: SpacesLayoutRoute? {
-        didSet { if selectedLayout != nil, selectedChat != nil { selectedChat = nil } }
+        didSet {
+            if selectedLayout != nil { acceptsRestore = false }
+            if selectedLayout != nil, selectedChat != nil { selectedChat = nil }
+        }
     }
 
     /// 寬視窗列表欄選取的內容(聊天或版面圖)。
@@ -102,7 +110,11 @@ public final class TopNavigationModel {
     /// 聊天 tab 導覽堆疊的路徑(#641):窄視窗是 `NavigationStack(path:)` 的路徑(聊天、版面圖);寬視窗只放列表欄推入的版面圖。
     /// 列的 `NavigationLink(value:)`、選單的「Show Layout」、返回都改這一個陣列,不再混用 `navigationDestination(item:)`。
     package var chatsPath: [ChatsDestination] = [] {
-        didSet { if chatsPath != oldValue { chatsPathChanged() } }
+        didSet {
+            guard chatsPath != oldValue else { return }
+            acceptsRestore = false
+            chatsPathChanged()
+        }
     }
 
     /// 聊天是不是放進 `chatsPath` 推入(窄視窗 `true`;寬視窗聊天是列表欄的選取,路徑只放版面圖)。由畫面依 size class 設定。
@@ -156,11 +168,14 @@ public final class TopNavigationModel {
 
     /// 外部開啟的網址(冷啟動與背景都走這裡):鎖定中延後。
     public func openExternal(_ url: URL) {
+        // 連結的目的地優先,鎖定中也先記下不再還原。
+        acceptsRestore = false
         whenUnlocked { [self] in open(url) }
     }
 
     /// 點了推播通知:鎖定中延後;解鎖後收起 sheet,依主機 model 轉出的目的地開聊天或主機編輯頁。
     public func openPush(_ route: PushRoute, hosts: HostsModel) {
+        acceptsRestore = false
         whenUnlocked { [self] in
             let destination = hosts.open(route)
             openPushDestination(destination)
@@ -210,8 +225,54 @@ public final class TopNavigationModel {
     /// 目前顯示的聊天畫面依次數變化切換面板;開關狀態本身是聊天畫面的暫時狀態(不存偏好、不會每開一個聊天就跳出)。
     public private(set) var conversationPanelToggleCount = 0
 
-    public init(appLock: AppLock? = nil) {
+    public init(appLock: AppLock? = nil, hosts: HostsModel? = nil) {
         self.appLock = appLock
+        self.hosts = hosts
+    }
+
+    // MARK: - 回到上次開著的聊天(#1707)
+
+    /// 記下與讀回上次開著的聊天;沒給就不記、不還原。
+    @ObservationIgnored private weak var hosts: HostsModel?
+    /// 使用者還沒自己導覽過、也沒有外部開啟的目的地,才能還原。
+    @ObservationIgnored private var acceptsRestore = true
+    /// 這個視窗還原的聊天;換走就清掉。
+    @ObservationIgnored private var restoredChat: ChatRoute?
+    /// 測試接點:還原的聊天還在不在的確認。
+    @ObservationIgnored package private(set) var restoredChatCheck: Task<Void, Never>?
+
+    /// 視窗出現後回到上次開著的聊天:不等主機連上就開,之後確認它已經關閉才回列表。
+    public func restoreLastChat() {
+        guard let hosts, let chat = hosts.takeChatToRestore(), acceptsRestore else { return }
+        restoredChat = chat
+        selectedChat = chat
+        restoredChatCheck = Task { await returnToListIfClosed(chat, hosts: hosts) }
+    }
+
+    private func chatSelectionChanged(from old: ChatRoute?) {
+        acceptsRestore = false
+        hosts?.recordOpenChat(from: old, to: selectedChat)
+        if selectedChat != restoredChat {
+            restoredChat = nil
+            restoredChatCheck?.cancel()
+        }
+    }
+
+    /// 讀到第一份快照才下結論;主機連不上就一直等(跟著即時更新重試),使用者離開這個聊天就取消。不顯示任何說明。
+    private func returnToListIfClosed(_ chat: ChatRoute, hosts: HostsModel) async {
+        let updates = hosts.member(for: chat.host).list.updates
+        let reads = updates.snapshotReads()
+        var snapshot = await updates.readNow()
+        if snapshot == nil, !Task.isCancelled {
+            let watching = Task { await updates.liveUpdates.attach() }
+            defer { watching.cancel() }
+            for await _ in reads {
+                snapshot = updates.snapshot
+                break
+            }
+        }
+        guard !Task.isCancelled, selectedChat == chat, snapshot?.hasNoChat(paneID: chat.paneID) == true else { return }
+        selectedChat = nil
     }
 
     /// 要求目前的聊天開關面板(快捷鍵用)。
@@ -432,6 +493,8 @@ public final class TopNavigationModel {
             // 桌面小工具沒有 Agent 時的連結(#763):只開聊天列表。
             sheet = nil
             tab = .chats
+            // 連結晚於還原到達:它要的是列表。
+            if let restoredChat, selectedChat == restoredChat { selectedChat = nil }
         case "plus":
             // 付費牆(#246):未加入會員也能從連結看方案。Plus 關閉(#676)時什麼都不做。
             // 只有一種呈現(ADR-0030):切到設定 tab 推入 Purrdr Plus 頁,不再開 sheet。
