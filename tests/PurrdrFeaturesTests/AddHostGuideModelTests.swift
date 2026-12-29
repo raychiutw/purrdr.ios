@@ -29,6 +29,23 @@ struct AddHostGuideModelTests {
         model.username = username
     }
 
+    @Test("herdr 太舊的 SSH 主機:測試後仍能儲存")
+    func tooOldHerdrCanBeSaved() async throws {
+        let host = FakeHost()
+        await host.expect(HerdrCommand.operatingSystem, reply: FakeReply(stdout: Data("Darwin\n".utf8)))
+        await host.expect(HerdrCommand.version(HerdrInstallation()), reply: FakeReply(stdout: Data("herdr 0.9.0\n".utf8)))
+        let store = MemoryHostStore()
+        let model = Self.model(store: store, factory: ChannelFactory(host))
+        Self.atDetails(model)
+
+        await model.testConnection()
+
+        #expect(model.phase == .needsUpdate(try #require(HerdrVersion("0.9.0"))))
+        #expect(model.canSave)
+        let saved = try #require(model.save())
+        #expect(store.hosts.map(\.id) == [saved.id])
+    }
+
     @Test("第一頁先問電腦的作業系統;選了之後問連線方式")
     func startsWithSystem() {
         let model = Self.model()

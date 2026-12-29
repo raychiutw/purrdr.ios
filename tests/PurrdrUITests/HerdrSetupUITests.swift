@@ -82,7 +82,7 @@ final class HerdrSetupUITests: XCTestCase {
             flags: [.seedHost, .demoHerdrMissing], arguments: ["-AppleLanguages", "(zh-Hant)", "-AppleLocale", "zh_TW"],
             contentSize: "UICTContentSizeCategoryAccessibilityXXXL")
         XCTAssertTrue(app.buttons["agentList.setUp.herdr"].waitUntilExists(timeout: 15))
-        XCTAssertTrue(app.staticTexts["選一個要在這台主機使用的工具,另一個之後也能加。"].exists, "輔助字級也要有說明")
+        XCTAssertTrue(app.staticTexts["選一個要在這台主機使用的工具，另一個之後也能加。"].exists, "輔助字級也要有說明")
         app.scrollIntoView(app.buttons["agentList.setUp.herdr"], timeout: 5)
         app.buttons["agentList.setUp.herdr"].tapWhenReady(timeout: 15)
         XCTAssertTrue(app.buttons["herdrSetup.primary"].waitUntilExists(timeout: 10))

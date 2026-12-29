@@ -233,9 +233,9 @@ struct HostADEGuideTests {
         ([.notInstalled, .notPaired], "Connected · Cumulus Isn’t Connected Yet"),
         ([.notRunning, .notInstalled], "Connected · herdr Isn’t Running"),
     ])
-    func statusTitle(_ states: [ADEStatus.State], _ title: String) {
+    func statusTitle(_ states: [ADEStatus.State], _ title: String) throws {
         var overview = Self.overview(.herdrNotReady(.notInstalled), sources: [])
-        if states[0] == .notRunning { overview.status = .herdrNotReady(.notRunning) }
+        if try states.element(at: 0) == .notRunning { overview.status = .herdrNotReady(.notRunning) }
         overview.reportedADEs = zip(["herdr", "orca"], states).map { id, state in
             ADEStatus(id: id, name: id == "herdr" ? "herdr" : "Cumulus", state: state)
         }
@@ -329,16 +329,16 @@ struct NewChatBlockerTests {
     }
 
     @Test("下一步:herdr 到 herdr 頁,其他工具到它自己的頁")
-    func routes() {
+    func routes() throws {
         let navigation = TopNavigationModel()
         let tools = Self.ades(herdr: .notInstalled, orca: .notPaired).tools
         let host = UUID()
 
-        navigation.openToolSetup(tools[0], of: host)
+        try navigation.openToolSetup(tools.element(at: 0), of: host)
         #expect(navigation.pendingHerdrSetup == host)
         #expect(navigation.tab == .settings)
 
-        navigation.openToolSetup(tools[1], of: host)
+        try navigation.openToolSetup(tools.element(at: 1), of: host)
         #expect(navigation.pendingADEPage == .init(host: host, ade: "orca"))
     }
 }

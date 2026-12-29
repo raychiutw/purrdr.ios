@@ -52,7 +52,7 @@ struct NewChatBlockedView: View {
             if let setUp {
                 ForEach(blocker.actions) { tool in
                     Button("Set Up \(tool.name)") { setUp(tool) }
-                        .primaryInlineButton()
+                        .inlineButton(blocker.actions.count == 1 ? InlineButtonKind.primary : InlineButtonKind.secondary)
                         .accessibilityIdentifier("newChat.setUp.\(tool.id)")
                 }
             }

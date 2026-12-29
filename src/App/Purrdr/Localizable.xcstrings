@@ -303,7 +303,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "那台主機上的 %@ 版本太舊,無法開始聊天。"
+            "value" : "那台主機上的 %@ 版本太舊，無法開始聊天。"
           }
         }
       }
@@ -13070,7 +13070,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在那台主機打開 %@,在裡面啟動一個 Agent,之後就會出現在聊天裡。"
+            "value" : "在那台主機打開 %@，在裡面啟動一個 Agent，之後就會出現在聊天裡。"
           }
         }
       }
@@ -14115,7 +14115,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "選一個要在這台主機使用的工具,另一個之後也能加。"
+            "value" : "選一個要在這台主機使用的工具，另一個之後也能加。"
           }
         }
       }
@@ -15350,7 +15350,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在 iPhone 或 iPad 上閱讀、回覆、指揮主機上的 coding agent,也能開終端機進那台主機。"
+            "value" : "在 iPhone 或 iPad 上閱讀、回覆、指揮主機上的 coding agent，也能開終端機進那台主機。"
           }
         }
       }

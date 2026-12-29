@@ -304,8 +304,7 @@ struct ToolChoiceButtons: View {
                     Text(verbatim: tool.name)
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.large)
+                .barSecondaryButton()
                 .accessibilityIdentifier("toolChoice.\(tool.id)")
             }
         }

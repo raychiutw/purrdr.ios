@@ -283,7 +283,6 @@ struct StringCatalogTests {
         "Purrdr changes the Antigravity status line on %@ so it saves plan usage. You can turn it off and restore the original anytime.",
         "Purrdr changes the Claude Code status line on %@ so it saves plan usage. You can turn it off and restore the original anytime.",
         "Purrdr couldn’t be reached. You’re still signed in.",
-        "Read, answer, and steer the coding agents that herdr runs on your host, and open a terminal into it, from your iPhone or iPad.",
         "Run this in Terminal on the host, signed in as %@. On a Mac, also turn on Remote Login in System Settings › General › Sharing.",
         "Subscribed through Google Play. Manage it in Google Play. To switch to the App Store, cancel in Google Play first and wait for the current period to end.",
         "The tab in “%@”. herdr on the host will be renamed too.",

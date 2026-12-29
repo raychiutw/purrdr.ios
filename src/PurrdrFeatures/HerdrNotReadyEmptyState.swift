@@ -22,21 +22,19 @@ struct HerdrNotReadyEmptyState: View {
             }
         } actions: {
             if let window, case .host(let id) = waiting.host {
-                switch next {
-                case .choose(let tools):
+                if case .choose(let tools) = next {
+                    // 地位相同:不把任何一個做成主要按鈕。
                     ForEach(tools) { tool in
                         Button("Set Up \(tool.name)") { window.openToolSetup(tool, of: id) }
-                            .primaryInlineButton()
+                            .barSecondaryButton()
                             .accessibilityIdentifier("agentList.setUp.\(tool.id)")
                     }
-                case .setUp(let tool):
-                    Button("Finish Setup") { window.openToolSetup(tool, of: id) }
-                        .primaryInlineButton()
-                        .accessibilityIdentifier("agentList.finishSetup")
-                case .none:
-                    Button("Finish Setup") { window.openHerdrSetup(of: id) }
-                        .primaryInlineButton()
-                        .accessibilityIdentifier("agentList.finishSetup")
+                } else {
+                    Button("Finish Setup") {
+                        if case .setUp(let tool) = next { window.openToolSetup(tool, of: id) } else { window.openHerdrSetup(of: id) }
+                    }
+                    .primaryInlineButton()
+                    .accessibilityIdentifier("agentList.finishSetup")
                 }
             }
         }
