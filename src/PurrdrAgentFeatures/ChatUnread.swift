@@ -8,7 +8,12 @@ import PurrdrCore
 package enum ChatUnread {
     /// 一列在本機的聊天狀態。
     package struct State {
+        /// 列上算未讀:有新回覆(`hasNewReply`),或使用者自己標的(`isMarkedUnread`)。
         package var isUnread = false
+        /// 依「未讀」規則推導的新回覆(#41)。
+        package var hasNewReply = false
+        /// 使用者自己標成未讀(#1721):開著的聊天也算(是使用者剛按的)。
+        package var isMarkedUnread = false
         /// 離開超過 15 分鐘後才有的未讀(列表列的「離開期間」徽章，#308)。
         package var isAway = false
         /// 離開期間的輪數(已算出才有;只在 `isAway` 時有意義)。
@@ -20,10 +25,12 @@ package enum ChatUnread {
 
         package init(agent: Agent, source: AgentListProjection.Source, visible: Set<ChatRoute>) {
             let isVisible = visible.contains(ChatRoute(host: source.host, paneID: agent.paneID))
-            isUnread = ChatUnread.isUnread(
+            hasNewReply = ChatUnread.isUnread(
                 session: agent.sessionID, preview: source.previews[agent.paneID], opened: source.preferences.opened, isVisible: isVisible)
+            isMarkedUnread = agent.sessionID.map(source.preferences.markedUnread.contains) ?? false
+            isUnread = hasNewReply || isMarkedUnread
             if let session = agent.sessionID {
-                isAway = AwaySummary.rowIsAway(isUnread: isUnread, openedAt: source.preferences.opened[session], now: source.now)
+                isAway = AwaySummary.rowIsAway(isUnread: hasNewReply, openedAt: source.preferences.opened[session], now: source.now)
                 awayTurns = isAway ? source.awayTurns[agent.paneID] : nil
                 pinnedAt = source.preferences.pinned[session]
                 isMuted = source.preferences.muted.contains(session)

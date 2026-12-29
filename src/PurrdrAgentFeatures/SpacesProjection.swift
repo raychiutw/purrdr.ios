@@ -76,6 +76,10 @@ public struct SpacesTab: Identifiable, Equatable, Sendable {
     public var agent: AgentRow?
     /// Tab 底下所有 Agent 的 session(長按選單的釘選與靜音作用在全部);沒有 Agent 或 Agent 沒有 session 時是空的。
     public var chatSessionIDs: [String]
+    /// Tab 裡有 Agent 有新回覆(「未讀」的規則,#41)。
+    public var hasNewReply = false
+    /// Tab 裡有聊天被使用者自己標成未讀(#1721)。
+    public var isMarkedUnread = false
     /// Tab 裡需要你(`effectiveStatus == .blocked`)的 Agent 的 pane(「需要你」段落用,#531)。
     public var blockedPaneIDs: [String]
     /// 只有終端機的列:Pane 裡指令的工作中／閒置(#1011);有 Agent、主機沒提供時為 `nil`。
@@ -239,7 +243,7 @@ extension AgentListProjection {
         let host = source.host
         let title = agents.first.map { AgentRowText.title(for: $0, siblings: siblings) }
             ?? pane.map { TerminalRow(pane: $0, host: host, hostLabel: nil).program } ?? ""
-        return SpacesTab(
+        var row = SpacesTab(
             host: host, key: key, title: title, target: .pane(ChatRoute(host: host, paneID: key)),
             avatar: avatar(for: agents, source: source, visible: visible),
             searchTerms: agents.map { AgentRowText.title(for: $0, siblings: siblings) },
@@ -248,6 +252,8 @@ extension AgentListProjection {
             pinnedAt: pinnedAt(of: agents.compactMap(\.sessionID), in: source.preferences),
             blockedPaneIDs: agents.filter { $0.effectiveStatus == .blocked }.map(\.paneID),
             shellActivity: agents.isEmpty ? pane.flatMap { shellActivity(of: [$0]) } : nil)
+        markReadState(&row, agents: agents, source: source, visible: visible)
+        return row
     }
 
     /// 一個 workspace 的 Tab 列：herdr 回報的 Tab(有 pane 的才列),加上沒有 Tab 的 pane(各自一列)。
@@ -276,7 +282,7 @@ extension AgentListProjection {
                 let title = AgentRowText.title(for: agent, siblings: agents)
                 return tabAgents.count > 1 ? "\(title) +\(tabAgents.count - 1)" : title
             } ?? TerminalRow(pane: first, host: host, hostLabel: nil).program
-            return SpacesTab(
+            var row = SpacesTab(
                 host: host, key: tab.id, title: tabTitle(tab.label, contents: contents, position: index + 1), target: target,
                 avatar: avatar(for: tabAgents, source: source, visible: visible), tabName: tabName(label: tab.label, position: index + 1),
                 searchTerms: tabAgents.map { AgentRowText.title(for: $0, siblings: agents) }, contentTitle: contents,
@@ -285,6 +291,8 @@ extension AgentListProjection {
                 pinnedAt: pinnedAt(of: tabAgents.compactMap(\.sessionID), in: source.preferences),
                 blockedPaneIDs: tabAgents.filter { $0.effectiveStatus == .blocked }.map(\.paneID),
                 shellActivity: tabAgents.isEmpty ? shellActivity(of: tabPanes) : nil)
+            markReadState(&row, agents: tabAgents, source: source, visible: visible)
+            return row
         }
         let known = Set(tabs.map(\.id))
         for pane in panes where tabID(of: pane).map({ !known.contains($0) }) ?? true {
@@ -292,6 +300,13 @@ extension AgentListProjection {
                 key: pane.id, agents: agents.filter { $0.paneID == pane.id }, siblings: agents, pane: pane, source: source, visible: visible))
         }
         return rows
+    }
+
+    /// 一列的未讀來源:任何一個 Agent 有新回覆、或被使用者標成未讀。
+    private static func markReadState(_ row: inout SpacesTab, agents: [Agent], source: Source, visible: Set<ChatRoute>) {
+        let states = agents.map { ChatUnread.State(agent: $0, source: source, visible: visible) }
+        row.hasNewReply = states.contains(where: \.hasNewReply)
+        row.isMarkedUnread = states.contains(where: \.isMarkedUnread)
     }
 
     /// 一個 Tab 的釘選時間(#1226):沒有 session 的不能釘;全部 session 都釘了才算,取最晚的釘選時間。
