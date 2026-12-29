@@ -1,0 +1,240 @@
+import Foundation
+import PurrdrAgentFeatures
+import PurrdrCore
+@testable import PurrdrFeatures
+import Testing
+
+/// 記下送出的建立請求,依序回指定的結果。
+private actor FakeCreator: SourceCreating {
+    private var replies: [Result<CreationResult, HostServiceError>]
+    private(set) var requests: [CreationRequest] = []
+
+    init(_ replies: [Result<CreationResult, HostServiceError>] = []) {
+        self.replies = replies
+    }
+
+    func creationCatalog() async throws -> CreationCatalog? { nil }
+
+    func create(_ request: CreationRequest) async throws -> CreationResult {
+        requests.append(request)
+        return try replies.removeFirst().get()
+    }
+}
+
+/// 虛構的來源:app 只看回報的能力,不認名稱。
+private func source(
+    offers: [CreationOffer] = [.init(kind: "project"), .init(kind: "bot"), .init(kind: "bot_group")],
+    projects: [CreationProject] = [.init(id: "p1", name: "garden", workspaces: [.init(id: "w1", name: "main")])],
+    bots: [CreationChoice] = (1...33).map { CreationChoice(id: "b\($0)", name: "Bot \($0)") }
+) -> CreationSource {
+    let options = AgentLaunchOptions(
+        kind: "helper",
+        models: [.init(value: "big", display: "Big", defaultEffort: "low", efforts: [.init(value: "low", display: "Low")])],
+        defaultModel: "big")
+    return CreationSource(
+        id: "nimbus", name: "Nimbus", offers: offers, projects: projects,
+        agents: [.init(id: "gone", name: "Gone", unavailable: .agentNotInstalled), .init(id: "helper", name: "Helper", options: options)],
+        bots: bots, permissionModes: [.init(id: "ask", name: "Ask")], openModes: [.chat, .terminal])
+}
+
+private let project = NewItemChoice.source(sourceID: "nimbus", kind: .project)
+private let bot = NewItemChoice.source(sourceID: "nimbus", kind: .bot)
+private let group = NewItemChoice.source(sourceID: "nimbus", kind: .botGroup)
+
+@Suite("按「＋」能新增什麼")
+struct NewItemPlanTests {
+    @Test("主機沒有這項能力或沒有來源:照原本的新增聊天", arguments: ["herdr", nil])
+    func noCapability(_ chatToolName: String?) {
+        #expect(NewItemPlan.make(chatToolName: chatToolName, catalog: nil) == .existing)
+        #expect(NewItemPlan.make(chatToolName: chatToolName, catalog: .init(sources: [])) == .existing)
+    }
+
+    @Test("兩個工具都能新增:依工具分段並顯示名稱")
+    func bothTools() {
+        let plan = NewItemPlan.make(chatToolName: "herdr", catalog: .init(sources: [source()]))
+
+        #expect(plan == .menu([
+            .init(id: "chat", title: "herdr", entries: [.init(.chat)]),
+            .init(id: "source.nimbus", title: "Nimbus", entries: [.init(project), .init(bot), .init(group)]),
+        ]))
+    }
+
+    @Test("只有其他來源:直接列它的種類,不顯示工具名稱")
+    func sourceOnly() {
+        let plan = NewItemPlan.make(chatToolName: nil, catalog: .init(sources: [source()]))
+
+        #expect(plan == .menu([.init(id: "source.nimbus", title: nil, entries: [.init(project), .init(bot), .init(group)])]))
+    }
+
+    @Test("只有一種能新增:不出選單,用不了的帶著原因")
+    func onlyOne() {
+        let only = source(offers: [.init(kind: "project"), .init(kind: "bot", unavailable: .featureDisabled)])
+        let plan = NewItemPlan.make(chatToolName: nil, catalog: .init(sources: [only]))
+
+        #expect(plan == .single(project, unavailable: [.init(bot, unavailable: .featureDisabled)]))
+        #expect(plan.offers(project))
+        #expect(!plan.offers(bot))
+        #expect(!plan.offers(.chat))
+    }
+
+    @Test("不認得的種類略過;只剩不認得的就照原本的流程")
+    func unknownKinds() {
+        let mixed = source(offers: [.init(kind: "spaceship"), .init(kind: "bot")])
+        #expect(NewItemPlan.make(chatToolName: nil, catalog: .init(sources: [mixed])) == .single(bot, unavailable: []))
+        let unknown = source(offers: [.init(kind: "spaceship")])
+        #expect(NewItemPlan.make(chatToolName: "herdr", catalog: .init(sources: [unknown])) == .existing)
+    }
+}
+
+@MainActor
+@Suite("在其他來源新增")
+struct SourceCreationModelTests {
+    private func model(
+        _ kind: CreationKind, _ creator: FakeCreator, source value: CreationSource? = nil, readOnly: Bool = false
+    ) -> SourceCreationModel {
+        SourceCreationModel(
+            kind: kind, source: value ?? source(), creator: creator, isReadOnlyDevice: { readOnly },
+            makeID: SequenceID().next)
+    }
+
+    @Test("沒選模型與推理強度就不送;Agent 沒安裝的不會被預選")
+    func defaultsAreNotSent() async {
+        let creator = FakeCreator([.success(.created(paneID: "nimbus:1", firstMessageDelivered: true))])
+        let model = model(.project, creator)
+
+        let created = await model.submit()
+
+        #expect(created == .init(paneID: "nimbus:1", unsentMessage: nil))
+        #expect(await creator.requests == [.init(requestID: "id-1", sourceID: "nimbus", item: .project(.init(
+            location: .project(id: "p1"), workspace: .new, agent: "helper", openMode: .chat)))])
+    }
+
+    @Test("加入的資料夾沒有工作區可選")
+    func folderHasNoWorkspace() async {
+        let creator = FakeCreator([.success(.folderNotAllowed)])
+        let model = model(.project, creator)
+        model.workspaceID = "w1"
+        model.chooseFolder("/home/demo/notes")
+
+        #expect(await model.submit() == nil)
+
+        #expect(await creator.requests.first?.item == .project(.init(
+            location: .folder(path: "/home/demo/notes"), workspace: nil, agent: "helper", openMode: .chat)))
+        #expect(model.failure?.descriptor.code == "folderNotAllowed")
+    }
+
+    @Test("第一則訊息沒送到:帶回去放進輸入框")
+    func firstMessageNotDelivered() async {
+        let model = model(.project, FakeCreator([.success(.created(paneID: "nimbus:1", firstMessageDelivered: false))]))
+        model.message = "  Water the beds.  "
+
+        #expect(await model.submit() == .init(paneID: "nimbus:1", unsentMessage: "Water the beds."))
+    }
+
+    @Test("各種拒絕各有說明", arguments: [
+        (CreationResult.nameTaken, "nameTaken"), (.invalidName, "invalidName"), (.featureDisabled, "featureDisabled"),
+        (.agentNotInstalled, "agentNotInstalled"), (.unknown, "unknown"),
+    ])
+    func rejections(_ result: CreationResult, _ code: String) async {
+        let creator = FakeCreator([.success(result)])
+        let model = model(.bot, creator)
+        model.name = "Keeper"
+
+        #expect(await model.submit() == nil)
+
+        #expect(model.failure?.descriptor.code == code)
+        #expect(model.failure?.text.isEmpty == false)
+        #expect(await creator.requests.count == 1)
+    }
+
+    @Test("結果不明:不自動重試;使用者再送同樣內容沿用識別碼,改了內容換新的")
+    func resendKeepsID() async {
+        let creator = FakeCreator([.success(.unknown), .failure(.unreachable), .success(.nameTaken), .success(.nameTaken)])
+        let model = model(.bot, creator)
+        model.name = "Keeper"
+
+        _ = await model.submit()
+        _ = await model.submit()
+        #expect(model.failure?.descriptor.code == "unknown")
+        _ = await model.submit()
+        _ = await model.submit()
+
+        #expect(await creator.requests.map(\.requestID) == ["id-1", "id-1", "id-1", "id-2"])
+    }
+
+    @Test("結果不明後改了內容:換新的識別碼")
+    func changedContentUsesNewID() async {
+        let creator = FakeCreator([.success(.unknown), .success(.unknown)])
+        let model = model(.bot, creator)
+        model.name = "Keeper"
+        _ = await model.submit()
+        model.name = "Keeper Two"
+        _ = await model.submit()
+
+        #expect(await creator.requests.map(\.requestID) == ["id-1", "id-2"])
+    }
+
+    @Test("工作區建好但 Agent 沒啟動:再試沿用那個工作區,不另建一個")
+    func reusesCreatedWorkspace() async {
+        let garden = CreationProject(id: "p1", name: "garden")
+        let creator = FakeCreator([
+            .success(.agentNotStarted(project: garden, workspace: .init(id: "w9", name: "garden-9"))),
+            .success(.created(paneID: "nimbus:1", firstMessageDelivered: true)),
+        ])
+        let model = model(.project, creator)
+
+        #expect(await model.submit() == nil)
+        #expect(model.selectedProject?.workspaces.map(\.id) == ["w1", "w9"])
+        _ = await model.submit()
+
+        guard case .project(let retry)? = await creator.requests.last?.item else { Issue.record("沒有重送"); return }
+        #expect(retry.workspace == .existing(id: "w9"))
+    }
+
+    @Test("Bot 群組要名稱與 1 到 32 個 Bot")
+    func groupLimits() {
+        let model = model(.botGroup, FakeCreator())
+        model.name = "Crew"
+        #expect(!model.canSubmit)
+        for bot in model.bots { model.toggleMember(bot.id) }
+        #expect(model.members.count == 32)
+        #expect(model.isGroupFull)
+        #expect(model.canSubmit)
+        model.name = " "
+        #expect(!model.canSubmit)
+    }
+
+    @Test("唯讀裝置不能新增")
+    func readOnly() async {
+        let creator = FakeCreator()
+        let model = model(.project, creator, readOnly: true)
+        await model.loadAccess()
+
+        #expect(model.readOnlyReason != nil)
+        #expect(!model.canSubmit)
+        #expect(await model.submit() == nil)
+        #expect(await creator.requests.isEmpty)
+    }
+
+    @Test("主機回唯讀:說明原因並停用")
+    func hostSaysReadOnly() async {
+        let model = model(.project, FakeCreator([.failure(.readOnlyDevice)]))
+
+        #expect(await model.submit() == nil)
+
+        #expect(model.readOnlyReason != nil)
+        #expect(!model.canSubmit)
+    }
+}
+
+/// 依序給出識別碼。
+private final class SequenceID: @unchecked Sendable {
+    private var count = 0
+
+    var next: @Sendable () -> String {
+        { [self] in
+            count += 1
+            return "id-\(count)"
+        }
+    }
+}
