@@ -5608,7 +5608,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "無法確認「%@」停了沒。請看清單，或到電腦上確認。"
+            "value" : "無法確認「%@」停了沒。請看清單，或到主機上確認。"
           }
         }
       }
@@ -21164,7 +21164,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "讀不到電腦上的畫面，沒有停止任何東西。"
+            "value" : "讀不到主機上的畫面，沒有停止任何東西。"
           }
         }
       }

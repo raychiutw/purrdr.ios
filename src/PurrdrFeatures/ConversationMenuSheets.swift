@@ -134,7 +134,9 @@ struct BackgroundAgentRows: View {
                 .contentShape(.rect)
         }
         .buttonStyle(.borderless)
+        // 停用時改次要色:寫在內層,蓋過 `destructiveListAction()` 的紅。
         .foregroundStyle(.palette(model.canStopSubagent ? .destructive : .inkSecondary))
+        .destructiveListAction()
         .disabled(!model.canStopSubagent)
         .accessibilityLabel(Text("Stop \(row.task)"))
         .accessibilityIdentifier("subagent.stop.\(row.id)")
