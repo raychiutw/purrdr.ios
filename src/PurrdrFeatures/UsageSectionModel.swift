@@ -124,7 +124,7 @@ public final class UsageSectionModel {
             switch raw[agent] ?? .loading {
             case .loading: return Entry(agent: agent, state: .loading, rows: [], staleMinutes: nil)
             case .noData:
-                return Entry(agent: agent, state: source.asksForPane ? .unknownAccount : .noData, rows: [], staleMinutes: nil)
+                return Entry(agent: agent, state: source.isSourceChat ? .unknownAccount : .noData, rows: [], staleMinutes: nil)
             case .needsEnable: return Entry(agent: agent, state: .needsEnable, rows: [], staleMinutes: nil)
             case .failed(let failure): return Entry(agent: agent, state: .failed(failure), rows: [], staleMinutes: nil)
             case .loaded(let usage):

@@ -10,8 +10,8 @@ public struct PlanUsageSource: Sendable {
     public var hostWrite: PlanUsageHostWrite?
     /// 主機上有沒有裝這個 Agent(唯讀偵測,#465);`nil` 表示一律當作有。主機 tab 的用量區只列偵測到的。
     public var installed: (@Sendable () async throws -> Bool)?
-    /// 查的是其他對話來源那段對話的帳號:沒有資料代表判斷不出是哪個帳號。
-    public var asksForPane: Bool
+    /// 查的是其他對話來源那段對話的帳號:讀不到(`nil`)代表判斷不出是哪個帳號。
+    public var isSourceChat: Bool
     /// 查一次;Agent 還沒回報過時是 `nil`。打開、進聊天與面板出現時用它:主機服務同一來源 5 分鐘最多查一次(ADR-0023)。
     public var read: @Sendable () async throws -> PlanUsage?
     /// 使用者手動重新整理(下拉)時查,一律查、不受 5 分鐘限制;`nil` 時與 `read` 相同。
@@ -19,14 +19,14 @@ public struct PlanUsageSource: Sendable {
 
     public init(
         cost: PlanUsageQueryCost, hostWrite: PlanUsageHostWrite? = nil, installed: (@Sendable () async throws -> Bool)? = nil,
-        asksForPane: Bool = false,
+        isSourceChat: Bool = false,
         readManually: (@Sendable () async throws -> PlanUsage?)? = nil,
         read: @escaping @Sendable () async throws -> PlanUsage?
     ) {
         self.cost = cost
         self.hostWrite = hostWrite
         self.installed = installed
-        self.asksForPane = asksForPane
+        self.isSourceChat = isSourceChat
         self.readManually = readManually
         self.read = read
     }

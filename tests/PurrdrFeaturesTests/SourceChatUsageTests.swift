@@ -3,6 +3,7 @@ import PurrdrAgentFeatures
 import PurrdrCore
 import PurrdrDemo
 @testable import PurrdrFeatures
+import PurrdrHTTPS
 import PurrdrTestSupport
 import Testing
 
@@ -23,7 +24,8 @@ struct SourceChatUsageTests {
         let hosts = HostsModel(store: MemoryHostStore(), demoChannel: InertHostChannel(), demoHostService: service, makeChannel: ChannelFactory().make)
         hosts.load()
         hosts.enterDemoMode()
-        let section = hosts.member(for: .demo).usageSection(agents: [agent], paneID: paneID)
+        let account = paneID.map(PlanUsageAccount.sourceChat) ?? .host
+        let section = hosts.member(for: .demo).usageSection(agents: [agent], account: account)
         section.appeared()
         await section.untilIdle()
         section.disappeared()
@@ -58,5 +60,23 @@ struct SourceChatUsageTests {
         let error = HostServiceError.hostServiceUpdateRequired(.agentSourceUsage, installedVersion: "0.30.0")
 
         #expect(PlanUsageFailure(error, agent: agent) == .sourceUsageHostServiceUpdateRequired)
+    }
+
+    @Test("有確認帳號、只是沒有週期:是沒有資料,不說判斷不出帳號", arguments: [String?.some("me@example.com"), nil])
+    func accountWithoutPeriods(email: String?) async {
+        let service = InMemoryHostService(features: ["agent_source_usage"], handler: { message in
+            guard case .usageCodex(let request) = message else { return InMemoryHostService.rejectsUnhandled(message) }
+            return [.usageCodexResult(.init(requestId: request.requestId, capturedAt: "2026-12-30T00:00:00Z", periods: [], accountEmail: email))]
+        })
+        let connection = HTTPSHostConnection(transport: service, deviceToken: { "token" })
+        let section = UsageSectionModel(hostName: "Studio Mac", agents: [.codex], display: UsageDisplaySetting()) { agent in
+            PlanUsageSource.hostService(
+                connection, agent: agent, hostID: "h", hostName: "Studio Mac", account: .sourceChat(paneID: "orca:demo-1"), consent: InMemoryHostWriteConsentStore())
+        }
+        section.appeared()
+        await section.untilIdle()
+        section.disappeared()
+
+        #expect(section.entries.map(\.state) == [email == nil ? .unknownAccount : .noData])
     }
 }
