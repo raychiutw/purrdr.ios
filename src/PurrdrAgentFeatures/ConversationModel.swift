@@ -354,9 +354,30 @@ public final class ConversationModel {
     public let gitChanges: (any GitChangesReading)?
 
     /// 這個 Agent 工作目錄的變更頁;沒有 git 讀取或還不知道工作目錄時是 `nil`。
+    /// 同一個工作目錄與 session 還有沒送出的評論時沿用同一份:離開變更頁再進來,評論還在(只在記憶體,離開聊天就沒了,#1723)。
     public func makeChanges() -> ChangesModel? {
         guard let gitChanges, let cwd = currentAgent?.cwd else { return nil }
-        return ChangesModel(reader: gitChanges, cwd: cwd) { [weak self] in self?.canSendReview ?? false }
+        let sessionID = boundSessionID ?? knownSessionID
+        if let openedChanges, openedChanges.canReopen(cwd: cwd, sessionID: sessionID) {
+            openedChanges.reopen()
+            return openedChanges
+        }
+        let changes = ChangesModel(
+            reader: gitChanges, cwd: cwd, sessionID: sessionID, canSend: { [weak self] in self?.canSendReview ?? false },
+            currentSessionID: { [weak self] in self?.reviewSessionID }, latestSessionID: { [weak self] in await self?.latestSessionID() })
+        openedChanges = changes
+        return changes
+    }
+
+    @ObservationIgnored private var openedChanges: ChangesModel?
+
+    private var reviewSessionID: String? { boundSessionID ?? knownSessionID }
+
+    /// 向主機重讀這個 Pane 的 session;讀不到時用目前知道的(送出前仍會以新鮮的快照比對)。
+    private func latestSessionID() async -> String? {
+        var snapshot = liveSnapshot
+        if snapshot == nil { snapshot = try? await snapshotRetryingOnce() }
+        return snapshot?.agents.first { $0.paneID == paneID }?.sessionID ?? reviewSessionID
     }
 
     /// 能不能開變更頁(有 git 讀取、知道 Agent 的工作目錄)。
@@ -2104,13 +2125,18 @@ public final class ConversationModel {
 
     /// 變更頁組好的評論訊息送給 Agent(#310):與輸入列同一條送出管線;輸入框裡打到一半的字留著，
     /// 擋下而要放回時評論接在草稿前面。
-    public func sendReview(_ text: String) async {
-        guard canSendReview else { return }
-        await submit(text, source: .review)
+    /// - Returns: 收下時是送出中的工作(送不到時文字放回輸入框或標成傳送失敗);現在不能送出是 `nil`,什麼都沒動。
+    @discardableResult
+    public func sendReview(_ text: String, sessionID: String?) -> Task<Void, Never>? {
+        // 評論屬於寫它時的對話,換了就不收。
+        guard canSendReview, sessionID == reviewSessionID else { return nil }
+        // 立刻擋住第二次送出,不等工作排到。
+        isSending = true
+        return Task { await submit(text, source: .review, pinnedSession: sessionID) }
     }
 
     /// 送出一段文字：送出管線 → 主機。呼叫端已清空(或不動)輸入框。
-    private func submit(_ text: String, source: SendSource = .submit) async {
+    private func submit(_ text: String, source: SendSource = .submit, pinnedSession: String? = nil) async {
         isSending = true
         updateWorkingSince()
         defer {
@@ -2119,7 +2145,7 @@ public final class ConversationModel {
         }
         notice = nil
         // 沿用的識別碼要等管線通過(或離線佇列接手)才算用掉:被擋下而放回草稿時留著,再送仍是同一則。
-        let carried = carriedSends.first { $0.text == text }
+        let carried = carriedSends.first { $0.text == text && (pinnedSession == nil || $0.session == pinnedSession) }
         if carried == nil { carriedSends.removeAll() }
         let outgoing: OutgoingPrompt
         if let carried {
@@ -2128,7 +2154,7 @@ public final class ConversationModel {
                 workspaceID: currentAgent?.workspaceID, idempotencyKey: carried.key)
         } else {
             outgoing = OutgoingPrompt(
-                text: text, paneID: paneID, expectedSession: boundSessionID ?? knownSessionID, createdAt: clock.now(),
+                text: text, paneID: paneID, expectedSession: pinnedSession ?? boundSessionID ?? knownSessionID, createdAt: clock.now(),
                 workspaceID: currentAgent?.workspaceID)
         }
         // 連線狀態在步驟輪到時才讀。
