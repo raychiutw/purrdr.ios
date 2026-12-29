@@ -218,9 +218,7 @@ public struct TopNavigationView: View {
             canNewChatInWorkspace: actions.canNewChatInWorkspace,
             addHost: actions.addHost)
         @Bindable var navigation = navigation
-        let tools = HostToolsAccess(
-            ades: { hosts.overview(for: $0)?.ades },
-            watch: { await hosts.member(for: $0).adeStatusModel()?.run() })
+        let tools = HostToolsAccess(hosts: hosts)
         return AgentListView(
             model: hosts.agentList, window: navigation, openInNewWindow: open, topBar: topBar, chatDestination: chatDestination,
             pushesChats: sizeClass == .compact,

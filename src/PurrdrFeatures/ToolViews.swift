@@ -72,9 +72,13 @@ struct NewChatBlockedView: View {
 }
 
 /// 聊天列表要看的:各主機的工具清單,以及在畫面上時持續讀取。
+/// 只帶 model 參照:放進環境值時每次重算都相等,不會讓讀它的畫面跟著重畫。
 struct HostToolsAccess {
-    var ades: @MainActor (HostSelection) -> HostADEs?
-    var watch: @MainActor (HostSelection) async -> Void
+    let hosts: HostsModel
+
+    @MainActor func ades(_ host: HostSelection) -> HostADEs? { hosts.overview(for: host)?.ades }
+
+    @MainActor func watch(_ host: HostSelection) async { await hosts.member(for: host).adeStatusModel()?.run() }
 }
 
 extension EnvironmentValues {
