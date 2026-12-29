@@ -1668,6 +1668,17 @@
         }
       }
     },
+    "Add Project" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加入專案"
+          }
+        }
+      }
+    },
     "Add Relay or Replace Token" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1763,6 +1774,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新增 Agent 所在的主機，它們就會出現在這裡。"
+          }
+        }
+      }
+    },
+    "Add “%@”" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加入「%@」"
           }
         }
       }
@@ -11625,6 +11647,23 @@
         }
       }
     },
+    "New Item Chat Entry" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "聊天"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chat"
+          }
+        }
+      }
+    },
     "New Window" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11665,6 +11704,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新增 Worktree…"
+          }
+        }
+      }
+    },
+    "New folder name" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新資料夾名稱"
           }
         }
       }
@@ -14834,6 +14884,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "專案"
+          }
+        }
+      }
+    },
+    "Project Workspace Header" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "工作區"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Workspace"
           }
         }
       }
@@ -22731,6 +22798,17 @@
         }
       }
     },
+    "This folder is empty." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個資料夾是空的"
+          }
+        }
+      }
+    },
     "This folder is outside the folders you allowed for file management." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -24070,6 +24148,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這支影片太長，壓縮後還是傳不了。請先剪短一點，再重新加入。"
+          }
+        }
+      }
+    },
+    "This wasn’t sent to your host, so nothing was created." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有送到主機，什麼都沒有建立。"
           }
         }
       }
@@ -27039,6 +27128,17 @@
         }
       },
       "comment" : "「主機離線」推播內文(後台 APNs payload 的 loc-key)"
+    },
+    "Your host can’t create this right now. What you entered is kept." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機現在不能建立，輸入的內容會留著。"
+          }
+        }
+      }
     },
     "Your host is back online." : {
       "extractionState" : "manual",
