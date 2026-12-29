@@ -3,6 +3,7 @@ import PurrdrAgentFeatures
 import PurrdrCore
 @testable import PurrdrFeatures
 import PurrdrTestSupport
+import SQLite3
 import Synchronization
 import Testing
 
@@ -158,6 +159,60 @@ struct OfflineContentTests {
         #expect(model.usage?.chats == 1)
     }
 
+    @Test("關閉狀態下重開 app,上次沒刪完的內容還在:畫面說明刪除失敗")
+    @MainActor func leftoversAfterRelaunchAreReported() async {
+        let device = HeldStorage(failsErase: true)
+        device.release()
+        await device.save(Self.conversation(), chatKey: "a")
+        let settings = InMemoryOfflineContentSettings()
+        settings.isEnabled = false
+        let model = OfflineContentModel(storage: OfflineContentCache(base: device, settings: settings), settings: settings)
+
+        await model.load()
+
+        #expect(model.deletionFailed)
+    }
+
+    @Test("移除主機時刪除失敗:記診斷,下次啟動再刪")
+    func failedHostRemovalIsReportedAndRetried() async {
+        let device = HeldStorage(failsErase: true)
+        device.release()
+        await device.save(Self.conversation(), chatKey: "host-1/a")
+        let settings = InMemoryOfflineContentSettings()
+        let reports = Mutex<[String]>([])
+        let cache = OfflineContentCache(base: device, settings: settings, report: { message in reports.withLock { $0.append(message) } })
+
+        await cache.removeAll(chatKeyPrefix: "host-1/")
+
+        #expect(reports.withLock { $0.count } == 1)
+        #expect(settings.pendingRemovalPrefixes == ["host-1/"])
+
+        let healthy = InMemoryConversationCache()
+        await healthy.save(Self.conversation(), chatKey: "host-1/a")
+        let relaunched = OfflineContentCache(base: healthy, settings: settings)
+        _ = await relaunched.usage()
+        #expect(await healthy.load(chatKey: "host-1/a") == nil)
+        #expect(settings.pendingRemovalPrefixes.isEmpty)
+    }
+
+    @Test("SQLite:刪某台主機的內容刪不掉就回報失敗")
+    func purgeReportsFailure() async throws {
+        let file = SQLiteConversationCacheTests.temporaryFile()
+        let cache = SQLiteConversationCache(file: file)
+        await cache.save(Self.conversation(), chatKey: "host-1/a")
+        // 別的連線鎖住資料庫,刪除寫不進去。
+        var other: OpaquePointer?
+        #expect(sqlite3_open(file.path, &other) == SQLITE_OK)
+        defer { sqlite3_close(other) }
+        #expect(sqlite3_exec(other, "BEGIN EXCLUSIVE", nil, nil, nil) == SQLITE_OK)
+
+        #expect(await cache.purge(chatKeyPrefix: "host-1/") == false)
+
+        #expect(sqlite3_exec(other, "ROLLBACK", nil, nil, nil) == SQLITE_OK)
+        #expect(await cache.purge(chatKeyPrefix: "host-1/"))
+        #expect(await cache.usage()?.chats == 0)
+    }
+
     @Test("關閉：先確認，刪掉已經存的內容；重新開啟不需確認")
     @MainActor func disabling() async {
         let device = InMemoryConversationCache()
@@ -235,6 +290,7 @@ private final class HeldStorage: ConversationStorage {
     }
     func remove(chatKey: String) async { await state.remove(chatKey) }
     func removeAll(chatKeyPrefix prefix: String) async {}
+    func purge(chatKeyPrefix prefix: String) async -> Bool { !failsErase }
     func usage() async -> ConversationCacheUsage? { ConversationCacheUsage(chats: await state.chats.count, bytes: 0) }
     func eraseAll() async -> Bool { await state.erase(failsErase) }
 }

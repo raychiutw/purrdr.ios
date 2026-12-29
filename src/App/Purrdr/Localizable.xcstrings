@@ -5144,13 +5144,13 @@
         }
       }
     },
-    "Conversations you’ve read are kept only on this device so you can read them offline. They aren’t separately encrypted, and they’re deleted when you remove the host." : {
+    "Conversations you’ve read are kept only on this device so you can read them offline. They aren’t separately encrypted, and they’re deleted when you remove the host. If you turn this off, what you read is still there until you quit the app." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "讀過的對話只存在這支裝置，讓你離線時也能閱讀。內容沒有另外加密，移除主機時會一起刪除。"
+            "value" : "讀過的對話只存在這支裝置，讓你離線時也能閱讀。內容沒有另外加密，移除主機時會一起刪除。關閉後，這次開啟期間讀過的內容在結束 App 前仍看得到。"
           }
         }
       }

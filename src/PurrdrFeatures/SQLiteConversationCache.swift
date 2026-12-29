@@ -81,9 +81,15 @@ public actor SQLiteConversationCache: ConversationStorage {
     }
 
     public func removeAll(chatKeyPrefix prefix: String) {
-        guard let database = ensureOpen() else { return }
+        _ = purge(chatKeyPrefix: prefix)
+    }
+
+    public func purge(chatKeyPrefix prefix: String) -> Bool {
+        // 沒有檔案就沒有內容。
+        guard database != nil || FileManager.default.fileExists(atPath: file.path) else { return true }
+        guard let database = ensureOpen() else { return false }
         // `substr` 比對前綴，不用 LIKE:前綴裡的 % 與 _ 不當萬用字元。
-        execute(database, "DELETE FROM chats WHERE substr(key, 1, length(?1)) = ?1", prefix)
+        return execute(database, "DELETE FROM chats WHERE substr(key, 1, length(?1)) = ?1", prefix)
     }
 
     public func usage() -> ConversationCacheUsage? {
@@ -198,11 +204,12 @@ public actor SQLiteConversationCache: ConversationStorage {
         sqlite3_bind_text(statement, index, text, -1, Self.transient)
     }
 
-    private func execute(_ database: OpaquePointer, _ sql: String, _ text: String) {
-        guard let statement = prepare(database, sql) else { return }
+    @discardableResult
+    private func execute(_ database: OpaquePointer, _ sql: String, _ text: String) -> Bool {
+        guard let statement = prepare(database, sql) else { return false }
+        defer { sqlite3_finalize(statement) }
         bind(statement, text: text, at: 1)
-        sqlite3_step(statement)
-        sqlite3_finalize(statement)
+        return sqlite3_step(statement) == SQLITE_DONE
     }
 
     private func query(_ database: OpaquePointer, _ sql: String, _ text: String) -> Data? {

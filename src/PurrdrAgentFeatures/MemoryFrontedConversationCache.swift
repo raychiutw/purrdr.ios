@@ -12,6 +12,7 @@ public final class MemoryFrontedConversationCache: ConversationStorage {
         var recent: RecentCache<CachedConversation>
         /// 每次寫入或移除遞增;讀取期間有變動就不把讀到的舊值放進記憶體。
         var revision = 0
+        var erases = 0
     }
 
     private let base: any ConversationStorage
@@ -25,6 +26,8 @@ public final class MemoryFrontedConversationCache: ConversationStorage {
     public func cachedConversation(chatKey: String) -> CachedConversation? {
         state.withLock { $0.recent.value(for: chatKey) }
     }
+
+    public var eraseGeneration: Int { state.withLock { $0.erases } }
 
     public func load(chatKey: String) async -> CachedConversation? {
         let (hit, revisionBefore) = state.withLock { ($0.recent.value(for: chatKey), $0.revision) }
@@ -53,11 +56,20 @@ public final class MemoryFrontedConversationCache: ConversationStorage {
     }
 
     public func removeAll(chatKeyPrefix prefix: String) async {
+        forget(keyPrefix: prefix)
+        await base.removeAll(chatKeyPrefix: prefix)
+    }
+
+    public func purge(chatKeyPrefix prefix: String) async -> Bool {
+        forget(keyPrefix: prefix)
+        return await base.purge(chatKeyPrefix: prefix)
+    }
+
+    private func forget(keyPrefix prefix: String) {
         state.withLock { state in
             state.revision &+= 1
             state.recent.removeAll(keyPrefix: prefix)
         }
-        await base.removeAll(chatKeyPrefix: prefix)
     }
 
     public func usage() async -> ConversationCacheUsage? {
@@ -68,6 +80,7 @@ public final class MemoryFrontedConversationCache: ConversationStorage {
         state.withLock { state in
             state.revision &+= 1
             state.recent = RecentCache(capacity: state.recent.capacity)
+            state.erases &+= 1
         }
         return await base.eraseAll()
     }

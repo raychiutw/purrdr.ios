@@ -37,7 +37,7 @@ enum ProductionEnvironment {
         let cache = MemoryFrontedConversationCache(
             base: OfflineContentCache(
                 base: SQLiteConversationCache(file: URL.cachesDirectory.appending(path: "Purrdr/conversations.sqlite")),
-                settings: offlineSettings))
+                settings: offlineSettings, report: DiagnosticLog.systemNotice(category: "offlineContent")))
         // 通知與主機同步的本機狀態依會員分區(#405);升級時清掉舊的全域狀態(沒綁會員,登入後依會員重新整理)。
         let partition = MemberPartition()
         MemberLocalState.removeLegacyGlobalState()
