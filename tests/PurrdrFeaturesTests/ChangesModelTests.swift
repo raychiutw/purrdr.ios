@@ -382,12 +382,13 @@ struct ChangesModelTests {
     func oneFailingFileFlagsOnlyItsComments() async throws {
         let (model, reader) = try await Self.commented()
         try model.setComment("改成 New", on: GitDiffLines.parse(Self.readme).element(at: 4), in: "README.md")
-        await reader.setDiffFailure(HostServiceError.connectionLost, for: "README.md")
+        // 依路徑順序 CSV 後讀:失敗若錯標到別的檔案,不會被之後的成功蓋掉。
+        await reader.setDiffFailure(HostServiceError.connectionLost, for: Self.csvPath)
 
         #expect(await model.prepareReview() == nil)
 
-        #expect(model.flaggedComments.map(\.path) == ["README.md"])
-        #expect(model.readFailure(of: Self.csvPath) == nil)
+        #expect(model.flaggedComments.map(\.path) == [Self.csvPath])
+        #expect(model.readFailure(of: "README.md") == nil)
     }
 
     @Test("確認的工作被取消:不送、不停在確認中")
