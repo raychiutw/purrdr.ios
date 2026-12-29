@@ -708,6 +708,10 @@ public actor FakeHostConnection: HostConnection {
         paneTerminalExpectations.append((fixture, readOnly, replay, ending))
     }
 
+    private var paneTerminalOpenFailures: [any Error] = []
+    /// 下一次開 Pane 終端機直接丟這個錯(主機拒絕開啟)。
+    public func failPaneTerminal(with error: any Error) { paneTerminalOpenFailures.append(error) }
+
     /// 重播的假回應(#902)。
     public enum PaneTerminalReplayStub: Sendable {
         case content(TerminalReplay)
@@ -727,6 +731,7 @@ public actor FakeHostConnection: HostConnection {
     public func openPaneTerminal(target: String, columns: Int, rows: Int, takeover: Bool) async throws -> PaneTerminalConnection {
         paneTerminalLifecycle.append("open")
         paneTerminalOpenings.append(PaneTerminalOpening(target: target, columns: columns, rows: rows, takeover: takeover))
+        if !paneTerminalOpenFailures.isEmpty { throw paneTerminalOpenFailures.removeFirst() }
         guard !paneTerminalExpectations.isEmpty else { throw FakeHostConnectionError.unsupported }
         let expectation = paneTerminalExpectations.removeFirst()
         let (events, continuation) = AsyncStream<PaneTerminalEvent>.makeStream()

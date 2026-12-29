@@ -31,11 +31,11 @@ struct SourceTerminalTests {
     }
 
     static func model(
-        _ connection: FakeHostConnection, sizing: TerminalSizing = .sourceOwned
+        _ connection: FakeHostConnection, sizing: TerminalSizing = .sourceOwned, sleeper: RecordingSleeper = RecordingSleeper()
     ) -> (PaneTerminalModel, Recorder) {
         let model = PaneTerminalModel(
             client: PaneTerminalClient(connection: connection), paneID: "nimbus:1", title: "Seed list", sizing: sizing,
-            resizeDebounce: .zero, sleep: RecordingSleeper().sleep)
+            resizeDebounce: .zero, sleep: sleeper.sleep)
         let recorder = Recorder()
         model.attachSourceGrid { recorder.items.append(.grid($0)) }
         model.attach { _ in recorder.items.append(.output) }
@@ -397,5 +397,149 @@ struct SourceConversationTitleTests {
             knownSessionID: nil, knownAgent: agent, cache: InMemoryConversationCache())
 
         #expect(model.title == (isSource ? "Seed list" : ""))
+    }
+}
+
+/// 主機能把來源的終端機排成手機的寬度(`agent_terminal_fit`):畫面行為和 herdr 的終端機一致;認人與唯讀照舊(#1712)。
+@MainActor
+@Suite("來源終端機排成手機尺寸")
+struct SourceTerminalFitTests {
+    typealias Base = SourceTerminalTests
+
+    static func connected(
+        readOnly: Bool = false, replay: FakeHostConnection.PaneTerminalReplayStub? = nil, ending: PaneTerminalEvent? = nil
+    ) async throws -> (FakeHostConnection, PaneTerminalModel, Base.Recorder) {
+        let connection = FakeHostConnection()
+        await connection.setAdvertisedFeatures([.agentTerminalFit])
+        await Base.stubAgent(Base.agent(), on: connection)
+        await connection.expectPaneTerminal(replaying: Base.fixture, readOnly: readOnly, replay: replay, ending: ending)
+        // 只讓改尺寸的去抖到期,其他等待(捲動拍子、重播期限)不到。
+        let (model, recorder) = Base.model(connection, sleeper: RecordingSleeper(fires: { $0 == .zero }))
+        model.viewDidResize(columns: 30, rows: 50)
+        try await waitUntil { recorder.items.contains(.output) && (ending == nil || model.status != .connected) }
+        return (connection, model, recorder)
+    }
+
+    @Test("主機能力的名稱")
+    func capabilityName() {
+        #expect(HostServiceFeature.agentTerminalFit.capabilityName == "agent_terminal_fit")
+    }
+
+    @Test("以手機的格數接上,不照來源的欄列數畫")
+    func opensWithDeviceGrid() async throws {
+        let (connection, _, recorder) = try await Self.connected()
+
+        #expect(await connection.paneTerminalOpenings.map { [$0.columns, $0.rows] } == [[30, 50]])
+        #expect(!recorder.items.contains { $0 != .output })
+    }
+
+    @Test("格數變了(旋轉、捏合字級)要求主機改尺寸")
+    func resizes() async throws {
+        let (connection, model, _) = try await Self.connected()
+
+        model.viewDidResize(columns: 60, rows: 20)
+        await model.pendingResize?.wait()
+        try await waitUntil { await !connection.paneTerminalInputs.isEmpty }
+
+        #expect(await connection.paneTerminalInputs == [.resize(columns: 60, rows: 20)])
+    }
+
+    @Test("放開控制後回來,以手機目前的格數重新接上")
+    func releasesAndResumes() async throws {
+        let (connection, model, _) = try await Self.connected()
+        model.viewDidResize(columns: 60, rows: 20)
+        await model.pendingResize?.wait()
+        model.hangUp()
+        await model.released()
+        #expect(await connection.paneTerminalReleaseCount >= 1)
+        await connection.expectPaneTerminal(replaying: Base.fixture)
+        await Base.stubAgent(Base.agent(), on: connection)
+
+        model.resume()
+        try await waitUntil { model.status == .connected }
+
+        #expect(await connection.paneTerminalOpenings.map { [$0.columns, $0.rows] } == [[30, 50], [60, 20]])
+    }
+
+    @Test("一般畫面手機自己捲;程式接手捲動時送給主機", arguments: [
+        (false, false, false), (true, false, true), (false, true, true),
+    ])
+    func scrolling(alternateScreen: Bool, mouseReporting: Bool, remote: Bool) async throws {
+        let (connection, model, _) = try await Self.connected()
+
+        model.setTerminalModes(alternateScreen: alternateScreen, mouseReporting: mouseReporting)
+
+        #expect(model.usesRemoteScroll == remote)
+        #expect(model.scrollsPagesLocally == !remote)
+        model.scroll(.up, rows: 1, column: 2, row: 3)
+        model.scrollPage(.down, rows: 20)
+        model.press(.escape)
+        try await waitUntil { await connection.paneTerminalInputs.contains(.bytes(Data([0x1B]))) }
+        let sent: [TerminalInput] = remote
+            ? [.scroll(.up, lines: 1, column: 2, row: 3), .scroll(.down, lines: 20, column: 0, row: 0, source: .pageKey)] : []
+        #expect(await connection.paneTerminalInputs == sent + [.bytes(Data([0x1B]))])
+    }
+
+    @Test("唯讀裝置不改尺寸,照來源的欄列數看")
+    func readOnlyKeepsSourceGrid() async throws {
+        let (connection, model, recorder) = try await Self.connected(readOnly: true)
+
+        model.viewDidResize(columns: 60, rows: 20)
+        model.setTerminalModes(alternateScreen: false, mouseReporting: true)
+        model.hangUp()
+        await model.released()
+
+        #expect(recorder.items.first == .grid(try Base.sourceGrid))
+        #expect(!model.hasScheduledResize)
+        #expect(!model.usesRemoteScroll)
+        #expect(await connection.paneTerminalInputs.isEmpty)
+    }
+
+    @Test("唯讀以外的說明照舊用來源的白話")
+    func keepsSourceBanners() async throws {
+        let (_, model, _) = try await Self.connected(ending: .closed(.exited))
+
+        #expect(model.bannerText == "This agent’s terminal has closed.")
+    }
+
+    @Test("主機拒絕開啟:立刻說明原因,不是連線中斷", arguments: [
+        (HostServiceError.agentSourceUnavailable(message: "x"), HostErrorText.message(for: HostServiceError.agentSourceUnavailable(message: "x"))),
+    ])
+    func openRefusedBySource(error: HostServiceError, banner: String) async throws {
+        try await expectRefusal(error, banner: banner)
+    }
+
+    @Test("這段對話沒有終端機可開:立刻說明")
+    func openUnsupported() async throws {
+        try await expectRefusal(
+            HerdrError.herdr(code: "agent_action_unsupported", message: "x"),
+            banner: "This terminal can’t be opened. It may have already ended.")
+    }
+
+    private func expectRefusal(_ error: any Error, banner: String) async throws {
+        let connection = FakeHostConnection()
+        await connection.setAdvertisedFeatures([.agentTerminalFit])
+        await Base.stubAgent(Base.agent(), on: connection)
+        await connection.failPaneTerminal(with: error)
+        let (model, _) = Base.model(connection)
+
+        model.viewDidResize(columns: 30, rows: 50)
+        try await waitUntil { model.status != .connecting }
+
+        #expect(model.status == .unavailable(banner))
+        #expect(model.bannerText == banner)
+    }
+
+    @Test("打開時清單上已沒有終端機:立刻說明,不開連線")
+    func alreadyEnded() async throws {
+        let connection = FakeHostConnection()
+        await Base.stubAgent(Base.agent(capabilities: [.read]), on: connection)
+        let (model, _) = Base.model(connection)
+
+        model.viewDidResize(columns: 30, rows: 50)
+        try await waitUntil { model.status != .connecting }
+
+        #expect(model.bannerText == "This terminal can’t be opened. It may have already ended.")
+        #expect(await connection.paneTerminalOpenings.isEmpty)
     }
 }

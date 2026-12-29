@@ -41,6 +41,7 @@ public struct ConversationFeatures: Equatable, Sendable {
     public var chat = true
     /// 打開時直接是終端機:有終端機、讀不了對話的其他來源。
     public var opensInTerminal = false
+    /// 終端機的起始尺寸方式;`.sourceOwned` 也就是「來源的終端機」,能不能排成手機尺寸由終端機 model 打開時決定。
     public var terminalSizing = TerminalSizing.deviceOwned
     /// 送出的文字會貼到群組,不是只給這個 Agent。
     public var postsToGroup = false

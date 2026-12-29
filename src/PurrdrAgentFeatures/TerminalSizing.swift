@@ -2,9 +2,9 @@ import PurrdrCore
 
 /// 終端機畫面的格數由誰決定(purrdr.host#ADR-0042)。
 public enum TerminalSizing: Sendable, Equatable {
-    /// 手機持有:以手機的格數接上、跟著畫面改尺寸(herdr 的 Pane)。
+    /// 手機持有:以手機的格數接上、跟著畫面改尺寸(herdr 的 Pane;主機宣告 `agent_terminal_fit` 的來源終端機)。
     case deviceOwned
-    /// 來源持有:照來源終端機的欄列數畫,看與輸入都不要求改尺寸。
+    /// 來源持有:照來源終端機的欄列數畫,看與輸入都不要求改尺寸(舊主機的來源終端機、唯讀裝置)。
     case sourceOwned
 }
 
@@ -19,10 +19,14 @@ public struct TerminalGrid: Equatable, Sendable {
     }
 }
 
-/// 可能由來源持有尺寸的終端機 model。
+/// 可能是其他對話來源的終端機 model。
 @MainActor
 public protocol SourceSizedTerminal: AnyObject {
+    /// 是不是來源的終端機:認同一個 Agent、不代答程式的查詢。和尺寸由誰決定無關。
+    var isSourceTerminal: Bool { get }
     var sizing: TerminalSizing { get }
+    /// 畫面回報模擬器目前的模式。
+    func setTerminalModes(alternateScreen: Bool, mouseReporting: Bool)
     /// 來源持有尺寸時,格數改變會在那批輸出交給畫面之前呼叫;要在 `attach` 之前登記。
     func attachSourceGrid(_ renderer: @escaping (TerminalGrid) -> Void)
     /// 畫面在的期間跟著主機的 Agent 清單,確認打字的對象還是同一個 Agent。

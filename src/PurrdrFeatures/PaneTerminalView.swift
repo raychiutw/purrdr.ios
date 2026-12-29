@@ -871,9 +871,22 @@ struct TerminalScreen: UIViewRepresentable {
         handle.screen = screen
         // 畫面更新(含游標移動)後由 `rangeChanged` 通知，把輸入元件移到游標格子。
         view.notifyUpdateChanges = true
-        let reporter = model as? any ProgramScrollReporting
+        let source = model as? any SourceSizedTerminal
+        // 來源的終端機:模擬器的滑鼠回報不送(見 `send`),捲動由這裡的手勢交給主機。
+        if source?.isSourceTerminal == true { view.allowMouseReporting = false }
+        // 模式回報給 model:alternate screen 的程式自己處理捲動,沒有「最新」可回(#922)。
+        let reportModes: @MainActor (PurrdrTerminalView) -> Void = { view in
+            let terminal = view.getTerminal()
+            if let source = model as? any SourceSizedTerminal {
+                source.setTerminalModes(alternateScreen: terminal.isCurrentBufferAlternate, mouseReporting: terminal.mouseMode != .off)
+            } else {
+                (model as? any ProgramScrollReporting)?.setProgramHandlesScroll(terminal.isCurrentBufferAlternate)
+            }
+        }
         (model as? any TerminalReplayRendering)?.attachReplayRenderer { [weak view] replay in
-            view?.getTerminal().feedReplay(replay)
+            guard let view else { return }
+            view.getTerminal().feedReplay(replay)
+            reportModes(view)
         }
         (model as? any LocalScrollReporting)?.attachLocalScroller { [weak view] in
             guard let view else { return }
@@ -885,8 +898,7 @@ struct TerminalScreen: UIViewRepresentable {
         model.attach { [weak view] bytes in
             guard let view else { return }
             view.feed(byteArray: ArraySlice(bytes))
-            // alternate screen 的程式自己處理捲動,沒有「最新」可回(#922)。
-            reporter?.setProgramHandlesScroll(view.getTerminal().isCurrentBufferAlternate)
+            reportModes(view)
         }
         return screen
     }
@@ -1041,7 +1053,7 @@ struct TerminalScreen: UIViewRepresentable {
             let cellHeight = view.bounds.height / CGFloat(max(terminal.rows, 1))
             let cellWidth = view.bounds.width / CGFloat(max(terminal.cols, 1))
             model.scroll(rows > 0 ? .up : .down, rows: abs(rows),
-                         column: Int(location.x / max(cellWidth, 1)), row: Int(location.y / max(cellHeight, 1)))
+                         column: Int(location.x / max(cellWidth, 1)), row: Int((location.y - view.bounds.minY) / max(cellHeight, 1)))
         }
 
         private func startMomentum(in view: PurrdrTerminalView, releaseVelocity: Double, at location: CGPoint) {
@@ -1115,7 +1127,7 @@ struct TerminalScreen: UIViewRepresentable {
             let bytes = Data(data)
             MainActor.assumeIsolated {
                 // 來源的終端機在電腦上已經有自己的畫面回答查詢,手機再回一次會變成多打的字。
-                guard (model as? any SourceSizedTerminal)?.sizing != .sourceOwned else { return }
+                guard (model as? any SourceSizedTerminal)?.isSourceTerminal != true else { return }
                 model.type(bytes)
             }
         }
@@ -1380,6 +1392,12 @@ final class PurrdrTerminalView: TerminalView {
     var installedPalette = SwiftTerm.Color.defaultInstalledColors
     /// 目前套用的配色識別(#1506;換了才重套)。
     var appliedColorSchemeID: String?
+
+    /// 不送滑鼠回報時(來源的終端機)也不裝模擬器的滑鼠拖曳手勢,免得它搶走捲動。
+    override func mouseModeChanged(source: Terminal) {
+        guard allowMouseReporting else { return }
+        super.mouseModeChanged(source: source)
+    }
 
     /// 程式是否開了 bracketed paste 模式(登入 Shell 用;Pane 終端機看不到 Pane 的模式)。
     var bracketedPasteMode: Bool { getTerminal().bracketedPasteMode }

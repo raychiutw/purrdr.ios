@@ -116,6 +116,8 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
     case paneScreenAgentsStatus
     /// 由主機切換模型、effort、權限模式 `agent.controls.switch`(raychiutw/purrdr.host#345、purrdr.ios#1401;`welcome.features` 的 `agent_controls_switch`)。
     case agentControlsSwitch
+    /// 其他對話來源的終端機照 app 要求的格數排,放開就還原(raychiutw/purrdr.host#521;`welcome.features` 的 `agent_terminal_fit`)。
+    case agentTerminalFit
     /// Claude Code 工作中也能以 `agent.controls.switch` 切模型、effort、Ultracode(raychiutw/purrdr.host#428;`welcome.features` 的 `agent_controls_switch_working`)。沒有時工作中維持停用。
     case agentControlsSwitchWorking
     /// 由主機判斷並停止主回合或背景子代理 `agent.stop`(raychiutw/purrdr.host#429、purrdr.ios#1577;`welcome.features` 的 `agent_stop`)。沒有時維持 app 送 Esc。
@@ -168,6 +170,7 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
         case .paneTerminalCloseCodes: "pane_terminal_close_codes"
         case .paneScreenState: "pane_screen_state"
         case .agentControlsSwitch: "agent_controls_switch"
+        case .agentTerminalFit: "agent_terminal_fit"
         case .agentControlsSwitchWorking: "agent_controls_switch_working"
         case .agentStop: "agent_stop"
         case .agentControlsUltracode: "agent_controls_ultracode"
