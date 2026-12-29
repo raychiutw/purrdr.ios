@@ -259,7 +259,8 @@ actor DemoHostServiceSession: WebSocketSession {
             await workflow(request)
         case .transcriptDelegation(let request):
             rejectRawTranscript(request.requestId)
-        case .paneTerminalOpen(let request) where request.target == DemoTranscripts.orcaTerminalPaneID:
+        case .paneTerminalOpen(let request)
+        where request.target == DemoTranscripts.orcaTerminalPaneID || request.target.hasPrefix(DemoCreations.paneIDPrefix):
             openSourceTerminal(request)
         case .paneTerminalOpen(let request):
             await openTerminal(request)
@@ -1522,12 +1523,14 @@ actor DemoHostServiceSession: WebSocketSession {
         for chat in chats {
             let session = DemoCreations.session(chat.number)
             result.agents.append(.init(
-                paneId: session.paneID, workspaceId: "", tabId: "", agent: chat.agent, status: isAvailable ? .idle : .unknown,
+                paneId: session.paneID, workspaceId: "", tabId: "", agent: chat.agent,
+                status: isAvailable ? (chat.isWorking ? .working : .idle) : .unknown,
                 titleIsDefault: false, sessionTitle: chat.title, cwd: session.cwd,
                 session: .init(source: "orca", agent: chat.agent, kind: "id", value: session.sessionID),
                 source: "orca", sourceName: "Orca",
-                capabilities: isAvailable ? [.read, chat.groupName == nil ? .send : .postToGroup] : [],
-                groupName: chat.groupName, conversation: isAvailable ? DemoCreations.referencePrefix + String(chat.number) : nil))
+                capabilities: !isAvailable ? [] : chat.opensTerminal ? [.terminal] : [.read, chat.groupName == nil ? .send : .postToGroup, .stop],
+                groupName: chat.groupName,
+                conversation: isAvailable && !chat.opensTerminal ? DemoCreations.referencePrefix + String(chat.number) : nil))
         }
     }
 

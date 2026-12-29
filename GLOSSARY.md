@@ -336,6 +336,10 @@ _避免_:Badge、Unread(留給「未讀」)
 有「需要你」或未讀 Agent 的 workspace 數。
 _避免_:Badge count、Notifications
 
+### 專案、Bot、Bot 群組(從手機新增)
+主機上的對話來源(herdr 以外)回報得出能新增的三種東西(#1712,定義在 purrdr.host#524)。**專案**是主機上的一個資料夾,在裡面開 Agent;開的時候可以另開一個**工作區**(專案的一份獨立副本),與 herdr 的 Workspace 不是同一件事,畫面寫「工作區」。**Bot** 是有名字、可以一直聊的 Agent,中英文都寫 Bot。**Bot 群組**是 1–32 個既有 Bot 的群聊。建立出來的都是聊天列表上的一列聊天。
+_避免_:機器人、群聊、Project(中文畫面)
+
 ## 方案用量
 
 **方案用量**(Plan usage):

@@ -8,7 +8,7 @@ extension NewItemChoice {
     /// 選單上的名稱。
     var title: String {
         switch self {
-        case .chat: String(localized: "New Chat")
+        case .chat: String(localized: "New Item Chat Entry")
         case .source(_, .project): String(localized: "Project")
         case .source(_, .bot): String(localized: "Bot")
         case .source(_, .botGroup): String(localized: "Bot Group")
@@ -132,7 +132,9 @@ struct NewItemChooserView: View {
 
 /// 專案、Bot、Bot 群組的表單(#1712)。和新增聊天一樣是推入的一頁;有未送出的輸入時離開先確認。
 struct SourceCreationView: View {
-    @State private var model: SourceCreationModel
+    @Bindable var model: SourceCreationModel
+    /// 主機現在回報的這個來源;變了就更新 model。
+    let source: CreationSource?
     /// 只有一種能新增時,其他用不了的原因寫在表單最下面。
     let unavailable: [NewItemEntry]
     let hostPicker: HostPickerModel
@@ -141,10 +143,11 @@ struct SourceCreationView: View {
     @State private var confirmingLeave = false
 
     init(
-        model: @autoclosure () -> SourceCreationModel, unavailable: [NewItemEntry], hostPicker: HostPickerModel,
+        model: SourceCreationModel, source: CreationSource?, unavailable: [NewItemEntry], hostPicker: HostPickerModel,
         onLeave: @escaping () -> Void, onCreated: @escaping (SourceCreationModel.Created) -> Void
     ) {
-        _model = State(wrappedValue: model())
+        self.model = model
+        self.source = source
         self.unavailable = unavailable
         self.hostPicker = hostPicker
         self.onLeave = onLeave
@@ -177,6 +180,14 @@ struct SourceCreationView: View {
                             .accessibilityIdentifier("newItem.readOnly")
                     }
                 }
+                if let reason = model.unavailableReason {
+                    Section {
+                        Label(reason, systemImage: "wifi.slash")
+                            .foregroundStyle(.palette(.inkSecondary))
+                            .keepsIconColor()
+                            .accessibilityIdentifier("newItem.unavailable")
+                    }
+                }
                 if let error = model.failure {
                     Section {
                         ErrorLabel(error.text, area: "SourceCreationView", error: error.descriptor)
@@ -197,6 +208,7 @@ struct SourceCreationView: View {
         .navigationBarBackButtonHidden(interceptsBack)
         #endif
         .task(id: ObjectIdentifier(model)) { await model.loadAccess() }
+        .onChange(of: source) { _, source in model.update(source) }
         .toolbar {
             if interceptsBack {
                 ToolbarItem(placement: .navigation) {
@@ -263,7 +275,7 @@ struct SourceCreationView: View {
 
         if let project = model.selectedProject {
             Section {
-                Picker("Workspace", selection: $model.workspaceID) {
+                Picker(String(localized: "Project Workspace Header"), selection: $model.workspaceID) {
                     Text("New Workspace").tag(String?.none)
                     ForEach(project.workspaces) { workspace in
                         Text(verbatim: workspace.name).tag(Optional(workspace.id))
@@ -273,7 +285,7 @@ struct SourceCreationView: View {
                 .labelsHidden()
                 .accessibilityIdentifier("newItem.workspace")
             } header: {
-                header("Workspace")
+                header("Project Workspace Header")
             } footer: {
                 Text("A new Workspace is a separate copy of the project, so it won’t affect work in progress.")
             }
@@ -490,7 +502,7 @@ private struct SourceFolderPage: View {
 
     var body: some View {
         if let picker {
-            FolderPickerView(model: picker) { path in
+            FolderPickerView(model: picker, addsProject: true) { path in
                 model.chooseFolder(path)
                 dismiss()
             }

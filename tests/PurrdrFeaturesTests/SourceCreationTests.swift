@@ -9,14 +9,18 @@ private actor FakeCreator: SourceCreating {
     private var replies: [Result<CreationResult, HostServiceError>]
     private(set) var requests: [CreationRequest] = []
 
-    init(_ replies: [Result<CreationResult, HostServiceError>] = []) {
+    private let notSent: HostServiceError?
+
+    init(_ replies: [Result<CreationResult, HostServiceError>] = [], notSent: HostServiceError? = nil) {
         self.replies = replies
+        self.notSent = notSent
     }
 
     func creationCatalog() async throws -> CreationCatalog? { nil }
 
     func create(_ request: CreationRequest) async throws -> CreationResult {
         requests.append(request)
+        if let notSent { throw CreationNotSent(notSent) }
         return try replies.removeFirst().get()
     }
 }
@@ -145,6 +149,58 @@ struct SourceCreationModelTests {
         #expect(model.failure?.descriptor.code == code)
         #expect(model.failure?.text.isEmpty == false)
         #expect(await creator.requests.count == 1)
+    }
+
+    @Test("連線前就失敗:說沒有建立,不說「不確定」;再送沿用識別碼")
+    func notSent() async {
+        let creator = FakeCreator(notSent: .unreachable)
+        let model = model(.bot, creator)
+        model.name = "Keeper"
+
+        _ = await model.submit()
+        #expect(model.failure?.descriptor.code == "notSent")
+        _ = await model.submit()
+
+        #expect(await creator.requests.map(\.requestID) == ["id-1", "id-1"])
+    }
+
+    @Test("來源斷線再回來:輸入的內容都留著,斷線時不能送")
+    func keepsInputAcrossReconnect() {
+        let model = model(.project, FakeCreator())
+        model.workspaceID = "w1"
+        model.message = "Water the beds."
+        model.openMode = .terminal
+        model.model = "big"
+        model.effort = "low"
+
+        model.update(nil)
+        #expect(!model.canSubmit)
+        #expect(model.unavailableReason != nil)
+        #expect(model.message == "Water the beds.")
+        model.update(source(offers: [.init(kind: "project", unavailable: .featureDisabled)]))
+        #expect(!model.canSubmit)
+        model.update(source())
+
+        #expect(model.unavailableReason == nil)
+        #expect(model.canSubmit)
+        #expect(model.message == "Water the beds.")
+        #expect(model.workspaceID == "w1")
+        #expect(model.openMode == .terminal)
+        #expect(model.model == "big")
+        #expect(model.effort == "low")
+    }
+
+    @Test("重讀後選過的項目不在了:只清掉那一項")
+    func updateDropsMissingSelections() {
+        let model = model(.botGroup, FakeCreator())
+        model.name = "Crew"
+        model.toggleMember("b1")
+        model.toggleMember("b2")
+
+        model.update(source(bots: [.init(id: "b2", name: "Bot 2")]))
+
+        #expect(model.name == "Crew")
+        #expect(model.members == ["b2"])
     }
 
     @Test("結果不明:不自動重試;使用者再送同樣內容沿用識別碼,改了內容換新的")
@@ -289,3 +345,43 @@ struct NewItemChatToolTests {
         #expect(NewItemPlan.chatToolName(overview) == expected)
     }
 }
+
+@MainActor
+@Suite("新增頁要畫什麼")
+struct NewItemRouteTests {
+    /// 只有 herdr 的主機:不管帶著什麼進來,都是原本的新增聊天,也沒有「＋」選單。
+    @Test("只有 herdr:和原本的新增聊天完全相同", arguments: [
+        nil, NewItemChoice.chat, NewItemChoice.source(sourceID: "nimbus", kind: .bot),
+    ])
+    func herdrOnly(_ choice: NewItemChoice?) async {
+        let overview = await HostAgentSourcesTests.loaded(HostAgentSourcesTests.snapshot([])).overview
+        let plan = NewItemPlan.make(chatToolName: NewItemPlan.chatToolName(overview), catalog: nil)
+
+        #expect(plan == .existing)
+        #expect(overview?.sources.isEmpty == true)
+        for preselected in [false, true] {
+            #expect(NewItemPlan.route(plan, choice: choice, hasPreselection: preselected, isCatalogLoading: false, heldForm: nil) == .chat)
+        }
+    }
+
+    @Test("開著的表單在清單消失或重讀時留著;換選別種才換掉")
+    func heldFormStays() {
+        let bot = NewItemChoice.source(sourceID: "nimbus", kind: .bot)
+
+        #expect(NewItemPlan.route(.existing, choice: nil, hasPreselection: false, isCatalogLoading: false, heldForm: bot)
+            == .source(sourceID: "nimbus", kind: .bot))
+        #expect(NewItemPlan.route(.existing, choice: bot, hasPreselection: false, isCatalogLoading: true, heldForm: bot)
+            == .source(sourceID: "nimbus", kind: .bot))
+        #expect(NewItemPlan.route(.existing, choice: .chat, hasPreselection: false, isCatalogLoading: false, heldForm: bot) == .chat)
+    }
+
+    @Test("多項又沒選過:先問;「在此新增聊天」直接開聊天")
+    func chooser() {
+        let sections = [NewItemSection(id: "chat", title: nil, entries: [.init(.chat), .init(.source(sourceID: "nimbus", kind: .bot))])]
+
+        #expect(NewItemPlan.route(.menu(sections), choice: nil, hasPreselection: false, isCatalogLoading: false, heldForm: nil)
+            == .chooser(sections))
+        #expect(NewItemPlan.route(.menu(sections), choice: nil, hasPreselection: true, isCatalogLoading: false, heldForm: nil) == .chat)
+    }
+}
+

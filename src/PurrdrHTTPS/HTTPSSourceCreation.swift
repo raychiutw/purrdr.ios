@@ -6,6 +6,6 @@ extension HTTPSHostConnection: SourceCreating {
     public func creationCatalog() async throws -> CreationCatalog? { nil }
 
     public func create(_ request: CreationRequest) async throws -> CreationResult {
-        throw HostServiceError.unsupported("source_creation")
+        throw CreationNotSent(.unsupported("source_creation"))
     }
 }

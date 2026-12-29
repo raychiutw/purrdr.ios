@@ -8,8 +8,18 @@ public protocol SourceCreating: Sendable {
     func creationCatalog() async throws -> CreationCatalog?
     /// 建立。同一個 `requestID` 重送不會建立兩份。
     ///
-    /// 送出去之後沒收到回覆要回 `.unknown`;丟錯誤表示主機沒有收下,或是唯讀裝置(`HostServiceError.readOnlyDevice`)。
+    /// 只有確定沒送出去(例如連線前就失敗)才丟 `CreationNotSent`;送出去之後沒收到回覆回 `.unknown`。
+    /// 唯讀裝置丟 `HostServiceError.readOnlyDevice`。其他錯誤 app 一律當成不知道有沒有建立。
     func create(_ request: CreationRequest) async throws -> CreationResult
+}
+
+/// 確定沒送到主機,什麼都沒有建立。
+public struct CreationNotSent: Error, Sendable {
+    public var cause: HostServiceError
+
+    public init(_ cause: HostServiceError) {
+        self.cause = cause
+    }
 }
 
 /// app 認得的種類。主機回報了其他值就略過。

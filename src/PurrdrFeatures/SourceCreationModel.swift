@@ -20,10 +20,14 @@ public final class SourceCreationModel {
     public let sourceID: String
     public let sourceName: String
     public private(set) var projects: [CreationProject]
-    public let agents: [CreationAgent]
-    public let bots: [CreationChoice]
-    public let permissionModes: [CreationChoice]
-    public let openModes: [CreationOpenMode]
+    public private(set) var agents: [CreationAgent]
+    public private(set) var bots: [CreationChoice]
+    public private(set) var permissionModes: [CreationChoice]
+    public private(set) var openModes: [CreationOpenMode]
+    /// 主機現在不能建立這一種(來源斷線、功能被關掉)時的說明;輸入的內容留著。
+    public private(set) var unavailableReason: String?
+    /// 主機建好了、但 Agent 沒啟動的工作區:清單重讀後仍要留著。
+    private var adopted: (project: CreationProject, workspace: CreationChoice)?
 
     public var name = ""
     /// 專案:要在哪個專案(或資料夾)開。
@@ -93,6 +97,31 @@ public final class SourceCreationModel {
         agentID = agents.first { $0.unavailable == nil }?.id ?? ""
         location = projects.first.map { .project(id: $0.id) }
         openMode = openModes.first
+    }
+
+    /// 主機能新增的清單變了(重連、重讀)。`nil` 是這個來源現在不在。
+    public func update(_ source: CreationSource?) {
+        guard let source, source.offers.contains(where: { $0.kind == kind.rawValue && $0.unavailable == nil }) else {
+            unavailableReason = String(localized: "Your host can’t create this right now. What you entered is kept.")
+            return
+        }
+        unavailableReason = nil
+        projects = source.projects
+        agents = source.agents
+        bots = source.bots
+        permissionModes = source.permissionModes
+        openModes = source.openModes
+        if !agents.contains(where: { $0.id == agentID && $0.unavailable == nil }) {
+            agentID = agents.first { $0.unavailable == nil }?.id ?? ""
+        }
+        if let adopted { adopt(adopted.project, adopted.workspace) }
+        if case .project(let id) = location, !projects.contains(where: { $0.id == id }) { location = nil }
+        if location == nil { location = projects.first.map { .project(id: $0.id) } }
+        if let workspaceID, selectedProject?.workspaces.contains(where: { $0.id == workspaceID }) != true { self.workspaceID = nil }
+        if let botProjectID, !projects.contains(where: { $0.id == botProjectID }) { self.botProjectID = nil }
+        members.removeAll { id in !bots.contains { $0.id == id } }
+        if let permissionMode, !permissionModes.contains(where: { $0.id == permissionMode }) { self.permissionMode = nil }
+        if openMode.map(openModes.contains) != true { openMode = openModes.first }
     }
 
     // MARK: 選項
@@ -169,7 +198,7 @@ public final class SourceCreationModel {
         }
     }
 
-    public var canSubmit: Bool { !isSubmitting && readOnlyReason == nil && item != nil }
+    public var canSubmit: Bool { !isSubmitting && readOnlyReason == nil && unavailableReason == nil && item != nil }
 
     public func loadAccess() async {
         readOnlyReason = await isReadOnlyDevice() ? HostErrorText.message(for: HostServiceError.readOnlyDevice) : nil
@@ -196,6 +225,9 @@ public final class SourceCreationModel {
         } catch HostServiceError.readOnlyDevice {
             pending = nil
             readOnlyReason = HostErrorText.message(for: HostServiceError.readOnlyDevice)
+            return nil
+        } catch let notSent as CreationNotSent {
+            fail("notSent", String(localized: "This wasn’t sent to your host, so nothing was created.") + " " + HostErrorText.message(for: notSent.cause))
             return nil
         } catch {
             // 分不出主機收了沒:照「不知道」處理,留著識別碼。
@@ -237,6 +269,7 @@ public final class SourceCreationModel {
 
     /// 主機已經建好的工作區:記下來並選它,再試不會另建一個。
     private func adopt(_ project: CreationProject, _ workspace: CreationChoice) {
+        adopted = (project, workspace)
         var project = project
         if let index = projects.firstIndex(where: { $0.id == project.id }) {
             project.workspaces = projects[index].workspaces

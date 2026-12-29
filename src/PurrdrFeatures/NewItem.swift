@@ -80,6 +80,45 @@ public enum NewItemPlan: Equatable, Sendable {
     }
 }
 
+/// 新增頁要畫什麼。
+public enum NewItemRoute: Equatable, Sendable {
+    case loading
+    /// 原本的新增聊天(含缺工具時的設定步驟)。
+    case chat
+    case source(sourceID: String, kind: CreationKind)
+    case chooser([NewItemSection])
+}
+
+extension NewItemPlan {
+    /// - Parameters:
+    ///   - choice: 「＋」選的那一種。
+    ///   - heldForm: 這台主機上已經開著的表單:清單變了也留著它,輸入的內容才不會不見。
+    ///   - isCatalogLoading: 有對話來源、但能新增什麼還沒讀到。
+    public static func route(
+        _ plan: NewItemPlan, choice: NewItemChoice?, hasPreselection: Bool, isCatalogLoading: Bool, heldForm: NewItemChoice?
+    ) -> NewItemRoute {
+        if case .source(let sourceID, let kind)? = heldForm, choice == nil || choice == heldForm {
+            return .source(sourceID: sourceID, kind: kind)
+        }
+        if isCatalogLoading { return .loading }
+        var picked: NewItemChoice?
+        if let choice, plan.offers(choice) {
+            picked = choice
+        } else if hasPreselection, plan.offers(.chat) {
+            // 「在此新增聊天」進來的。
+            picked = .chat
+        }
+        switch plan {
+        case .existing: return .chat
+        case .single(let only, _): picked = picked ?? only
+        case .menu(let sections):
+            if picked == nil { return .chooser(sections) }
+        }
+        if case .source(let sourceID, let kind)? = picked { return .source(sourceID: sourceID, kind: kind) }
+        return .chat
+    }
+}
+
 /// 一台主機的對話來源能新增什麼;每台主機一份。
 @MainActor
 @Observable

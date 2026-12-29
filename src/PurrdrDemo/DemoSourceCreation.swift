@@ -25,6 +25,9 @@ struct DemoCreations {
         var title: String
         var agent: String
         var groupName: String?
+        /// 打開方式選了命令列:只有終端機,讀不了對話。
+        var opensTerminal = false
+        var isWorking = false
     }
 
     var chats: [Chat] = []
@@ -35,6 +38,7 @@ struct DemoCreations {
     var replies: [String: CreationResult] = [:]
 
     static let paneIDPrefix = "orca:new-"
+    static let lostMessageMarker = "lose this"
     static let referencePrefix = "demo-new-"
     static let cwd = "/Users/demo/garden"
 
@@ -87,7 +91,9 @@ extension DemoHost {
                 reply = .folderNotAllowed
             } else {
                 let title = project.firstMessage ?? "New chat"
-                reply = await addChat(title: title, agent: project.agent, firstMessage: project.firstMessage)
+                reply = await addChat(
+                    title: title, agent: project.agent, firstMessage: project.firstMessage,
+                    opensTerminal: project.openMode == .terminal)
             }
         case .bot(let bot):
             if bot.name.contains("/") {
@@ -111,22 +117,42 @@ extension DemoHost {
         return reply
     }
 
-    private func addChat(title: String, agent: String, groupName: String? = nil, firstMessage: String? = nil) async -> CreationResult {
+    /// 示範「第一則訊息沒送到」:訊息裡有 `DemoCreations.lostMessageMarker`。
+    private func addChat(
+        title: String, agent: String, groupName: String? = nil, firstMessage: String? = nil, opensTerminal: Bool = false
+    ) async -> CreationResult {
         let number = creations.chats.count + 1
-        creations.chats.append(.init(number: number, title: title, agent: agent, groupName: groupName))
+        creations.chats.append(.init(number: number, title: title, agent: agent, groupName: groupName, opensTerminal: opensTerminal))
         let session = DemoCreations.session(number)
+        var isDelivered = true
         if let firstMessage {
-            appended[session.sessionID, default: []] += DemoTranscripts.createdReply(to: firstMessage, number: number, at: Date())
+            isDelivered = !firstMessage.localizedCaseInsensitiveContains(DemoCreations.lostMessageMarker)
+            if isDelivered, !opensTerminal {
+                appended[session.sessionID, default: []] += DemoTranscripts.createdReply(to: firstMessage, number: number, at: Date())
+                creations.chats[number - 1].isWorking = true
+            }
         }
         await notifyAgentSourcesChanged()
-        return .created(paneID: session.paneID, firstMessageDelivered: true)
+        return .created(paneID: session.paneID, firstMessageDelivered: isDelivered)
+    }
+
+    /// 停掉新建的聊天;不是新建的回 `false`。
+    func stopCreated(paneID: String) async -> Bool {
+        guard agentSource == .available,
+              let index = creations.chats.firstIndex(where: { DemoCreations.session($0.number).paneID == paneID })
+        else { return false }
+        creations.chats[index].isWorking = false
+        await notifyAgentSourcesChanged()
+        return true
     }
 
     /// 對建出來的聊天送訊息。
     func promptCreated(_ text: String, paneID: String) async -> Bool {
-        guard agentSource == .available, let chat = creations.chats.first(where: { DemoCreations.session($0.number).paneID == paneID })
+        guard agentSource == .available,
+              let index = creations.chats.firstIndex(where: { DemoCreations.session($0.number).paneID == paneID })
         else { return false }
-        let session = DemoCreations.session(chat.number)
+        let session = DemoCreations.session(creations.chats[index].number)
+        creations.chats[index].isWorking = true
         prompts += 1
         appended[session.sessionID, default: []] += DemoTranscripts.createdReply(to: text, number: prompts, at: Date())
         await notifyAgentSourcesChanged()

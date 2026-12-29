@@ -553,6 +553,8 @@ private struct FolderPickerRoot: View {
 /// 路徑列(上一層與麵包屑)、資料夾列與檔案頁共用。
 struct FolderPickerView: View {
     let model: FolderPickerModel
+    /// 「加入專案」(#1712,原型乙案):標題固定,確認鈕「加入「X」」在清單最下面,新增資料夾在子資料夾下面。
+    var addsProject = false
     let onChoose: (String) -> Void
 
     /// 當場新增的資料夾名稱(只有 `model.canCreateFolders`)。
@@ -561,7 +563,8 @@ struct FolderPickerView: View {
     var body: some View {
         content
             .appPageContentWidth()
-            .navigationTitle(model.title.map { Text(verbatim: $0) } ?? Text("Choose Folder"))
+            .navigationTitle(
+                addsProject ? Text("Add Project") : model.title.map { Text(verbatim: $0) } ?? Text("Choose Folder"))
             .hidesCollapsedTitle()
             #if os(iOS)
             .navigationBarTitleDisplayMode(.large)
@@ -574,17 +577,35 @@ struct FolderPickerView: View {
             }
             // 完成動作在右上 ✓(同有確認動作的畫面;tab bar 保留著,所以不放在底部工具列,會與 tab bar 重疊)。
             .toolbar {
-                ModalConfirmToolbar(title: "Use This Folder", identifier: "folderPicker.use", isEnabled: model.confirmablePath != nil) {
-                    if let path = model.confirmablePath { onChoose(path) }
+                if !addsProject {
+                    ModalConfirmToolbar(title: "Use This Folder", identifier: "folderPicker.use", isEnabled: model.confirmablePath != nil) {
+                        if let path = model.confirmablePath { onChoose(path) }
+                    }
                 }
             }
             .task { await model.load() }
     }
 
+    private var addSection: some View {
+        Section {
+            Button {
+                if let path = model.confirmablePath { onChoose(path) }
+            } label: {
+                Text("Add “\(model.title ?? "")”")
+            }
+            .primaryInlineButton()
+            .frame(maxWidth: .infinity)
+            .disabled(model.confirmablePath == nil)
+            .accessibilityIdentifier("folderPicker.add")
+            .listRowInsets(EdgeInsets())
+            .clearRow()
+        }
+    }
+
     private var newFolderSection: some View {
         Section {
             HStack {
-                TextField("New Folder", text: $newFolderName)
+                TextField("New folder name", text: $newFolderName)
                     .inputFieldTint()
                     .autocorrectionDisabled()
                     .accessibilityIdentifier("folderPicker.newName")
@@ -596,6 +617,8 @@ struct FolderPickerView: View {
                 .disabled(!model.canCreateFolder(named: newFolderName))
                 .accessibilityIdentifier("folderPicker.create")
             }
+        } header: {
+            Text("New Folder").foregroundStyle(.palette(.inkSecondary))
         } footer: {
             if let error = model.createFailure {
                 ErrorLabel(error.text, area: "FolderPickerView", error: error.descriptor)
@@ -642,7 +665,7 @@ struct FolderPickerView: View {
             .accessibilityIdentifier("folderPicker.error")
             .scrollableEmptyState()
         case .loaded(let listing):
-            if listing.folders.isEmpty && !model.canCreateFolders {
+            if listing.folders.isEmpty && !addsProject {
                 ContentUnavailableView("No Folders", systemImage: "folder", description: Text("You can still use this folder."))
                     .emptyStateLabels()
                     .accessibilityIdentifier("folderPicker.empty")
@@ -650,12 +673,22 @@ struct FolderPickerView: View {
             } else {
                 List {
                     Group {
-                        if model.canCreateFolders { newFolderSection }
                         Section {
+                            if listing.folders.isEmpty {
+                                Text("This folder is empty.")
+                                    .foregroundStyle(.palette(.inkSecondary))
+                                    .accessibilityIdentifier("folderPicker.empty")
+                            }
                             ForEach(listing.folders, id: \.self) { name in
                                 folderRow(name)
                             }
+                        } header: {
+                            if addsProject, let title = model.title {
+                                Text(verbatim: title).foregroundStyle(.palette(.inkSecondary))
+                            }
                         }
+                        if model.canCreateFolders { newFolderSection }
+                        if addsProject { addSection }
                     }
                     .listRow()
                 }

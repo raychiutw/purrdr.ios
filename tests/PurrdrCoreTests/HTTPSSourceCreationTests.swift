@@ -11,7 +11,7 @@ struct HTTPSSourceCreationTests {
         let connection = service.connection()
 
         #expect(try await connection.creationCatalog() == nil)
-        await #expect(throws: HostServiceError.unsupported("source_creation")) {
+        await #expect(throws: CreationNotSent.self) {
             try await connection.create(.init(requestID: "1", sourceID: "nimbus", item: .botGroup(.init(name: "a", botIDs: ["b"]))))
         }
     }

@@ -464,6 +464,7 @@ public actor DemoHost: HostChannel {
             await notifyAgentSourcesChanged()
             return result(.accepted)
         }
+        if await stopCreated(paneID: request.paneId) { return result(.accepted) }
         let ledger = DemoTranscripts.ledger.paneID, weather = DemoTranscripts.weather.paneID
         guard request.paneId == ledger || request.paneId == weather else { return result(.unsupported) }
         if currentStatuses()[request.paneId] == "blocked" { return result(.blocked) }
