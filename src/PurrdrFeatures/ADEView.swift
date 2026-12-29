@@ -289,3 +289,25 @@ extension HostADEs.NextStep {
         }
     }
 }
+
+/// 一個工具都沒裝(或裝了好幾個都不能用):請使用者選,每個地位相同。
+struct ToolChoiceButtons: View {
+    let tools: [HostADEs.Tool]
+    let choose: (HostADEs.Tool) -> Void
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Text("Pick the tool you want to use on this host. You can add the other one later.")
+                .multilineTextAlignment(.center)
+            ForEach(tools) { tool in
+                Button { choose(tool) } label: {
+                    Text(verbatim: tool.name)
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.large)
+                .accessibilityIdentifier("toolChoice.\(tool.id)")
+            }
+        }
+    }
+}

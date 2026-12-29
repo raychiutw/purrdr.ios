@@ -263,6 +263,7 @@ public final class AddHostGuideModel {
     /// 引導結束時背景送出的啟用(測試等它做完)。
     @ObservationIgnored private(set) var activationTask: Task<Void, Never>?
     public var phase: HostConnectionPhase { flow.phase }
+    public var canSave: Bool { flow.canSave(draft) }
     /// 從外部連結直接到測試頁:先顯示位址，使用者按下才測試(`testConnection()` 之後為 `false`)。
     public private(set) var awaitsTestConfirmation = false
     /// 測試頁顯示的完整連線目標(`主機:Port`，SSH 前面加帳號)。
@@ -388,9 +389,83 @@ public final class AddHostGuideModel {
         makeHerdrSetup = make
     }
 
+    /// 「還差一步」這一頁要做什麼;`nil` 是還沒讀到主機上的工具。
+    public enum ToolPage: Equatable, Sendable {
+        /// Purrdr 代為安裝或啟動。
+        case purrdr
+        /// 使用者在主機上照步驟連接這個工具。
+        case connect(HostADEs.Tool)
+        /// 一個都沒有:請使用者選。
+        case choose([HostADEs.Tool])
+    }
+
+    public private(set) var toolPage: ToolPage?
+    /// 使用者在「選一個」那一頁選的工具。
+    public private(set) var chosenToolID: String?
+    @ObservationIgnored private var toolChoices: [HostADEs.Tool] = []
+    @ObservationIgnored private var makeADEStatus: (@MainActor (HostConfiguration) -> ADEStatusModel?)?
+    @ObservationIgnored private var adeStatus: ADEStatusModel?
+    @ObservationIgnored private var adeSleep: Sleep = Sleeping.task
+    /// 主機作業系統(連接步驟的指令用)。
+    public var toolSystem: HostOperatingSystem? { adeStatus?.system ?? savedHost?.operatingSystem }
+
+    package func attachADEStatus(_ make: @escaping @MainActor (HostConfiguration) -> ADEStatusModel?, sleep: @escaping Sleep = Sleeping.task) {
+        makeADEStatus = make
+        adeSleep = sleep
+    }
+
+    public func chooseTool(_ tool: HostADEs.Tool) {
+        chosenToolID = tool.id
+        toolPage = Self.page(for: tool)
+    }
+
+    public func chooseAnotherTool() {
+        chosenToolID = nil
+        toolPage = .choose(toolChoices)
+    }
+
+    private static func page(for tool: HostADEs.Tool) -> ToolPage {
+        tool.startsChats ? .purrdr : .connect(tool)
+    }
+
+    /// 依主機上的工具決定這一頁做什麼。回傳 `true` 表示交給代為安裝(或主機不能查詢)。
+    private func resolveTools(for host: HostConfiguration) async -> Bool {
+        if adeStatus == nil { adeStatus = makeADEStatus?(host) }
+        guard let adeStatus else { return true }
+        while true {
+            await adeStatus.refresh()
+            guard !Task.isCancelled, step == .herdrSetup else { return false }
+            guard case .loaded(let reported) = adeStatus.content else { return true }
+            let ades = HostADEs(reported: reported, link: .init())
+            // Purrdr 代管的工具能用時照原本的流程走(它還會建議啟動 Agent)。
+            if ades.purrdrManaged?.isUsable == true { return true }
+            let candidates: [HostADEs.Tool]
+            switch ades.nextStep {
+            case .none:
+                if toolPage != nil { archivedPages.append(.herdrSetup) }
+                completeWithAgents()
+                return false
+            case .setUp(let tool): candidates = [tool]
+            case .choose(let tools): candidates = tools
+            }
+            toolChoices = candidates
+            if let chosen = ades.tools.first(where: { $0.id == chosenToolID }) {
+                toolPage = Self.page(for: chosen)
+            } else if candidates.count == 1, let only = candidates.first {
+                toolPage = Self.page(for: only)
+            } else {
+                toolPage = .choose(candidates)
+            }
+            if toolPage == .purrdr { return true }
+            guard (try? await adeSleep(ADEStatusModel.interval)) != nil else { return false }
+        }
+    }
+
     /// 「還差一步」在前景且看得到時跑:herdr 本來就好就直接完成(不多一頁),裝好或啟動後自動往下。
     public func runHerdrSetup() async {
         guard step == .herdrSetup, let host = savedHost else { return }
+        guard await resolveTools(for: host) else { return }
+        toolPage = .purrdr
         if herdrSetup == nil {
             guard let model = makeHerdrSetup?(host) else { return completeWithAgents() }
             await model.refresh()

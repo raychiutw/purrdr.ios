@@ -98,6 +98,7 @@ public struct HostScreens {
         guide.attachHostServiceInstaller { [hosts] in hosts.hostServiceInstaller(for: $0) }
         guide.attachAgentIntegration { [hosts] in hosts.agentIntegrationOffer(for: $0) }
         guide.attachHerdrSetup { [hosts] in hosts.member(for: .host($0.id)).herdrSetupModel() }
+        guide.attachADEStatus { [hosts] in hosts.member(for: .host($0.id)).adeStatusModel() }
         guide.attachRelaySetup(makeRelaySetup())
         return guide
     }
@@ -218,6 +219,7 @@ public struct HostScreens {
         guide.attachHostServiceInstaller { [hosts] in hosts.hostServiceInstaller(for: $0) }
         guide.attachAgentIntegration { [hosts] in hosts.agentIntegrationOffer(for: $0) }
         guide.attachHerdrSetup { [hosts] in hosts.member(for: .host($0.id)).herdrSetupModel() }
+        guide.attachADEStatus { [hosts] in hosts.member(for: .host($0.id)).adeStatusModel() }
         guide.attachRelaySetup(makeRelaySetup())
         return guide
     }

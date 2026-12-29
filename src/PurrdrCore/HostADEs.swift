@@ -90,7 +90,8 @@ public struct HostADEs: Sendable, Equatable {
                 statuses[index].state = .available
             }
         }
-        let isTooOld = link.herdrVersion.flatMap(HerdrVersion.init).map { $0 < .minimumSupported } ?? false
+        let version = link.herdrVersion ?? statuses.first { $0.id == Self.herdrID }?.version
+        let isTooOld = version.flatMap(HerdrVersion.init).map { $0 < .minimumSupported } ?? false
         self.init(tools: statuses.map { Tool($0, needsUpdate: isTooOld && $0.id == Self.herdrID) })
     }
 
