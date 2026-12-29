@@ -750,6 +750,41 @@
         }
       }
     },
+    "%lld messages" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld message"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld messages"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hant" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld 則訊息"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld months" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2344,6 +2379,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "主機服務已有更新正在進行。"
+          }
+        }
+      }
+    },
+    "Another Agent" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "另一個 Agent"
           }
         }
       }
@@ -12195,6 +12241,17 @@
         }
       }
     },
+    "Nothing to report" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有要回報的事"
+          }
+        }
+      }
+    },
     "Nothing to stop" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17591,6 +17648,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "顯示背景 Agent"
+          }
+        }
+      }
+    },
+    "Shows the full message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示訊息全文"
           }
         }
       }
@@ -23716,6 +23784,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "迄"
+          }
+        }
+      }
+    },
+    "To %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "交給 %@"
           }
         }
       }

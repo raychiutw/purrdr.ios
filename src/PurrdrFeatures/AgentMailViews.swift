@@ -1,0 +1,159 @@
+import PurrdrCore
+import SwiftUI
+
+/// 卡片與全文 sheet 要顯示的文字(#1727)。
+struct AgentMailDisplay {
+    let card: AgentMailCard
+
+    /// 寄件者;寄出的是「交給 某某」。多則列出名稱,沒有名稱的寫「另一個 Agent」。
+    var title: String {
+        var names = card.names
+        if card.entries.contains(where: { $0.mail.name?.isEmpty != false }) { names.append(Self.anotherAgent) }
+        return directed(names.formatted(.list(type: .and, width: .narrow)))
+    }
+
+    /// 一則是主旨(沒有就用內文第一行);多則是則數。
+    var summary: String? {
+        guard card.entries.count == 1, let mail = card.entries.first?.mail else {
+            return String(localized: "\(card.entries.count) messages")
+        }
+        if let subject = mail.subject, !subject.isEmpty { return subject }
+        return mail.body.split(whereSeparator: \.isNewline).lazy.map { $0.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty }
+    }
+
+    /// 最新一則的時間。
+    var date: Date? { card.entries.compactMap(\.date).last }
+
+    /// 全文 sheet 裡一則的寄件者。
+    func sender(of mail: AgentMail) -> String {
+        directed(mail.name.flatMap { $0.isEmpty ? nil : $0 } ?? Self.anotherAgent)
+    }
+
+    var copyText: String {
+        card.entries.map { entry in
+            var lines = card.entries.count > 1 ? [sender(of: entry.mail)] : []
+            lines += [entry.mail.subject, entry.mail.body].compactMap(\.self).filter { !$0.isEmpty }
+            return lines.joined(separator: "\n")
+        }.joined(separator: "\n\n")
+    }
+
+    private static var anotherAgent: String { String(localized: "Another Agent") }
+
+    private func directed(_ name: String) -> String {
+        card.direction == .sent ? String(localized: "To \(name)") : name
+    }
+}
+
+/// Agent 之間的訊息卡片:左側灰底整寬,點了從下方滑出全文。
+struct AgentMailCardView: View {
+    let card: AgentMailCard
+    @State private var showsFullText = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private var display: AgentMailDisplay { AgentMailDisplay(card: card) }
+
+    var body: some View {
+        Button { showsFullText = true } label: {
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: card.entries.count > 1 ? "person.2" : "person")
+                    .foregroundStyle(.palette(.inkSecondary))
+                    .frame(width: 32, height: 32)
+                    .surfaceMark(.chip, in: Circle())
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: display.title)
+                        .font(.subheadline.weight(.semibold))
+                    if let summary = display.summary {
+                        Text(verbatim: summary)
+                            .font(.footnote)
+                            .foregroundStyle(.palette(.inkSecondary))
+                            .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
+                    }
+                    // 最大字級時時間移到下面,名稱與主旨用整寬。
+                    if dynamicTypeSize.isAccessibilitySize { time }
+                }
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if !dynamicTypeSize.isAccessibilitySize { time }
+            }
+            .padding(12)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .card(cornerRadius: 18)
+        .accessibilityHint(Text("Shows the full message"))
+        .accessibilityIdentifier("conversation.agentMail")
+        .presentedSheet(isPresented: $showsFullText) { AgentMailSheet(card: card) }
+    }
+
+    @ViewBuilder private var time: some View {
+        if let date = display.date {
+            Text(date, format: .dateTime.hour().minute())
+                .font(.caption)
+                .foregroundStyle(.palette(.inkSecondary))
+        }
+    }
+}
+
+/// 訊息全文:可選取、可拷貝。
+struct AgentMailSheet: View {
+    let card: AgentMailCard
+
+    private var display: AgentMailDisplay { AgentMailDisplay(card: card) }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    ForEach(card.entries) { entry in
+                        VStack(alignment: .leading, spacing: 4) {
+                            if card.entries.count > 1 {
+                                Text(verbatim: display.sender(of: entry.mail))
+                                    .font(.subheadline.weight(.semibold))
+                            }
+                            if let date = entry.date {
+                                Text(date, format: .dateTime.month().day().hour().minute())
+                                    .font(.caption)
+                                    .foregroundStyle(.palette(.inkSecondary))
+                            }
+                            if let subject = entry.mail.subject, !subject.isEmpty {
+                                Text(verbatim: subject).font(.headline)
+                            }
+                            if !entry.mail.body.isEmpty {
+                                Text(verbatim: entry.mail.body)
+                                    .textSelection(.enabled)
+                                    .accessibilityIdentifier("agentMail.body")
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                .padding()
+            }
+            .navigationTitle(Text(verbatim: card.entries.count > 1 ? display.summary ?? display.title : display.title))
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                SheetCloseToolbar()
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Copy", systemImage: "doc.on.doc") { Clipboard.copy(display.copyText) }
+                        .iconMonochrome()
+                        .accessibilityIdentifier("agentMail.copy")
+                }
+            }
+        }
+        .appSheet(detents: [.medium, .large])
+    }
+}
+
+/// 淡色一行:那一輪只回了「沒有要回報的事」。
+struct QuietNoteView: View {
+    var body: some View {
+        Text("Nothing to report")
+            .font(.footnote)
+            .foregroundStyle(.palette(.inkSecondary))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityIdentifier("conversation.quiet")
+    }
+}

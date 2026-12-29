@@ -922,8 +922,23 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.buttons["Pin"].firstMatch.waitUntilGone(timeout: 5), "選單沒有收起")
             XCTAssertTrue(UITestWait.until(timeout: 5) { row.isHittable }, "選單收起後點不到列")
         }
-        step("其他來源的對話:可以讀、送訊息與停止,沒有附件、終端機與用量(#1602、#1605)") {
+        step("Agent 之間的訊息是卡片、點開看全文;沒事可報是淡色一行;有建議的下一句(#1727、#1728)") {
             app.element("spaces.tab.demo/orca:demo-1").tapWhenReady()
+            let quiet = app.element("conversation.quiet")
+            XCTAssertTrue(quiet.waitUntilExists(timeout: 10), "沒有「沒有要回報的事」")
+            let merged = app.buttons.matching(identifier: "conversation.agentMail")
+                .matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "Docs Bot", "Review Bot")).firstMatch
+            XCTAssertTrue(app.reveal(merged), "沒有收成一張的訊息卡")
+            XCTAssertTrue(merged.label.contains("2 messages"), merged.label)
+            merged.tapWhenReady()
+            XCTAssertTrue(app.element("agentMail.copy").waitUntilExists(timeout: 5), "全文沒有拷貝鈕")
+            XCTAssertTrue(app.staticTexts["No duplicate entries are left."].exists, "沒有全文")
+            app.element("sheet.close").tap()
+            XCTAssertTrue(app.element("agentMail.copy").waitUntilGone(timeout: 5), "全文沒有收起")
+            XCTAssertTrue(app.buttons.matching(identifier: "conversation.agentMail")
+                .matching(NSPredicate(format: "label BEGINSWITH %@", "To Review Bot")).firstMatch.exists, "沒有寄出的卡")
+        }
+        step("其他來源的對話:可以讀、送訊息與停止,沒有附件、終端機與用量(#1602、#1605)") {
             let reply = app.element("conversation.agent")
             XCTAssertTrue(reply.waitUntilExists(timeout: 10), "沒有讀到對話")
             XCTAssertFalse(app.element("conversation.more").exists, "沒有資料時不該有「⋯」")
@@ -932,8 +947,10 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertFalse(app.element("terminal.open").exists, "不該有終端機")
             let text = app.element("composer.text")
             XCTAssertTrue(text.waitUntilExists(timeout: 5), "沒有輸入框")
-            text.tap()
-            text.typeEnglish("Add basil too.")
+            let suggestion = app.element("conversation.suggestion")
+            XCTAssertTrue(suggestion.waitUntilExists(timeout: 5), "沒有建議提示詞")
+            suggestion.tap()
+            XCTAssertEqual(text.value as? String, "Add the harvest months too.")
             app.element("composer.send").tap()
             app.dismissKeyboard()
             let stop = app.element("composer.stop")
