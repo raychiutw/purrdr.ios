@@ -151,6 +151,8 @@ public struct LaunchConfiguration: Equatable, Sendable {
     public let fileManagementStartsOff: Bool
     /// `-uiTestingLiveActivityOff`:模擬使用者在 iPhone 設定關掉即時動態(#987);要有 `-uiTesting`。
     public let disablesLiveActivity: Bool
+    /// `-uiTestingAnimationReport`:放一個看得到殘留圖層動畫的診斷元素(#1713,只在 Debug 版);要有 `-uiTesting`。
+    public let reportsAnimations: Bool
     /// `-uiTestingRelayMode`:假後台的會員已綁定 Cloudflare 帳號、中繼配對與啟用用假的(不連網路),配對碼 `K7QM-2XPA` 核准、`DENY-0001` 被拒(#1098);要有 `-uiTesting`。
     public let enablesRelayMode: Bool
     /// 登入頁用測試登入(只看原始旗標,不受會員情境優先順序影響)。
@@ -210,6 +212,7 @@ public struct LaunchConfiguration: Equatable, Sendable {
         disablesPlus = isUITesting && has(.uiTestingPlusOff)
         fileManagementStartsOff = isUITesting && has(.uiTestingFileManagementOff)
         disablesLiveActivity = isUITesting && has(.uiTestingLiveActivityOff)
+        reportsAnimations = isUITesting && has(.uiTestingAnimationReport)
         enablesRelayMode = isUITesting && has(.uiTestingRelayMode)
         usesTestingSignIn = isUITesting
             && (has(.uiTestingNoMember) || has(.uiTestingLinkMerge))
