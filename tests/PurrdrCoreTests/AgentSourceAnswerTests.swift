@@ -415,7 +415,9 @@ struct AgentSourceAnswerTests {
         .init(testDescription: "主機的預覽被截短", source: .agentSource, kind: .raw, preview: "x…", shown: true, unseen: true),
         .init(testDescription: "指令就是內容", source: .agentSource, kind: .command, preview: "npm test", shown: true, unseen: false),
         .init(testDescription: "預覽已是全部", source: .agentSource, kind: .raw, preview: "M config.toml", input: "M config.toml", shown: false, unseen: true),
-        .init(testDescription: "herdr 不變", source: nil, kind: .path, preview: "a.txt", shown: false, unseen: false),
+        .init(testDescription: "herdr 只看得到路徑也要提醒", source: nil, kind: .path, preview: "a.txt", shown: false, unseen: true),
+        .init(testDescription: "herdr 的指令不提醒", source: nil, kind: .command, preview: "ls", shown: false, unseen: false),
+        .init(testDescription: "herdr 的原文不提醒", source: nil, kind: .raw, preview: "x", shown: false, unseen: false),
         .init(testDescription: "畫面來源不變", source: .screen, kind: .raw, preview: "x", shown: false, unseen: false),
     ]
 

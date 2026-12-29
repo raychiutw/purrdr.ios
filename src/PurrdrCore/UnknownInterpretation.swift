@@ -51,9 +51,10 @@ public enum UnknownInterpretation {
         return found
     }
 
-    /// 核准請求的預覽主機看不懂(`preview.state` 是 `unknown`,顯示的是備援)。
+    /// 核准請求的預覽主機看不懂(`preview.state` 是 `unknown`,顯示的是備援),或完整程度是這版 app 不認得的值。
     public static func kinds(in permission: HostServiceProtocol.PermissionContent) -> Set<InterpretationKind> {
-        permission.preview.map { $0.state == .unknown || $0.state == .unrecognized } == true ? [.approvalPreview] : []
+        let unreadPreview = permission.preview.map { $0.state == .unknown || $0.state == .unrecognized } == true
+        return unreadPreview || permission.completeness == .unrecognized ? [.approvalPreview] : []
     }
 
     /// 這批 Agent 請求裡含有哪些「判讀為 unknown」的類別。

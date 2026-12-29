@@ -17,10 +17,34 @@ public enum ApprovalText {
         return permission.toolInputJson
     }
 
-    /// 要不要提醒「看不到要改什麼就到來源那邊看」:只有指令的預覽就是全部內容;其他種類來源可能只給了路徑或一句話,
-    /// app 不解讀工具輸入,分不出有沒有附上要改的內容。
+    /// 要不要提醒「看不到要改什麼就先到別處看」:只看得到檔案路徑(任何來源),或其他對話來源給的不是指令
+    /// (可能只有一句話,app 不解讀工具輸入,分不出有沒有附上要改的內容)。只提醒,不擋允許。
     public static func mayHideChanges(_ permission: HostServiceProtocol.PermissionContent, source: HostServiceProtocol.AgentRequestSource?) -> Bool {
-        source == .agentSource && permission.preview?.kind != .command
+        permission.preview?.kind == .path || (source == .agentSource && permission.preview?.kind != .command)
+    }
+
+    /// 畫面來源的核准內容裡的一段。
+    public struct ScreenDetail: Equatable, Sendable {
+        public enum Kind: String, Sendable { case summary, content, note, question }
+        public var kind: Kind
+        public var text: String
+
+        public init(kind: Kind, text: String) {
+            self.kind = kind
+            self.text = text
+        }
+    }
+
+    /// 主機從畫面讀出的核准內容(`screen_details`),照摘要、內容、備註、問題的順序;沒有或空的不列。
+    public static func screenDetails(of permission: HostServiceProtocol.PermissionContent) -> [ScreenDetail] {
+        guard let details = permission.screenDetails else { return [] }
+        let parts: [(ScreenDetail.Kind, String?)] = [
+            (.summary, details.summary), (.content, details.content), (.note, details.note), (.question, details.question),
+        ]
+        return parts.compactMap { kind, text in
+            guard let text, !text.isEmpty else { return nil }
+            return ScreenDetail(kind: kind, text: text)
+        }
     }
 
     /// 指令類請求的工作資料夾(主機從 Codex 的 shell 指令取出);沒有是 `nil`。

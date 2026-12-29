@@ -126,6 +126,8 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
     case agentControlsUltracode
     /// 沒有 hook 的 Pane,主機讀畫面判讀「需要你」後以 `agent_requests`(`source: screen`)送來(raychiutw/purrdr.host#346、purrdr.ios#1408;`welcome.features` 的 `screen_requests`)。
     case screenRequests
+    /// `permission.completeness` 與畫面來源的 `screen_details`(raychiutw/purrdr.host#520、purrdr.ios#1702、#1703;`welcome.features` 的 `approval_completeness`)。
+    case approvalCompleteness
     /// Agent 請求裡的提問 `kind: question`、`question.answer`(raychiutw/purrdr.host#151;`welcome.features` 的 `agent_questions`)。
     case agentQuestions
     /// `permission.answer` 的 `message` 當拒絕理由(raychiutw/purrdr.host#199;`welcome.features` 的 `deny_reason`)。
@@ -175,6 +177,7 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
         case .agentStop: "agent_stop"
         case .agentControlsUltracode: "agent_controls_ultracode"
         case .screenRequests: "screen_requests"
+        case .approvalCompleteness: "approval_completeness"
         case .agentRequests: "agent_requests"
         case .agentQuestions: "agent_questions"
         case .denyReason: "deny_reason"

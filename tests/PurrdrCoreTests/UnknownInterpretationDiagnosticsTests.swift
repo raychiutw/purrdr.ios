@@ -157,6 +157,16 @@ struct UnknownInterpretationDiagnosticsTests {
         #expect(sink.records.map(\.reason) == ["approval_preview:codex"])
     }
 
+    @Test("核准的完整程度是不認得的值:記 approval_preview")
+    func unrecognizedCompletenessIsRecorded() async {
+        let sink = PushTestFailureDiagnosticsTests.MemorySink()
+        let events = DiagnosticEvents(sink: sink, isEnabled: { true }, console: { _ in })
+        let reporter = UnknownInterpretationReporter()
+        reporter.note(.init(toolName: "x", toolInputJson: "{}", options: [], completeness: .unrecognized), agent: "codex", to: events)
+        await events.flush()
+        #expect(sink.records.map(\.reason) == ["approval_preview:codex"])
+    }
+
     @Test("上傳清單是較新主機才有的 state:當 unknown 記 upload_list,不是悄悄當作沒有")
     func unrecognizedUploadStateIsRecorded() async throws {
         let json = #"{"id":"u","role":"user","parts":[{"type":"text","text":"SECRET-TEXT"}],"uploads":{"state":"from_the_future"}}"#

@@ -28,6 +28,41 @@ struct ApprovalTextTests {
         #expect(ApprovalText.workingFolder(of: old) == nil)
     }
 
+    @Test("共用案例:看不到全部內容才收起放行(其他來源有全文除外),畫面欄位依摘要、內容、備註、問題的順序原樣顯示")
+    func completenessCases() throws {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "vendor/purrdr-host/protocol/approval-completeness-cases.json")
+        let root = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        let cases = try #require(root["cases"] as? [[String: Any]])
+        for object in cases {
+            let name = Comment(rawValue: "\(object["name"] ?? "")")
+            let source = object["source"] as? String
+            var expected = try #require(object["expected"] as? [String: Any])
+            expected["tool_name"] = "Tool"
+            expected["tool_input_json"] = object["tool_input_json"] as? String ?? ""
+            expected["options"] = [Any]()
+            let permission = try JSONDecoder().decode(
+                HostServiceProtocol.PermissionContent.self, from: JSONSerialization.data(withJSONObject: expected))
+            let restriction = ApprovalRestriction(
+                permission, source: source == "screen" ? .screen : source == "agent_source" ? .agentSource : nil,
+                advertisesCompleteness: true)
+            let completeness = expected["completeness"] as? String
+            let expectedReasons: [ApprovalWithholdingReason] =
+                switch completeness {
+                case "complete": []
+                case "missing": [.unreadContent]
+                case "truncated" where source == "agent_source": []
+                default: [.incompleteContent]
+                }
+            #expect(restriction.reasons == expectedReasons, name)
+            let details = expected["screen_details"] as? [String: String] ?? [:]
+            #expect(
+                ApprovalText.screenDetails(of: permission).map(\.text)
+                    == ["summary", "content", "note", "question"].compactMap { details[$0] }, name)
+        }
+        #expect(cases.count > 40)
+    }
+
     @Test("選項:永遠允許某個指令")
     func addRulesOption() {
         let option = HostServiceProtocol.PermissionOption(
