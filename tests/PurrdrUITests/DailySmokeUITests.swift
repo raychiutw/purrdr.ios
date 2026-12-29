@@ -957,17 +957,25 @@ final class DailySmokeUITests: XCTestCase {
             app.goBackOnePage()
             XCTAssertTrue(app.reveal(app.element("spaces.tab.demo/w1:t1")), "沒有回到列表")
         }
-        step("只有終端機的來源 Agent:直接開終端機,寬畫面可左右捲,沒有聊天可切(#1607)") {
+        step("只有終端機的來源 Agent:直接開終端機,照手機寬度排;電腦收回控制就照電腦寬度畫,接管拿回來(#1607、#1712)") {
             app.element("spaces.tab.demo/orca:demo-2").tapWhenReady()
             let screen = app.element("terminal.screen")
             XCTAssertTrue(screen.waitUntilExists(timeout: 10), "沒有直接打開終端機")
-            XCTAssertTrue(screen.wait(timeout: 10) { ($0.value as? String)?.contains("HARVEST") == true }, "寬畫面右側的欄位沒畫出來")
+            XCTAssertTrue(screen.wait(timeout: 10) { ($0.value as? String)?.contains("plan-beds") == true }, "畫面沒畫出來")
             XCTAssertFalse(app.element("chat.open").exists, "讀不了對話,不該能切到聊天")
             let panner = app.scrollViews["terminal.panner"]
+            XCTAssertFalse(panner.exists, "照手機寬度排時不該要左右捲")
+            // Demo 以 Tab 鍵模擬電腦收回控制。
+            app.element("terminal.key.tab").tapWhenReady()
+            let takeOver = app.element("terminal.takeOver")
+            XCTAssertTrue(takeOver.waitUntilExists(timeout: 10), "電腦改了尺寸沒有提供接管")
+            XCTAssertTrue(screen.wait(timeout: 10) { ($0.value as? String)?.contains("HARVEST") == true }, "寬畫面右側的欄位沒畫出來")
             XCTAssertTrue(panner.exists, "寬畫面沒有可捲動的容器")
             let left = screen.frame.minX
             panner.swipeLeft()
             XCTAssertTrue(UITestWait.until(timeout: 5) { screen.frame.minX < left }, "畫面沒有往左捲")
+            takeOver.tap()
+            XCTAssertTrue(UITestWait.until(timeout: 10) { !panner.exists && !takeOver.exists }, "接管後沒有回到手機寬度")
             app.goBackOnePage()
             XCTAssertTrue(app.reveal(app.element("spaces.tab.demo/w1:t1")), "沒有回到列表")
         }

@@ -21,6 +21,16 @@ public final class ADEStatusModel {
     public nonisolated static let interval: Duration = .seconds(5)
 
     public private(set) var content: Content = .loading
+    /// 最近一次讀取是不是失敗了(舊版主機服務回「不能查」不算)。
+    public private(set) var lastReadFailed = false
+    /// 清單能不能下結論:讀到了,或主機明確不能查(舊版主機服務)。還沒讀到、只失敗過是 `false`。
+    public var hasConclusion: Bool {
+        switch content {
+        case .loading: false
+        case .unavailable: !lastReadFailed
+        case .loaded: true
+        }
+    }
     /// 指令要給哪個系統的;不知道是 `nil`。
     public private(set) var system: HostOperatingSystem?
 
@@ -48,14 +58,22 @@ public final class ADEStatusModel {
 
     public func refresh() async {
         do {
-            guard let report = try await host.readADEs() else { return show(.unavailable) }
+            let report = try await host.readADEs()
+            setReadFailed(false)
+            guard let report else { return show(.unavailable) }
             if report.hasUnrecognizedValue { reportUnknown([.adeStatus]) }
             if let system = report.system, system != self.system { self.system = system }
             show(.loaded(report.ades))
         } catch {
+            guard !(error is CancellationError) else { return }
+            setReadFailed(true)
             // 讀過的留著:一次讀不到不代表變了。
-            if content == .loading, !(error is CancellationError) { show(.unavailable) }
+            if content == .loading { show(.unavailable) }
         }
+    }
+
+    private func setReadFailed(_ failed: Bool) {
+        if lastReadFailed != failed { lastReadFailed = failed }
     }
 
     private func show(_ content: Content) {

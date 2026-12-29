@@ -308,9 +308,9 @@ public actor HTTPSHostConnection: HostConnection {
 
     /// 主機服務以子行程執行 `herdr terminal session control`(唯讀裝置是 observe)並轉接畫面更新(#61、ADR-0005)。
     /// 與 Agent 列表共用同一條 WSS;WSS 斷線時以 `.disconnected` 結束。開啟有期限(含撥號與握手)。
-    public func openPaneTerminal(target: String, columns: Int, rows: Int, takeover: Bool) async throws -> PaneTerminalConnection {
+    public func openPaneTerminal(target: String, columns: Int, rows: Int, takeover: Bool, userOpened: Bool) async throws -> PaneTerminalConnection {
         let opened = try await withDeadline(HostCommandDeadline.standard) {
-            try await self.openTerminalStream(target: target, columns: columns, rows: rows, takeover: takeover)
+            try await self.openTerminalStream(target: target, columns: columns, rows: rows, takeover: takeover, userOpened: userOpened)
         }
         let (events, continuation) = AsyncStream<PaneTerminalEvent>.makeStream()
         let releaseMark = TerminalReleaseMark()
@@ -352,12 +352,14 @@ public actor HTTPSHostConnection: HostConnection {
         var messages: HostServiceSession.Messages
     }
 
-    private func openTerminalStream(target: String, columns: Int, rows: Int, takeover: Bool) async throws -> OpenedTerminal {
+    private func openTerminalStream(target: String, columns: Int, rows: Int, takeover: Bool, userOpened: Bool) async throws -> OpenedTerminal {
         let session = try await liveSession()
         let opened: HostServiceSession.StreamReply
         do {
             opened = try await session.requestStream(
-                { .paneTerminalOpen(.init(requestId: $0, target: target, columns: columns, rows: rows, takeover: takeover)) },
+                { .paneTerminalOpen(.init(
+                    requestId: $0, target: target, columns: columns, rows: rows, takeover: takeover,
+                    userOpened: userOpened ? true : nil)) },
                 closing: { .paneTerminalClose(.init(streamId: $0)) })
         } catch {
             noteEnding(error, of: session)

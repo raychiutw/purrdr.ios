@@ -40,8 +40,7 @@ final class HerdrUpdateModel {
 
     /// 從主機頁的狀態做出來;更新時才建立連線流程,不在畫面重算時建。
     convenience init(hosts: HostsModel, host: HostConfiguration, overview: HostOverview) {
-        var version = ""
-        if case .herdrTooOld(let found) = overview.status { version = found }
+        let version = overview.adeLink.herdrVersion ?? ""
         let viaHostService = overview.connection?.usesHostService == true
         var run: (@MainActor () async -> HostConnectionFlow.HerdrUpdateResult)?
         if !viaHostService {

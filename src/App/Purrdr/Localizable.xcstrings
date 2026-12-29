@@ -6,6 +6,17 @@
       "shouldTranslate" : false,
       "localizations" : {}
     },
+    "%@ Isn’t Connected Yet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 尚未連接"
+          }
+        }
+      }
+    },
     "%@ Tap the switch to try again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -174,6 +185,17 @@
         }
       }
     },
+    "%@ isn’t ready on that host yet." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "那台主機上的 %@ 還沒準備好。"
+          }
+        }
+      }
+    },
     "%@ isn’t running on this host." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -282,6 +304,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@／%2$@ Token"
+          }
+        }
+      }
+    },
+    "%@ on that host is too old to start a chat." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "那台主機上的 %@ 版本太舊，無法開始聊天。"
           }
         }
       }
@@ -1191,13 +1224,13 @@
         }
       }
     },
-    "A Mac, Linux, or Windows host with your agents running in herdr." : {
+    "A Mac, Linux, or Windows host with your agents running on it." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mac、Linux 或 Windows 主機，你的 Agent 在 herdr 裡執行。"
+            "value" : "一台跑著你的 Agent 的 Mac、Linux 或 Windows 主機。"
           }
         }
       }
@@ -1903,13 +1936,13 @@
         }
       }
     },
-    "Agents you start in herdr on your hosts appear here." : {
+    "Agents you start on your hosts appear here." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你在各台主機的 herdr 啟動的 Agent 會出現在這裡。"
+            "value" : "你在主機上啟動的 Agent 會出現在這裡。"
           }
         }
       }
@@ -3800,6 +3833,17 @@
         }
       }
     },
+    "Checking…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在檢查…"
+          }
+        }
+      }
+    },
     "Choose Another Folder…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3818,6 +3862,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "選擇其他中繼服務"
+          }
+        }
+      }
+    },
+    "Choose Another Tool" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改選別的工具"
           }
         }
       }
@@ -4702,6 +4757,28 @@
         }
       }
     },
+    "Connected · %@ Isn’t Connected Yet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已連線 · %@ 尚未連接"
+          }
+        }
+      }
+    },
+    "Connected · No Agent Tool Yet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已連線 · 尚未安裝工具"
+          }
+        }
+      }
+    },
     "Connected · herdr %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5299,6 +5376,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法檢查這台主機的通知設定。請確認 herdr 正在那台主機上執行。%@"
+          }
+        }
+      }
+    },
+    "Couldn’t check the tools on your host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法檢查主機上的工具。"
           }
         }
       }
@@ -7819,6 +7907,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "指紋"
+          }
+        }
+      }
+    },
+    "Finish Setting Up %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先完成 %@ 的設定"
           }
         }
       }
@@ -11304,6 +11403,17 @@
         }
       }
     },
+    "No Agent Tool Yet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "尚未安裝工具"
+          }
+        }
+      }
+    },
     "No Agents" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12998,6 +13108,17 @@
         }
       }
     },
+    "Open %@ on that host and start an agent there. It then shows up in Chats." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在那台主機打開 %@，在裡面啟動一個 Agent，之後就會出現在聊天裡。"
+          }
+        }
+      }
+    },
     "Open %@ on your host to see this chat." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13977,6 +14098,17 @@
         }
       }
     },
+    "Pick a Tool First" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先選一個工具"
+          }
+        }
+      }
+    },
     "Pick a kind of SSH" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14017,6 +14149,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "選 Agent 所在的那台主機。"
+          }
+        }
+      }
+    },
+    "Pick the tool you want to use on this host. You can add the other one later." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選一個要在這台主機使用的工具，另一個之後也能加。"
           }
         }
       }
@@ -15245,13 +15388,13 @@
         }
       }
     },
-    "Read, answer, and steer the coding agents that herdr runs on your host, and open a terminal into it, from your iPhone or iPad." : {
+    "Read, answer, and steer the coding agents on your host, and open a terminal into it, from your iPhone or iPad." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在 iPhone 或 iPad 上看、回覆、操作 herdr 在你的主機上執行的 coding agent,也能開終端機進那台主機。"
+            "value" : "在 iPhone 或 iPad 上閱讀、回覆、指揮主機上的 coding agent，也能開終端機進那台主機。"
           }
         }
       }
@@ -16858,6 +17001,28 @@
         }
       }
     },
+    "Set Up %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定 %@"
+          }
+        }
+      }
+    },
+    "Set Up Later" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "稍後再設定"
+          }
+        }
+      }
+    },
     "Set Up Relay" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -18130,6 +18295,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開始"
+          }
+        }
+      }
+    },
+    "Start Chats on Your Host" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請在主機上開始聊天"
           }
         }
       }
@@ -23324,6 +23500,28 @@
         }
       }
     },
+    "This terminal can’t be opened. It may have already ended." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打不開這個終端機，它可能已經結束了。"
+          }
+        }
+      }
+    },
+    "This terminal was resized on your host or another phone. Tap Take Over to fit it to this phone again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個終端機的尺寸在主機或另一支手機上改過了。點「接管」讓它重新配合這支手機。"
+          }
+        }
+      }
+    },
     "This token can’t see a Cloudflare account" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -24457,6 +24655,17 @@
         }
       }
     },
+    "Update %@ First" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請先更新 %@"
+          }
+        }
+      }
+    },
     "Update Channel" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -24706,6 +24915,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "更新主機服務後，拒絕時就能說明原因。"
+          }
+        }
+      }
+    },
+    "Update the host service to fit this terminal to your phone." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新主機服務後，這個終端機才能配合手機的寬度。"
           }
         }
       }
@@ -26919,6 +27139,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "那台主機的 herdr 太舊了。請在那台主機更新 herdr，再試一次。"
+          }
+        }
+      }
+    },
+    "herdr on that host is too old. You can add the host now and update herdr there later." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "那台主機上的 herdr 太舊。你可以先加入主機，之後再更新那裡的 herdr。"
           }
         }
       }

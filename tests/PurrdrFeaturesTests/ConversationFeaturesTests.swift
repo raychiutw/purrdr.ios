@@ -75,7 +75,7 @@ struct ConversationFeaturesTests {
             origin: row.origin, isReadOnly: row.readOnly, supportsAttachments: row.attachable, hasSession: row.hasSession)
 
         var expected = row.expected
-        (expected.chat, expected.opensInTerminal, expected.terminalSizing) = (features.chat, features.opensInTerminal, features.terminalSizing)
+        (expected.chat, expected.opensInTerminal, expected.isSourceTerminal) = (features.chat, features.opensInTerminal, features.isSourceTerminal)
         #expect(features == expected)
     }
 
@@ -84,26 +84,26 @@ struct ConversationFeaturesTests {
         var origin: ConversationOrigin?
         var chat: Bool
         var opensInTerminal = false
-        var sizing = TerminalSizing.deviceOwned
+        var isSource = false
     }
 
     @Test("打開時的畫面與終端機尺寸策略(#1607)", arguments: [
         Screens(testDescription: "herdr", origin: .herdr, chat: true),
         Screens(testDescription: "還不知道", origin: nil, chat: true),
-        Screens(testDescription: "能讀、有終端機:開聊天", origin: source([.read, .terminal]), chat: true, sizing: .sourceOwned),
+        Screens(testDescription: "能讀、有終端機:開聊天", origin: source([.read, .terminal]), chat: true, isSource: true),
         Screens(testDescription: "不能讀:直接終端機,沒有聊天可切", origin: source([.send, .stop, .terminal]), chat: false,
-                opensInTerminal: true, sizing: .sourceOwned),
+                opensInTerminal: true, isSource: true),
         Screens(testDescription: "不能讀但能回答:仍開終端機,保留聊天看核准", origin: source([.answer, .terminal]), chat: true,
-                opensInTerminal: true, sizing: .sourceOwned),
-        Screens(testDescription: "沒有終端機", origin: source([.read]), chat: true, sizing: .sourceOwned),
-        Screens(testDescription: "來源斷線", origin: source([]), chat: true, sizing: .sourceOwned),
+                opensInTerminal: true, isSource: true),
+        Screens(testDescription: "沒有終端機", origin: source([.read]), chat: true, isSource: true),
+        Screens(testDescription: "來源斷線", origin: source([]), chat: true, isSource: true),
     ])
     func screens(_ row: Screens) {
         let features = ConversationFeatures(origin: row.origin)
 
         #expect(features.chat == row.chat)
         #expect(features.opensInTerminal == row.opensInTerminal)
-        #expect(features.terminalSizing == row.sizing)
+        #expect(features.isSourceTerminal == row.isSource)
     }
 
     @Test("沒有 Git 變更的對話,「⋯」沒有那一項")

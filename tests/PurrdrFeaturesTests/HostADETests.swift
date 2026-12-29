@@ -48,17 +48,31 @@ struct HostAgentSourcesTests {
         #expect(overview?.sources == [Self.source(state)])
     }
 
-    @Test("herdr 沒好、有可用來源:清單照常,主機頁仍提醒 herdr 並可進設定", arguments: [
+    @Test("herdr 沒好、有可用來源:整台主機是可以用的,Agent 設定照常(#1716)", arguments: [
         HerdrUnreadiness.notInstalled, .notRunning, .undetermined,
     ])
-    func herdrReminderStaysWithUsableSource(_ reason: HerdrUnreadiness) async {
+    func usableSourceMakesHostReady(_ reason: HerdrUnreadiness) async throws {
         let model = await Self.loaded(Self.snapshot([Self.source(.available)], unreadiness: reason))
 
         #expect(model.agentList.list(for: .host(HostOverviewTests.buildBox.id))?.phase == .loaded)
-        let overview = model.overview
-        #expect(overview?.status == .herdrNotReady(reason))
-        #expect(overview?.needsHerdrSetup == true)
-        #expect(overview?.sources == [Self.source(.available)])
+        let overview = try #require(model.overview)
+        #expect(overview.status == .online)
+        #expect(overview.sources == [Self.source(.available)])
+        #expect(HostHomeLayout.showsAgents(overview))
+        #expect(overview.ades.newChat == .onHost(overview.ades.tools.filter(\.isUsable)))
+    }
+
+    @Test("herdr 太舊、有可用來源:不擋整台主機;herdr 那一列仍寫要更新")
+    func tooOldHerdrDoesNotBlockHost() async throws {
+        var snapshot = Self.snapshot([Self.source(.available)])
+        snapshot.version = "0.9.0"
+        let overview = try #require(await Self.loaded(snapshot).overview)
+
+        #expect(overview.status == .online)
+        #expect(overview.herdrNeedsUpdate)
+        let row = ADERowContent(ADEStatus(id: "herdr", name: "herdr", state: .available), overview: overview)
+        #expect(row.value == "Update Needed")
+        #expect(row.needsAttention)
     }
 
     @Test("herdr 沒好、來源也不可用、沒有任何聊天:仍是 herdr 還沒準備好,來源狀態拿得到", arguments: [
@@ -205,6 +219,29 @@ struct HostADEGuideTests {
         #expect(herdr.steps.map(\.text) == ["On that host, open \(terminal), paste this line, then press Enter."])
     }
 
+    @Test("沒安裝只寫「沒有安裝」,不是提醒;裝了卻不能用才提醒", arguments: [
+        (ADEStatus.State.notInstalled, false), (.notRunning, true), (.unknown, true), (.available, false),
+    ])
+    func herdrRowAttention(_ state: ADEStatus.State, _ attention: Bool) {
+        let row = ADERowContent(
+            ADEStatus(id: "herdr", name: "herdr", state: state), overview: Self.overview(.online, sources: []))
+        #expect(row.needsAttention == attention)
+    }
+
+    @Test("狀態的說法看下一步要設定哪一個;都沒有時不點名任何一個", arguments: [
+        ([ADEStatus.State.notInstalled, .notInstalled], "Connected · No Agent Tool Yet"),
+        ([.notInstalled, .notPaired], "Connected · Cumulus Isn’t Connected Yet"),
+        ([.notRunning, .notInstalled], "Connected · herdr Isn’t Running"),
+    ])
+    func statusTitle(_ states: [ADEStatus.State], _ title: String) throws {
+        var overview = Self.overview(.herdrNotReady(.notInstalled), sources: [])
+        if try states.element(at: 0) == .notRunning { overview.status = .herdrNotReady(.notRunning) }
+        overview.reportedADEs = zip(["herdr", "orca"], states).map { id, state in
+            ADEStatus(id: id, name: id == "herdr" ? "herdr" : "Cumulus", state: state)
+        }
+        #expect(HostStatusPresentation(overview).title == title)
+    }
+
     @Test("herdr 還沒好或太舊時進代為安裝、啟動與更新的頁;其餘進自己的頁")
     func rowDestinations() throws {
         func route(_ ade: ADEStatus, _ status: HostOverview.Status) throws -> (SettingsRoute, String, HostOverview) {
@@ -252,5 +289,109 @@ struct HostADEGuideTests {
         #expect(Self.overview(status, sources: []).sourcesAreCurrent == isCurrent)
         #expect(ADEGuide(waiting, isCurrent: isCurrent).note == (isCurrent ? "This page updates by itself." : stale))
         #expect(ADEGuide(paired, isCurrent: isCurrent).note == (isCurrent ? nil : stale))
+    }
+}
+
+/// 「＋」在這台主機不能新增聊天時,先說明原因與下一步(#1716)。
+@MainActor
+@Suite("新增聊天:這台主機不能新增時")
+struct NewChatBlockerTests {
+    static func ades(herdr: ADEStatus.State, orca: ADEStatus.State, herdrVersion: String? = nil) -> HostADEs {
+        HostADEs(
+            reported: [
+                ADEStatus(id: "herdr", name: "herdr", state: herdr, version: herdrVersion),
+                ADEStatus(id: "orca", name: "Cumulus", state: orca),
+            ], link: .init())
+    }
+
+    struct Case: Sendable {
+        var herdr: ADEStatus.State
+        var orca: ADEStatus.State
+        var version: String? = nil
+        var title: String?
+        var actions: [String] = []
+    }
+
+    nonisolated static let cases = [
+        Case(herdr: .available, orca: .notInstalled, title: nil),
+        Case(herdr: .notInstalled, orca: .available, title: "Start Chats on Your Host", actions: ["herdr"]),
+        Case(herdr: .notInstalled, orca: .notInstalled, title: "Pick a Tool First", actions: ["herdr", "orca"]),
+        Case(herdr: .notInstalled, orca: .notPaired, title: "Finish Setting Up Cumulus", actions: ["orca"]),
+        Case(herdr: .notRunning, orca: .notInstalled, title: "Finish Setting Up herdr", actions: ["herdr"]),
+        Case(herdr: .available, orca: .notInstalled, version: "0.9.0", title: "Update herdr First", actions: ["herdr"]),
+    ]
+
+    @Test("標題說原因,按鈕是下一步", arguments: cases)
+    func explains(_ expected: Case) {
+        let blocker = NewChatBlocker(Self.ades(herdr: expected.herdr, orca: expected.orca, herdrVersion: expected.version))
+        #expect(blocker?.title == expected.title)
+        #expect((blocker?.actions.map(\.id) ?? []) == expected.actions)
+    }
+
+    @Test("舊的查詢結果不擋人:主機離線或最近一次重讀失敗", arguments: [
+        (HostOverview.Status.herdrNotReady(.notInstalled), false, true),
+        (.herdrNotReady(.notInstalled), true, false),
+        (.offline(message: "x", lastConnected: nil), false, false),
+        (.connecting, false, false),
+    ])
+    func staleDoesNotBlock(_ status: HostOverview.Status, _ readFailed: Bool, _ blocks: Bool) {
+        var overview = HostADEGuideTests.overview(status, sources: [])
+        overview.reportedADEs = [ADEStatus(id: "herdr", name: "herdr", state: .notInstalled)]
+        overview.adeReadFailed = readFailed
+        #expect((NewChatBlocker(overview) != nil) == blocks)
+    }
+
+    @Test("清單還沒讀到:不下結論,也不擋")
+    func unreadListConcludesNothing() {
+        var overview = HostADEGuideTests.overview(.herdrNotReady(.notInstalled), sources: [])
+        overview.adesAreKnown = false
+        #expect(NewChatBlocker(overview) == nil)
+        let text = HostNotReadyText(nil, reason: .notInstalled)
+        #expect(text.title == "Connected")
+        #expect(text.shortTitle == "Checking…")
+    }
+
+    @Test("提醒列與空白狀態的說法看下一步要設定哪一個")
+    func notReadyText() {
+        let linked = Self.ades(herdr: .notInstalled, orca: .notPaired).nextStep
+        #expect(HostNotReadyText(linked, reason: .notInstalled).shortTitle == "Cumulus Isn’t Connected Yet")
+        #expect(HostNotReadyText(linked, reason: .notInstalled).title == "Connected · Cumulus Isn’t Connected Yet")
+        let none = Self.ades(herdr: .notInstalled, orca: .notInstalled).nextStep
+        #expect(HostNotReadyText(none, reason: .notInstalled).shortTitle == "No Agent Tool Yet")
+        let herdr = Self.ades(herdr: .notRunning, orca: .notInstalled).nextStep
+        #expect(HostNotReadyText(herdr, reason: .notRunning).shortTitle == HerdrUnreadiness.notRunning.shortTitle)
+    }
+
+    @Test("下一步:herdr 到 herdr 頁,其他工具到它自己的頁")
+    func routes() throws {
+        let navigation = TopNavigationModel()
+        let tools = Self.ades(herdr: .notInstalled, orca: .notPaired).tools
+        let host = UUID()
+
+        try navigation.openToolSetup(tools.element(at: 0), of: host)
+        #expect(navigation.pendingHerdrSetup == host)
+        #expect(navigation.tab == .settings)
+
+        try navigation.openToolSetup(tools.element(at: 1), of: host)
+        #expect(navigation.pendingADEPage == .init(host: host, ade: "orca"))
+    }
+
+    @Test("工具清單還沒讀到、或要使用者選:開主機頁,不假設是 herdr")
+    func unknownNextStepOpensHostPage() {
+        let host = UUID()
+        for next in [nil, Self.ades(herdr: .notInstalled, orca: .notInstalled).nextStep] {
+            let navigation = TopNavigationModel()
+            navigation.continueSetup(next, of: host)
+            #expect(navigation.pendingSettingsHost == host)
+            #expect(navigation.pendingHerdrSetup == nil)
+        }
+    }
+
+    @Test("只有一個工具要設定:直接開它的頁")
+    func singleNextStepOpensThatTool() {
+        let host = UUID()
+        let navigation = TopNavigationModel()
+        navigation.continueSetup(Self.ades(herdr: .notInstalled, orca: .notPaired).nextStep, of: host)
+        #expect(navigation.pendingADEPage == .init(host: host, ade: "orca"))
     }
 }

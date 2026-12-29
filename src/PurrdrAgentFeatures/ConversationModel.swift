@@ -648,7 +648,7 @@ public final class ConversationModel {
     /// 來源持有尺寸的終端機開著時,「在等你」要說什麼。
     public enum TerminalPrompt: Equatable, Sendable { case card, answerInTerminal, answerOnHost }
     public var terminalPrompt: TerminalPrompt? {
-        guard features.terminalSizing == .sourceOwned, !isOffline, agentStatus == .blocked || hasAwaitingRequest else { return nil }
+        guard features.isSourceTerminal, !isOffline, agentStatus == .blocked || hasAwaitingRequest else { return nil }
         if features.answer, hasAwaitingRequest || isReadingSourceRequest { return .card }
         return isReadOnly ? .answerOnHost : .answerInTerminal
     }

@@ -482,7 +482,17 @@ public final class HostsModel {
         let id = configuration?.id
         let method = configuration?.connectionMethod
         let usesHostService = configuration.map(usesHostService(_:)) ?? false
+        let adeStatus = member(for: selected).adeStatusModel()
+        var reportedADEs: [ADEStatus]?
+        if case .loaded(let ades) = adeStatus?.content { reportedADEs = ades }
+        let herdrUnreadiness: HerdrUnreadiness? = switch list?.phase {
+        case .herdrNotReady(let reason): reason
+        case .loaded: list?.snapshot?.herdrUnreadiness
+        case .loading, .failed, nil: nil
+        }
+        let ready: HostOverview.Status = id.map { state(for: $0).readOnly.isReadOnly } == true ? .readOnly : .online
         let status: HostOverview.Status
+        var judgesTools = false
         if configuration == nil {
             status = .demo
         } else if configuration?.needsReconfirmation == true {
@@ -493,18 +503,9 @@ public final class HostsModel {
             switch list?.phase ?? .loading {
             case .loading: status = .connecting
             case .failed(let message): status = .offline(message: message, lastConnected: list?.updates.lastLoadedAt)
-            case .herdrNotReady(let reason): status = .herdrNotReady(reason)
-            case .loaded:
-                // 只靠其他來源列得出清單時,herdr 的提醒照樣留在主機頁(#1580)。
-                if let reason = list?.snapshot?.herdrUnreadiness {
-                    status = .herdrNotReady(reason)
-                } else if let herdrVersion, Self.isTooOld(herdr: herdrVersion) {
-                    status = .herdrTooOld(version: herdrVersion)
-                } else if let id, state(for: id).readOnly.isReadOnly {
-                    status = .readOnly
-                } else {
-                    status = .online
-                }
+            case .herdrNotReady, .loaded:
+                status = ready
+                judgesTools = true
             }
         }
         let isReady = status != .needsPairing && status != .needsReconfirmation
@@ -514,7 +515,9 @@ public final class HostsModel {
         if case .offline = status, let error = list?.failureError {
             offlineDiagnosis = ConnectionDiagnosis(method: method, host: configuration?.ssh?.endpoint.host ?? configuration?.hostService?.hostName, error: error)
         }
-        return HostOverview(
+        var overview = HostOverview(
+            reportedADEs: reportedADEs, adesAreKnown: adeStatus?.hasConclusion ?? true, adeReadFailed: adeStatus?.lastReadFailed ?? false,
+            herdrUnreadiness: herdrUnreadiness,
             sources: list?.updates.agentSources ?? [], offlineDiagnosis: offlineDiagnosis, host: selected, name: name(of: selected), icon: icon(of: selected), status: status,
             // 這支裝置的唯讀只看 `HostState`,和 herdr 好不好無關(herdr 沒好時狀態不是 `.readOnly`,#1580)。
             isReadOnlyDevice: id.map { state(for: $0).readOnly.isReadOnly } ?? false, connection: method,
@@ -524,6 +527,19 @@ public final class HostsModel {
             hasHostSettings: configuration != nil && isReady,
             isSaved: configuration != nil, failoverNote: isReady ? configuration.flatMap(failoverNote(for:)) : nil,
             triedConnectionCount: configuration.flatMap { failoverStatus(of: $0.id)?.triedCount })
+        if judgesTools { Self.judgeTools(&overview) }
+        return overview
+    }
+
+    /// 只看主機上有沒有能用的工具(#1716):有一個能用,herdr 沒好或太舊就不擋整台主機。太舊由 `HostADEs` 判斷。
+    private static func judgeTools(_ overview: inout HostOverview) {
+        let ades = overview.ades
+        guard !ades.hasUsableTool else { return }
+        if let unreadiness = overview.herdrUnreadiness {
+            overview.status = .herdrNotReady(unreadiness)
+        } else if let version = overview.herdrVersion, ades.purrdrManaged?.needsUpdate == true {
+            overview.status = .herdrTooOld(version: version)
+        }
     }
 
     /// 狀態卡的備援說明(#1271);沒開自動備援、沒有任何可說的就 `nil`。
@@ -574,12 +590,6 @@ public final class HostsModel {
         // 唯讀裝置也列出入口(#1110):主機詳細頁顯示它不能開的白話說明,不是整個藏起來。
         if configuration.supportsLoginShell { return true }
         return state?.hasLoginShell == true
-    }
-
-    /// herdr 低於最低支援版本(`HerdrVersion.minimumSupported`);看不懂的版本字串不算太舊。
-    static func isTooOld(herdr version: String) -> Bool {
-        guard let parsed = HerdrVersion(version) else { return false }
-        return parsed < .minimumSupported
     }
 
     /// 讀某台 HTTPS 主機(預設選取中主機)的唯讀狀態與主機服務版本(主機詳細頁出現時);連不上的略過。
@@ -2276,6 +2286,13 @@ public struct HostOverview: Equatable, Sendable {
         case herdrNotReady(HerdrUnreadiness)
     }
 
+    /// 主機回報的工具清單;主機不能查詢或還沒讀到是 `nil`。
+    package var reportedADEs: [ADEStatus]?
+    /// 工具清單還沒讀到、也沒有理由照連線狀態推:畫面不下結論。
+    package var adesAreKnown = true
+    package var adeReadFailed = false
+    /// herdr 沒好但別的工具能用時,`status` 是可用的,原因記在這裡;其餘看 `status`。
+    package var herdrUnreadiness: HerdrUnreadiness?
     /// 主機上已設定的其他對話來源(herdr 以外)與狀態;沒設定是空陣列(#1603)。
     package var sources: [AgentSourceStatus] = []
     /// `sources` 是不是現在讀得到的狀態;連線中、離線時留著的是上次讀到的。

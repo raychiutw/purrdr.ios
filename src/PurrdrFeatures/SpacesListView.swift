@@ -189,15 +189,17 @@ struct AgentKindAvatar: View {
 
 /// 持有 Pane 終端機 model 的容器:navigationDestination 或視窗的內容可能被重建，model 只在第一次建立。
 struct PaneTerminalScreen: View {
-    @State private var model: PaneTerminalModel
+    private let make: @MainActor () -> PaneTerminalModel
+    /// 父層重算不再建立(#1715,見 `Once`)。
+    @State private var model = Once<PaneTerminalModel>()
 
-    init(model: @autoclosure () -> PaneTerminalModel) {
-        _model = State(wrappedValue: model())
+    init(model: @autoclosure @escaping @MainActor () -> PaneTerminalModel) {
+        make = model
     }
 
     var body: some View {
         #if canImport(UIKit)
-        PaneTerminalView(model: model)
+        PaneTerminalView(model: model { make() })
         #else
         EmptyView()
         #endif

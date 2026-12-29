@@ -26,7 +26,7 @@ public struct WelcomeView: View {
             List {
                 Group {
                     Section {
-                        Text("Read, answer, and steer the coding agents that herdr runs on your host, and open a terminal into it, from your iPhone or iPad.")
+                        Text("Read, answer, and steer the coding agents on your host, and open a terminal into it, from your iPhone or iPad.")
                             .font(.body)
                             .accessibilityIdentifier("welcome.summary")
                     }
@@ -34,7 +34,7 @@ public struct WelcomeView: View {
                     Section {
                         requirement(
                             "A Host Running Your Agents", systemImage: "desktopcomputer", id: "host",
-                            detail: "A Mac, Linux, or Windows host with your agents running in herdr.")
+                            detail: "A Mac, Linux, or Windows host with your agents running on it.")
                         requirement(
                             "SSH Access", systemImage: "lock.shield", id: "ssh",
                             detail: "Tailscale needs no password or key. Otherwise, Purrdr makes a key on this iPhone or iPad for you to add to the host.")

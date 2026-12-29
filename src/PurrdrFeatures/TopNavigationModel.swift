@@ -414,6 +414,21 @@ public final class TopNavigationModel {
         sheet = nil
     }
 
+    public var pendingADEPage: ADEPageRequest?
+
+    /// 到那台主機設定這個工具的頁面。
+    package func openToolSetup(_ tool: HostADEs.Tool, of id: UUID) {
+        if tool.startsChats { return openHerdrSetup(of: id) }
+        pendingADEPage = ADEPageRequest(host: id, ade: tool.id)
+        tab = .settings
+        sheet = nil
+    }
+
+    /// 主機還不能用時的下一步:知道要設定哪一個工具就開它的頁;還沒讀到工具清單、要使用者選、或沒有明確的一個,開主機頁。
+    package func continueSetup(_ next: HostADEs.NextStep?, of id: UUID) {
+        if case .setUp(let tool) = next { openToolSetup(tool, of: id) } else { openHostPage(id) }
+    }
+
     /// 開所有主機用量頁:切到設定 tab。
     public func openAllUsage() {
         pendingAllUsage = true
@@ -591,4 +606,11 @@ public struct NewChatPreselection: Equatable, Sendable {
 public struct DeviceApprovalReopen: Equatable, Sendable {
     public var host: HostSelection?
     public var count: Int
+}
+
+extension TopNavigationModel {
+    public struct ADEPageRequest: Equatable, Sendable {
+        public var host: UUID
+        public var ade: String
+    }
 }

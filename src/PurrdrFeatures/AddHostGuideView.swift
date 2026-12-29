@@ -213,7 +213,7 @@ struct AddHostGuideView: View {
             if step == .finished { await model.loadNotificationOffer() }
         }
         // 「還差一步」只在前景輪詢;好了自動往下。
-        .task(id: step == .herdrSetup && scenePhase == .active) {
+        .task(id: ToolSetupRun(isActive: step == .herdrSetup && scenePhase == .active, chosen: model.chosenToolID, attempt: model.toolReadAttempt)) {
             if step == .herdrSetup, scenePhase == .active { await model.runHerdrSetup() }
         }
         .sheet(isPresented: $scanning) {
@@ -346,6 +346,7 @@ struct AddHostGuideView: View {
         switch model.phase {
         case .confirmHostKey: "First time connecting to this host"
         case .confirmTLSFingerprint: "Trust this host’s TLS key?"
+        case .needsUpdate where model.canSave: "Connected"
         case .failed, .needsUpdate, .restartServerRequired: "Couldn’t connect"
         case .hostKeyChanged: "This host looks different"
         case .tested, .connected: "Connected"
@@ -408,16 +409,57 @@ struct AddHostGuideView: View {
         case .test:
             testContent
         case .herdrSetup:
-            if let herdr = model.herdrSetup {
-                HerdrSetupContent(model: herdr)
-            } else {
-                ProgressView()
-                    .controlSize(.large)
-            }
+            toolSetup
         case .finished:
             finishedContent
         case .kind, .system, .sshMethod, .location, .login, .hostService, .awayMethod:
             EmptyView()
+        }
+    }
+
+    /// 「還差一步」:依主機上的工具,代為安裝、給連接步驟,或請使用者選一個(#1716)。
+    @ViewBuilder
+    private var toolSetup: some View {
+        switch model.toolPage {
+        case .unreadable:
+            VStack(spacing: 16) {
+                Text("Couldn’t check the tools on your host.")
+                    .multilineTextAlignment(.center)
+                    .accessibilityIdentifier("guide.tool.unreadable")
+                Button("Try Again") { model.retryToolRead() }
+                    .secondaryInlineButton()
+                    .accessibilityIdentifier("guide.tool.retry")
+            }
+        case .choose(let tools):
+            ToolChoiceButtons(tools: tools) { model.chooseTool($0) }
+        case .connect(let tool):
+            let guide = ADEGuide(tool, system: model.toolSystem)
+            VStack(spacing: 16) {
+                Text(verbatim: guide.headline)
+                    .multilineTextAlignment(.center)
+                    .accessibilityIdentifier("guide.tool.headline")
+                instructions(guide.steps)
+                chooseAnotherButton
+            }
+        case .purrdr, nil:
+            VStack(spacing: 16) {
+                if let herdr = model.herdrSetup {
+                    HerdrSetupContent(model: herdr)
+                } else {
+                    ProgressView()
+                        .controlSize(.large)
+                }
+                chooseAnotherButton
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var chooseAnotherButton: some View {
+        if model.chosenToolID != nil {
+            Button("Choose Another Tool") { model.chooseAnotherTool() }
+                .secondaryInlineButton()
+                .accessibilityIdentifier("guide.tool.another")
         }
     }
 
@@ -697,7 +739,7 @@ struct AddHostGuideView: View {
                 message: message, diagnosis: model.failureDiagnosis, details: model.failureDetails,
                 area: "AddHostGuideView", idPrefix: "guide")
         case .needsUpdate(let version):
-            ErrorLabel(String(localized: "herdr on that host is too old. Update herdr there, then try again."), area: "AddHostGuideView", error: HostProbeError.herdrOutdated(version))
+            ErrorLabel(HerdrTooOldText(phase: model.phase, canSave: model.canSave)?.message ?? String(localized: "herdr on that host is too old. Update herdr there, then try again."), area: "AddHostGuideView", error: HostProbeError.herdrOutdated(version))
                 .accessibilityIdentifier("guide.result")
         case .restartServerRequired:
             ErrorLabel(String(localized: "herdr is updated. Restart herdr on that host, then try again."), area: "AddHostGuideView", error: ErrorDescriptor(category: "HerdrUpdateOutcome", code: "restartServerRequired"))
@@ -982,13 +1024,19 @@ struct AddHostGuideView: View {
         case .hostService:
             EmptyView()
         case .herdrSetup:
-            Button("Install Later") { model.postponeHerdrSetup() }
+            Button(model.toolPage == .purrdr ? "Install Later" : "Set Up Later") { model.postponeHerdrSetup() }
                 .secondaryInlineButton()
                 .accessibilityIdentifier("guide.herdrLater")
         case .finished:
             primary("Done", id: "guide.done", enabled: true) {
                 if let host = model.savedHost { actions.onSaved(host) }
             }
+        }
+    }
+
+    private var saveButton: some View {
+        primary("Add This Host", id: "guide.save", enabled: true) {
+            if let host = model.save() { actions.onAdded(host) }
         }
     }
 
@@ -1022,9 +1070,13 @@ struct AddHostGuideView: View {
                 .barSecondaryButton()
                 .accessibilityIdentifier("guide.trustTLSCancel")
         case .tested, .connected:
-            primary("Add This Host", id: "guide.save", enabled: true) {
-                if let host = model.save() { actions.onAdded(host) }
-            }
+            saveButton
+        case .needsUpdate where model.canSave:
+            // herdr 太舊仍可加入:其他工具照常能用,更新之後在主機頁做。
+            saveButton
+            Button("Try Again") { Task { await model.testConnection() } }
+                .barSecondaryButton()
+                .accessibilityIdentifier("guide.retry")
         case .hostKeyChanged:
             primary("Go Back", id: "guide.back.changed", enabled: true) { back() }
         case .failed where model.failureNeedsNewCode:
@@ -1137,4 +1189,21 @@ struct InstructionView: View {
             }
         }
     }
+}
+
+/// 「還差一步」的工作要不要重跑:回到前景、或使用者換了選的工具。
+/// herdr 太舊但主機可以先加入(SSH):標題、內文、按鈕說同一件事。
+struct HerdrTooOldText {
+    var title = String(localized: "Connected")
+    var message = String(localized: "herdr on that host is too old. You can add the host now and update herdr there later.")
+
+    init?(phase: HostConnectionPhase, canSave: Bool) {
+        guard case .needsUpdate = phase, canSave else { return nil }
+    }
+}
+
+private struct ToolSetupRun: Equatable {
+    let isActive: Bool
+    let chosen: String?
+    let attempt: Int
 }

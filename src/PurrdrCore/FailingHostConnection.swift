@@ -18,7 +18,7 @@ public struct FailingHostConnection: HostConnection {
         return AsyncThrowingStream { $0.finish(throwing: error) }
     }
 
-    public func openPaneTerminal(target: String, columns: Int, rows: Int, takeover: Bool) async throws -> PaneTerminalConnection { throw error }
+    public func openPaneTerminal(target: String, columns: Int, rows: Int, takeover: Bool, userOpened: Bool) async throws -> PaneTerminalConnection { throw error }
     public func disconnect() async {}
     /// 不撥號:不會有撥號事件(只給「整條連線被拒」的情境;要演出連不上、讓備援有訊號的用經撥號層失敗的 `HTTPSHostConnection`)。
     public nonisolated func attachDialEvents(_ sink: (@Sendable (DialEvent) -> Void)?) {}

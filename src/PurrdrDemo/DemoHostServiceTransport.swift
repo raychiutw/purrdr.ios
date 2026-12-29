@@ -36,8 +36,16 @@ actor DemoHostServiceSession: WebSocketSession {
     private var eventStreams: [String: EventStream] = [:]
     private var transcriptFollows: [String: Task<Void, Never>] = [:]
     private var terminals: [String: Terminal] = [:]
-    /// 開著的來源終端機(串流識別碼 → 下一個畫面的序號):打的字原樣回到畫面。
-    private var sourceTerminals: [String: Int] = [:]
+    /// 開著的來源終端機(串流識別碼 → 狀態):打的字原樣回到畫面。
+    private var sourceTerminals: [String: SourceTerminal] = [:]
+    private struct SourceTerminal {
+        var columns: Int
+        var rows: Int
+        /// 下一個畫面的序號。
+        var seq = 1
+        /// 電腦收回控制:改回它自己的尺寸,之後不理手機的 resize;接管(重新開啟)才排回手機尺寸。
+        var isReclaimed = false
+    }
     private var uploads: [String: Upload] = [:]
     private var folderUploads: [String: FolderUploadState] = [:]
     /// 開著的 Agent 請求訂閱(串流識別碼 → 轉送它的工作與在 `DemoAgentRequests` 的訂閱)。
@@ -148,12 +156,19 @@ actor DemoHostServiceSession: WebSocketSession {
             if let source = host.agentSource {
                 ades.append(.init(id: "orca", name: "Orca", state: .init(rawValue: source.rawValue) ?? .unknown, version: "1.4.324"))
             } else {
-                ades.append(.init(id: "orca", name: "Orca", state: .notInstalled))
+                ades.append(.init(id: "orca", name: "Orca", state: host.hasUnpairedOrca ? .notPaired : .notInstalled))
             }
             reply(.adeStatusResult(.init(requestId: request.requestId, ades: ades)))
         case .agentsList(let request):
             let readiness = await host.protocolState.herdr.readiness
             guard readiness == .ready else {
+                // 只靠其他來源的主機(#1716):herdr 沒好仍回清單。
+                if let state = host.agentSource {
+                    var result = Self.agentsList(from: [:], requestID: request.requestId)
+                    Self.appendOrca(to: &result, state: state, isWorking: false, isWaiting: false)
+                    result.herdrState = readiness
+                    return reply(.agentsListResult(result))
+                }
                 return reply(.errorMessage(.init(
                     requestId: request.requestId, code: .herdrUnavailable, message: "demo herdr not ready", herdrState: readiness)))
             }
@@ -239,9 +254,19 @@ actor DemoHostServiceSession: WebSocketSession {
             await openTerminal(request)
         case .paneTerminalInput(let request) where sourceTerminals[request.streamId] != nil:
             let typed = String(decoding: Data(base64Encoded: request.bytes) ?? Data(), as: UTF8.self)
-            sendSourceFrame(Data(typed.replacingOccurrences(of: "\r", with: "\r\n").utf8), streamID: request.streamId)
+            // 按 Tab 模擬「電腦收回控制」,讓人看得到接管。
+            if typed == "\t" {
+                reclaimSourceTerminal(request.streamId)
+            } else {
+                sendSourceFrame(Data(typed.replacingOccurrences(of: "\r", with: "\r\n").utf8), streamID: request.streamId)
+            }
         case .paneTerminalClose(let request) where sourceTerminals[request.streamId] != nil:
             sourceTerminals[request.streamId] = nil
+        case .paneTerminalResize(let request) where sourceTerminals[request.streamId] != nil:
+            guard sourceTerminals[request.streamId]?.isReclaimed == false else { break }
+            sourceTerminals[request.streamId]?.columns = request.columns
+            sourceTerminals[request.streamId]?.rows = request.rows
+            redrawSourceTerminal(request.streamId)
         case .paneTerminalInput(let request):
             await writeToTerminal(request.streamId, ["type": "terminal.input", "bytes": request.bytes])
         case .paneTerminalResize(let request):
@@ -550,7 +575,7 @@ actor DemoHostServiceSession: WebSocketSession {
         var features = ["herdr_theme", "agent_requests", "agent_questions", "codex_launcher", "conversation_channel", "paged_tool_output", "you_should_know_actions", "folder_upload", "file_management", "pane_presence", "slash_list_context", "slash_list_agents", "authorized_key_restore", "device_revoke_self", "deny_reason", "push_preview", "push_shell_done", "screen_requests", "approval_completeness", "agent_controls", "agent_controls_switch", "agent_controls_switch_working", "agent_controls_ultracode", "agent_stop", "pane_screen_state", "pane_screen_agents_status", "sessions_list_all", "agent_launch_options"]
         features.append("herdr_setup")
         features.append("ade_status")
-        if includesAgentSources { features.append("agent_sources") }
+        if includesAgentSources { features += ["agent_sources", "agent_terminal_fit"] }
         // 啟用 Agent(purrdr.host#378):開關送啟用與停用,主機把設定全部裝好或撤掉。
         features.append("agent_activation")
         // Codex 手機核准(#1048):只有 `codexRequests` 情境宣告(其他情境的 Demo 主機不會有 Codex 請求)。
@@ -865,21 +890,31 @@ actor DemoHostServiceSession: WebSocketSession {
         }
     }
 
-    /// 來源的終端機:格數是它自己的,app 要的格數不採用。
+    /// 來源的終端機:照手機要的格數排(`agent_terminal_fit`)。
     private func openSourceTerminal(_ request: HostServiceProtocol.PaneTerminalOpen) {
         let streamID = request.requestId
         reply(.paneTerminalOpenResult(.init(requestId: request.requestId, streamId: streamID, readOnly: false)))
-        sourceTerminals[streamID] = 1
-        // 先重設再畫整個畫面(同主機服務接上時的第一個畫面)。
+        sourceTerminals[streamID] = SourceTerminal(columns: request.columns, rows: request.rows)
+        redrawSourceTerminal(streamID)
+    }
+
+    private func reclaimSourceTerminal(_ streamID: String) {
+        sourceTerminals[streamID]?.isReclaimed = true
+        sourceTerminals[streamID]?.columns = DemoTranscripts.orcaTerminalSize.columns
+        sourceTerminals[streamID]?.rows = DemoTranscripts.orcaTerminalSize.rows
+        redrawSourceTerminal(streamID)
+    }
+
+    /// 先重設再畫整個畫面(同主機服務接上時的第一個畫面)。
+    private func redrawSourceTerminal(_ streamID: String) {
         sendSourceFrame(Data(("\u{1B}c" + DemoTranscripts.orcaTerminalScreen).utf8), streamID: streamID, full: true)
     }
 
     private func sendSourceFrame(_ bytes: Data, streamID: String, full: Bool = false) {
-        guard let seq = sourceTerminals[streamID] else { return }
-        sourceTerminals[streamID] = seq + 1
-        let size = DemoTranscripts.orcaTerminalSize
+        guard let terminal = sourceTerminals[streamID] else { return }
+        sourceTerminals[streamID]?.seq = terminal.seq + 1
         reply(.paneTerminalFrame(.init(
-            streamId: streamID, seq: seq, width: size.columns, height: size.rows, full: full, bytes: bytes.base64EncodedString())))
+            streamId: streamID, seq: terminal.seq, width: terminal.columns, height: terminal.rows, full: full, bytes: bytes.base64EncodedString())))
     }
 
     /// herdr 的 `terminal.frame`／`terminal.closed` 行轉成協定的 Pane 終端機訊息。

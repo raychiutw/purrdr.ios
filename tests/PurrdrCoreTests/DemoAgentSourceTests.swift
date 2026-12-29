@@ -87,23 +87,39 @@ struct DemoAgentSourceTests {
         await connection.disconnect()
     }
 
-    @Test("另有一個只有終端機的來源 Agent:畫面比手機寬,打的字看得到,關掉就結束")
+    @Test("另有一個只有終端機的來源 Agent:照要的格數排;按 Tab 模擬電腦收回控制,接管拿回來")
     func terminalOnlyAgent() async throws {
         let connection = Self.connection(.available)
+        #expect(await connection.hostAdvertises(.agentTerminalFit) == true)
         let agent = try #require(try await connection.readSnapshot().agents.first { $0.source?.capabilities == [.terminal] })
         #expect(agent.conversationReference == nil)
 
-        let terminal = try await connection.openPaneTerminal(target: agent.paneID, columns: 40, rows: 20, takeover: false)
+        let terminal = try await connection.openPaneTerminal(target: agent.paneID, columns: 40, rows: 20, takeover: false, userOpened: false)
         var events = terminal.events.makeAsyncIterator()
-        guard case .frame(let screen)? = await events.next() else { Issue.record("沒有畫面"); return }
-        #expect(screen.columns == 132)
-        #expect(screen.rows == 30)
+        func next() async -> String {
+            guard case .frame(let frame)? = await events.next() else { return "沒有畫面" }
+            return "\(frame.columns)×\(frame.rows)"
+        }
+        let openedGrid = await next()
+        #expect(openedGrid == "40×20")
 
+        try await terminal.send(.resize(columns: 60, rows: 25))
+        let resizedGrid = await next()
+        #expect(resizedGrid == "60×25")
         try await terminal.send(.bytes(Data("ls".utf8)))
-        guard case .frame(let echo)? = await events.next() else { Issue.record("打的字沒出現"); return }
-        #expect(echo.bytes == Data("ls".utf8))
-        #expect(echo.columns == 132)
+        let gridAfterTyping = await next()
+        #expect(gridAfterTyping == "60×25")
+
+        try await terminal.send(.bytes(Data("\t".utf8)))
+        let gridAfterTakeback = await next()
+        #expect(gridAfterTakeback == "132×30")
         await terminal.release()
+
+        let again = try await connection.openPaneTerminal(target: agent.paneID, columns: 60, rows: 25, takeover: true, userOpened: false)
+        var reopened = again.events.makeAsyncIterator()
+        guard case .frame(let frame)? = await reopened.next() else { Issue.record("沒有畫面"); return }
+        #expect("\(frame.columns)×\(frame.rows)" == "60×25")
+        await again.release()
         await connection.disconnect()
     }
 
