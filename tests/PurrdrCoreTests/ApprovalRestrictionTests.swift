@@ -43,7 +43,7 @@ struct ApprovalRestrictionTests {
 
     @Test("畫面上顯示的每一段文字都檢查", arguments: fields)
     func shownTextIsChecked(_ row: FieldCase) {
-        let restriction = ApprovalRestriction(row.content, source: row.source)
+        let restriction = ApprovalRestriction(row.content, source: row.source, advertisesCompleteness: nil)
 
         #expect(restriction.reasons == (row.restricted ? [.invisibleCharacters] : []))
     }
@@ -52,8 +52,10 @@ struct ApprovalRestrictionTests {
         var testDescription: String
         var completeness: HostServiceProtocol.ApprovalCompleteness?
         var source: HostServiceProtocol.AgentRequestSource?
+        var input = "{}"
         var preview: String?
         var details: HostServiceProtocol.ApprovalScreenDetails?
+        var advertises: Bool?
         var reasons: [ApprovalWithholdingReason]
     }
 
@@ -66,15 +68,27 @@ struct ApprovalRestrictionTests {
         .init(testDescription: "畫面欄位全是空字串", source: .screen, details: .init(question: ""), reasons: [.unreadContent]),
         .init(testDescription: "舊主機的 hook 請求不變", source: nil, reasons: []),
         .init(testDescription: "舊主機的其他來源不變", source: .agentSource, reasons: []),
+        .init(testDescription: "hook 預覽被截短", completeness: .truncated, source: nil, preview: "ls…", reasons: [.incompleteContent]),
+        .init(testDescription: "畫面內容被收合", completeness: .truncated, source: .screen, details: .init(content: "… +3 lines"), reasons: [.incompleteContent]),
+        .init(testDescription: "有一部分在畫面外", completeness: .offscreen, source: .screen, details: .init(content: "x"), reasons: [.incompleteContent]),
+        .init(testDescription: "完整內容剛好以刪節號結尾", completeness: .complete, source: nil, preview: "echo …", reasons: []),
+        .init(testDescription: "其他來源截短但看得到全文", completeness: .truncated, source: .agentSource, input: "全部內容", preview: "全部…", reasons: []),
+        .init(testDescription: "其他來源截短又沒有全文", completeness: .truncated, source: .agentSource, input: "", preview: "全部…", reasons: [.incompleteContent]),
+        .init(testDescription: "其他來源的原文就是預覽", completeness: .truncated, source: .agentSource, input: "全部…", preview: "全部…", reasons: [.incompleteContent]),
+        .init(testDescription: "其他來源讀不到不因全文放行", completeness: .missing, source: .agentSource, input: "x", reasons: [.unreadContent]),
+        .init(testDescription: "舊主機明確不送完整程度", source: .screen, advertises: false, reasons: [.hostOutdated]),
+        .init(testDescription: "舊主機但有預覽可看", source: .screen, preview: "ls", advertises: false, reasons: []),
+        .init(testDescription: "舊主機的 hook 請求沒有畫面", source: nil, advertises: false, reasons: []),
+        .init(testDescription: "新主機的畫面請求什麼都沒給", source: .screen, advertises: true, reasons: [.unreadContent]),
     ]
 
     @Test("主機沒說要做什麼、或完整程度看不懂時收起放行", arguments: contents)
     func unreadContent(_ row: ContentCase) {
-        var content = Self.content(preview: row.preview)
+        var content = Self.content(input: row.input, preview: row.preview)
         content.completeness = row.completeness
         content.screenDetails = row.details
 
-        #expect(ApprovalRestriction(content, source: row.source).reasons == row.reasons)
+        #expect(ApprovalRestriction(content, source: row.source, advertisesCompleteness: row.advertises).reasons == row.reasons)
     }
 
     @Test("畫面欄位的每一段文字都檢查看不見的字元", arguments: [
@@ -85,7 +99,7 @@ struct ApprovalRestrictionTests {
         content.completeness = .complete
         content.screenDetails = details
 
-        #expect(ApprovalRestriction(content, source: .screen).reasons == [.invisibleCharacters])
+        #expect(ApprovalRestriction(content, source: .screen, advertisesCompleteness: nil).reasons == [.invisibleCharacters])
     }
 
     @Test("固定按鈕代表的畫面選項:第一個不會被記住的 allow 與 deny;其他來源沒有")
@@ -128,20 +142,20 @@ struct ApprovalRestrictionTests {
 
     @Test("受限時只有拒絕類的回答可以送", arguments: choices)
     func restrictedChoices(_ row: ChoiceCase) {
-        let restriction = ApprovalRestriction(Self.content(preview: Self.hidden, options: Self.options), source: .screen)
+        let restriction = ApprovalRestriction(Self.content(preview: Self.hidden, options: Self.options), source: .screen, advertisesCompleteness: nil)
 
         #expect(restriction.permits(row.choice) == row.permitted)
     }
 
     @Test("沒受限時什麼都能送", arguments: choices)
     func unrestrictedChoices(_ row: ChoiceCase) {
-        #expect(ApprovalRestriction(Self.content(options: Self.options), source: .screen).permits(row.choice))
+        #expect(ApprovalRestriction(Self.content(options: Self.options), source: .screen, advertisesCompleteness: nil).permits(row.choice))
     }
 
     @Test("受限時不列固定的允許一次,另列的選項只剩拒絕")
     func restrictedButtons() {
-        let restricted = ApprovalRestriction(Self.content(preview: Self.hidden, options: Self.options), source: .screen)
-        let free = ApprovalRestriction(Self.content(options: Self.options), source: .screen)
+        let restricted = ApprovalRestriction(Self.content(preview: Self.hidden, options: Self.options), source: .screen, advertisesCompleteness: nil)
+        let free = ApprovalRestriction(Self.content(options: Self.options), source: .screen, advertisesCompleteness: nil)
 
         #expect(!restricted.showsAllowOnce)
         #expect(restricted.listedOptions.map(\.index) == [3])
@@ -166,6 +180,27 @@ struct ApprovalRestrictionTests {
         #expect(model.card(forPane: "w1:p6")?.isAwaiting == true)
         #expect(await model.answer(.deny, forPane: "w1:p6") == .sent)
         #expect(host.answers.withLock { $0.map(\.choice) } == [.deny])
+    }
+
+    @Test("model:舊主機的畫面請求請使用者更新,卡片與送出用同一份規則", arguments: [
+        (features: ["agent_requests"], reason: ApprovalWithholdingReason.hostOutdated),
+        (features: ["agent_requests", "approval_completeness"], reason: .unreadContent),
+    ])
+    func modelUsesHostCapability(_ row: (features: [String], reason: ApprovalWithholdingReason)) async throws {
+        let host = AgentRequestsModelTests.FakeAgentRequestHost(features: row.features)
+        let model = AgentRequestsModel(host: host)
+        let observing = Task { await model.observe() }
+        defer { observing.cancel() }
+        try await pollWhile { host.subscriptions.withLock({ $0 }) == 0 }
+        var request = AgentRequestBoardTests.permission("a", pane: "w1:p6")
+        request.permission = Self.content(preview: nil, options: Self.options)
+        request.source = .screen
+        host.push(.snapshot([request]))
+        try await pollWhile { !model.isLive }
+
+        #expect(model.restriction(Self.content(preview: nil), source: .screen).reasons == [row.reason])
+        #expect(await model.answer(.allowOnce, forPane: "w1:p6") == .approvalWithheld)
+        #expect(await model.answer(.denyWithReason("no"), forPane: "w1:p6") == .sent)
     }
 
     struct QuestionCase: CustomTestStringConvertible, Sendable {

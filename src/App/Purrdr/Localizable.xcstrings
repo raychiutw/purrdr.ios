@@ -14363,17 +14363,6 @@
         }
       }
     },
-    "Purrdr can’t see what you’d be allowing. Check it on the host before answering." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Purrdr 看不到你會允許什麼。請先到主機上看完整內容，再回答。"
-          }
-        }
-      }
-    },
     "Purrdr Is Locked" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14601,6 +14590,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Purrdr 無法把檔案存到這個資料夾。"
+          }
+        }
+      }
+    },
+    "Purrdr can’t see what you’d be allowing. Check it on the host before answering." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 看不到你會允許什麼。請先到主機上看完整內容，再回答。"
           }
         }
       }
@@ -21035,17 +21035,6 @@
         }
       }
     },
-    "This may not be the whole request. Check it on the host before answering." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這可能不是完整的內容。請先到主機上看完整內容，再回答。"
-          }
-        }
-      }
-    },
     "This Page Isn’t Available" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -22880,6 +22869,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這份清單可能包含主機上還開著的 session。"
+          }
+        }
+      }
+    },
+    "This may not be the whole request. Check it on the host before answering." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這可能不是完整的內容。請先到主機上看完整內容，再回答。"
           }
         }
       }
@@ -24750,6 +24750,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "更新主機服務後才看得到縮圖。"
+          }
+        }
+      }
+    },
+    "Update the host service to see what you’d be allowing on your phone. For now, check it on the host before answering." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新主機服務後，手機上才看得到要核准什麼。現在請先到主機上看，再回答。"
           }
         }
       }

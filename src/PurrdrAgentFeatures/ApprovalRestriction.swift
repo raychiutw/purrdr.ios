@@ -6,8 +6,10 @@ public enum ApprovalWithholdingReason: Sendable, CaseIterable {
     case invisibleCharacters
     /// 主機讀不到要核准什麼,或無法確定讀到了每一行(#1702)。
     case unreadContent
-    /// 主機說的完整程度是這版 app 不認得的值:當作不完整。
+    /// 主機說內容被截短、有一部分在終端機畫面外(#1703),或是這版 app 不認得的值:看到的不是全部。
     case incompleteContent
+    /// 主機服務太舊(明確沒宣告 `approval_completeness`),畫面請求什麼都沒給:更新後手機才看得到。
+    case hostOutdated
 }
 
 /// 「能不能允許」的唯一規則:卡片依它決定畫哪些按鈕,`AgentRequestsModel.answer` 送出前也依它擋。
@@ -18,7 +20,10 @@ public struct ApprovalRestriction: Sendable {
     private let permission: HostServiceProtocol.PermissionContent
     private let source: HostServiceProtocol.AgentRequestSource?
 
-    public init(_ permission: HostServiceProtocol.PermissionContent, source: HostServiceProtocol.AgentRequestSource?) {
+    /// `advertisesCompleteness`:主機有沒有宣告 `approval_completeness`,`nil` 是不知道。畫面與 model 一律經 `AgentRequestsModel.restriction`。
+    public init(
+        _ permission: HostServiceProtocol.PermissionContent, source: HostServiceProtocol.AgentRequestSource?, advertisesCompleteness: Bool?
+    ) {
         self.permission = permission
         self.source = source
         if ApprovalText.shownText(of: permission, source: source).contains(where: InvisibleCharacters.isPresent) {
@@ -26,11 +31,13 @@ public struct ApprovalRestriction: Sendable {
         }
         switch permission.completeness {
         case .missing: reasons.append(.unreadContent)
-        case .unrecognized: reasons.append(.incompleteContent)
+        // 其他對話來源的全文就在卡片上(「顯示完整內容」),只是預覽放不下時看得到全部。
+        case .truncated where ApprovalText.fullText(of: permission, source: source) != nil: break
+        case .truncated, .offscreen, .unrecognized: reasons.append(.incompleteContent)
         // 沒有這個欄位的舊主機:畫面來源的請求沒有任何東西可顯示,等於主機沒說要做什麼。
         case nil where source == .screen && ApprovalText.preview(of: permission).isEmpty && ApprovalText.screenDetails(of: permission).isEmpty:
-            reasons.append(.unreadContent)
-        case nil, .complete, .truncated, .offscreen: break
+            reasons.append(advertisesCompleteness == false ? .hostOutdated : .unreadContent)
+        case nil, .complete: break
         }
     }
 
@@ -68,6 +75,8 @@ extension ApprovalText {
     /// 收起放行選項時卡片上的提醒。
     public static func notice(for reason: ApprovalWithholdingReason) -> String {
         switch reason {
+        case .hostOutdated:
+            String(localized: "Update the host service to see what you’d be allowing on your phone. For now, check it on the host before answering.")
         case .invisibleCharacters: String(localized: "This request has hidden characters, so what you see may not be what runs.")
         case .unreadContent: String(localized: "Purrdr can’t see what you’d be allowing. Check it on the host before answering.")
         case .incompleteContent: String(localized: "This may not be the whole request. Check it on the host before answering.")

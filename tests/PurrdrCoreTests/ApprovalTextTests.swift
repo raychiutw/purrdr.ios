@@ -28,7 +28,7 @@ struct ApprovalTextTests {
         #expect(ApprovalText.workingFolder(of: old) == nil)
     }
 
-    @Test("共用案例:讀不到內容才收起放行,畫面欄位依摘要、內容、備註、問題的順序原樣顯示")
+    @Test("共用案例:看不到全部內容才收起放行(其他來源有全文除外),畫面欄位依摘要、內容、備註、問題的順序原樣顯示")
     func completenessCases() throws {
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "vendor/purrdr-host/protocol/approval-completeness-cases.json")
@@ -39,13 +39,22 @@ struct ApprovalTextTests {
             let source = object["source"] as? String
             var expected = try #require(object["expected"] as? [String: Any])
             expected["tool_name"] = "Tool"
-            expected["tool_input_json"] = "{}"
+            expected["tool_input_json"] = object["tool_input_json"] as? String ?? ""
             expected["options"] = [Any]()
             let permission = try JSONDecoder().decode(
                 HostServiceProtocol.PermissionContent.self, from: JSONSerialization.data(withJSONObject: expected))
             let restriction = ApprovalRestriction(
-                permission, source: source == "screen" ? .screen : source == "agent_source" ? .agentSource : nil)
-            #expect(restriction.reasons.contains(.unreadContent) == (expected["completeness"] as? String == "missing"), name)
+                permission, source: source == "screen" ? .screen : source == "agent_source" ? .agentSource : nil,
+                advertisesCompleteness: true)
+            let completeness = expected["completeness"] as? String
+            let expectedReasons: [ApprovalWithholdingReason] =
+                switch completeness {
+                case "complete": []
+                case "missing": [.unreadContent]
+                case "truncated" where source == "agent_source": []
+                default: [.incompleteContent]
+                }
+            #expect(restriction.reasons == expectedReasons, name)
             let details = expected["screen_details"] as? [String: String] ?? [:]
             #expect(
                 ApprovalText.screenDetails(of: permission).map(\.text)
