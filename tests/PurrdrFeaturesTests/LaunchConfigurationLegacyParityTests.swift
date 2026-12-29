@@ -84,6 +84,7 @@ struct LaunchConfigurationLegacyParityTests {
         ("-uiTestingPlusOff", ["-uiTesting"], { $0.disablesPlus }),
         ("-uiTestingFileManagementOff", ["-uiTesting"], { $0.fileManagementStartsOff }),
         ("-uiTestingLiveActivityOff", ["-uiTesting"], { $0.disablesLiveActivity }),
+        ("-uiTestingAnimationReport", ["-uiTesting"], { $0.reportsAnimations }),
         ("-uiTestingRelayMode", ["-uiTesting"], { $0.enablesRelayMode }),
         ("-uiTestingNoMember", ["-uiTesting"], { $0.usesTestingSignIn }),
         ("-uiTestingLinkMerge", ["-uiTesting"], { $0.usesTestingSignIn }),

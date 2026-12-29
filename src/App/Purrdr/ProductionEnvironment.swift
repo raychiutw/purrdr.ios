@@ -179,7 +179,7 @@ enum ProductionEnvironment {
             inputSources: LaunchEnvironment.InputSources(pairingCodeScan: .camera, recentPhotos: .system, video: .system, fileUpload: .system),
             viewFlags: LaunchEnvironment.ViewFlags(
                 allowsTestingLinks: false, usesTestingSignIn: false, tracksReadingDrift: false,
-                hidesOtherAgentsWaiting: false),
+                hidesOtherAgentsWaiting: false, reportsAnimations: false),
             appLock: AppLock(authenticator: SystemDeviceOwnerAuthenticator(), defaults: .standard))
     }
 }
