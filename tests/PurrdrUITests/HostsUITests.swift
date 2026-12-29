@@ -50,7 +50,7 @@ final class HostsUITests: XCTestCase {
     /// 連線設定、取消、名稱與圖示(首頁直接改)、刪除與匯入:從首頁開始(#742)。
     @MainActor
     func testSeededHostConnectionShareRemoveAndImport() throws {
-        let app = XCUIApplication.launchUITesting(flags: [.seedHost])
+        let app = XCUIApplication.launchUITesting(flags: [.seedHost, .uiTestingAnimationReport])
         openHosts(app)
 
         step("開連線設定") {
@@ -67,6 +67,9 @@ final class HostsUITests: XCTestCase {
             XCTAssertTrue(app.navigationBars["Connection Methods"].waitUntilExists(timeout: 5), "返回後沒有回到連線方式頁")
             app.goBackOnePage()
         }
+
+        // 診斷元素要在:卡住時才有東西可印(#1713)。
+        XCTAssertTrue(app.otherElements["testing.animations"].firstMatch.exists, "沒有動畫診斷元素")
 
         step("取消編輯:沒改動與改了位址") {
             cancelEditingWithKeyboardUp(app, edits: false, label: "en")

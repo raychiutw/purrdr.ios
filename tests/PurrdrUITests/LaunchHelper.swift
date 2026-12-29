@@ -351,7 +351,19 @@ extension XCUIApplication {
     /// 返回上一頁(導覽列左上的返回鈕)。
     @MainActor
     func goBackOnePage() {
+        let started = Date()
         navigationBars.buttons.element(boundBy: 0).tap()
+        // 點按後 XCTest 會等 app 的動畫結束,等不到時一次卡 60 秒(#1713):此時印出 app 還掛著的圖層動畫。
+        // 只影響診斷輸出,不影響成敗;要有 `-uiTestingAnimationReport`。
+        if Date().timeIntervalSince(started) > 30 { printRemainingAnimations() }
+    }
+
+    /// 返回鈕點完卡很久時的診斷輸出(#1713)。
+    @MainActor
+    private func printRemainingAnimations() {
+        let probe = otherElements["testing.animations"].firstMatch
+        guard probe.exists else { return }
+        print("[remaining-animations] \(probe.value as? String ?? "")")
     }
 
     /// 聊天 tab 右上的新增聊天(`square.and.pencil`)。
