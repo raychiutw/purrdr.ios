@@ -113,6 +113,21 @@ struct LastChatRestoreTests {
         #expect(app.store.load() == nil)
     }
 
+    @Test("這次讀不到主機清單:停在列表,記錄留著(下次讀得到再回去)")
+    func unreadableHostListKeepsRecord() {
+        let store = InMemoryLastChatStore(Self.chat)
+        let hosts = HostsModel(
+            store: UnreadableHostStore(), demoChannel: InertHostChannel(), hostService: BridgesByAddress([:]).access(), lastChat: store,
+            makeChannel: BridgesByAddress([:]).make)
+        hosts.load()
+        let navigation = TopNavigationModel(hosts: hosts)
+
+        navigation.restoreLastChat()
+
+        #expect(navigation.selectedChat == nil)
+        #expect(store.load() == Self.chat)
+    }
+
     @Test("聊天已關閉:回列表,不跳任何說明", arguments: [
         snapshot(agents: false), snapshot(agents: false, panes: [Pane(id: paneID, workspaceID: "w1", tabID: "w1:t1")]),
     ])
@@ -235,4 +250,11 @@ struct LastChatRestoreTests {
         UserDefaultsLastChatStore(defaults: defaults).save(nil)
         #expect(UserDefaultsLastChatStore(defaults: defaults).load() == nil)
     }
+}
+
+@MainActor
+private final class UnreadableHostStore: HostStore {
+    func loadHosts() throws -> [HostConfiguration] { throw CocoaError(.fileReadNoPermission) }
+    func save(_ host: HostConfiguration) throws {}
+    func delete(_ id: UUID) throws {}
 }

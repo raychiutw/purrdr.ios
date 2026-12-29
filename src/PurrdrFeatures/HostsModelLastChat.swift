@@ -16,7 +16,8 @@ extension HostsModel {
 
     /// 要還原的聊天:一次啟動只交出一次(多視窗只有第一個還原);主機已移除時清掉記錄。
     func takeChatToRestore() -> ChatRoute? {
-        guard !didTakeLastChat else { return nil }
+        // 這次讀不到主機清單就分不出主機是不是已移除:不還原,記錄留著。
+        guard !didTakeLastChat, loadError == nil else { return nil }
         didTakeLastChat = true
         guard !isDemoMode, let chat = lastChat.load() else { return nil }
         guard case .host(let id) = chat.host, listedHostIDs.contains(id) else {
