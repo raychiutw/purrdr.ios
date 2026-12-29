@@ -9,6 +9,7 @@ import PurrdrCore
 /// - weather-app(`w2:p1`)一開始就卡在 Bash 權限;手機答了就變成完成。
 /// - 在 ledger 輸入「ask terminal」→ 主機讀不懂畫面,以 `terminal_only` 的提問送來。
 /// - 在 ledger(`w1:p1`)輸入觸發語:「trust」→ 資料夾信任(狀態仍是完成,prompt 被 `agent_input_pending` 拒絕),以畫面來源的核准請求送來。
+/// - 在任一聊天輸入「ask partial」→ 內容被收合的核准(畫面來源),手機只能拒絕(#1703)。
 /// - 模型、effort、權限模式的切換由 `agent.controls.switch` 直接改這裡記的目前值(`switchedModels`、`switchedEfforts`、`permissionModes`),
 ///   不經任何畫面文字(ADR-0037、#1407)。
 /// - 工作中的 Codex(`w3:p1`)畫面上有正在寫的散文(即時預覽);收到 Esc 或 ctrl+c(停止、強制結束)就變完成(#44)。
@@ -94,6 +95,7 @@ struct DemoAnswers {
         switch text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
         case "trust": stages[paneID] = .trust
         case "ask terminal": stages[paneID] = .question
+        case "ask partial": stages[paneID] = .bashPermission
         default: break
         }
         promptCounts[paneID, default: 0] += 1

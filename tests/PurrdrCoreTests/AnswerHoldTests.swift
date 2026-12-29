@@ -123,12 +123,28 @@ struct AnswerHoldTests {
 
         f.host.push(.closed(id: "b", outcome: .answeredOnTerminal))
         try await pollWhile { f.clock.requested.count < 3 }
+        // 前兩次的計時放行,並等它們的工作整個跑完再斷言。
+        let stale = f.model.holdTimers.filter { $0.key < 3 }.map(\.value)
+        #expect(stale.count == 2)
         f.clock.expire(0)
         f.clock.expire(1)
-        try await pollWhile { f.model.isAnswerHeld("b") }
+        for timer in stale { await timer.value }
 
         #expect(f.model.isAnswerHeld("a"))
         try await f.expireHolds(count: 3, releasing: "a")
+    }
+
+    @Test("卡在最前面的請求:提問優先於較新的核准,和畫面同一個順序")
+    func questionIsInFront() async throws {
+        let question = HostServiceProtocol.AgentRequest(
+            agentRequestId: "q", kind: .question, paneId: Self.pane, sessionId: "s", openedAt: 1,
+            question: .init(questions: [.init(question: "Q", options: [.init(label: "甲")], multiSelect: false)]))
+        let f = try await Self.fixture([question, Self.permission("a")])
+        defer { f.observing.cancel() }
+
+        #expect(f.model.frontCard(forPane: Self.pane)?.id == "q")
+        #expect(f.model.card(forPane: Self.pane)?.id == "a")
+        f.clock.expireAll()
     }
 
     @Test("VoiceOver 或切換控制開著:不擋;中途打開也立刻放行")

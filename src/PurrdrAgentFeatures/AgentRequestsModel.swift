@@ -66,6 +66,8 @@ public final class AgentRequestsModel {
     }
     /// 剛出現或剛換上來、還不收回答的請求;值是第幾次擋,只有最後一次的計時能放行。
     private var heldRequests: [String: Int] = [:]
+    /// 測試接點:還沒跑完的放行計時,以第幾次擋為鍵。
+    @ObservationIgnored package private(set) var holdTimers: [Int: Task<Void, Never>] = [:]
     private var isAssistiveControlActive = false
     @ObservationIgnored private var holdCount = 0
     /// 每個 Pane 上次擺在卡片位置的請求:換成別的才重新擋,同一個請求只是更新狀態不算。
@@ -133,8 +135,7 @@ public final class AgentRequestsModel {
         let known = Set(old.cards.map(\.id))
         var arrived = Set(board.cards.filter { $0.isAwaiting && !known.contains($0.id) }.map(\.id))
         for paneID in Set(board.cards.map(\.request.paneId)) {
-            // 和畫面同一個順序(`NeedsYouRow`):提問優先,否則最新要顯示的一張。
-            guard let front = awaitingQuestionCard(forPane: paneID) ?? board.card(forPane: paneID), frontRequestIDs[paneID] != front.id else { continue }
+            guard let front = frontCard(forPane: paneID), frontRequestIDs[paneID] != front.id else { continue }
             frontRequestIDs[paneID] = front.id
             if front.isAwaiting { arrived.insert(front.id) }
         }
@@ -146,10 +147,12 @@ public final class AgentRequestsModel {
         holdCount += 1
         let generation = holdCount
         heldRequests[requestID] = generation
-        Task { [weak self] in
+        holdTimers[generation] = Task { [weak self] in
             try? await sleep(Self.answerHold)
-            guard self?.heldRequests[requestID] == generation else { return }
-            self?.heldRequests[requestID] = nil
+            guard let self else { return }
+            holdTimers[generation] = nil
+            guard heldRequests[requestID] == generation else { return }
+            heldRequests[requestID] = nil
         }
     }
 
@@ -180,6 +183,11 @@ public final class AgentRequestsModel {
         let queue = board.cards.filter { $0.request.paneId == card.request.paneId && $0.isAwaiting && $0.request.kind == .question }
         guard let index = queue.firstIndex(where: { $0.id == requestID }) else { return nil }
         return QuestionQueuePosition(index: index + 1, total: queue.count, source: String(card.request.sessionId.prefix(8)))
+    }
+
+    /// 這個 Pane 擺在卡片位置的那一張:等回答的提問優先,否則最新要顯示的一張。畫面與「換上來先不收回答」用同一個。
+    public func frontCard(forPane paneID: String) -> AgentRequestCard? {
+        awaitingQuestionCard(forPane: paneID) ?? card(forPane: paneID)
     }
 
     /// 這個 Pane 等著回答的提問(同一個 Pane 有好幾個時,一次一張,先到的先答)。
@@ -293,6 +301,16 @@ public final class AgentRequestsModel {
 
     /// 提示更新主機服務時附的連結:只在提示出現時才有(`showsDenyReasonUpdateHint`),沒有主機頁就是 `nil`。
     package var denyReasonUpdateLink: URL? { showsDenyReasonUpdateHint ? hostSettingsURL : nil }
+
+    /// 舊主機的提醒(看不到要允許什麼)附的更新連結。
+    package func warningUpdateLink(for restriction: ApprovalRestriction) -> URL? {
+        restriction.reasons.contains(.hostOutdated) ? hostSettingsURL : nil
+    }
+
+    /// 拒絕理由提示附的更新連結:卡片上面已經有同一個連結就不再放。
+    package func denyReasonUpdateLink(for restriction: ApprovalRestriction) -> URL? {
+        warningUpdateLink(for: restriction) == nil ? denyReasonUpdateLink : nil
+    }
 
     /// 這張核准卡打到一半的回答。同一個 Pane 上一張卡留下的只有文字可再用,展開的欄位與選的選項不帶過來。
     public func permissionDraft(for card: AgentRequestCard) -> PermissionAnswerDraft {

@@ -37,8 +37,22 @@ public struct ApprovalRestriction: Sendable {
         // 沒有這個欄位的舊主機:畫面來源的請求沒有任何東西可顯示,等於主機沒說要做什麼。
         case nil where source == .screen && ApprovalText.preview(of: permission).isEmpty && ApprovalText.screenDetails(of: permission).isEmpty:
             reasons.append(advertisesCompleteness == false ? .hostOutdated : .unreadContent)
-        case nil, .complete: break
+        case nil: break
+        // 主機說完整,卻沒有任何可顯示的:什麼都沒給就不能允許(#1702)。
+        case .complete where !Self.showsContent(permission, source: source): reasons.append(.unreadContent)
+        case .complete: break
         }
+    }
+
+    /// 卡片上有沒有「要做什麼」可看。工具名稱只有在主機明說工具沒有參數(`preview.state` 是 `none`)時才算全部內容
+    /// (共用案例 `claude-tool-without-arguments`);畫面請求的工具名稱只是畫面標題(「Screen」「Bash command」),不算。
+    private static func showsContent(
+        _ permission: HostServiceProtocol.PermissionContent, source: HostServiceProtocol.AgentRequestSource?
+    ) -> Bool {
+        if !ApprovalText.preview(of: permission).isEmpty || !ApprovalText.screenDetails(of: permission).isEmpty { return true }
+        if ApprovalText.fullText(of: permission, source: source) != nil { return true }
+        return source != .screen && permission.preview?.state == HostServiceProtocol.StructuredReadingState.none
+            && !permission.toolName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     public var withholdsApproval: Bool { !reasons.isEmpty }

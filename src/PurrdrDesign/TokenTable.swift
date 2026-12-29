@@ -72,7 +72,7 @@ extension Token {
             TokenSpec(
                 source: .system(.label, approximation: Shade(0x000000, 0xFFFFFF, 0x000000, 0xFFFFFF), elevated: .init(dark: 0xFFFFFF, darkHighContrast: 0xFFFFFF)),
                 role: .text,
-                on: [.page, .surfaceChat, .surfaceCard, .surfaceField, .surfaceList, .surfaceSelected, .surfaceInset, .surfaceRaised, .bubbleAgent, .capsuleWash],
+                on: [.page, .surfaceChat, .surfaceCard, .surfaceField, .surfaceList, .surfaceSelected, .surfaceInset, .surfaceRaised, .bubbleAgent, .capsuleWash, .searchHighlight],
                 usage: "主要文字")
         case .inkSecondary:
             TokenSpec(
@@ -182,7 +182,8 @@ extension Token {
         case .accentWashStrong:
             TokenSpec(source: .faded(.accentText, Opacity(0.16, 0.16, 0.16, 0.16)), role: .surface, usage: "圖示的淡綠圓底")
         case .searchHighlight:
-            TokenSpec(source: .faded(.accentText, Opacity(0.18, 0.18, 0.18, 0.18)), role: .surface, usage: "搜尋命中的高亮")
+            TokenSpec(source: .faded(.accentText, Opacity(0.18, 0.18, 0.18, 0.18)), role: .surface,
+                over: [.page, .surfaceChat, .surfaceList, .surfaceSelected], usage: "搜尋命中的高亮")
         case .needsYouWash:
             TokenSpec(source: .faded(.statusNeedsYou, Opacity(0.25, 0.25, 0.25, 0.25)), role: .surface, usage: "列上「剛剛」標籤的底")
         case .pressedWash:
