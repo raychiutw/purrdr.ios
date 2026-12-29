@@ -644,7 +644,14 @@ struct SourceTerminalResizedElsewhereTests {
         await connection.expectPaneTerminal(replaying: Base.fixture)
         await Base.stubAgent(Base.agent(), on: connection)
 
+        await connection.holdPaneTerminalReleases()
+
         model.takeOver()
+        // 舊連線的 release 還在路上;沒等它就開新連線的話,下面的順序會看到兩次 open 相連。
+        try await waitUntil { await connection.paneTerminalReleaseCount >= 1 }
+        await mainActorSentinel()
+        _ = await Task.detached { await connection.paneTerminalOpenings.count }.value
+        await connection.releasePaneTerminalReleases()
         try await waitUntil { await connection.paneTerminalOpenings.count == 2 }
 
         #expect(await connection.paneTerminalOpenings.last
