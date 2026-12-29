@@ -167,7 +167,7 @@ struct SSHHostServiceEntryTests {
         let bridges = BridgesByAddress(["studio-mac": InMemoryHostService.unreachable().connection(), "lab": InMemoryHostService.unreachable().connection()])
         let model = HostsModel(
             store: store, demoChannel: InertHostChannel(), hostService: bridges.access(), questionDraftsDirectory: root,
-            makeChannel: ChannelFactory().make)
+            answerHoldSleep: Sleeping.task, makeChannel: ChannelFactory().make)
         model.load()
 
         let session = QuestionAnswerSession(content: .init(questions: []))
@@ -178,5 +178,6 @@ struct SSHHostServiceEntryTests {
         #expect(studioStore.storedRequestIDs() == ["r1"])
         #expect(labStore.storedRequestIDs().isEmpty, "另一台主機看得到這台的草稿(pruneDrafts 會誤刪)")
         #expect(model.member(for: .host(Self.studio.id)).agentRequests?.hasDraftStore == true, "正式組合沒有接草稿存放")
+        #expect(model.member(for: .host(Self.studio.id)).agentRequests?.holdsNewRequests == true, "時鐘沒有接到請求 model(#1705)")
     }
 }

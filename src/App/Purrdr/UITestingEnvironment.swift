@@ -201,7 +201,9 @@ enum UITestingEnvironment {
                 attachmentStore: FileAttachmentStore(directory: FileManager.default.temporaryDirectory.appending(path: "Attachments")),
                 // 模型目錄:UI 測試不給,不連網路。
                 publicModelCatalog: nil,
-                diagnostics: diagnostics, sleep: Sleeping.task))
+                diagnostics: diagnostics, sleep: Sleeping.task,
+                // 剛換上來的請求卡暫不收回答(#1705):UI 測試不擋,規則在 `AnswerHoldTests`。
+                answerHoldSleep: nil))
     }
 
     // MARK: 會員

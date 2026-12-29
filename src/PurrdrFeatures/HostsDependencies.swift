@@ -111,16 +111,19 @@ public struct HostsServices {
     public var publicModelCatalog: (any PublicModelCatalogFetching)?
     public var diagnostics: DiagnosticLog
     public var sleep: Sleep
+    /// 請求卡剛換上來暫不收回答用的時鐘(#1705);`nil` 不擋(UI 測試:自動點按不能等人的反應時間)。
+    public var answerHoldSleep: Sleep?
 
     public init(
         push: PushService?, attachmentStore: any AttachmentStore, publicModelCatalog: (any PublicModelCatalogFetching)?,
-        diagnostics: DiagnosticLog, sleep: @escaping Sleep
+        diagnostics: DiagnosticLog, sleep: @escaping Sleep, answerHoldSleep: Sleep?
     ) {
         self.push = push
         self.attachmentStore = attachmentStore
         self.publicModelCatalog = publicModelCatalog
         self.diagnostics = diagnostics
         self.sleep = sleep
+        self.answerHoldSleep = answerHoldSleep
     }
 }
 
@@ -159,6 +162,7 @@ extension HostsModel {
             fileManagementSettings: stores.fileManagementSettings, chatModes: stores.chatModes, agentRegistrations: stores.agentRegistrations, questionDraftsDirectory: stores.questionDraftsDirectory,
             diagnostics: services.diagnostics,
             publicModelCatalog: services.publicModelCatalog, sleep: services.sleep,
+            answerHoldSleep: services.answerHoldSleep
             )
     }
 }
