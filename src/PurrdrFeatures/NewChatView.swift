@@ -563,6 +563,7 @@ struct FolderPickerView: View {
     var body: some View {
         content
             .appPageContentWidth()
+            .scrollDismissesKeyboard(.immediately) // 新增資料夾的欄位沒有「完成」:捲動就收起
             .navigationTitle(
                 addsProject ? Text("Add Project") : model.title.map { Text(verbatim: $0) } ?? Text("Choose Folder"))
             .hidesCollapsedTitle()

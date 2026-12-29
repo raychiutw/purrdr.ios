@@ -19,7 +19,7 @@ final class NewItemUITests: XCTestCase {
         folderName.tap()
         folderName.typeEnglish("beds")
         app.element("folderPicker.create").tapWhenReady()
-        app.dismissKeyboard()
+        dismissKeyboard(in: app)
         let add = app.buttons["folderPicker.add"]
         XCTAssertTrue(app.reveal(add), "沒有加入鈕")
         XCTAssertTrue(add.wait(timeout: 10) { $0.label.contains("beds") }, "加入鈕沒寫資料夾名稱:\(add.label)")
@@ -31,7 +31,7 @@ final class NewItemUITests: XCTestCase {
         XCTAssertTrue(app.reveal(message), "沒有第一則訊息欄")
         message.tap()
         message.typeEnglish("Please lose this one")
-        app.dismissKeyboard()
+        dismissKeyboard(in: app)
         submit(in: app)
         let composer = app.element("composer.text")
         XCTAssertTrue(composer.waitUntilExists(timeout: 15), "沒有打開新對話")
@@ -43,7 +43,7 @@ final class NewItemUITests: XCTestCase {
         XCTAssertTrue(name.waitUntilExists(timeout: 10), "沒有名字欄")
         name.tap()
         name.typeEnglish("Gardener")
-        app.dismissKeyboard()
+        dismissKeyboard(in: app)
         submit(in: app)
         XCTAssertTrue(composer.waitUntilExists(timeout: 15), "新增 Bot 後沒有打開對話")
         app.goBackOnePage()
@@ -52,7 +52,7 @@ final class NewItemUITests: XCTestCase {
         XCTAssertTrue(name.waitUntilExists(timeout: 10), "沒有名稱欄")
         name.tap()
         name.typeEnglish("Crew")
-        app.dismissKeyboard()
+        dismissKeyboard(in: app)
         let member = app.element("newItem.member.docs")
         XCTAssertTrue(app.reveal(member), "沒有可以選的 Bot")
         member.tap()
@@ -65,6 +65,13 @@ final class NewItemUITests: XCTestCase {
         app.openNewChat()
         app.buttons[title].firstMatch.tapWhenReady()
         XCTAssertTrue(app.element("newItem.page").waitUntilExists(timeout: 10), "沒有「\(title)」的表單")
+    }
+
+    /// 表單與資料夾頁捲動就收起鍵盤(這裡沒有聊天輸入列,不能用點空白處的 `dismissKeyboard`)。
+    @MainActor
+    private func dismissKeyboard(in app: XCUIApplication) {
+        app.swipeUp()
+        XCTAssertTrue(app.keyboards.firstMatch.waitUntilGone(timeout: 5), "鍵盤沒有收起")
     }
 
     @MainActor
