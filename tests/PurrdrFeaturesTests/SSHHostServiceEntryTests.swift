@@ -16,15 +16,21 @@ private struct ManagedBridge: ForwardingHostConnection, HostServiceManaging {
     func reconnectForHostServiceVersion() async throws -> String? { nil }
 }
 
-/// 做完再送的替身:能力存在就好,內容用不到。
+/// 有 Send When Done 佇列的橋接連線:佇列操作轉給假主機佇列。
 private struct SendWhenDoneBridge: ForwardingHostConnection, SendWhenDoneHosting {
     let base: any HostConnection
-    func sendWhenDoneAvailability() async -> SendWhenDoneAvailability { .available }
-    func sendWhenDoneQueues() async throws -> [SendWhenDoneQueue] { [] }
-    func sendWhenDoneAdd(paneID: String, text: String, expectedSession: String) async throws -> String { "1" }
-    func sendWhenDoneRemove(paneID: String, itemID: String) async throws {}
-    func sendWhenDoneReorder(paneID: String, itemIDs: [String]) async throws {}
-    func sendWhenDoneChanges() async throws -> AsyncThrowingStream<SendWhenDoneChange, any Error> { AsyncThrowingStream { $0.finish() } }
+    var queue = FakeSendWhenDoneHost()
+    func sendWhenDoneAvailability() async -> SendWhenDoneAvailability { await queue.sendWhenDoneAvailability() }
+    func sendWhenDoneQueues() async throws -> [SendWhenDoneQueue] { try await queue.sendWhenDoneQueues() }
+    func sendWhenDoneRemove(paneID: String, itemID: String) async throws {
+        try await queue.sendWhenDoneRemove(paneID: paneID, itemID: itemID)
+    }
+    func sendWhenDoneReorder(paneID: String, itemIDs: [String]) async throws {
+        try await queue.sendWhenDoneReorder(paneID: paneID, itemIDs: itemIDs)
+    }
+    func sendWhenDoneChanges() async throws -> AsyncThrowingStream<SendWhenDoneChange, any Error> {
+        try await queue.sendWhenDoneChanges()
+    }
 }
 
 /// 已存的 SSH 主機(舊版 app 升級上來的主機):主機頁「主機服務」區要有安裝或更新入口(#778、#779、A1)。
@@ -146,14 +152,26 @@ struct SSHHostServiceEntryTests {
         #expect(!HostServiceUpdateConfirmation.message(workingAgents: 0).contains("interrupt"))
     }
 
-    @Test("SSH 主機經橋接也有做完再送(與 HTTPS 一致)")
-    func sshHostOffersSendWhenDone() {
+    @Test("聊天讀得到主機佇列裡既有的訊息,而且刪得掉(SSH 經橋接,#1718)")
+    func existingQueuedMessagesCanStillBeDeleted() async throws {
         let store = MemoryHostStore()
         store.hosts = [Self.studio]
-        let bridges = BridgesByAddress(["studio-mac": SendWhenDoneBridge(base: FakeHostConnection())])
+        let item = SendWhenDoneItem(id: "q1", text: "舊版 app 排的訊息", expectedSession: "s-1")
+        let queue = FakeSendWhenDoneHost(queues: [SendWhenDoneQueue(paneID: "w1:p1", items: [item])])
+        let bridges = BridgesByAddress(["studio-mac": SendWhenDoneBridge(base: FakeHostConnection(), queue: queue)])
         let model = HostsModel(store: store, demoChannel: InertHostChannel(), hostService: bridges.access(), makeChannel: ChannelFactory().make)
         model.load()
-        #expect(model.member(for: .host(Self.studio.id)).sendWhenDoneHost != nil)
+        let chat = model.member(for: .host(Self.studio.id)).conversation(ChatRoute(host: .host(Self.studio.id), paneID: "w1:p1"), sessionID: nil)
+        let loaded = try #require(chat.sendWhenDoneQueue, "聊天沒有讀主機佇列")
+        let running = Task { await loaded.run() }
+        defer { running.cancel() }
+        try await waitUntil { await MainActor.run { loaded.hasLoaded } }
+        #expect(loaded.items == [item])
+
+        await loaded.remove("q1")
+
+        #expect(await queue.calls.contains(.remove(paneID: "w1:p1", itemID: "q1")))
+        try await waitUntil { await MainActor.run { loaded.items.isEmpty } }
     }
 
     @Test("提問草稿存在各主機自己的資料夾:app 重開還在、一台的清理不動另一台的(B6)")

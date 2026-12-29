@@ -7070,7 +7070,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "diff 太大"
+            "value" : "差異太大"
           }
         }
       }
@@ -9632,13 +9632,13 @@
         }
       }
     },
-    "Install the Purrdr host service for send-when-done and stuck alerts" : {
+    "Install the Purrdr host service for stuck alerts" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在主機裝主機服務，可用「做完再送」與卡住提醒"
+            "value" : "在主機裝主機服務，可用卡住提醒"
           }
         }
       }
@@ -11062,6 +11062,17 @@
         }
       }
     },
+    "Monthly" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每月"
+          }
+        }
+      }
+    },
     "More" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11861,6 +11872,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "沒有記錄輸出"
+          }
+        }
+      }
+    },
+    "No plan usage for this chat. The host may not be able to tell which account it uses." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個聊天沒有方案用量。主機可能判斷不出它用哪個帳號。"
           }
         }
       }
@@ -13301,7 +13323,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "開啟 Subagent"
+            "value" : "開啟子 Agent"
           }
         }
       }
@@ -15630,13 +15652,13 @@
         }
       }
     },
-    "Recommended · Install the Purrdr host service for send-when-done and stuck alerts" : {
+    "Recommended · Install the Purrdr host service for stuck alerts" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "建議 · 在主機裝主機服務，可用「做完再送」與卡住提醒"
+            "value" : "建議 · 在主機裝主機服務，可用卡住提醒"
           }
         }
       }
@@ -16942,28 +16964,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "傳送測試通知"
-          }
-        }
-      }
-    },
-    "Send When Done" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "做完再送"
-          }
-        }
-      }
-    },
-    "Send When Done needs a newer Purrdr host service. In Settings > Hosts, open this host to install or update it." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「做完再送」需要較新的主機服務。在「設定 > 主機」打開這台主機，安裝或更新。"
           }
         }
       }
@@ -19616,17 +19616,6 @@
         }
       }
     },
-    "The Send When Done queue is full (20 messages). Wait for some to send or delete one." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「做完再送」佇列已滿(20 則)。等部分送出或刪除一則。"
-          }
-        }
-      }
-    },
     "The Tailscale sign-in wasn’t finished in time. Try again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -20975,7 +20964,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Subagent 開始後，它的訊息會顯示在這裡。"
+            "value" : "子 Agent 開始後，它的訊息會顯示在這裡。"
           }
         }
       }
@@ -21739,17 +21728,6 @@
         }
       }
     },
-    "This chat isn’t ready yet, so the message can’t be queued. Try again in a moment." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這個聊天還沒準備好,暫時無法排入佇列。請稍後再試。"
-          }
-        }
-      }
-    },
     "This clears all traffic recorded on this device." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -22025,17 +22003,6 @@
         }
       }
     },
-    "This device is paired read-only, so it can’t queue messages." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這支裝置配對為唯讀,無法排入訊息。"
-          }
-        }
-      }
-    },
     "This device is paired read-only, so it can’t send anything to this host." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -22262,7 +22229,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這個 diff 太大，無法在這台裝置上顯示。"
+            "value" : "這個差異太大，無法在這台裝置上顯示。"
           }
         }
       }
@@ -22383,7 +22350,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這個檔案不是文字，沒有 diff 可以顯示。"
+            "value" : "這個檔案不是文字，沒有差異可以顯示。"
           }
         }
       }
@@ -23605,7 +23572,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這個 Subagent 的訊息不在這台主機上。"
+            "value" : "這個子 Agent 的訊息不在這台主機上。"
           }
         }
       }
@@ -23715,7 +23682,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這個版本的 Purrdr 無法顯示這個 diff。"
+            "value" : "這個版本的 Purrdr 無法顯示這個差異。"
           }
         }
       }
@@ -25040,6 +25007,17 @@
         }
       }
     },
+    "Update the host service on this host to see plan usage for this chat." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請更新這台主機的主機服務，才能看這個聊天的方案用量。"
+          }
+        }
+      }
+    },
     "Update the host service to change Ultracode." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -25777,13 +25755,13 @@
         }
       }
     },
-    "Want send-when-done and stuck alerts? You can also install the host service on that host." : {
+    "Want stuck alerts? You can also install the host service on that host." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "想用「做完再送」和卡住提醒？也可以在那台主機裝主機服務。"
+            "value" : "想用卡住提醒？也可以在那台主機裝主機服務。"
           }
         }
       }

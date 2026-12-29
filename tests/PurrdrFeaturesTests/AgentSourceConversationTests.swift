@@ -104,6 +104,33 @@ struct AgentSourceConversationTests {
         #expect(await fake.typedCalls == ["readSnapshot"])
     }
 
+    @Test("來源聊天:用量帶自己的 Pane 查,context 照對話給的顯示,唯讀裝置也一樣")
+    func contextAndUsagePane() async {
+        var page = HostServiceProtocol.ConversationPage(
+            reset: true, messages: [ConversationHostReferenceTests.json("m1")], cursor: "c1")
+        page.progress = .init(context: .init(tokens: 36_000, limit: 200_000))
+        let setup = await Self.model(Self.chat([.read]), pages: [page])
+
+        await setup.model.poll()
+        await setup.model.refreshSessionStatusIfDue()
+
+        #expect(setup.model.features.usage)
+        #expect(setup.model.sourceUsagePaneID == Self.paneID)
+        #expect(setup.model.displayProgress.contextPercent == 18)
+        #expect(!setup.model.isSessionStatusLoading)
+    }
+
+    @Test("herdr 聊天的用量照舊:不帶 Pane")
+    func herdrUsageHasNoPane() {
+        let model = ConversationModel(
+            client: HerdrClient(connection: FakeHostConnection()), transcripts: TranscriptReader(connection: FakeHostConnection()),
+            paneID: "w1:p1", knownSessionID: nil, knownAgent: Agent(paneID: "w1:p1", workspaceID: "w1", kind: "claude", status: .idle),
+            cache: InMemoryConversationCache(), clock: TestClock().clock)
+
+        #expect(model.features.usage)
+        #expect(model.sourceUsagePaneID == nil)
+    }
+
     @Test("只能讀的來源聊天:沒有模型與權限模式、停止、送出評論與回覆的入口")
     func readOnlyCapabilityHidesEntries() async {
         let page = HostServiceProtocol.ConversationPage(

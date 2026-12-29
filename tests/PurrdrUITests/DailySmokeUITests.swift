@@ -949,14 +949,18 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.buttons["Pin"].firstMatch.waitUntilGone(timeout: 5), "選單沒有收起")
             XCTAssertTrue(UITestWait.until(timeout: 5) { row.isHittable }, "選單收起後點不到列")
         }
-        step("其他來源的對話:可以讀、送訊息與停止,沒有附件、終端機與用量(#1602、#1605)") {
+        step("其他來源的對話:可以讀、送訊息與停止、看用量,沒有附件與終端機(#1602、#1605、#1712)") {
             app.element("spaces.tab.demo/orca:demo-1").tapWhenReady()
             let reply = app.element("conversation.agent")
             XCTAssertTrue(reply.waitUntilExists(timeout: 10), "沒有讀到對話")
-            XCTAssertFalse(app.element("conversation.more").exists, "沒有資料時不該有「⋯」")
             XCTAssertFalse(app.element("composer.attach").exists, "不該有附件")
-            XCTAssertFalse(app.element("conversation.usage").exists, "不該有用量環")
             XCTAssertFalse(app.element("terminal.open").exists, "不該有終端機")
+            // 用量環與面板和 herdr 的聊天一樣:context 與這段對話帳號的方案用量(#1712)。
+            app.buttons["conversation.usage"].firstMatch.tapWhenReady()
+            XCTAssertTrue(app.element("usage.sheet.context").waitUntilExists(timeout: 10), "沒有 context 用量")
+            XCTAssertTrue(app.reveal(app.element("usage.sheet.fiveHour")), "沒有方案用量")
+            app.element("panel.close").tapWhenReady()
+            XCTAssertTrue(app.element("usage.sheet.fiveHour").waitUntilGone(timeout: 5), "用量面板沒有收起")
             let text = app.element("composer.text")
             XCTAssertTrue(text.waitUntilExists(timeout: 5), "沒有輸入框")
             text.tap()
@@ -1015,6 +1019,12 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(text.label.contains("Garden Crew"), "VoiceOver 沒念到群組:\(text.label)")
             XCTAssertFalse(app.element("composer.attach").exists, "群組聊天不該有附件")
             XCTAssertFalse(app.element("composer.groupHint").exists, "還沒打字時由輸入框的提示說明")
+            // 判斷不出這段對話用哪個帳號:說明,不顯示 0%(#1712)。
+            app.buttons["conversation.usage"].firstMatch.tapWhenReady()
+            XCTAssertTrue(app.reveal(app.element("usage.sheet.unknownAccount")), "沒有判斷不出帳號的說明")
+            XCTAssertFalse(app.element("usage.sheet.fiveHour").exists, "判斷不出帳號不該顯示方案用量")
+            app.element("panel.close").tapWhenReady()
+            XCTAssertTrue(app.element("usage.sheet.unknownAccount").waitUntilGone(timeout: 5), "用量面板沒有收起")
             text.tap()
             text.typeEnglish("Friday is mine.")
             XCTAssertTrue(app.element("composer.groupHint").waitUntilExists(timeout: 5), "打字後沒有群組說明")

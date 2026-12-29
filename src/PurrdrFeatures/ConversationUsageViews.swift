@@ -178,6 +178,10 @@ struct UsageContentView: View {
             note(Text("Loading plan usage…"), identifier: "usage.sheet.loading")
         case .noData:
             note(Text("\(entry.agent.planUsageShortName) hasn’t reported plan usage yet."), identifier: "usage.sheet.noData")
+        case .unknownAccount:
+            note(
+                Text("No plan usage for this chat. The host may not be able to tell which account it uses."),
+                identifier: "usage.sheet.unknownAccount")
         case .needsEnable:
             VStack(alignment: .leading, spacing: 8) {
                 note(

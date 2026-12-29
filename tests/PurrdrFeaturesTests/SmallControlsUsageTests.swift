@@ -4,16 +4,6 @@ import Testing
 /// 小控制項改系統原生的原始碼守門(#627、spec #612):不自畫的就不要長回來。
 @Suite("小控制項用系統原生")
 struct SmallControlsUsageTests {
-    @Test("做完再送是系統 Toggle,停用時 .disabled,不再用按鈕假裝開關或跳 alert")
-    func sendWhenDoneIsSystemToggle() throws {
-        let toggle = try #require(try SourceScan.file("SendWhenDoneViews.swift").declaration("struct", "SendWhenDoneToggle"))
-        #expect(toggle.contains("Toggle(isOn:"))
-        #expect(toggle.contains(".disabled("))
-        #expect(!toggle.contains(".alert("))
-        #expect(!toggle.contains(".isToggle"))
-        #expect(!toggle.contains(".opacity("))
-    }
-
     @Test("流量頁整頁是系統 List,列尾 > 與分隔線由系統給")
     func dataUsageIsList() throws {
         let usage = try SourceScan.file("DataUsageView.swift")

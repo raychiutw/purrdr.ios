@@ -704,11 +704,12 @@ public actor HTTPSHostConnection: HostConnection {
         case .cwdNotAllowed: GitChangesError.cwdNotAllowed
         case .notGitRepository: GitChangesError.notGitRepository
         // Send When Done 佇列(#305)。
-        case .queueFull: HostServiceError.queueFull
         case .queueItemUnknown: HostServiceError.queueItemUnknown
         // 用量與資料夾瀏覽(0.12.0):`HTTPSHostUsage.swift` 依操作直接對應;其他操作收到就是看不懂。
         case .codexNotFound, .codexNotSignedIn, .codexFailed, .claudeNotFound, .claudeSettingsNotJson, .hostWriteFailed,
             .directoryNotFound, .directoryNotAllowed, .directoryUnreadable: HostServiceError.unexpectedResponse
+        // app 不再排入 Send When Done 佇列(#1718),收不到「佇列滿了」。
+        case .queueFull: HostServiceError.unexpectedResponse
         // 0.18 新增、這個版本還沒對應操作的碼:當成讀不懂的回應。
         case .claudeCliNotFound, .claudeNotSignedIn, .claudeUsageFailed, .antigravityNotFound, .antigravitySettingsNotJson, .antigravityUnsupported,
             .agentRequestUnknown, .agentRequestTerminalOnly:

@@ -371,8 +371,6 @@ public enum HostServiceError: Error, Equatable, Sendable {
     case notHostService
     /// 送出前比對(`expected_session`)不符：對象的對話已變更，什麼都沒送出(#304)。
     case paneChanged
-    /// 這個 pane 的 Send When Done 佇列已滿(20 則)。
-    case queueFull
     /// 要刪除或重排的訊息已不在佇列裡(已送出或被別支裝置刪掉)。
     case queueItemUnknown
     /// 啟動 Agent 的參數不在主機服務的允許清單(`agent_argument_not_allowed`);沒有啟動。

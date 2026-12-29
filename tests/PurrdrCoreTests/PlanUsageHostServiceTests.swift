@@ -52,6 +52,13 @@ struct PlanUsageHostServiceTests {
         #expect(usage.periods.map(\.kind) == [.fiveHour])
     }
 
+    @Test("約 30 天的週期是每月,不併進每週")
+    func monthlyPeriod() throws {
+        let result = HostServiceProtocol.UsageCodexResult(
+            requestId: "r", capturedAt: "2026-12-01T03:00:00Z", periods: [.init(kind: .month, usedPercentage: 12)])
+        #expect(try #require(PlanUsage(codexResult: result, now: Self.now)).periods.map(\.kind) == [.month])
+    }
+
     @Test("沒有擷取時間時用現在")
     func missingCapturedAtUsesNow() throws {
         let result = HostServiceProtocol.UsageClaudeResult(
