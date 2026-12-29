@@ -62,6 +62,7 @@ enum DesignExport {
         ]
         if !elevated.isEmpty { result["elevated"] = elevated }
         if !spec.on.isEmpty { result["on"] = spec.on.map(\.rawValue) }
+        if !spec.over.isEmpty { result["over"] = spec.over.map(\.rawValue) }
         if let standsOut = spec.standsOut {
             result["standsOut"] = [
                 "from": standsOut.from.map(\.rawValue), "minimum": NSDecimalNumber(string: "\(standsOut.minimum)"),
