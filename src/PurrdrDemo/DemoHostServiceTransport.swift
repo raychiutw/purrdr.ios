@@ -282,7 +282,7 @@ actor DemoHostServiceSession: WebSocketSession {
         case .gitStatus(let request):
             gitStatus(request)
         case .gitDiff(let request):
-            gitDiff(request)
+            await gitDiff(request)
         case .usageClaude(let request) where request.paneId != nil:
             await serve(request.requestId) {
                 // 其他來源那段對話的帳號;群組成員演「判斷不出帳號」:空的週期,沒有帳號與擷取時間。
@@ -1017,13 +1017,22 @@ actor DemoHostServiceSession: WebSocketSession {
         reply(.gitStatusResult(.init(requestId: request.requestId, branch: DemoGitChanges.status.branch, files: files)))
     }
 
-    private func gitDiff(_ request: HostServiceProtocol.GitDiff) {
+    private func gitDiff(_ request: HostServiceProtocol.GitDiff) async {
         guard DemoGitChanges.isInRepository(request.cwd) else {
             return reply(.errorMessage(.init(requestId: request.requestId, code: .notGitRepository, message: "not a git repository")))
         }
+        // 第二次起單獨讀 CSV 匯出時,Demo 的 Agent 已經又改過它:送出評論前的重新確認看得到那一行變了。
+        var diffs = DemoGitChanges.diffs
+        if request.path == DemoGitChanges.editedAgainPath {
+            await host.updateProtocolState { $0.csvDiffReads += 1 }
+            if await host.protocolState.csvDiffReads > 1 {
+                diffs[DemoGitChanges.editedAgainPath] = diffs[DemoGitChanges.editedAgainPath]?
+                    .replacingOccurrences(of: "needsQuote", with: "mustQuote")
+            }
+        }
         let files = DemoGitChanges.status.files
             .filter { request.path == nil || $0.path == request.path }
-            .map { HostServiceProtocol.GitFileDiff(path: $0.path, change: $0.kind, diff: DemoGitChanges.diffs[$0.path] ?? "") }
+            .map { HostServiceProtocol.GitFileDiff(path: $0.path, change: $0.kind, diff: diffs[$0.path] ?? "") }
         reply(.gitDiffResult(.init(requestId: request.requestId, files: files, truncated: false)))
     }
 

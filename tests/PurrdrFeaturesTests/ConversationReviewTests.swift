@@ -32,7 +32,7 @@ struct ConversationReviewTests {
         setup.model.draft = "還沒打完"
 
         #expect(setup.model.canSendReview)
-        await setup.model.sendReview(Self.review)
+        await setup.model.sendReview(Self.review)?.value
 
         #expect(seen == [Self.review])
         let prompts = await ConversationSendTests.promptRequests(setup)
@@ -47,7 +47,7 @@ struct ConversationReviewTests {
         let setup = try await Self.opened(steps: [SendStepClosure { _, _ in .halt(SendHalt(restoresDraft: true)) }])
         setup.model.draft = "還沒打完"
 
-        await setup.model.sendReview(Self.review)
+        await setup.model.sendReview(Self.review)?.value
 
         #expect(await ConversationSendTests.promptRequests(setup).isEmpty)
         #expect(setup.model.draft == Self.review + "\n還沒打完")
@@ -90,6 +90,30 @@ struct ConversationReviewTests {
         #expect(again === first)
         #expect(again.phase == .loading)
         #expect(again.comments.count == 1)
+    }
+
+    @Test("換了 Agent session 就不沿用舊評論")
+    func newSessionDropsComments() async throws {
+        let git = FakeGitChanges(
+            status: GitWorkingTreeStatus(branch: nil, files: []), diffs: GitDiffSet(files: [], truncated: false))
+        let setup = try await Self.opened(steps: [], git: git)
+        let first = try #require(setup.model.makeChanges())
+        first.setComment("改", on: try GitDiffLines.parse("@@ -1 +1 @@\n+a\n").element(at: 1), in: "a")
+        await setup.host.bridge.expect(ConversationSendTests.bridge, reply: ConversationSendTests.snapshot {
+            $0["agent_session"] = ["source": "herdr:claude", "agent": "claude", "kind": "id", "value": "00000000-0000-0000-0000-0000000000ff"]
+        })
+        await setup.model.poll()
+
+        let second = try #require(setup.model.makeChanges())
+        #expect(second !== first)
+    }
+
+    @Test("聊天不能送出時不收下評論")
+    func rejectsReviewWithoutTarget() async throws {
+        let setup = try await ConversationSendTests.setup()
+
+        #expect(!setup.model.canSendReview)
+        #expect(setup.model.sendReview(Self.review) == nil)
     }
 
     // MARK: - 更多選單的 Git 變更項目(#381)

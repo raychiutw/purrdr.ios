@@ -217,40 +217,60 @@ public enum GitReviewIssue: Sendable, Equatable {
     case unreadable
 }
 
+/// 評論寫下(或上次確認)時的檔案:變更種類與整份差異,重新確認時用來找回那一行。
+public struct GitReviewFile: Sendable, Equatable {
+    public var kind: GitChangeKind
+    public var lines: [GitDiffLine]
+
+    public init(kind: GitChangeKind, lines: [GitDiffLine]) {
+        self.kind = kind
+        self.lines = lines
+    }
+}
+
 /// diff 某一行上的評論。
 public struct GitReviewComment: Sendable, Equatable, Identifiable {
     public var id = UUID()
     public var path: String
     public var line: GitDiffLine
     public var body: String
-    /// 寫下(或上次確認)時檔案的變更種類與整份差異，重新確認時用來找回那一行。
-    public var fileKind: GitChangeKind
-    public var fileLines: [GitDiffLine]
+    public var file: GitReviewFile
     /// 最近一次重新確認的結果;`nil` 是沒有問題(或還沒確認過)。
     public var issue: GitReviewIssue?
+    /// 標成對不上時看到的那份差異(檔案不在變更裡是 `nil`)。
+    public var flaggedDiff: GitFileDiff?
+    /// 使用者看過「對不上」後改寫了這則:已經決定照這樣送,差異沒有再變就不再擋。
+    public var isDecided = false
 
-    public init(path: String, line: GitDiffLine, body: String, fileKind: GitChangeKind = .modified, fileLines: [GitDiffLine] = []) {
+    public init(path: String, line: GitDiffLine, body: String, file: GitReviewFile) {
         self.path = path
         self.line = line
         self.body = body
-        self.fileKind = fileKind
-        self.fileLines = fileLines
+        self.file = file
     }
 
-    /// 那一行已經對不上目前的差異:不再插在行下面。
+    /// 那一行已經對不上目前的差異:不再插在行下面,送出時寫「原本的第幾行」。
     public var isOutdated: Bool { issue == .lineChanged || issue == .fileGone }
+
+    /// 送出前要使用者決定。
+    public var needsDecision: Bool { issue != nil && !(isOutdated && isDecided) }
 }
 
 public enum GitReviewMessage {
     /// 評論組成一則給 Agent 的訊息：依 `fileOrder`(變更清單)與行的順序，每則是「路徑:行號」、引用那一行、評論，以空行分隔。
-    /// 不含要翻譯的文字(Agent 看得懂路徑與引用)。
-    public static func compose(_ comments: [GitReviewComment], fileOrder: [String]) -> String {
+    /// 對不上目前差異的評論,位置改用 `originalLocation`(路徑與寫評論當時的行號),不寫成目前的行號;
+    /// 那句話要翻譯,由呼叫端給。其餘不含要翻譯的文字(Agent 看得懂路徑與引用)。
+    public static func compose(
+        _ comments: [GitReviewComment], fileOrder: [String], originalLocation: (String, Int) -> String
+    ) -> String {
         let rank = Dictionary(fileOrder.enumerated().map { ($1, $0) }) { first, _ in first }
         return comments
             .filter { !$0.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
             .sorted { ((rank[$0.path] ?? Int.max), $0.path, $0.line.id) < ((rank[$1.path] ?? Int.max), $1.path, $1.line.id) }
             .map { comment in
-                let location = comment.line.number.map { "\(comment.path):\($0)" } ?? comment.path
+                let location = comment.line.number.map { number in
+                    comment.isOutdated ? originalLocation(comment.path, number) : "\(comment.path):\(number)"
+                } ?? comment.path
                 return [location, "> " + comment.line.diffText, comment.body.trimmingCharacters(in: .whitespacesAndNewlines)].joined(separator: "\n")
             }
             .joined(separator: "\n\n")

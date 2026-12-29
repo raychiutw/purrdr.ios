@@ -67,6 +67,9 @@ enum DemoGitChanges {
             """,
     ]
 
+    /// 送出評論後又被 Agent 改過的檔案。
+    static let editedAgainPath = "Sources/CSVExport.swift"
+
     static func isInRepository(_ cwd: String) -> Bool {
         cwd == repository || cwd.hasPrefix(repository + "/")
     }

@@ -7,8 +7,8 @@ import SwiftUI
 /// 有評論時底部固定「N 則評論，共 M 個檔案 · 送出評論」。
 struct ChangesView: View {
     let model: ChangesModel
-    /// 送出評論：組好的訊息交給聊天(畫面先回到聊天)。
-    let submit: (String) -> Void
+    /// 送出評論:確認過的內容交給聊天(收下了才清評論、回到聊天)。
+    let submit: (ChangesModel.PreparedReview) -> Void
 
     var body: some View {
         content
@@ -182,7 +182,7 @@ private struct ChangesProblemView: View {
                     message: HostServiceUpdateHint.seeChangesCommand,
                     commands: HostServiceUpdates.commands(installed: installed ?? "0.0.0"), identifier: "changes.update")
             } else {
-                Text(verbatim: message)
+                Text(verbatim: problem.message)
             }
         } actions: {
             if problem == .failed || problem == .agentMoved || problem == .gitNotInstalled {
@@ -211,24 +211,13 @@ private struct ChangesProblemView: View {
         case .failed: "Couldn’t Load Changes"
         }
     }
-
-    private var message: String {
-        switch problem {
-        case .unsupported: String(localized: "This host can’t show git changes yet.")
-        case .notGitRepository: String(localized: "This folder isn’t tracked by git, so there are no changes to show.")
-        case .agentMoved: String(localized: "The agent is no longer working in this folder. Go back and open the changes again.")
-        case .gitNotInstalled: String(localized: "This host doesn’t have git yet. After you install it, tap Try Again.")
-        case .hostServiceUpdateRequired: ""
-        case .failed: String(localized: "Check the connection and try again.")
-        }
-    }
 }
 
 /// 單檔 diff:點行選取並寫評論，評論卡片插在那一行下面。
 struct ChangesFileView: View {
     let model: ChangesModel
     let path: String
-    let submit: (String) -> Void
+    let submit: (ChangesModel.PreparedReview) -> Void
     @State private var editing: EditingComment?
 
     var body: some View {
@@ -254,7 +243,7 @@ struct ChangesFileView: View {
         case .failed(let problem):
             ChangesProblemView(problem: problem) { Task { await model.loadDiff(of: path) } }
         case .omitted(let reason):
-            ContentUnavailableView(omissionTitle(reason), systemImage: "doc", description: Text(omissionMessage(reason)))
+            ContentUnavailableView(omissionTitle(reason), systemImage: "doc", description: Text(verbatim: reason.message))
                 .emptyStateLabels()
                 .accessibilityIdentifier("changes.omitted")
                 .scrollableEmptyState()
@@ -295,15 +284,6 @@ struct ChangesFileView: View {
         case .binary: "Binary File"
         case .tooLarge: "Diff Too Large"
         case .excluded, .unrecognized: "Not Shown"
-        }
-    }
-
-    private func omissionMessage(_ reason: GitDiffOmission) -> LocalizedStringKey {
-        switch reason {
-        case .binary: "This file isn’t text, so there’s no diff to show."
-        case .tooLarge: "This diff is too large to show on this device."
-        case .excluded: "Files that may hold credentials aren’t read."
-        case .unrecognized: "This version of Purrdr can’t show this diff."
         }
     }
 }
@@ -486,40 +466,31 @@ private struct ChangesCommentEditor: View {
 /// 離開這一頁就取消確認,評論留著。
 private struct ChangesReviewSending: ViewModifier {
     let model: ChangesModel
-    let submit: (String) -> Void
-    @State private var checking: Task<Void, Never>?
+    let submit: (ChangesModel.PreparedReview) -> Void
     @State private var showsProblems = false
     /// sheet 收掉後才送:送出會把變更頁退掉。
-    @State private var pendingMessage: String?
+    @State private var pendingReview: ChangesModel.PreparedReview?
 
     func body(content: Content) -> some View {
         content
             .safeAreaBar(edge: .bottom) { ChangesReviewBar(model: model, send: check) }
             .sheet(isPresented: $showsProblems, onDismiss: {
-                if let pendingMessage { submit(pendingMessage) }
-                pendingMessage = nil
+                if let pendingReview { submit(pendingReview) }
+                pendingReview = nil
             }) {
-                ChangesRecheckSheet(model: model) { message in
-                    pendingMessage = message
+                ChangesRecheckSheet(model: model) { review in
+                    pendingReview = review
                     showsProblems = false
                 }
                 .interruptionTask()
             }
-            .onDisappear {
-                guard let checking else { return }
-                checking.cancel()
-                model.cancelReview()
-                self.checking = nil
-            }
+            .onDisappear { model.cancelReview() }
     }
 
     private func check() {
-        checking = Task {
-            let message = await model.prepareReview()
-            guard !Task.isCancelled else { return }
-            checking = nil
-            if let message {
-                submit(message)
+        model.startReview { review in
+            if let review {
+                submit(review)
             } else if !model.flaggedComments.isEmpty {
                 showsProblems = true
             }
@@ -563,9 +534,8 @@ private struct ChangesReviewBar: View {
 /// 送出前發現有問題的評論:逐則修改或刪除,或照樣送出(不是主要按鈕);左上關閉就是先不送。
 private struct ChangesRecheckSheet: View {
     let model: ChangesModel
-    let send: (String) -> Void
+    let send: (ChangesModel.PreparedReview) -> Void
     @State private var editing: EditingComment?
-    @State private var checking: Task<Void, Never>?
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -574,7 +544,7 @@ private struct ChangesRecheckSheet: View {
                 Group {
                     ForEach(model.flaggedComments) { comment in
                         Section {
-                            FlaggedCommentRow(comment: comment)
+                            FlaggedCommentRow(comment: comment, readFailure: model.readFailure(of: comment.path))
                             Button("Edit Comment") { editing = EditingComment(comment) }
                                 .listAction()
                                 .accessibilityIdentifier("changes.recheck.edit")
@@ -584,12 +554,16 @@ private struct ChangesRecheckSheet: View {
                         }
                     }
                     Section {
-                        Button(model.isCheckingReview ? "Checking Changes…" : "Check Again", action: checkAgain)
-                            .listAction()
-                            .disabled(!model.canSendReview || model.isCheckingReview)
-                            .accessibilityIdentifier("changes.recheck.retry")
+                        Button(model.isCheckingReview ? "Checking Changes…" : "Check Again") {
+                            model.startReview { review in
+                                if let review { send(review) }
+                            }
+                        }
+                        .listAction()
+                        .disabled(!model.canSendReview || model.isCheckingReview)
+                        .accessibilityIdentifier("changes.recheck.retry")
                         Button("Send Anyway") {
-                            if let message = model.takeReview() { send(message) }
+                            if let review = model.reviewAsIs() { send(review) }
                         }
                         .listAction()
                         .disabled(!model.canSendReview || model.isCheckingReview)
@@ -613,26 +587,14 @@ private struct ChangesRecheckSheet: View {
         .onChange(of: model.flaggedComments.isEmpty) { _, resolved in
             if resolved { dismiss() }
         }
-        .onDisappear {
-            guard let checking else { return }
-            checking.cancel()
-            model.cancelReview()
-        }
-    }
-
-    private func checkAgain() {
-        checking = Task {
-            let message = await model.prepareReview()
-            guard !Task.isCancelled else { return }
-            checking = nil
-            if let message { send(message) }
-        }
+        .onDisappear { model.cancelReview() }
     }
 }
 
 /// 一則有問題的評論:位置、當時引用的那一行、評論與原因。
 private struct FlaggedCommentRow: View {
     let comment: GitReviewComment
+    let readFailure: DisplayedError?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -644,10 +606,14 @@ private struct FlaggedCommentRow: View {
                 .foregroundStyle(.palette(.inkSecondary))
             Text(verbatim: comment.body)
                 .foregroundStyle(.palette(.ink))
-            Label(reason, systemImage: ErrorLabel.symbolName)
+            Label(reason, systemImage: "questionmark.circle")
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(.palette(.ink))
                 .keepsIconColor()
+            if comment.issue == .unreadable, let readFailure {
+                ErrorLabel(readFailure.text, area: "Changes", error: readFailure.descriptor)
+                    .font(.footnote)
+            }
         }
         .accessibilityElement(children: .combine)
     }

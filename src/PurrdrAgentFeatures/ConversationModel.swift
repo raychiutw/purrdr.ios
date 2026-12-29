@@ -350,14 +350,15 @@ public final class ConversationModel {
     public let gitChanges: (any GitChangesReading)?
 
     /// 這個 Agent 工作目錄的變更頁;沒有 git 讀取或還不知道工作目錄時是 `nil`。
-    /// 同一個工作目錄還有沒送出的評論時沿用同一份:離開變更頁再進來,評論還在(只在記憶體,#1723)。
+    /// 同一個工作目錄與 session 還有沒送出的評論時沿用同一份:離開變更頁再進來,評論還在(只在記憶體,離開聊天就沒了,#1723)。
     public func makeChanges() -> ChangesModel? {
         guard let gitChanges, let cwd = currentAgent?.cwd else { return nil }
-        if let openedChanges, openedChanges.cwd == cwd, !openedChanges.comments.isEmpty {
+        let sessionID = boundSessionID ?? knownSessionID
+        if let openedChanges, openedChanges.canReopen(cwd: cwd, sessionID: sessionID) {
             openedChanges.reopen()
             return openedChanges
         }
-        let changes = ChangesModel(reader: gitChanges, cwd: cwd) { [weak self] in self?.canSendReview ?? false }
+        let changes = ChangesModel(reader: gitChanges, cwd: cwd, sessionID: sessionID) { [weak self] in self?.canSendReview ?? false }
         openedChanges = changes
         return changes
     }
@@ -2078,9 +2079,13 @@ public final class ConversationModel {
 
     /// 變更頁組好的評論訊息送給 Agent(#310):與輸入列同一條送出管線;輸入框裡打到一半的字留著，
     /// 擋下而要放回時評論接在草稿前面。
-    public func sendReview(_ text: String) async {
-        guard canSendReview else { return }
-        await submit(text, source: .review)
+    /// - Returns: 收下時是送出中的工作(送不到時文字放回輸入框或標成傳送失敗);現在不能送出是 `nil`,什麼都沒動。
+    @discardableResult
+    public func sendReview(_ text: String) -> Task<Void, Never>? {
+        guard canSendReview else { return nil }
+        // 立刻擋住第二次送出,不等工作排到。
+        isSending = true
+        return Task { await submit(text, source: .review) }
     }
 
     /// 送出一段文字：送出管線 → 主機。呼叫端已清空(或不動)輸入框。

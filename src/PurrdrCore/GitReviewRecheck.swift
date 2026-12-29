@@ -5,27 +5,42 @@ public enum GitReviewRecheck {
         case unchanged(GitDiffLine)
         /// 那一行沒變、只是換了行號。
         case moved(GitDiffLine)
-        /// 改了、不見了，或分不出是哪一處。
-        case changed
-        /// 檔案已經不在變更裡、被刪除或改名。
-        case fileGone
-        /// 讀不到可比對的差異(過大、不顯示)。
-        case unreadable
+        /// 要使用者決定。
+        case flagged(GitReviewIssue)
     }
 
+    /// 寧可多問:送到錯的行比多問一次糟。
+    /// - 整份差異完全相同,或行號、內容與前後鄰行都相同:沒變。
+    /// - 移動:新舊差異裡同內容、同種類的行都只有一處,原本有的鄰行全部相同,而且其中至少一行有文字或數字
+    ///   (空行與括號到處都一樣,不算證據)。
+    /// - 其餘(含沒有任何鄰行)都當成變了。
     /// - Parameter current: 只讀這個檔案重新取得的差異。
     public static func verdict(for comment: GitReviewComment, in current: GitDiffSet) -> Verdict {
-        guard let file = current.files.first(where: { $0.path == comment.path }) else { return .fileGone }
+        guard let file = current.files.first(where: { $0.path == comment.path }) else { return .flagged(.fileGone) }
         // 評論寫下時檔案還在,現在整個刪除(改名時舊路徑也是這樣)。
-        if file.kind == .deleted, comment.fileKind != .deleted { return .fileGone }
+        if file.kind == .deleted, comment.file.kind != .deleted { return .flagged(.fileGone) }
         switch file.content {
-        case .omitted(.binary): return .changed
-        case .omitted: return .unreadable
+        case .omitted(.binary): return .flagged(.lineChanged)
+        case .omitted: return .flagged(.unreadable)
         case .hunks(let text):
             let lines = GitDiffLines.parse(text)
-            if lines == comment.fileLines { return .unchanged(comment.line) }
-            guard let found = find(comment.line, from: comment.fileLines, in: lines) else { return .changed }
-            return found.number == comment.line.number ? .unchanged(found) : .moved(found)
+            if lines == comment.file.lines { return .unchanged(comment.line) }
+            let olds = candidates(like: comment.line, in: comment.file.lines)
+            guard let original = olds.first(where: { $0.line.id == comment.line.id }),
+                  !(original.before.isEmpty && original.after.isEmpty)
+            else { return .flagged(.lineChanged) }
+            let news = candidates(like: comment.line, in: lines)
+            func keepsSurroundings(_ candidate: Candidate) -> Bool {
+                Array(candidate.before.suffix(original.before.count)) == original.before
+                    && Array(candidate.after.prefix(original.after.count)) == original.after
+            }
+            if let same = news.first(where: { $0.line.number == comment.line.number && keepsSurroundings($0) }) {
+                return .unchanged(same.line)
+            }
+            let hasSubstance = (original.before + original.after).contains { $0.contains { $0.isLetter || $0.isNumber } }
+            guard olds.count == 1, news.count == 1, let only = news.first, keepsSurroundings(only), hasSubstance
+            else { return .flagged(.lineChanged) }
+            return .moved(only.line)
         }
     }
 
@@ -55,8 +70,7 @@ public enum GitReviewRecheck {
         return matches.count == 1 ? matches.first?.line : nil
     }
 
-    /// 與 `target` 同一側、內容相同的行。刪除的行只在舊檔那一側比;新增與前後文都在新檔那一側
-    /// (新增的行提交後會變成前後文)。
+    /// 與 `target` 內容、種類都相同的行。鄰行取同一側檔案的:刪除的行看舊檔,新增與前後文看新檔。
     private static func candidates(like target: GitDiffLine, in lines: [GitDiffLine]) -> [Candidate] {
         let removed = target.kind == .removed
         let hunks = lines.split { $0.kind == .hunkHeader }
@@ -64,7 +78,7 @@ public enum GitReviewRecheck {
             let side = hunk.filter { removed ? $0.oldLine != nil : $0.newLine != nil }
             return side.indices.compactMap { index -> Candidate? in
                 let line = side[index]
-                guard line.text == target.text, (line.kind == .removed) == removed else { return nil }
+                guard line.text == target.text, line.kind == target.kind else { return nil }
                 return Candidate(
                     line: line,
                     before: side[max(side.startIndex, index - 2)..<index].map(\.text),

@@ -46,7 +46,7 @@ struct GitReviewRecheckTests {
         Case(name: "新增的行被拿掉", before: base, line: 3, after: .hunks("@@ -10,3 +10,3 @@\n func a() {\n-  old()\n+  more()\n }\n"), expected: .changed),
         Case(name: "刪除的行還是刪除的", before: base, line: 2, after: .hunks(base), expected: .unchanged(11)),
         Case(name: "刪除的行被放回去了", before: base, line: 2, after: .hunks("@@ -10,3 +10,4 @@\n func a() {\n   old()\n+  more()\n }\n"), expected: .changed),
-        Case(name: "新增的行提交後成了前後文", before: base, line: 3, after: .hunks("@@ -10,4 +10,5 @@\n func a() {\n   new()\n+  extra()\n   more()\n"), expected: .unchanged(11)),
+        Case(name: "新增的行提交後成了前後文:種類不同就問", before: base, line: 3, after: .hunks("@@ -10,4 +10,5 @@\n func a() {\n   new()\n+  extra()\n   more()\n"), expected: .changed),
         Case(
             name: "前後的行都換了、不確定是同一行", before: base, line: 3,
             after: .hunks("@@ -30 +30,3 @@\n+if x {\n+  new()\n+  y()\n"), expected: .changed),
@@ -68,28 +68,43 @@ struct GitReviewRecheckTests {
             name: "一模一樣的兩處少了一處", before: twins, line: 8,
             after: .hunks("@@ -1,2 +1,4 @@\n a\n+x\n+}\n b\n"), expected: .changed),
         Case(
-            name: "重複的行靠前後文認得出來", before: apart, line: 7,
+            name: "重複的行換了行號:不只一處就問", before: apart, line: 7,
             after: .hunks("@@ -1,2 +1,5 @@\n+zero\n one\n+log()\n+done()\n two\n@@ -20,2 +23,4 @@\n three\n+log()\n+stop()\n four\n"),
-            expected: .moved(24)),
+            expected: .changed),
         Case(
             name: "評論的那一處拿掉、只剩同樣的另一行", before: apart, line: 7,
             after: .hunks("@@ -1,2 +1,4 @@\n one\n+log()\n+done()\n two\n"), expected: .changed),
+        Case(
+            name: "拿掉後在別處新增一樣的兩行:只有括號的鄰行不算證據", before: "@@ -10,0 +11,2 @@\n+  return nil\n+}\n", line: 1,
+            after: .hunks("@@ -40,0 +41,2 @@\n+  return nil\n+}\n"), expected: .changed),
+        Case(
+            name: "鄰行只有空行不算證據", before: "@@ -10,0 +11,2 @@\n+value\n+\n", line: 1,
+            after: .hunks("@@ -40,0 +41,2 @@\n+value\n+\n"), expected: .changed),
+        Case(
+            name: "完全沒有鄰行", before: "@@ -10,0 +11 @@\n+let answer = 42\n", line: 1,
+            after: .hunks("@@ -40,0 +41 @@\n+let answer = 42\n"), expected: .changed),
+        Case(
+            name: "原本的鄰行要全部相同", before: "@@ -10,0 +11,3 @@\n+start()\n+run()\n+stop()\n", line: 2,
+            after: .hunks("@@ -40,0 +41,3 @@\n+start()\n+run()\n+reset()\n"), expected: .changed),
+        Case(
+            name: "整檔新增的檔案移動:鄰行有內容且全部相同", before: "@@ -0,0 +1,3 @@\n+start()\n+run()\n+stop()\n", line: 2,
+            after: .hunks("@@ -0,0 +1,4 @@\n+// head\n+start()\n+run()\n+stop()\n"), expected: .moved(3)),
     ]
 
     @Test("比對結果", arguments: cases)
     func verdict(_ test: Case) throws {
         let lines = GitDiffLines.parse(test.before)
         let comment = try GitReviewComment(
-            path: "a.swift", line: lines.element(at: test.line), body: "改", fileKind: test.kind, fileLines: lines)
+            path: "a.swift", line: lines.element(at: test.line), body: "改", file: GitReviewFile(kind: test.kind, lines: lines))
         let current = GitDiffSet(
             files: test.after.map { [GitFileDiff(path: "a.swift", kind: test.afterKind, content: $0)] } ?? [], truncated: false)
 
         let verdict: Expected = switch GitReviewRecheck.verdict(for: comment, in: current) {
         case .unchanged(let line): .unchanged(line.number ?? -1)
         case .moved(let line): .moved(line.number ?? -1)
-        case .changed: .changed
-        case .fileGone: .fileGone
-        case .unreadable: .unreadable
+        case .flagged(.lineChanged): .changed
+        case .flagged(.fileGone): .fileGone
+        case .flagged(.unreadable): .unreadable
         }
 
         #expect(verdict == test.expected)

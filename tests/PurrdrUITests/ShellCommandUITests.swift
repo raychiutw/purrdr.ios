@@ -115,5 +115,26 @@ final class ShellCommandUITests: XCTestCase {
         let echo = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Count carriage returns too")).firstMatch
         XCTAssertTrue(echo.waitUntilExists(timeout: 10), "評論沒有送到聊天")
         XCTAssertTrue(app.buttons["conversation.more"].firstMatch.waitUntilExists(timeout: 5), "沒有回到聊天")
+
+        // 送出前重新確認(#1723):Demo 的 Agent 這時又改過同一個檔案,先開「確認評論」,照樣送出寫原本的行號。
+        app.conversationMoreItem("changes.open").tap()
+        XCTAssertTrue(file.waitUntilExists(timeout: 10))
+        file.tap()
+        XCTAssertTrue(line.waitUntilExists(timeout: 10), "沒有 diff 的行")
+        XCTAssertTrue(line.waitUntilHittable(timeout: 5), "diff 的行不能點")
+        line.tap()
+        XCTAssertTrue(field.waitUntilExists(timeout: 5), "沒有評論輸入框")
+        XCTAssertTrue(app.focusTextField(field), "評論輸入框沒有取得焦點")
+        field.typeEnglish("Keep the helper name")
+        XCTAssertTrue(save.wait(for: NSPredicate(format: "isEnabled == true"), timeout: 5), "有內容後 ✓ 應可按")
+        save.tap()
+        XCTAssertTrue(sendReview.waitUntilExists(timeout: 5), "沒有送出評論鈕")
+        sendReview.tap()
+        let sendAnyway = app.buttons["changes.recheck.sendAnyway"].firstMatch
+        XCTAssertTrue(sendAnyway.waitUntilExists(timeout: 10), "那一行變了,應先開確認評論")
+        XCTAssertTrue(app.buttons["changes.recheck.edit"].firstMatch.exists, "沒有修改評論")
+        sendAnyway.tap()
+        let original = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "originally line")).firstMatch
+        XCTAssertTrue(original.waitUntilExists(timeout: 10), "照樣送出的訊息沒有寫原本的行號")
     }
 }

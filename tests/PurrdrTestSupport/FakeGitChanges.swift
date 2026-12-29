@@ -13,6 +13,7 @@ public actor FakeGitChanges: GitChangesReading {
     private var allDiffs: GitDiffSet
     /// 之後的 diff 讀取丟這個錯誤(清單照常)。
     private var diffFailure: (any Error & Sendable)?
+    private var failingPath: String?
     private var isHolding = false
     private var held: [CheckedContinuation<Void, Never>] = []
     private var arrivals: [CheckedContinuation<Void, Never>] = []
@@ -42,8 +43,10 @@ public actor FakeGitChanges: GitChangesReading {
         allDiffs = diffs
     }
 
-    public func setDiffFailure(_ error: (any Error & Sendable)?) {
+    /// `path` 有值時只讓那個檔案的讀取失敗。
+    public func setDiffFailure(_ error: (any Error & Sendable)?, for path: String? = nil) {
         diffFailure = error
+        failingPath = path
     }
 
     /// 之後的 diff 讀取停住,直到 `releaseHeld()`。
@@ -79,7 +82,7 @@ public actor FakeGitChanges: GitChangesReading {
             }
         }
         if let failure { throw failure }
-        if let diffFailure { throw diffFailure }
+        if let diffFailure, failingPath == nil || failingPath == path { throw diffFailure }
         guard let path else { return allDiffs }
         if let diff = fileDiffs[path] { return diff }
         return GitDiffSet(files: allDiffs.files.filter { $0.path == path }, truncated: false)
