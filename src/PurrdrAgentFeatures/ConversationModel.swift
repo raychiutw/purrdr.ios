@@ -2011,7 +2011,8 @@ public final class ConversationModel {
         if outcome == .sent { return }
         putBackInDraft(text)
         switch outcome {
-        case .sent:
+        // 拒絕永遠不在收起的範圍,`approvalWithheld` 走不到這裡。
+        case .sent, .approvalWithheld:
             break
         case .sentReasonNotDelivered:
             // 拒絕已送出、核准已結束,輸入列回到一般送出;理由放回讓使用者能當一般訊息再送。

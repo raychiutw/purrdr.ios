@@ -2024,6 +2024,17 @@
         }
       }
     },
+    "Allowing is turned off for this request." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個請求不能在這裡允許。"
+          }
+        }
+      }
+    },
     "Almost Done" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -23159,6 +23170,17 @@
         }
       }
     },
+    "This question has hidden characters, so what you see may not be the real text." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個問題裡有看不見的字元，你看到的可能不是真正的文字。"
+          }
+        }
+      }
+    },
     "This relay’s address doesn’t look right. Remove it and set it up again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -23199,6 +23221,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這個請求已經變了，請看最新的。"
+          }
+        }
+      }
+    },
+    "This request has hidden characters, so what you see may not be what runs." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個請求裡有看不見的字元，你看到的可能和實際執行的不一樣。"
           }
         }
       }

@@ -145,6 +145,22 @@ struct AgentRequestNote: View {
     }
 }
 
+/// 卡片內容要小心的提醒:警示圖示加一句話,VoiceOver 念成一個元素。
+struct AgentRequestWarning: View {
+    let text: String
+    let identifier: String
+
+    var body: some View {
+        RelayWarningLabel {
+            Text(verbatim: text)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .font(.subheadline.weight(.semibold))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier(identifier)
+    }
+}
+
 /// 手機核准卡:要批准的是什麼、允許一次、拒絕與 Claude 的選項。只看請求內容與能力,不看是哪種 Agent。
 struct PermissionApprovalCard: View {
     let model: AgentRequestsModel
@@ -169,6 +185,12 @@ struct PermissionApprovalCard: View {
                 title: title(permission), symbolName: "exclamationmark.circle.fill", identifier: "approval.card",
                 dismiss: card.isAwaiting ? nil : { model.dismiss(card.id) }
             ) {
+                let restriction = ApprovalRestriction(permission, source: card.request.source)
+                if card.isAwaiting {
+                    ForEach(restriction.reasons, id: \.self) { reason in
+                        AgentRequestWarning(text: ApprovalText.notice(for: reason), identifier: "approval.warning")
+                    }
+                }
                 details(permission)
                 if card.isAwaiting {
                     if let answerElsewhere {
@@ -177,13 +199,13 @@ struct PermissionApprovalCard: View {
                         if model.isAnswerUnproven(card.id) {
                             AgentRequestNote(text: AnswerAtSourceHint.unprovenText, identifier: "approval.unproven")
                         }
-                        if ApprovalText.mayHideChanges(permission, source: card.request.source) {
+                        if !restriction.withholdsApproval, ApprovalText.mayHideChanges(permission, source: card.request.source) {
                             let place = sourceName ?? String(localized: "the app for this chat")
                             AgentRequestNote(
                                 text: String(localized: "If you can’t see what will change here, check it in \(place) before allowing."),
                                 identifier: "approval.checkAtSource")
                         }
-                        actions(permission)
+                        actions(permission, restriction: restriction)
                     }
                 } else if let resolution = card.resolution, let text = ApprovalResolutionText.text(for: resolution, at: sourceName) {
                     AgentRequestNote(text: text, identifier: "approval.resolution")
@@ -263,7 +285,7 @@ struct PermissionApprovalCard: View {
     }
 
     @ViewBuilder
-    private func actions(_ permission: HostServiceProtocol.PermissionContent) -> some View {
+    private func actions(_ permission: HostServiceProtocol.PermissionContent, restriction: ApprovalRestriction) -> some View {
         let availability = model.availability
         switch availability {
         case .offline:
@@ -279,8 +301,13 @@ struct PermissionApprovalCard: View {
                         TerminalAnswerIntegrationOffer(model: conversation)
                     }
                 }
+                if restriction.withholdsApproval {
+                    AgentRequestNote(text: String(localized: "Allowing is turned off for this request."), identifier: "approval.withheld")
+                }
                 if permission.showsFixedDecisions(source: card.request.source) {
-                    row(String(localized: "Allow Once"), choice: .allowOnce, identifier: "approval.allowOnce")
+                    if restriction.showsAllowOnce {
+                        row(String(localized: "Allow Once"), choice: .allowOnce, identifier: "approval.allowOnce")
+                    }
                     row(String(localized: "Deny"), choice: .deny, identifier: "approval.deny")
                     if model.supportsDenyReason {
                         denyWithReason
@@ -299,7 +326,7 @@ struct PermissionApprovalCard: View {
                 if let failureNotice {
                     AgentRequestNote(text: failureNotice, identifier: "approval.failure")
                 }
-                ForEach(permission.extraOptions(source: card.request.source), id: \.index) { item in
+                ForEach(restriction.listedOptions, id: \.index) { item in
                     option(item)
                 }
             }
@@ -369,7 +396,8 @@ struct PermissionApprovalCard: View {
                 failureNotice = String(localized: "This request has changed. Look at the latest one.")
             case .rejected(let message):
                 failureNotice = message
-            case .sent, .sentReasonNotDelivered, .blocked, .ended, .terminalOnly, .timedOut, .unconfirmed, .answeredElsewhere:
+            // 收起的選項畫面上沒有按鈕,卡片上的提醒已經說明。
+            case .sent, .sentReasonNotDelivered, .approvalWithheld, .blocked, .ended, .terminalOnly, .timedOut, .unconfirmed, .answeredElsewhere:
                 break
             }
         }
