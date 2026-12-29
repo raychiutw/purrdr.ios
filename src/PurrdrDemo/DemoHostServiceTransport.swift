@@ -283,6 +283,23 @@ actor DemoHostServiceSession: WebSocketSession {
             gitStatus(request)
         case .gitDiff(let request):
             gitDiff(request)
+        case .usageClaude(let request) where request.paneId != nil:
+            await serve(request.requestId) {
+                // 其他來源那段對話的帳號;群組成員演「判斷不出帳號」:空的週期,沒有帳號與擷取時間。
+                .usageClaudeResult(.init(
+                    requestId: request.requestId, installed: true,
+                    capturedAt: request.paneId == DemoTranscripts.groupMember.paneID ? nil : Self.timestamp(-60),
+                    periods: request.paneId == DemoTranscripts.groupMember.paneID ? [] : [
+                        .init(kind: .fiveHour, usedPercentage: 12, resetsAt: Self.timestamp(4 * 3600)),
+                        .init(kind: .week, usedPercentage: 33, resetsAt: Self.timestamp(2 * 86400)),
+                    ]))
+            }
+        case .usageCodex(let request) where request.paneId != nil:
+            await serve(request.requestId) {
+                .usageCodexResult(.init(
+                    requestId: request.requestId, capturedAt: Self.timestamp(-60),
+                    periods: [.init(kind: .month, usedPercentage: 18, resetsAt: Self.timestamp(19 * 86400))]))
+            }
         case .usageClaude(let request):
             await serve(request.requestId) {
                 .usageClaudeResult(.init(
@@ -575,7 +592,7 @@ actor DemoHostServiceSession: WebSocketSession {
         var features = ["herdr_theme", "agent_requests", "agent_questions", "codex_launcher", "conversation_channel", "paged_tool_output", "you_should_know_actions", "folder_upload", "file_management", "pane_presence", "slash_list_context", "slash_list_agents", "authorized_key_restore", "device_revoke_self", "deny_reason", "push_preview", "push_shell_done", "screen_requests", "approval_completeness", "agent_controls", "agent_controls_switch", "agent_controls_switch_working", "agent_controls_ultracode", "agent_stop", "pane_screen_state", "pane_screen_agents_status", "sessions_list_all", "agent_launch_options"]
         features.append("herdr_setup")
         features.append("ade_status")
-        if includesAgentSources { features += ["agent_sources", "agent_terminal_fit"] }
+        if includesAgentSources { features += ["agent_sources", "agent_terminal_fit", "agent_source_usage"] }
         // 啟用 Agent(purrdr.host#378):開關送啟用與停用,主機把設定全部裝好或撤掉。
         features.append("agent_activation")
         // Codex 手機核准(#1048):只有 `codexRequests` 情境宣告(其他情境的 Demo 主機不會有 Codex 請求)。
