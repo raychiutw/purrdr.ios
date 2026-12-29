@@ -49,19 +49,11 @@ public struct SendWhenDoneChange: Equatable, Sendable {
     }
 }
 
-/// 這支裝置能不能用 Send When Done。
-public enum SendWhenDoneAvailability: Equatable, Sendable {
-    case available
-    /// 主機沒有主機服務(SSH 主機)或版本太舊。
-    case needsHostService
-    /// 這支裝置配對成唯讀。
-    case readOnlyDevice
-}
-
 /// 主機端的 Send When Done 佇列(主機服務 0.7.0 起的 `queue.*` 與推送 `queue.changed`)。
 /// 佇列存在主機上，app 關掉也照送。app 只讀回與整理(看、編輯、重排、刪除),不排入新訊息(#1193、#1718)。
 public protocol SendWhenDoneHosting: Sendable {
-    func sendWhenDoneAvailability() async -> SendWhenDoneAvailability
+    /// 這支裝置要不要讀佇列:主機服務夠新、不是唯讀裝置才要;連不上、問不到是 `nil`(稍後再問)。
+    func readsSendWhenDoneQueue() async -> Bool?
     /// 所有有排隊訊息的 pane 的佇列。
     func sendWhenDoneQueues() async throws -> [SendWhenDoneQueue]
     /// 不在佇列裡丟 `HostServiceError.queueItemUnknown`。

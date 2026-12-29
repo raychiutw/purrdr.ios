@@ -30,12 +30,17 @@ public final class SendWhenDoneModel {
         self.sleep = sleep
     }
 
-    /// 讀回佇列並跟著主機的推送更新，直到取消。連線斷了就退避後重連、重讀(1 秒起倍增、上限 30 秒)。
+    /// 讀回佇列並跟著主機的推送更新，直到取消。連不上(含開聊天時就斷線)或連線斷了就退避後重連、重讀(1 秒起倍增、上限 30 秒)。
     public func run() async {
-        guard let host, await host.sendWhenDoneAvailability() == .available else { return }
+        guard let host else { return }
         var delay = Duration.seconds(1)
         while !Task.isCancelled {
             do {
+                switch await host.readsSendWhenDoneQueue() {
+                case false?: return
+                case nil: throw HostServiceError.unreachable
+                case true?: break
+                }
                 // 先訂閱再讀佇列:中間的變動不會漏掉。
                 let changes = try await host.sendWhenDoneChanges()
                 apply(try await host.sendWhenDoneQueues())

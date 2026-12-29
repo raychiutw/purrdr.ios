@@ -782,12 +782,12 @@ public final class ConversationModel {
     }
 
     /// 主機上的 Send When Done 佇列(#305);這個聊天沒有時是 `nil`。
-    public var sendWhenDone: SendWhenDoneModel? { features.sendWhenDone ? sendWhenDoneQueue : nil }
+    public var visibleSendWhenDoneQueue: SendWhenDoneModel? { features.sendWhenDone ? sendWhenDoneQueue : nil }
     package let sendWhenDoneQueue: SendWhenDoneModel?
 
     /// 編輯 Send When Done 佇列裡的一則:從主機佇列拿掉，文字放回輸入框(接在目前的草稿前面)。
     public func editSendWhenDone(_ id: SendWhenDoneItem.ID) async {
-        guard let text = await sendWhenDone?.takeBack(id) else { return }
+        guard let text = await visibleSendWhenDoneQueue?.takeBack(id) else { return }
         putBackInDraft(text)
     }
 

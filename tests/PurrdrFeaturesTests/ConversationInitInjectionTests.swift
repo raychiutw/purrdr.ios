@@ -32,7 +32,7 @@ struct ConversationInitInjectionTests {
         let check = SecretCheck()
         let model = Self.make(stages: SendStages(secretCheck: check))
         #expect(model.secretCheck === check)
-        #expect(model.sendWhenDone == nil)
+        #expect(model.visibleSendWhenDoneQueue == nil)
         #expect(model.offlineQueue == nil)
     }
 }

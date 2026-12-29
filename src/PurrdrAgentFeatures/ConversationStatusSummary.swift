@@ -108,6 +108,6 @@ extension ConversationModel {
 
     /// 還沒送出的訊息，統一成一份清單。
     public var pendingItems: [PendingItem] {
-        PendingItem.items(queued: queuedPrompts, sendWhenDone: sendWhenDone?.items ?? [])
+        PendingItem.items(queued: queuedPrompts, sendWhenDone: visibleSendWhenDoneQueue?.items ?? [])
     }
 }

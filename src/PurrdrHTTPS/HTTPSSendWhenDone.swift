@@ -3,11 +3,9 @@ import PurrdrCore
 
 /// Send When Done(#305):主機服務的 `queue.list`／`queue.remove`／`queue.reorder` 與推送 `queue.changed`。
 extension HTTPSHostConnection: SendWhenDoneHosting {
-    public func sendWhenDoneAvailability() async -> SendWhenDoneAvailability {
-        guard let info = try? await hostServiceInfo(),
-              HostServiceRequirement.isSatisfied(by: info.hostServiceVersion)
-        else { return .needsHostService }
-        return info.readOnly ? .readOnlyDevice : .available
+    public func readsSendWhenDoneQueue() async -> Bool? {
+        guard let info = try? await hostServiceInfo() else { return nil }
+        return HostServiceRequirement.isSatisfied(by: info.hostServiceVersion) && !info.readOnly
     }
 
     public func sendWhenDoneQueues() async throws -> [SendWhenDoneQueue] {
