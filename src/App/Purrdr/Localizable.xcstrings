@@ -7015,7 +7015,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "diff 太大"
+            "value" : "差異太大"
           }
         }
       }
@@ -13191,7 +13191,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "開啟 Subagent"
+            "value" : "開啟子 Agent"
           }
         }
       }
@@ -20810,7 +20810,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Subagent 開始後，它的訊息會顯示在這裡。"
+            "value" : "子 Agent 開始後，它的訊息會顯示在這裡。"
           }
         }
       }
@@ -22075,7 +22075,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這個 diff 太大，無法在這台裝置上顯示。"
+            "value" : "這個差異太大，無法在這台裝置上顯示。"
           }
         }
       }
@@ -22196,7 +22196,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這個檔案不是文字，沒有 diff 可以顯示。"
+            "value" : "這個檔案不是文字，沒有差異可以顯示。"
           }
         }
       }
@@ -23418,7 +23418,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這個 Subagent 的訊息不在這台主機上。"
+            "value" : "這個子 Agent 的訊息不在這台主機上。"
           }
         }
       }
@@ -23528,7 +23528,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這個版本的 Purrdr 無法顯示這個 diff。"
+            "value" : "這個版本的 Purrdr 無法顯示這個差異。"
           }
         }
       }

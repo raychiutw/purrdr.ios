@@ -24,6 +24,18 @@ struct CatalogWordingGuardTests {
         }
     }
 
+    @Test("繁體中文用「差異」「子 Agent」,不寫 diff、Subagent(#1717)", arguments: catalogs)
+    func chineseUsesAgreedTerms(path: String) throws {
+        for entry in try Self.entries(path) {
+            for text in entry.chinese {
+                let lowered = text.lowercased()
+                #expect(
+                    !["diff", "subagent", "sub-agent", "sub agent"].contains { lowered.contains($0) },
+                    "「\(entry.key)」→「\(text)」")
+            }
+        }
+    }
+
     @Test("畫面文字不再提已移除的「做完再送」(#1193、#1718)", arguments: catalogs)
     func noRemovedSendWhenDoneWording(path: String) throws {
         for entry in try Self.entries(path) {
