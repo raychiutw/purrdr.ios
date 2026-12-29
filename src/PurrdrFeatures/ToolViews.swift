@@ -10,6 +10,12 @@ struct NewChatBlocker: Equatable {
     var actions: [HostADEs.Tool]
 
     /// 能新增就是 `nil`。
+    /// 手上的不是現在的狀態(離線、重讀失敗、還沒讀到)時不擋。
+    init?(_ overview: HostOverview) {
+        guard overview.adesAreCurrent else { return nil }
+        self.init(overview.ades)
+    }
+
     init?(_ ades: HostADEs) {
         switch ades.newChat {
         case .available, .setUp(.none):
@@ -76,7 +82,10 @@ struct NewChatBlockedView: View {
 struct HostToolsAccess {
     let hosts: HostsModel
 
-    @MainActor func ades(_ host: HostSelection) -> HostADEs? { hosts.overview(for: host)?.ades }
+    /// 清單還沒讀到是 `nil`。
+    @MainActor func ades(_ host: HostSelection) -> HostADEs? {
+        hosts.overview(for: host).flatMap { $0.adesAreKnown ? $0.ades : nil }
+    }
 
     @MainActor func watch(_ host: HostSelection) async { await hosts.member(for: host).adeStatusModel()?.run() }
 }

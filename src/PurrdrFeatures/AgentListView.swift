@@ -298,7 +298,9 @@ public struct AgentListView: View {
         if !waiting.isEmpty {
             Section {
                 ForEach(waiting, id: \.host) { waiting in
-                    let next = hostTools?.ades(waiting.host)?.nextStep ?? .none
+                    let known = hostTools?.ades(waiting.host)?.nextStep
+                    let next = known ?? .none
+                    let text = HostNotReadyText(known, reason: waiting.reason)
                     Button {
                         guard case .host(let id) = waiting.host else { return }
                         switch next {
@@ -308,14 +310,17 @@ public struct AgentListView: View {
                         }
                     } label: {
                         LabeledContent {
-                            Text(verbatim: waiting.reason.shortTitle).foregroundStyle(.palette(.inkSecondary))
+                            Text(verbatim: text.shortTitle).foregroundStyle(.palette(.inkSecondary))
                         } label: {
                             Text(verbatim: waiting.name)
                         }
                     }
                     .listAction()
-                    .accessibilityLabel(Text(verbatim: "\(waiting.name), \(next.connectedTitle(waiting.reason))"))
+                    .accessibilityLabel(Text(verbatim: "\(waiting.name), \(text.title)"))
                     .accessibilityIdentifier("agentList.herdrNotReady.row")
+                    .task(id: scenePhase == .active) {
+                        if scenePhase == .active { await hostTools?.watch(waiting.host) }
+                    }
                 }
             }
         }
@@ -451,13 +456,68 @@ public struct AgentListView: View {
     }
 }
 
-/// 持有對話 model 的容器:navigationDestination 的內容可能被重建，model 只在第一次建立。
+/// 持有對話 model 的容器:navigationDestination 的內容可能被重建,model 與初始終端機只在第一次建立(#1715,見 `Once`)。
 ///
 /// 聊天與這個 Pane 的終端機是**同一頁的兩種模式**(#1193):切換只換內容、不推導覽層,所以左上返回一律回聊天列表;
 /// 對話 model 與聊天畫面在終端機模式時仍留著(只是隱藏),切回來閱讀位置與草稿都在。
 /// `window` 有值時(split view 的對話欄)，終端機模式也記在視窗的導覽狀態(Command-Shift-T 也能切到終端機);
 /// `route` 是這個聊天(用來比對視窗要開的終端機)。`initialMode` 是上次用的模式,`modeChanged` 在切換時通知呼叫端記下。
 struct ConversationScreen: View {
+    private let make: @MainActor () -> ConversationModel
+    /// 同一台主機上某個 Pane 的終端機 model(pane id、標題、尺寸由誰持有)。
+    private let makeTerminal: (@MainActor (String, String, Bool) -> PaneTerminalModel)?
+    private let window: TopNavigationModel?
+    private let route: ChatRoute?
+    private let initialMode: @MainActor () -> ChatPaneMode
+    private let modeChanged: (@MainActor (ChatPaneMode) -> Void)?
+    @State private var opening = Once<ConversationOpening>()
+
+    init(
+        model: @autoclosure @escaping @MainActor () -> ConversationModel,
+        makeTerminal: (@MainActor (String, String, Bool) -> PaneTerminalModel)?,
+        window: TopNavigationModel? = nil, route: ChatRoute? = nil,
+        initialMode: @autoclosure @escaping @MainActor () -> ChatPaneMode = .chat,
+        modeChanged: (@MainActor (ChatPaneMode) -> Void)? = nil
+    ) {
+        make = model
+        self.makeTerminal = makeTerminal
+        self.window = window
+        self.route = route
+        self.initialMode = initialMode
+        self.modeChanged = modeChanged
+    }
+
+    var body: some View {
+        ConversationContent(
+            opening: opening { ConversationOpening(model: make(), initialMode: initialMode(), makeTerminal: makeTerminal) },
+            makeTerminal: makeTerminal, window: window, route: route, modeChanged: modeChanged)
+    }
+}
+
+/// 打開聊天那一刻要建的東西。
+@MainActor
+private struct ConversationOpening {
+    let model: ConversationModel
+    var terminal: PaneTerminalModel?
+    var wantsTerminal = false
+
+    init(
+        model: ConversationModel, initialMode: ChatPaneMode,
+        makeTerminal: (@MainActor (String, String, Bool) -> PaneTerminalModel)?
+    ) {
+        self.model = model
+        // 上次停在終端機、或這段對話只有終端機可看,就直接以終端機模式開啟(不先閃一下聊天)。
+        guard initialMode == .terminal || model.features.opensInTerminal, let makeTerminal else { return }
+        if model.features.terminal {
+            terminal = makeTerminal(model.paneID, ConversationContent.terminalTitle(of: model), model.features.isSourceTerminal)
+        } else {
+            // 還不知道有沒有終端機(快照沒到):知道了再開。
+            wantsTerminal = true
+        }
+    }
+}
+
+private struct ConversationContent: View {
     @State private var model: ConversationModel
     /// 同一台主機上某個 Pane 的終端機 model(pane id、標題、尺寸由誰持有)。
     let makeTerminal: (@MainActor (String, String, Bool) -> PaneTerminalModel)?
@@ -482,29 +542,19 @@ struct ConversationScreen: View {
     let modeChanged: (@MainActor (ChatPaneMode) -> Void)?
 
     init(
-        model: @autoclosure () -> ConversationModel, makeTerminal: (@MainActor (String, String, Bool) -> PaneTerminalModel)?,
-        window: TopNavigationModel? = nil, route: ChatRoute? = nil,
-        initialMode: ChatPaneMode = .chat, modeChanged: (@MainActor (ChatPaneMode) -> Void)? = nil
+        opening: ConversationOpening, makeTerminal: (@MainActor (String, String, Bool) -> PaneTerminalModel)?,
+        window: TopNavigationModel?, route: ChatRoute?, modeChanged: (@MainActor (ChatPaneMode) -> Void)?
     ) {
-        let conversation = model()
-        _model = State(wrappedValue: conversation)
+        _model = State(wrappedValue: opening.model)
+        _terminal = State(initialValue: opening.terminal)
+        _wantsTerminal = State(initialValue: opening.wantsTerminal)
         self.makeTerminal = makeTerminal
         self.window = window
         self.route = route
         self.modeChanged = modeChanged
-        // 上次停在終端機、或這段對話只有終端機可看,就直接以終端機模式開啟(不先閃一下聊天)。
-        if initialMode == .terminal || conversation.features.opensInTerminal, let makeTerminal {
-            if conversation.features.terminal {
-                _terminal = State(initialValue: makeTerminal(
-                    conversation.paneID, Self.terminalTitle(of: conversation), conversation.features.isSourceTerminal))
-            } else {
-                // 還不知道有沒有終端機(快照沒到):知道了再開。
-                _wantsTerminal = State(initialValue: true)
-            }
-        }
     }
 
-    private static func terminalTitle(of model: ConversationModel) -> String {
+    static func terminalTitle(of model: ConversationModel) -> String {
         model.title.isEmpty ? model.paneID : model.title
     }
 

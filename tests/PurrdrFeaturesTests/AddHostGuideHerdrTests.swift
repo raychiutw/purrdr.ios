@@ -116,8 +116,16 @@ struct AddHostGuideToolTests {
     /// 依序回報工具清單;用完一直回最後一份。
     actor ADEHost: ADEStatusReading {
         private var reports: [[ADEStatus]]
-        init(_ reports: [[ADEStatus]]) { self.reports = reports }
+        private var failures: Int
+        init(_ reports: [[ADEStatus]], failures: Int = 0) {
+            self.reports = reports
+            self.failures = failures
+        }
         func readADEs() async throws -> ADEReport? {
+            if failures > 0 {
+                failures -= 1
+                throw CocoaError(.fileReadUnknown)
+            }
             let ades = reports.count > 1 ? reports.removeFirst() : reports.first
             return ades.map { ADEReport(ades: $0) }
         }
@@ -128,11 +136,11 @@ struct AddHostGuideToolTests {
     }
 
     static func guide(
-        _ reports: [[ADEStatus]], sleeper: SteppingSleeper = SteppingSleeper()
+        _ reports: [[ADEStatus]], failures: Int = 0, sleeper: SteppingSleeper = SteppingSleeper()
     ) async throws -> AddHostGuideModel {
         let setup = FakeHerdrSetupHost(statuses: [.init(.notReady(.notInstalled, .idle))])
         let (model, _) = try await AddHostGuideHerdrTests.savedGuide(setup)
-        let host = ADEHost(reports)
+        let host = ADEHost(reports, failures: failures)
         model.attachADEStatus({ _ in ADEStatusModel(host: host) }, sleep: sleeper.sleep)
         return model
     }
@@ -140,6 +148,40 @@ struct AddHostGuideToolTests {
     static func tool(_ model: AddHostGuideModel, _ id: String) throws -> HostADEs.Tool {
         guard case .choose(let tools) = model.toolPage else { throw CancellationError() }
         return try #require(tools.first { $0.id == id })
+    }
+
+    @Test("讀工具清單暫時失敗:不叫人裝 herdr,可以再試一次")
+    func transientFailureOffersRetry() async throws {
+        let sleeper = SteppingSleeper()
+        let model = try await Self.guide([Self.ades(herdr: .notInstalled, orca: .available)], failures: 1, sleeper: sleeper)
+
+        let run = Task { await model.runHerdrSetup() }
+        #expect(await pollUntil { await sleeper.waiting == 1 })
+        #expect(model.toolPage == .unreadable)
+        #expect(model.herdrSetup == nil)
+        #expect(model.step == .herdrSetup)
+
+        try await sleeper.advance()
+        await run.value
+        #expect(model.step == .finished)
+    }
+
+    @Test("按再試一次:重新讀")
+    func retryRestartsReading() async throws {
+        let model = try await Self.guide([Self.ades(herdr: .notInstalled, orca: .available)])
+        let attempt = model.toolReadAttempt
+        model.retryToolRead()
+        #expect(model.toolReadAttempt == attempt + 1)
+    }
+
+    @Test("舊主機服務沒有工具清單:照原本的 herdr 流程")
+    func oldHostUsesHerdrSetup() async throws {
+        let model = try await Self.guide([])
+
+        let run = Task { await model.runHerdrSetup() }
+        #expect(await pollUntil { model.herdrSetup != nil })
+        #expect(model.toolPage == .purrdr)
+        run.cancel()
     }
 
     @Test("主機上有別的工具能用:不要求安裝 herdr,直接完成")

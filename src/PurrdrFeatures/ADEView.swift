@@ -290,6 +290,29 @@ extension HostADEs.NextStep {
     }
 }
 
+/// 聊天列表裡「主機上還沒有能用的工具」的說法(空白狀態與提醒列共用)。清單還沒讀到(`next` 是 `nil`)時不下結論。
+struct HostNotReadyText {
+    var title: String
+    var shortTitle: String
+
+    init(_ next: HostADEs.NextStep?, reason: HerdrUnreadiness) {
+        guard let next else {
+            title = String(localized: "Connected")
+            shortTitle = String(localized: "Checking…")
+            return
+        }
+        title = next.connectedTitle(reason)
+        shortTitle = switch next {
+        case .setUp(let tool) where !tool.startsChats:
+            String(localized: "\(tool.name) Isn’t Connected Yet")
+        case .choose(let tools) where tools.allSatisfy({ $0.status.state == .notInstalled }):
+            String(localized: "No Agent Tool Yet")
+        case .none, .setUp, .choose:
+            reason.shortTitle
+        }
+    }
+}
+
 /// 一個工具都沒裝(或裝了好幾個都不能用):請使用者選,每個地位相同。
 struct ToolChoiceButtons: View {
     let tools: [HostADEs.Tool]

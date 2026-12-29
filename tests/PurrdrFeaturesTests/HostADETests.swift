@@ -328,6 +328,40 @@ struct NewChatBlockerTests {
         #expect((blocker?.actions.map(\.id) ?? []) == expected.actions)
     }
 
+    @Test("舊的查詢結果不擋人:主機離線或最近一次重讀失敗", arguments: [
+        (HostOverview.Status.herdrNotReady(.notInstalled), false, true),
+        (.herdrNotReady(.notInstalled), true, false),
+        (.offline(message: "x", lastConnected: nil), false, false),
+        (.connecting, false, false),
+    ])
+    func staleDoesNotBlock(_ status: HostOverview.Status, _ readFailed: Bool, _ blocks: Bool) {
+        var overview = HostADEGuideTests.overview(status, sources: [])
+        overview.reportedADEs = [ADEStatus(id: "herdr", name: "herdr", state: .notInstalled)]
+        overview.adeReadFailed = readFailed
+        #expect((NewChatBlocker(overview) != nil) == blocks)
+    }
+
+    @Test("清單還沒讀到:不下結論,也不擋")
+    func unreadListConcludesNothing() {
+        var overview = HostADEGuideTests.overview(.herdrNotReady(.notInstalled), sources: [])
+        overview.adesAreKnown = false
+        #expect(NewChatBlocker(overview) == nil)
+        let text = HostNotReadyText(nil, reason: .notInstalled)
+        #expect(text.title == "Connected")
+        #expect(text.shortTitle == "Checking…")
+    }
+
+    @Test("提醒列與空白狀態的說法看下一步要設定哪一個")
+    func notReadyText() {
+        let linked = Self.ades(herdr: .notInstalled, orca: .notPaired).nextStep
+        #expect(HostNotReadyText(linked, reason: .notInstalled).shortTitle == "Cumulus Isn’t Connected Yet")
+        #expect(HostNotReadyText(linked, reason: .notInstalled).title == "Connected · Cumulus Isn’t Connected Yet")
+        let none = Self.ades(herdr: .notInstalled, orca: .notInstalled).nextStep
+        #expect(HostNotReadyText(none, reason: .notInstalled).shortTitle == "No Agent Tool Yet")
+        let herdr = Self.ades(herdr: .notRunning, orca: .notInstalled).nextStep
+        #expect(HostNotReadyText(herdr, reason: .notRunning).shortTitle == HerdrUnreadiness.notRunning.shortTitle)
+    }
+
     @Test("下一步:herdr 到 herdr 頁,其他工具到它自己的頁")
     func routes() throws {
         let navigation = TopNavigationModel()

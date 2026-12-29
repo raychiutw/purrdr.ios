@@ -42,6 +42,10 @@ struct AddHostGuideModelTests {
 
         #expect(model.phase == .needsUpdate(try #require(HerdrVersion("0.9.0"))))
         #expect(model.canSave)
+        // 標題、內文、按鈕三處一致:已連上、herdr 要更新、可以先加入。
+        let text = try #require(HerdrTooOldText(phase: model.phase, canSave: model.canSave))
+        #expect(text.title == "Connected")
+        #expect(text.message == "herdr on that host is too old. You can add the host now and update herdr there later.")
         let saved = try #require(model.save())
         #expect(store.hosts.map(\.id) == [saved.id])
     }

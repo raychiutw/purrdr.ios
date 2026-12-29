@@ -448,7 +448,7 @@ private struct NewChatPage: View {
         let preselected = preselection.flatMap { $0.host == host ? $0.workspaceID : nil }
         Group {
             // 不能新增時先說明,不讓使用者填完才失敗(#1716)。
-            if let blocker = (hosts.overview(for: host)?.ades).flatMap(NewChatBlocker.init) {
+            if let blocker = hosts.overview(for: host).flatMap(NewChatBlocker.init) {
                 NewChatBlockedView(
                     blocker: blocker, hostPicker: picker,
                     setUp: canSetUp(host) ? { setUpTool($0, host) } : nil)

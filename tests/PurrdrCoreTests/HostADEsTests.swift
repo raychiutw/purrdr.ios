@@ -110,6 +110,25 @@ struct HostADEsTests {
         #expect(ades.tools.map(\.status.state) == [.notRunning, .available])
     }
 
+    @Test("虛構名稱也走連線合併與太舊判斷:代管的工具看連線狀態與版本,另一個看來源")
+    func fictionalLinkMerge() {
+        let ades = HostADEs(
+            reported: [Self.ade("nimbus", .available), Self.ade("cumulus", .notPaired)],
+            link: .init(herdrVersion: "0.9.0", sources: [.init(id: "cumulus", name: "Cumulus", state: .available)]),
+            setup: { Self.fictional($0, .available, purrdr: $0 == "nimbus").setup })
+        #expect(ades.tools.map(\.status.state) == [.available, .available])
+        #expect(ades.tools.map(\.needsUpdate) == [true, false])
+        #expect(ades.newChat == .onHost(ades.tools.filter(\.isUsable)))
+    }
+
+    @Test("虛構名稱:代管的工具沒啟動以連線為準")
+    func fictionalLinkState() {
+        let ades = HostADEs(
+            reported: [Self.ade("nimbus", .available)], link: .init(herdrUnreadiness: .notRunning),
+            setup: { Self.fictional($0, .available, purrdr: true).setup })
+        #expect(ades.tools.map(\.status.state) == [.notRunning])
+    }
+
     @Test("herdr 太舊:不能用、要更新;有別的能用就不擋", arguments: [("0.9.0", true), ("0.9.5", false), ("", false)])
     func tooOld(_ version: String, _ isOld: Bool) {
         let ades = HostADEs(reported: nil, link: .init(herdrVersion: version))

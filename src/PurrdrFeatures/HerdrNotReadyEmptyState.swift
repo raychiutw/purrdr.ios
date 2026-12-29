@@ -11,17 +11,20 @@ struct HerdrNotReadyEmptyState: View {
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        let next = hostTools?.ades(waiting.host)?.nextStep ?? .none
+        let known = hostTools?.ades(waiting.host)?.nextStep
+        let next = known ?? .none
         ContentUnavailableView {
-            Label(next.connectedTitle(waiting.reason), systemImage: "wrench.and.screwdriver")
+            Label(HostNotReadyText(known, reason: waiting.reason).title, systemImage: "wrench.and.screwdriver")
         } description: {
-            if case .choose = next {
+            if known == nil {
+                Text("Checking…")
+            } else if case .choose = next {
                 Text("Pick the tool you want to use on this host. You can add the other one later.")
             } else {
                 Text("Open the host to finish setting it up.")
             }
         } actions: {
-            if let window, case .host(let id) = waiting.host {
+            if let window, known != nil, case .host(let id) = waiting.host {
                 if case .choose(let tools) = next {
                     // 地位相同:不把任何一個做成主要按鈕。
                     ForEach(tools) { tool in

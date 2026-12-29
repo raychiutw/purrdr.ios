@@ -53,6 +53,24 @@ struct ADEStatusModelTests {
         #expect(never.content == .unavailable)
     }
 
+    @Test("能不能下結論:沒讀過或只失敗過不行;舊主機與讀過的可以,重讀失敗另外記著")
+    func conclusion() async {
+        let failure: Result<ADEReport?, any Error> = .failure(HostServiceError.unexpectedResponse)
+        let old = ADEStatusModel(host: Host([.success(nil)]))
+        #expect(!old.hasConclusion)
+        await old.refresh()
+        #expect(old.hasConclusion && !old.lastReadFailed)
+
+        let never = ADEStatusModel(host: Host([failure]))
+        await never.refresh()
+        #expect(!never.hasConclusion && never.lastReadFailed)
+
+        let read = ADEStatusModel(host: Host([.success(ADEReport(ades: Self.installed)), failure]))
+        await read.refresh()
+        await read.refresh()
+        #expect(read.hasConclusion && read.lastReadFailed)
+    }
+
     @Test("主機沒回報系統時用這支手機記得的")
     func systemFallsBackToTheSavedOne() async {
         let model = ADEStatusModel(host: Host([.success(ADEReport(ades: []))]), savedSystem: .windows)

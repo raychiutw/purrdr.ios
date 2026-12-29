@@ -393,6 +393,8 @@ public final class AddHostGuideModel {
     public enum ToolPage: Equatable, Sendable {
         /// Purrdr 代為安裝或啟動。
         case purrdr
+        /// 工具清單暫時讀不到:再試一次或之後再設定,不叫人安裝任何工具。
+        case unreadable
         /// 使用者在主機上照步驟連接這個工具。
         case connect(HostADEs.Tool)
         /// 一個都沒有:請使用者選。
@@ -413,6 +415,10 @@ public final class AddHostGuideModel {
         makeADEStatus = make
         adeSleep = sleep
     }
+
+    /// 每按一次「再試一次」加一,讓畫面重跑這一頁。
+    public private(set) var toolReadAttempt = 0
+    public func retryToolRead() { toolReadAttempt += 1 }
 
     public func chooseTool(_ tool: HostADEs.Tool) {
         chosenToolID = tool.id
@@ -435,7 +441,13 @@ public final class AddHostGuideModel {
         while true {
             await adeStatus.refresh()
             guard !Task.isCancelled, step == .herdrSetup else { return false }
-            guard case .loaded(let reported) = adeStatus.content else { return true }
+            guard case .loaded(let reported) = adeStatus.content else {
+                // 舊版主機服務不能查:照原本代為安裝的流程。
+                guard adeStatus.lastReadFailed else { return true }
+                toolPage = .unreadable
+                guard (try? await adeSleep(ADEStatusModel.interval)) != nil else { return false }
+                continue
+            }
             let ades = HostADEs(reported: reported, link: .init())
             // Purrdr 代管的工具能用時照原本的流程走(它還會建議啟動 Agent)。
             if ades.purrdrManaged?.isUsable == true { return true }

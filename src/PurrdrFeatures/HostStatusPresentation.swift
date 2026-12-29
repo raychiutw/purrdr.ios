@@ -107,6 +107,9 @@ extension HostOverview {
     /// 這台主機的工具清單:畫面一律讀它。
     package var ades: HostADEs { HostADEs(reported: reportedADEs, link: adeLink) }
 
+    /// `ades` 是不是現在的狀態:離線、連線中,或最近一次重讀失敗時手上的是舊的,不能拿來擋人。
+    package var adesAreCurrent: Bool { adesAreKnown && sourcesAreCurrent && !adeReadFailed }
+
     /// 主機頁「連線方式」列要不要加提示標記(#1492):需要配對、需要重新確認、離線(補救在連線方式頁)。
     package var connectionNeedsAttention: Bool {
         switch status {

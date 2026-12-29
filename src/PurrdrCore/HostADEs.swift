@@ -73,7 +73,8 @@ public struct HostADEs: Sendable, Equatable {
 
     /// `reported` 是主機回報的工具清單;主機不能查詢(或還沒讀到)是 `nil`,照 `link` 推出來。
     /// 連線上看到的比查到的新:herdr 沒好或太舊、來源可用,都以 `link` 為準。
-    public init(reported: [ADEStatus]?, link: Link) {
+    /// `setup` 是依識別碼推出設定方式的規則;代為安裝的那個(`byPurrdr`)才看連線的 herdr 狀態與版本。
+    public init(reported: [ADEStatus]?, link: Link, setup: (String) -> Setup = HostADEs.setup(for:)) {
         let linkState: ADEStatus.State? = switch link.herdrUnreadiness {
         case .notInstalled: .notInstalled
         case .notRunning: .notRunning
@@ -84,7 +85,7 @@ public struct HostADEs: Sendable, Equatable {
             ?? [ADEStatus(id: Self.herdrID, name: Self.herdrID, state: linkState ?? .available, version: link.herdrVersion)]
                 + link.sources.map { ADEStatus($0) }
         for index in statuses.indices {
-            if statuses[index].id == Self.herdrID {
+            if case .byPurrdr = setup(statuses[index].id) {
                 if let linkState, statuses[index].state == .available { statuses[index].state = linkState }
             } else if link.sources.contains(where: { $0.id == statuses[index].id && $0.state == .available }) {
                 statuses[index].state = .available
@@ -92,7 +93,12 @@ public struct HostADEs: Sendable, Equatable {
         }
         let version = link.herdrVersion ?? statuses.first { $0.id == Self.herdrID }?.version
         let isTooOld = version.flatMap(HerdrVersion.init).map { $0 < .minimumSupported } ?? false
-        self.init(tools: statuses.map { Tool($0, needsUpdate: isTooOld && $0.id == Self.herdrID) })
+        self.init(
+            tools: statuses.map { status in
+                var tool = Tool(status: status, setup: setup(status.id))
+                if case .byPurrdr = tool.setup { tool.needsUpdate = isTooOld }
+                return tool
+            })
     }
 
     private static let herdrID = "herdr"
@@ -101,7 +107,7 @@ public struct HostADEs: Sendable, Equatable {
     public static let herdrLabel = herdrID
 
     /// 主機回報能力(purrdr.host#544)之前的推導;以 `purrdr orca connect` 與 Orca、herdr 自己的指令為準。
-    private static func setup(for id: String) -> Setup {
+    public static func setup(for id: String) -> Setup {
         switch id {
         case herdrID: .byPurrdr(command: HerdrInstallCommand.start)
         case "orca":
