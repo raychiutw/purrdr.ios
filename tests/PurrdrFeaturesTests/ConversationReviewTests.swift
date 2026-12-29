@@ -92,8 +92,8 @@ struct ConversationReviewTests {
         #expect(again.comments.count == 1)
     }
 
-    @Test("換了 Agent session 就不沿用舊評論")
-    func newSessionDropsComments() async throws {
+    @Test("換了 Agent session:舊評論留著、標成對話已經換了、不能送;刪光後再開是新的一份")
+    func newSessionKeepsCommentsUnsendable() async throws {
         let git = FakeGitChanges(
             status: GitWorkingTreeStatus(branch: nil, files: []), diffs: GitDiffSet(files: [], truncated: false))
         let setup = try await Self.opened(steps: [], git: git)
@@ -105,7 +105,31 @@ struct ConversationReviewTests {
         await setup.model.poll()
 
         let second = try #require(setup.model.makeChanges())
-        #expect(second !== first)
+        #expect(second === first)
+        #expect(second.comments.count == 1)
+        #expect(second.isConversationChanged)
+        #expect(!second.canSendReview)
+
+        second.comments.forEach { second.updateComment(id: $0.id, body: "") }
+        let third = try #require(setup.model.makeChanges())
+        #expect(third !== first)
+    }
+
+    @Test("換了工作資料夾:舊評論留著、不能送")
+    func newWorkingFolderKeepsCommentsUnsendable() async throws {
+        let (setup, changes) = try await Self.commenting()
+        await setup.host.bridge.expect(ConversationSendTests.bridge, reply: ConversationSendTests.snapshot {
+            $0["cwd"] = "/Users/demo/Projects/elsewhere"
+            $0["foreground_cwd"] = "/Users/demo/Projects/elsewhere"
+        })
+        await setup.model.poll()
+
+        let again = try #require(setup.model.makeChanges())
+
+        #expect(again === changes)
+        #expect(again.comments.count == 1)
+        #expect(again.isConversationChanged)
+        #expect(!again.canSendReview)
     }
 
     @Test("聊天不能送出時不收下評論")

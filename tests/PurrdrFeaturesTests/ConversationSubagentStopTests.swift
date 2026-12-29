@@ -224,6 +224,27 @@ struct ConversationSubagentStopTests {
         #expect(await Self.stops(connection).isEmpty)
     }
 
+    @Test("確認期間換了閒置的 session:說明留著,之後的輪詢不清掉")
+    func targetChangedNoticeStaysOnIdleSession() async throws {
+        let (connection, model) = await Self.working()
+        // Agent 先閒置下來,清單還在;之後才換 session。
+        await Self.replace(Self.two, connection, model)
+        model.requestSubagentStop(try Self.row(model, 0))
+
+        for _ in ["換 session 的那一輪", "下一輪"] {
+            await connection.expect(.snapshot, wire: Fixtures.modifiedLine("session.snapshot.ndjson") {
+                SnapshotEdit.agent(ConversationSendExpectationTests.paneID, in: &$0) {
+                    $0["agent_status"] = "idle"
+                    $0["agent_session"] = ["source": "herdr:claude", "agent": "claude", "kind": "id", "value": Self.otherSession]
+                }
+            })
+            await model.poll()
+        }
+
+        #expect(model.subagentStop?.outcome == .targetChanged)
+        #expect(await Self.stops(connection).isEmpty)
+    }
+
     @Test("換 session 就丟掉舊清單與停止識別碼")
     func sessionChangeDropsTheList() async throws {
         let (connection, model) = await Self.working()

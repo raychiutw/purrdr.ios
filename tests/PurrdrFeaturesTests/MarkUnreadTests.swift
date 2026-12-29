@@ -67,6 +67,16 @@ struct MarkUnreadTests {
         #expect(Self.status(try Self.p6Tab(model)) == .idle)
     }
 
+    @Test("標成未讀只改列表:即時動態看到的仍是閒置")
+    func markDoesNotReachLiveActivity() async throws {
+        let (model, _) = await Self.loaded(MarkerClock(Base.t0))
+        model.markUnread(try Self.p6Tab(model))
+
+        let agents = LiveActivityTracker.agents(rows: model.agentRows, hostName: { _ in "Studio" }, pairings: [:])
+
+        #expect(agents.allSatisfy { $0.status != .done })
+    }
+
     @Test("打開聊天就變成已讀;離開後不會回到未讀")
     func openingClearsTheMark() async throws {
         let (model, _) = await Self.loaded(MarkerClock(Base.t0))

@@ -121,6 +121,18 @@ struct AgentSourceSuggestionTests {
         #expect(setup.model.suggestion == nil)
     }
 
+    @Test("送出失敗、什麼都沒送到:原本的建議回來(主機不會重送沒改的建議)")
+    func restoredWhenNothingSent() async {
+        let setup = await Self.setup("跑測試")
+        await setup.fake.stub(.agentPrompt, failure: HerdrError.herdr(code: "bad_request", message: "no"))
+        setup.model.draft = "先別管"
+
+        await setup.model.send()
+        setup.model.draft = ""
+
+        #expect(setup.model.suggestion == "跑測試")
+    }
+
     @Test("主機沒推建議:不顯示,也不讀 Pane 畫面")
     func nothingWithoutHostField() async {
         let setup = await Self.setup(nil)
