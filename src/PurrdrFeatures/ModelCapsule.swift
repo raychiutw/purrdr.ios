@@ -116,31 +116,44 @@ struct ModelContentView: View {
                         .disabled(model.isSwitchingModel)
                         .accessibilityIdentifier("model.picker")
                     }
-                    Section {
-                        NavigationLink(value: ModelEffortRoute()) {
-                            LabeledContent("Effort") {
-                                HStack {
-                                    if let badge = model.controls.effortLevel.flatMap({ model.effortOption($0)?.badge }) {
-                                        CatalogBadgeView(badge: badge)
-                                    }
-                                    Text(verbatim: model.effortDisplayName ?? "")
-                                }
-                            }
-                        }
-                        .disabled(model.isSwitchingModel)
-                        .accessibilityIdentifier("model.effort")
-                    }
+                    effortSection
                     ultracodeSection
                     failureSection
                 } else {
                     currentOnly
+                    effortSection
                     ultracodeSection
                     failureSection
                 }
+                NextTurnSection(model: model, controls: [.model, .effort])
             }
             .listRow()
         }
         .appSheetList()
+    }
+
+    @ViewBuilder
+    private var effortSection: some View {
+        if let row = model.effortRow {
+            effortLink(isEnabled: row.isEnabled)
+        }
+    }
+
+    private func effortLink(isEnabled: Bool) -> some View {
+        Section {
+            NavigationLink(value: ModelEffortRoute()) {
+                LabeledContent("Effort") {
+                    HStack {
+                        if let badge = model.controls.effortLevel.flatMap({ model.effortOption($0)?.badge }) {
+                            CatalogBadgeView(badge: badge)
+                        }
+                        Text(verbatim: model.effortDisplayName ?? "")
+                    }
+                }
+            }
+            .disabled(!isEnabled)
+            .accessibilityIdentifier("model.effort")
+        }
     }
 
     /// 只顯示目前模型與原因(停用、Codex、主機服務太舊)。
@@ -157,12 +170,18 @@ struct ModelContentView: View {
             .accessibilityIdentifier("model.current")
         } footer: {
             Group {
-                if let lock = model.modelChoiceLock {
+                switch model.modelFootnote {
+                case .locked(let lock):
                     Text(lock.explanation(for: .model))
                         .accessibilityIdentifier("model.lock")
-                } else if model.agentLacksModelChoice {
+                case .agentLacksModelChoice:
                     Text("This agent doesn’t support changing the model from Purrdr. Change it in its terminal.")
                         .accessibilityIdentifier("model.lock")
+                case .noOtherModels:
+                    Text("There are no other models to choose from here.")
+                        .accessibilityIdentifier("model.lock")
+                case nil:
+                    EmptyView()
                 }
             }
             .sheetGlassText()
@@ -226,14 +245,15 @@ struct ModelContentView: View {
     private var selection: Binding<String> {
         Binding(
             get: {
-                model.switchingModelName.flatMap { model.modelCatalog.catalog.entry(named: $0)?.id } ?? model.currentModelEntry?.id
+                model.switchingModelID ?? model.currentModelEntry?.id
                     ?? model.unlistedModel?.id ?? ""
             },
             set: { id in
                 guard let entry = model.modelChoices.first(where: { $0.id == id }) else { return }
                 Task {
                     await model.chooseModel(entry)
-                    if model.controlSwitchFailure == nil { dismiss() }
+                    // 下一輪才生效的留在畫面上說明。
+                    if model.controlSwitchFailure == nil, model.nextTurnTarget(of: .model) == nil { dismiss() }
                 }
             }
         )
@@ -270,6 +290,7 @@ private struct EffortPage: View {
                         }
                         .sheetGlassText()
                     }
+                    NextTurnSection(model: model, controls: [.effort])
                     if let failure = model.controlSwitchFailure, failure.control == .effort {
                         Section {
                             ErrorLabel(failure.text, area: "ModelCapsule", error: failure.errorDescriptor)
@@ -317,6 +338,25 @@ private struct EffortPage: View {
             get: { model.currentEffortChoice ?? "" },
             set: { level in Task { await model.chooseEffort(named: level) } }
         )
+    }
+}
+
+/// 主機回「下一輪開始生效」的切換:目前值照舊顯示,另外說明(#1712)。
+struct NextTurnSection: View {
+    let model: ConversationModel
+    let controls: [AgentControlKind]
+
+    var body: some View {
+        let targets = controls.compactMap { model.nextTurnTarget(of: $0) }
+        if !targets.isEmpty {
+            Section {
+                ForEach(targets, id: \.self) { target in
+                    Text("\(target) starts with the next turn.")
+                        .foregroundStyle(.palette(.inkSecondary))
+                        .accessibilityIdentifier("controls.nextTurn")
+                }
+            }
+        }
     }
 }
 
