@@ -56,6 +56,7 @@ struct PermissionModeSection: View {
             }
             .sheetGlassText()
         }
+        NextTurnSection(model: model, controls: [.permissionMode])
         if let failure = model.controlSwitchFailure, failure.control == .permissionMode {
             Section {
                 ErrorLabel(failure.text, area: "PermissionMode", error: failure.errorDescriptor)

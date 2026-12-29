@@ -369,6 +369,17 @@
         }
       }
     },
+    "%@ starts with the next turn." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一輪開始生效：%@。"
+          }
+        }
+      }
+    },
     "%@ tokens" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -21259,6 +21270,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這個資料夾裡沒有其他資料夾。"
+          }
+        }
+      }
+    },
+    "There are no other models to choose from here." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這裡沒有其他模型可以選。"
           }
         }
       }
