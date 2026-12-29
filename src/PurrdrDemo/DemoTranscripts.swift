@@ -56,7 +56,7 @@ enum DemoTranscripts {
             assistantText("d3m0-g-02", "2026-11-16T07:21:00.000Z", "I have Monday and Thursday. The other days are still open."),
         ])
 
-    /// 只有終端機的來源 Agent(讀不了對話):畫面照它自己的欄列數,比手機寬。
+    /// 只有終端機的來源 Agent(讀不了對話)。`orcaTerminalSize` 是它在電腦上的欄列數,比手機寬。
     static let orcaTerminalPaneID = "orca:demo-2"
     static let orcaTerminalSize = (columns: 132, rows: 30)
     static let orcaTerminalScreen = [
