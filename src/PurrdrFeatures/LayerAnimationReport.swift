@@ -12,8 +12,9 @@ enum LayerAnimationReport {
         if !keys.isEmpty {
             let owner = (root.delegate as? UIView).map { String(describing: type(of: $0)) } ?? String(describing: type(of: root))
             let described = keys.map { key in
-                let repeats = root.animation(forKey: key)?.repeatCount == .infinity
-                return repeats ? "\(key) (repeats forever)" : key
+                guard let animation = root.animation(forKey: key) else { return key }
+                let repeats = animation.repeatCount == .infinity ? ", repeats forever" : ""
+                return "\(key) (\(type(of: animation)), \(animation.duration)s\(repeats))"
             }
             lines.append("\(owner): \(described.joined(separator: ", "))")
         }

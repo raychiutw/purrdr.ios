@@ -21,12 +21,17 @@ struct LayerAnimationReportTests {
         let spin = CABasicAnimation(keyPath: "opacity")
         spin.repeatCount = .infinity
         spinner.layer.add(spin, forKey: "spin")
-        bare.add(CABasicAnimation(keyPath: "position"), forKey: "slide")
+        let slide = CABasicAnimation(keyPath: "position")
+        slide.duration = 2.5
+        bare.add(slide, forKey: "slide")
 
         let lines = LayerAnimationReport.lines(in: root.layer)
         #expect(lines.contains { $0.contains("Spinner") && $0.contains("spin") && $0.contains("repeats forever") })
         #expect(lines.contains { $0.contains("CALayer") && $0.contains("slide") })
         #expect(lines.count == 2)
+        // 系統常駐的配對動畫要能和真的沒結束的動畫分開:帶類別與長度。
+        #expect(lines.contains { $0.contains("spin") && $0.contains("CABasicAnimation") })
+        #expect(lines.contains { $0.contains("slide") && $0.contains("2.5s") })
     }
 }
 #endif
