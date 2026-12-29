@@ -524,7 +524,7 @@ private struct ConversationOpening {
         // 上次停在終端機、或這段對話只有終端機可看,就直接以終端機模式開啟(不先閃一下聊天)。
         guard initialMode == .terminal || model.features.opensInTerminal, let makeTerminal else { return }
         if model.features.terminal {
-            terminal = makeTerminal(model.paneID, ConversationContent.terminalTitle(of: model), model.features.isSourceTerminal)
+            terminal = makeTerminal(model.paneID, ConversationContent.terminalTitle(of: model), model.features.isFromConversationSource)
         } else {
             // 還不知道有沒有終端機(快照沒到):知道了再開。
             wantsTerminal = true
@@ -754,7 +754,7 @@ private struct ConversationContent: View {
             return
         }
         endEditing()  // 聊天輸入框的鍵盤先收起,終端機要點了才升起鍵盤(#918)。
-        terminal = makeTerminal(model.paneID, Self.terminalTitle(of: model), model.features.isSourceTerminal)
+        terminal = makeTerminal(model.paneID, Self.terminalTitle(of: model), model.features.isFromConversationSource)
         if let window, let route, window.openedTerminal != route { window.openedTerminal = route }
         if remembers { modeChanged?(.terminal) }
     }

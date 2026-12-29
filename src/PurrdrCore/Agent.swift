@@ -117,6 +117,9 @@ public enum AgentStatus: String, Sendable, Equatable, CaseIterable {
     case done
     case idle
     case unknown
+
+    /// 工作中或需要你:這一輪還沒結束。
+    public var isBusy: Bool { self == .working || self == .blocked }
 }
 
 /// herdr 的 Workspace(GLOSSARY)。

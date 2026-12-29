@@ -187,7 +187,7 @@ public final class ConversationModel {
         return result
     }
     /// 查方案用量要帶的 Pane:其他來源的聊天用的帳號可能和主機登入的不同;herdr 的 Pane 與省略一樣,不帶。
-    public var sourceUsagePaneID: String? { features.isSourceTerminal ? paneID : nil }
+    public var sourceUsagePaneID: String? { features.isFromConversationSource ? paneID : nil }
     /// context 用量(用量 sheet):有上限時有百分比,查不到上限只給 token 數;什麼都沒讀到是 `nil`。
     public var contextUsage: ContextUsage? { ContextUsage(progress: progress, status: sessionStatus) }
     /// context 的已用 token 數與視窗上限(用量 sheet 的「已用／總 token」);讀不到上限時是 `nil`。
@@ -213,7 +213,7 @@ public final class ConversationModel {
     /// 都沒有狀態事件，靠這個 2 秒讀畫面確認。工作中讀畫面另有節奏，約每 6 秒一次(#204,`WorkingScreenReads`)。
     public var pollInterval: Duration {
         let paneRunning = agentsPane?.rows.contains { $0.state == .running } ?? false
-        return agentStatus == .working || agentStatus == .blocked || paneRunning ? .seconds(2) : .seconds(4)
+        return agentStatus?.isBusy == true || paneRunning ? .seconds(2) : .seconds(4)
     }
 
     /// Subagent 卡的畫面 model。還沒有 session 資料夾(對話紀錄未定位)或卡片沒有呼叫 id 時沒有(箭頭停用)。
@@ -681,7 +681,7 @@ public final class ConversationModel {
     /// 來源持有尺寸的終端機開著時,「在等你」要說什麼。
     public enum TerminalPrompt: Equatable, Sendable { case card, answerInTerminal, answerOnHost }
     public var terminalPrompt: TerminalPrompt? {
-        guard features.isSourceTerminal, !isOffline, agentStatus == .blocked || hasAwaitingRequest else { return nil }
+        guard features.isFromConversationSource, !isOffline, agentStatus == .blocked || hasAwaitingRequest else { return nil }
         if features.answer, hasAwaitingRequest || isReadingSourceRequest { return .card }
         return isReadOnly ? .answerOnHost : .answerInTerminal
     }
@@ -2629,7 +2629,7 @@ public final class ConversationModel {
         guard let source = currentAgent?.source else { return detectedSuggestion }
         // 其他對話來源:主機推送的那一句,只有能送、連得上、不在工作或等回覆時給看(#1728)。
         guard source.capabilities.contains(.send), !isOffline, !hasAwaitingRequest,
-              agentStatus != .working, agentStatus != .blocked, !isSourceUnavailable else { return nil }
+              agentStatus?.isBusy != true, !isSourceUnavailable else { return nil }
         return hostSuggestion
     }
 

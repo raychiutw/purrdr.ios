@@ -42,8 +42,8 @@ public struct ConversationFeatures: Equatable, Sendable {
     public var chat = true
     /// 打開時直接是終端機:有終端機、讀不了對話的其他來源。
     public var opensInTerminal = false
-    /// 是不是其他對話來源的終端機;能不能排成手機尺寸由終端機 model 打開時決定。
-    public var isSourceTerminal = false
+    /// 是不是其他對話來源的聊天(不是 herdr 的 Pane)。
+    public var isFromConversationSource = false
     /// 送出的文字會貼到群組,不是只給這個 Agent。
     public var postsToGroup = false
 
@@ -102,6 +102,6 @@ public struct ConversationFeatures: Equatable, Sendable {
         opensInTerminal = !herdr && capabilities.contains(.terminal) && !capabilities.contains(.read)
         chat = !opensInTerminal || capabilities.contains(.answer)
         postsToGroup = !isReadOnly && posts
-        isSourceTerminal = !(herdr || origin == nil)
+        isFromConversationSource = !(herdr || origin == nil)
     }
 }
