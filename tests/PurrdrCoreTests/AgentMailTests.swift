@@ -48,8 +48,8 @@ struct AgentMailTests {
         var quiets = 0
         for testCase in try #require(object["cases"] as? [[String: Any]]) {
             for expected in try #require(testCase["messages"] as? [[Any]]) {
-                let role = try #require(expected[0] as? String)
-                let parts = try #require(expected[1] as? [[String: Any]])
+                let role = try #require(expected.first as? String)
+                let parts = try #require(expected.last as? [[String: Any]])
                 let data = try JSONSerialization.data(withJSONObject: ["id": "m", "role": role, "parts": parts])
                 let message = try #require(JournalMessageDecoder.decode(String(decoding: data, as: UTF8.self)))
                 for (part, wire) in zip(message.parts, parts) {
