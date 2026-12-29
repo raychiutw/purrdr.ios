@@ -12,6 +12,8 @@ import Synchronization
 public actor HTTPSHostConnection: HostConnection {
     private let deviceToken: @Sendable () async throws -> String?
     private let transport: any HostServiceTransport
+    /// 只停一個背景子代理(#1722);只有 Demo 傳輸有。
+    let subagentStopper: (any SubagentStopping)?
     /// 流量計量(#353):WebSocket 收送的訊息位元組;建立後才接上也算。
     private let trafficSink: TrafficSink
     private let appVersion: String?
@@ -113,6 +115,7 @@ public actor HTTPSHostConnection: HostConnection {
         trafficSink = TrafficSink(traffic)
         self.deviceToken = deviceToken
         self.transport = MeteredHostServiceTransport(base: transport, sink: trafficSink)
+        subagentStopper = transport as? any SubagentStopping
         self.appVersion = appVersion
         self.deviceName = deviceName
         self.heartbeat = heartbeat
