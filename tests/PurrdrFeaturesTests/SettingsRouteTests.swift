@@ -33,6 +33,7 @@ struct SettingsRouteTests {
             "ade": .ade(.host(id), "nimbus"),
             "liveActivity": .liveActivity,
             "relayServices": .relayServices,
+            "offlineContent": .offlineContent,
             "relayUsage": .relayUsage(id),
             "demoMode": .demoMode,
             "support": .support,

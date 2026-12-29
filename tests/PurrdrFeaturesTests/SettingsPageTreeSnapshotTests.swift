@@ -11,7 +11,7 @@ struct SettingsPageTreeSnapshotTests {
     /// 第 2 層:設定根頁直接推入的頁面。
     static let layer2: [String] = [
         "about", "account", "addHost", "allUsage", "demoMode", "host", "importFailed",
-        "importGuide", "liveActivity", "relayImport", "relayServices", "support",
+        "importGuide", "liveActivity", "offlineContent", "relayImport", "relayServices", "support",
     ]
 
     /// 第 3 層:最深一層(`.viaXxx`、`.fromXxx` 是同一頁的另一個入口,不另算一頁)。

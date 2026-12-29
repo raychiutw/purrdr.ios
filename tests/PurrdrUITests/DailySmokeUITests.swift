@@ -76,6 +76,21 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.element("pinned.header").waitUntilGone(timeout: 10), "長按取消後已釘選組還在")
             XCTAssertTrue(app.reveal(ledger), "取消釘選後列不見了")
         }
+        step("標成已讀、標成未讀(#1721)") {
+            @MainActor func row() -> XCUIElement { app.element("spaces.tab.demo/w1:t1") }
+            XCTAssertTrue(app.reveal(row()))
+            // ledger 從沒打開過、有 Agent 的回覆:算未讀(狀態是完成)。
+            row().press(forDuration: 1.0)
+            let read = app.buttons["Mark as Read"].firstMatch
+            XCTAssertTrue(read.waitUntilExists(timeout: 10), "未讀的列選單沒有「Mark as Read」")
+            read.tap()
+            XCTAssertTrue(UITestWait.until(timeout: 10) { row().label.contains("Idle") }, "標成已讀後列沒有變閒置:\(row().label)")
+            row().press(forDuration: 1.0)
+            let unread = app.buttons["Mark as Unread"].firstMatch
+            XCTAssertTrue(unread.waitUntilExists(timeout: 10), "已讀的列選單沒有「Mark as Unread」")
+            unread.tap()
+            XCTAssertTrue(UITestWait.until(timeout: 10) { row().label.contains("New Activity") && row().label.contains("Done") }, "標成未讀後列沒有「New Activity」與完成:\(row().label)")
+        }
         step("即時動態:長按選聊天、設定頁列出並移除、再回來選單變回「顯示」(#1228)") {
             XCTAssertFalse(app.element("liveActivity.hint").exists, "UI 測試視為已看過說明提示,不該擋在列表最上面")
             XCTAssertTrue(app.reveal(app.element("spaces.tab.demo/w1:t1")))
@@ -94,8 +109,8 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.reveal(app.element("spaces.tab.demo/w1:t1")), "回到聊天 tab 後列不見了")
             app.element("spaces.tab.demo/w1:t1").press(forDuration: 1.0)
             XCTAssertTrue(app.buttons["Show in Live Activity"].firstMatch.waitUntilExists(timeout: 10), "移除後選單沒有變回「Show in Live Activity」")
-            // 關掉選單。
-            app.tap()
+            // 關掉選單:點選單以外的地方(畫面正中央落在選單項目上,會誤按到釘選)。
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
             XCTAssertTrue(app.reveal(ledger), "關掉選單後列不見了")
         }
         step("搜尋篩選列表") {
@@ -397,6 +412,18 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertFalse(app.element("approval.allowOnce").exists, "內容不完整不該能允許")
             deny.tap()
             XCTAssertTrue(app.element("approval.card").waitUntilGone(timeout: 10), "拒絕後核准卡還在")
+        }
+        step("離線內容:看得到讀過的聊天,清除前先確認(#1724)") {
+            app.buttons["BackButton"].firstMatch.tapWhenReady()
+            app.openSettingsPage("offlineContent")
+            XCTAssertTrue(app.element("settings.offline.toggle").waitUntilExists(timeout: 10), "沒有「保留離線內容」開關")
+            let chats = app.element("settings.offline.chats")
+            XCTAssertTrue(UITestWait.until(timeout: 10) { chats.exists && !chats.label.hasSuffix("0") && chats.label.contains(where: \.isNumber) }, "沒有列出讀過的聊天數:\(chats.label)")
+            app.buttons["settings.offline.clear"].firstMatch.tap()
+            let confirm = app.buttons["Clear"].firstMatch
+            XCTAssertTrue(confirm.waitUntilExists(timeout: 10), "清除前沒有確認")
+            confirm.tap()
+            XCTAssertTrue(UITestWait.until(timeout: 10) { chats.label.hasSuffix("0") }, "清除後聊天數不是 0:\(chats.label)")
         }
     }
 

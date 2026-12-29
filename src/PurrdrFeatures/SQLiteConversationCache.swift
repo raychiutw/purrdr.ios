@@ -8,7 +8,7 @@ import SQLite3
 /// 編成 JSON、大小與最近使用時間。有三道上限(`Limits`):聊天數、總大小，最久沒用的先丟;單一聊天太大就不存
 /// (並移除舊的，避免顯示過期內容)。資料庫放在這支裝置上，排除備份、檔案保護 `CompleteUntilFirstUserAuthentication`。
 /// 任何 SQLite 錯誤都當作快取不可用(讀回 `nil`、寫入忽略):快取只是加速，不能讓聊天打不開。檔案壞掉時刪掉重建。
-public actor SQLiteConversationCache: ConversationCache {
+public actor SQLiteConversationCache: ConversationStorage {
     public struct Limits: Sendable, Equatable {
         /// 最多保留的聊天數。
         public var maxChats: Int
@@ -84,6 +84,28 @@ public actor SQLiteConversationCache: ConversationCache {
         guard let database = ensureOpen() else { return }
         // `substr` 比對前綴，不用 LIKE:前綴裡的 % 與 _ 不當萬用字元。
         execute(database, "DELETE FROM chats WHERE substr(key, 1, length(?1)) = ?1", prefix)
+    }
+
+    public func usage() -> ConversationCacheUsage? {
+        // 沒有檔案就是沒有內容,不為了看用量建立資料庫。
+        guard database != nil || FileManager.default.fileExists(atPath: file.path) else {
+            return ConversationCacheUsage(chats: 0, bytes: 0)
+        }
+        guard let database = ensureOpen(), let row = prepare(database, "SELECT count(*), coalesce(sum(size), 0) FROM chats") else { return nil }
+        defer { sqlite3_finalize(row) }
+        guard sqlite3_step(row) == SQLITE_ROW else { return nil }
+        return ConversationCacheUsage(chats: Int(sqlite3_column_int64(row, 0)), bytes: Int(sqlite3_column_int64(row, 1)))
+    }
+
+    /// 刪掉資料庫檔案本身(只刪列的話內容還留在檔案的空頁裡);下次寫入重新建立。
+    public func eraseAll() -> Bool {
+        handleOwner = nil
+        openFailed = false
+        var erased = true
+        for path in ["", "-journal", "-wal", "-shm"].map({ file.path + $0 }) where FileManager.default.fileExists(atPath: path) {
+            do { try FileManager.default.removeItem(atPath: path) } catch { erased = false }
+        }
+        return erased
     }
 
     // MARK: - 上限

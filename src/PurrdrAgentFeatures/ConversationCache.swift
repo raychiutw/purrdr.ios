@@ -88,7 +88,7 @@ public struct CachedConversation: Sendable, Equatable, Codable {
 }
 
 /// 存在記憶體的快取(app 執行期間有效)。
-public actor InMemoryConversationCache: ConversationCache {
+public actor InMemoryConversationCache: ConversationStorage {
     private var entries: [String: CachedConversation] = [:]
 
     public init() {}
@@ -97,4 +97,13 @@ public actor InMemoryConversationCache: ConversationCache {
     public func save(_ conversation: CachedConversation, chatKey: String) { entries[chatKey] = conversation }
     public func remove(chatKey: String) { entries[chatKey] = nil }
     public func removeAll(chatKeyPrefix prefix: String) { entries = entries.filter { !$0.key.hasPrefix(prefix) } }
+
+    public func usage() -> ConversationCacheUsage? {
+        ConversationCacheUsage(chats: entries.count, bytes: entries.values.reduce(0) { $0 + ((try? JSONEncoder().encode($1))?.count ?? 0) })
+    }
+
+    public func eraseAll() -> Bool {
+        entries = [:]
+        return true
+    }
 }

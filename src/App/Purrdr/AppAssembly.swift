@@ -29,6 +29,8 @@ struct AppRoot {
     let disablesAnimations: Bool
     /// 即時動態與小工具的更新驅動(#763),由 `PurrdrApp` 依整體 scenePhase 驅動。
     let liveActivity: LiveActivityTracker
+    /// 離線內容的用量、清除與開關(#1724)。
+    let offlineContent: OfflineContentModel
 }
 
 /// 把環境 adapter 交出的依賴(`LaunchEnvironment`)接成畫面 model(#565)。
@@ -131,7 +133,7 @@ enum AppAssembly {
             hostSync: hostSync, welcome: WelcomeModel(store: environment.welcomeStore),
             hitchRecorder: hitchRecorder, crashNotice: crashNotice, hitchMetrics: hitchMetrics, trafficMeter: trafficMeter, launchGate: launchGate, trafficNetwork: trafficNetwork,
             appLock: environment.appLock, inputSources: environment.inputSources, viewFlags: environment.viewFlags,
-            disablesAnimations: environment.disablesAnimations, liveActivity: liveActivityTracker)
+            disablesAnimations: environment.disablesAnimations, liveActivity: liveActivityTracker, offlineContent: environment.offlineContent)
     }
 
     /// 設定頁。偏好存在 `UserDefaults.standard`(輸入列的 `@AppStorage` 讀同一個 key)。
