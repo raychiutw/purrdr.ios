@@ -94,7 +94,10 @@ public struct HostADEs: Sendable, Equatable {
         self.init(tools: statuses.map { Tool($0, needsUpdate: isTooOld && $0.id == Self.herdrID) })
     }
 
-    private static let herdrID = ADEStatus.herdrID
+    private static let herdrID = "herdr"
+
+    /// herdr 自己的列(聊天列表沒有主機給的來源名稱)要標什麼。
+    public static let herdrLabel = herdrID
 
     /// 主機回報能力(purrdr.host#544)之前的推導;以 `purrdr orca connect` 與 Orca、herdr 自己的指令為準。
     private static func setup(for id: String) -> Setup {

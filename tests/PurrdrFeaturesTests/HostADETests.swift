@@ -48,17 +48,31 @@ struct HostAgentSourcesTests {
         #expect(overview?.sources == [Self.source(state)])
     }
 
-    @Test("herdr 沒好、有可用來源:清單照常,主機頁仍提醒 herdr 並可進設定", arguments: [
+    @Test("herdr 沒好、有可用來源:整台主機是可以用的,Agent 設定照常(#1716)", arguments: [
         HerdrUnreadiness.notInstalled, .notRunning, .undetermined,
     ])
-    func herdrReminderStaysWithUsableSource(_ reason: HerdrUnreadiness) async {
+    func usableSourceMakesHostReady(_ reason: HerdrUnreadiness) async throws {
         let model = await Self.loaded(Self.snapshot([Self.source(.available)], unreadiness: reason))
 
         #expect(model.agentList.list(for: .host(HostOverviewTests.buildBox.id))?.phase == .loaded)
-        let overview = model.overview
-        #expect(overview?.status == .herdrNotReady(reason))
-        #expect(overview?.needsHerdrSetup == true)
-        #expect(overview?.sources == [Self.source(.available)])
+        let overview = try #require(model.overview)
+        #expect(overview.status == .online)
+        #expect(overview.sources == [Self.source(.available)])
+        #expect(HostHomeLayout.showsAgents(overview))
+        #expect(overview.ades.newChat == .onHost(overview.ades.tools.filter(\.isUsable)))
+    }
+
+    @Test("herdr 太舊、有可用來源:不擋整台主機;herdr 那一列仍寫要更新")
+    func tooOldHerdrDoesNotBlockHost() async throws {
+        var snapshot = Self.snapshot([Self.source(.available)])
+        snapshot.version = "0.9.0"
+        let overview = try #require(await Self.loaded(snapshot).overview)
+
+        #expect(overview.status == .online)
+        #expect(overview.herdrNeedsUpdate)
+        let row = ADERowContent(ADEStatus(id: "herdr", name: "herdr", state: .available), overview: overview)
+        #expect(row.value == "Update Needed")
+        #expect(row.needsAttention)
     }
 
     @Test("herdr 沒好、來源也不可用、沒有任何聊天:仍是 herdr 還沒準備好,來源狀態拿得到", arguments: [
@@ -203,6 +217,29 @@ struct HostADEGuideTests {
 
         let herdr = ADEGuide(ADEStatus(id: "herdr", name: "herdr", state: .available), system: system)
         #expect(herdr.steps.map(\.text) == ["On that host, open \(terminal), paste this line, then press Enter."])
+    }
+
+    @Test("沒安裝只寫「沒有安裝」,不是提醒;裝了卻不能用才提醒", arguments: [
+        (ADEStatus.State.notInstalled, false), (.notRunning, true), (.unknown, true), (.available, false),
+    ])
+    func herdrRowAttention(_ state: ADEStatus.State, _ attention: Bool) {
+        let row = ADERowContent(
+            ADEStatus(id: "herdr", name: "herdr", state: state), overview: Self.overview(.online, sources: []))
+        #expect(row.needsAttention == attention)
+    }
+
+    @Test("狀態的說法看下一步要設定哪一個;都沒有時不點名任何一個", arguments: [
+        ([ADEStatus.State.notInstalled, .notInstalled], "Connected · No Agent Tool Yet"),
+        ([.notInstalled, .notPaired], "Connected · Cumulus Isn’t Connected Yet"),
+        ([.notRunning, .notInstalled], "Connected · herdr Isn’t Running"),
+    ])
+    func statusTitle(_ states: [ADEStatus.State], _ title: String) {
+        var overview = Self.overview(.herdrNotReady(.notInstalled), sources: [])
+        if states[0] == .notRunning { overview.status = .herdrNotReady(.notRunning) }
+        overview.reportedADEs = zip(["herdr", "orca"], states).map { id, state in
+            ADEStatus(id: id, name: id == "herdr" ? "herdr" : "Cumulus", state: state)
+        }
+        #expect(HostStatusPresentation(overview).title == title)
     }
 
     @Test("herdr 還沒好或太舊時進代為安裝、啟動與更新的頁;其餘進自己的頁")

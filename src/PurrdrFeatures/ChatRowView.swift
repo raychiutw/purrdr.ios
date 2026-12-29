@@ -210,7 +210,7 @@ extension ChatRowContent {
             agent: AgentRow(
                 paneID: "placeholder-\(index)", title: "Agent name placeholder", subtitle: "",
                 preview: .message("The latest message from this agent", fromYou: false), time: .now, status: .idle))
-        tab.location = SpacesTab.Location(hostName: "Host name", workspaceID: "placeholder", workspace: "Workspace", source: "herdr")
+        tab.location = SpacesTab.Location(hostName: "Host name", workspaceID: "placeholder", workspace: "Workspace", source: "Source")
         return ChatRowContent(tab: tab)
     }
 }

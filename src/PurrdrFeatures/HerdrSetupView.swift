@@ -212,7 +212,7 @@ struct HerdrPage: View {
     }
 
     private var version: String? {
-        ades?.content.ade(ADEStatus.herdrID, sources: [])?.version
+        hosts.overview(for: .host(host.id))?.ades.purrdrManaged?.status.version
     }
 
     private var ades: ADEStatusModel? { hosts.member(for: .host(host.id)).adeStatusModel() }
