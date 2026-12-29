@@ -247,7 +247,9 @@ actor DemoAgentRequests {
         options: [
             .init(index: 0, suggestionJson: "{}", label: "No, exit", semantic: .deny),
             .init(index: 1, suggestionJson: "{}", label: "Yes, I trust this folder", semantic: .allow),
-        ])
+        ],
+        completeness: .complete,
+        screenDetails: .init(question: "Trust /Users/demo/ledger? Claude Code will be able to read, edit, and run files there."))
 
     /// 主機讀不懂畫面:提問以 `terminal_only` 送來,只顯示題目,到終端機回答(#949)。
     private static let terminalOnlyQuestion = HostServiceProtocol.QuestionContent(

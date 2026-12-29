@@ -4,6 +4,10 @@ import PurrdrCore
 public enum ApprovalWithholdingReason: Sendable, CaseIterable {
     /// 畫面上顯示的文字有看不見的字元:看到的可能不是實際會執行的(#1704)。
     case invisibleCharacters
+    /// 主機讀不到要核准什麼,或無法確定讀到了每一行(#1702)。
+    case unreadContent
+    /// 主機說的完整程度是這版 app 不認得的值:當作不完整。
+    case incompleteContent
 }
 
 /// 「能不能允許」的唯一規則:卡片依它決定畫哪些按鈕,`AgentRequestsModel.answer` 送出前也依它擋。
@@ -19,6 +23,14 @@ public struct ApprovalRestriction: Sendable {
         self.source = source
         if ApprovalText.shownText(of: permission, source: source).contains(where: InvisibleCharacters.isPresent) {
             reasons.append(.invisibleCharacters)
+        }
+        switch permission.completeness {
+        case .missing: reasons.append(.unreadContent)
+        case .unrecognized: reasons.append(.incompleteContent)
+        // 沒有這個欄位的舊主機:畫面來源的請求沒有任何東西可顯示,等於主機沒說要做什麼。
+        case nil where source == .screen && ApprovalText.preview(of: permission).isEmpty && ApprovalText.screenDetails(of: permission).isEmpty:
+            reasons.append(.unreadContent)
+        case nil, .complete, .truncated, .offscreen: break
         }
     }
 
@@ -49,6 +61,7 @@ extension ApprovalText {
     static func shownText(of permission: HostServiceProtocol.PermissionContent, source: HostServiceProtocol.AgentRequestSource?) -> [String] {
         [permission.toolName, preview(of: permission), fullText(of: permission, source: source), workingFolder(of: permission)]
             .compactMap(\.self)
+            + screenDetails(of: permission).map(\.text)
             + permission.options.flatMap { [optionTitle($0), $0.description ?? ""] }
     }
 
@@ -56,6 +69,8 @@ extension ApprovalText {
     public static func notice(for reason: ApprovalWithholdingReason) -> String {
         switch reason {
         case .invisibleCharacters: String(localized: "This request has hidden characters, so what you see may not be what runs.")
+        case .unreadContent: String(localized: "Purrdr can’t see what you’d be allowing. Check it on the host before answering.")
+        case .incompleteContent: String(localized: "This may not be the whole request. Check it on the host before answering.")
         }
     }
 

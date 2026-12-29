@@ -200,10 +200,7 @@ struct PermissionApprovalCard: View {
                             AgentRequestNote(text: AnswerAtSourceHint.unprovenText, identifier: "approval.unproven")
                         }
                         if !restriction.withholdsApproval, ApprovalText.mayHideChanges(permission, source: card.request.source) {
-                            let place = sourceName ?? String(localized: "the app for this chat")
-                            AgentRequestNote(
-                                text: String(localized: "If you can’t see what will change here, check it in \(place) before allowing."),
-                                identifier: "approval.checkAtSource")
+                            AgentRequestNote(text: checkFirstText, identifier: "approval.checkAtSource")
                         }
                         actions(permission, restriction: restriction)
                     }
@@ -218,6 +215,15 @@ struct PermissionApprovalCard: View {
     private func title(_ permission: HostServiceProtocol.PermissionContent) -> String {
         guard card.isAwaiting else { return String(localized: "Approval") }
         return String(localized: "Allow “\(permission.toolName)”?")
+    }
+
+    /// 看不到要改什麼時的提醒:其他對話來源到那個 app 看,其餘到主機上看。
+    private var checkFirstText: String {
+        guard card.request.source == .agentSource else {
+            return String(localized: "You can only see the file path here. Check the changes on the host before allowing.")
+        }
+        let place = sourceName ?? String(localized: "the app for this chat")
+        return String(localized: "If you can’t see what will change here, check it in \(place) before allowing.")
     }
 
     /// 打到一半的回答放在 model,和請求識別碼綁在一起(`PermissionAnswerDraft`)。
@@ -274,6 +280,9 @@ struct PermissionApprovalCard: View {
             .frame(minHeight: 44)
             .accessibilityIdentifier("approval.fullText")
         }
+        ForEach(ApprovalText.screenDetails(of: permission), id: \.kind) { detail in
+            screenDetail(detail)
+        }
         // Codex 的 shell 指令帶工作資料夾:讓人知道指令會在哪裡跑。
         if let folder = ApprovalText.workingFolder(of: permission) {
             Text("In \(folder)")
@@ -281,6 +290,29 @@ struct PermissionApprovalCard: View {
                 .foregroundStyle(.palette(.inkSecondary))
                 .textSelection(.enabled)
                 .accessibilityIdentifier("approval.workingFolder")
+        }
+    }
+
+    /// 畫面來源的一段核准內容:內容用等寬字、保留換行與縮排、整段換行顯示(不必左右捲才看得到)。
+    @ViewBuilder
+    private func screenDetail(_ detail: ApprovalText.ScreenDetail) -> some View {
+        let identifier = "approval.screen.\(detail.kind.rawValue)"
+        if detail.kind == .content {
+            Text(verbatim: detail.text)
+                .font(.purrdr(.codeBlock))
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .textSelection(.enabled)
+                .padding(8)
+                .box(cornerRadius: 8)
+                .accessibilityIdentifier(identifier)
+        } else {
+            Text(verbatim: detail.text)
+                .font(detail.kind == .question ? .subheadline : .footnote)
+                .foregroundStyle(.palette(detail.kind == .question ? .ink : .inkSecondary))
+                .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
+                .accessibilityIdentifier(identifier)
         }
     }
 
@@ -306,9 +338,13 @@ struct PermissionApprovalCard: View {
                 }
                 if permission.showsFixedDecisions(source: card.request.source) {
                     if restriction.showsAllowOnce {
-                        row(String(localized: "Allow Once"), choice: .allowOnce, identifier: "approval.allowOnce")
+                        row(
+                            String(localized: "Allow Once"), detail: permission.fixedOption(.allow, source: card.request.source)?.description,
+                            choice: .allowOnce, identifier: "approval.allowOnce")
                     }
-                    row(String(localized: "Deny"), choice: .deny, identifier: "approval.deny")
+                    row(
+                        String(localized: "Deny"), detail: permission.fixedOption(.deny, source: card.request.source)?.description,
+                        choice: .deny, identifier: "approval.deny")
                     if model.supportsDenyReason {
                         denyWithReason
                     } else if model.showsDenyReasonUpdateHint {

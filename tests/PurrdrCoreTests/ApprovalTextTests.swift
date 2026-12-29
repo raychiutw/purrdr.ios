@@ -28,6 +28,32 @@ struct ApprovalTextTests {
         #expect(ApprovalText.workingFolder(of: old) == nil)
     }
 
+    @Test("共用案例:讀不到內容才收起放行,畫面欄位依摘要、內容、備註、問題的順序原樣顯示")
+    func completenessCases() throws {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "vendor/purrdr-host/protocol/approval-completeness-cases.json")
+        let root = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        let cases = try #require(root["cases"] as? [[String: Any]])
+        for object in cases {
+            let name = Comment(rawValue: "\(object["name"] ?? "")")
+            let source = object["source"] as? String
+            var expected = try #require(object["expected"] as? [String: Any])
+            expected["tool_name"] = "Tool"
+            expected["tool_input_json"] = "{}"
+            expected["options"] = [Any]()
+            let permission = try JSONDecoder().decode(
+                HostServiceProtocol.PermissionContent.self, from: JSONSerialization.data(withJSONObject: expected))
+            let restriction = ApprovalRestriction(
+                permission, source: source == "screen" ? .screen : source == "agent_source" ? .agentSource : nil)
+            #expect(restriction.reasons.contains(.unreadContent) == (expected["completeness"] as? String == "missing"), name)
+            let details = expected["screen_details"] as? [String: String] ?? [:]
+            #expect(
+                ApprovalText.screenDetails(of: permission).map(\.text)
+                    == ["summary", "content", "note", "question"].compactMap { details[$0] }, name)
+        }
+        #expect(cases.count > 40)
+    }
+
     @Test("選項:永遠允許某個指令")
     func addRulesOption() {
         let option = HostServiceProtocol.PermissionOption(
