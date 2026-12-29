@@ -39,9 +39,12 @@ public struct ConversationTimeline: Sendable {
 
     /// 某則訊息對應的第一列的 id(搜尋命中後捲到它);沒有這則訊息的列時是 `nil`。
     public func rowID(forMessageID messageID: String) -> String? {
-        rows.first { row in
-            guard let itemID = row.item?.id else { return false }
-            return itemID == messageID || itemID.hasPrefix(messageID + ":")
+        func belongs(_ id: String) -> Bool { id == messageID || id.hasPrefix(messageID + ":") }
+        return rows.first { row in
+            guard let item = row.item else { return false }
+            // 訊息卡片收了好幾則訊息,每一封都要找得到這一列。
+            if case .agentMail(let card) = item, card.entries.contains(where: { belongs($0.id) }) { return true }
+            return belongs(item.id)
         }?.id
     }
 
@@ -274,13 +277,24 @@ public struct ConversationTimeline: Sendable {
     /// 新組出的工具串若含有舊列的步驟,沿用舊列的身分。
     private static func adoptIdentities(of previousItems: [ConversationItem], into newItems: inout [ConversationItem]) {
         var rowIDByStepID: [String: String] = [:]
-        for case .toolRun(let run) in previousItems {
-            for step in run.steps {
-                rowIDByStepID[step.id] = run.id
+        var rowIDByEntryID: [String: String] = [:]
+        for item in previousItems {
+            switch item {
+            case .toolRun(let run):
+                for step in run.steps { rowIDByStepID[step.id] = run.id }
+            case .agentMail(let card):
+                for entry in card.entries { rowIDByEntryID[entry.id] = card.id }
+            default: break
             }
         }
         var adoptedIDs = Set<String>()
         for index in newItems.indices {
+            if case .agentMail(var card) = newItems[index],
+               let existingID = card.entries.lazy.compactMap({ rowIDByEntryID[$0.id] }).first, adoptedIDs.insert(existingID).inserted {
+                card.id = existingID
+                newItems[index] = .agentMail(card)
+                continue
+            }
             guard case .toolRun(var run) = newItems[index] else { continue }
             guard let existingID = run.steps.lazy.compactMap({ rowIDByStepID[$0.id] }).first,
                   adoptedIDs.insert(existingID).inserted else { continue }
