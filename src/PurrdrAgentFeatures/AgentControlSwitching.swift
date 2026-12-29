@@ -17,6 +17,9 @@ package protocol AgentControlSwitchingHost: AnyObject {
     func noteModelSwitchUnsupported()
     /// 請求回報主機服務沒宣告 `agent_controls_switch`。
     func noteSwitchNeedsHostUpdate()
+    /// 「下一輪生效」的提示要記下回覆當下的 session 與 Agent 狀態。
+    var controlSessionKey: String? { get }
+    var agentStatus: AgentStatus? { get }
     func setNotice(_ notice: SendNotice?)
     func play(_ feedback: HapticFeedback)
 }
@@ -41,20 +44,56 @@ package final class AgentControlSwitcher {
     package private(set) var failure: ControlSwitchFailure?
 
     /// 主機回「下一輪開始生效」、還沒回報新值的切換(只在其他對話來源)。
+    ///
+    /// 結束條件:主機回報新值、那一項變成讀不出或沒有、換 session、能力消失、同一項又切換,
+    /// 或下一輪跑完主機仍回舊值。
     package struct PendingNextTurn: Equatable, Sendable {
         package var target: String
-        /// 回覆當下的實際值;之後回報的值變了(或等於目標)就不再提示。
+        /// 回覆當下的實際值。
         var previous: String?
+        var session: String?
+        var turn: Turn
+
+        /// 離「下一輪跑完」還有多遠。回覆時 Agent 正在工作:那一輪不算,要等它結束、下一輪開始再結束。
+        enum Turn: Equatable, Sendable {
+            case current
+            case waiting
+            case running
+        }
+
+        /// 依 Agent 狀態推進;下一輪跑完回傳 `true`。讀不出狀態不推進。
+        mutating func turnEnded(at status: AgentStatus?) -> Bool {
+            guard let status, status != .unknown else { return false }
+            let isBusy = status == .working || status == .blocked
+            switch turn {
+            case .current where !isBusy: turn = .waiting
+            case .waiting where isBusy: turn = .running
+            case .running where !isBusy: return true
+            default: break
+            }
+            return false
+        }
     }
 
     package private(set) var pendingNextTurn: [AgentControlKind: PendingNextTurn] = [:]
 
-    /// 主機回報了新的控制狀態:已經生效(或被改成別的值)的待生效提示收掉。
-    package func reconcile(_ controls: ReportedAgentControls) {
-        for (control, pending) in pendingNextTurn {
+    /// 主機回報了新的控制狀態(`status` 是讀取當下的 Agent 狀態)。
+    package func reconcile(_ controls: ReportedAgentControls, status: AgentStatus?) {
+        for (control, var pending) in pendingNextTurn {
             let value = controls.value(of: control)
-            if let value, value == pending.target || value != pending.previous { pendingNextTurn[control] = nil }
+            let ended = value == nil || value == pending.target || value != pending.previous || pending.turnEnded(at: status)
+            pendingNextTurn[control] = ended ? nil : pending
         }
+    }
+
+    /// 聊天換了 session:前一段的提示不算數。
+    package func noteSession(_ session: String?) {
+        for (control, pending) in pendingNextTurn where pending.session != session { pendingNextTurn[control] = nil }
+    }
+
+    /// 這個聊天不再能控制:提示與失敗都收掉。
+    package func clearPending() {
+        if !pendingNextTurn.isEmpty { pendingNextTurn = [:] }
     }
 
     package var isSwitching: Bool { active != nil }
@@ -103,6 +142,8 @@ package final class AgentControlSwitcher {
         case .ultracode: guard host.controls.ultracodeLock == nil else { return }
         }
         failure = nil
+        // 同一項又切換:舊的待生效提示不算數。
+        pendingNextTurn[control] = nil
         active = Active(control: control, target: value)
         defer { active = nil }
         do {
@@ -110,10 +151,12 @@ package final class AgentControlSwitcher {
             guard !Task.isCancelled else { return }
             // 主機重讀的狀態一律是最新的答案(不論成功與否):直接更新顯示。
             host.applySwitched(controls: result.controls)
-            // 新的切換有了結果,舊的待生效提示就不算數;「下一輪生效」另外記下目標,目前值照主機回報。
-            if result.outcome == .switched || result.outcome == .nextTurn { pendingNextTurn[control] = nil }
-            if result.outcome == .nextTurn, result.controls.value(of: control) != value {
-                pendingNextTurn[control] = PendingNextTurn(target: value, previous: result.controls.value(of: control))
+            // 「下一輪生效」另外記下目標,目前值照主機回報。
+            let current = result.controls.value(of: control)
+            if result.outcome == .nextTurn, current != nil, current != value {
+                let isBusy = host.agentStatus == .working || host.agentStatus == .blocked
+                pendingNextTurn[control] = PendingNextTurn(
+                    target: value, previous: current, session: host.controlSessionKey, turn: isBusy ? .current : .waiting)
             }
             if let failed = ControlSwitchFailure(result: result) {
                 failure = failed

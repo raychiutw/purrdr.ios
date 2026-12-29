@@ -7,7 +7,8 @@ import PurrdrCore
 /// 其他對話來源(raychiutw/purrdr.host#523):能不能對那個 Pane 送由呼叫端看 `agent_source_controls`。
 /// vendored 協定還沒有 `next_turn` 與 `controls.model_options`:`next_turn` 目前解成 `unrecognized`(當沒切到),
 /// `model_options` 被略過(只顯示目前模型)。主機協定同步後改用產生的型別,在 `AgentControlSwitchResult(wire)` 與
-/// `ReportedAgentControls` 的兩個 wire 建構式補上。
+/// `ReportedAgentControls` 的兩個 wire 建構式補上。同步時也要讓 `hello` 送 `accepts_agent_source_controls`
+/// (主機只對宣告它的連線列出 `agent_source_controls`、回 `next_turn` 與 `model_options`),三者一起上。
 extension HTTPSHostConnection {
     public func agentControls(paneID: String) async throws -> ReportedAgentControls {
         let welcome = try await withDeadline(HostCommandDeadline.standard) { try await self.hostServiceInfo() }

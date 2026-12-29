@@ -116,13 +116,12 @@ struct ModelContentView: View {
                         .disabled(model.isSwitchingModel)
                         .accessibilityIdentifier("model.picker")
                     }
-                    // 其他來源的模型沒有推理強度時不列。
-                    if model.isHerdrPane || !model.effortChoices.isEmpty { effortSection }
+                    effortSection
                     ultracodeSection
                     failureSection
                 } else {
                     currentOnly
-                    if model.canChooseEffort { effortSection }
+                    effortSection
                     ultracodeSection
                     failureSection
                 }
@@ -133,7 +132,14 @@ struct ModelContentView: View {
         .appSheetList()
     }
 
+    @ViewBuilder
     private var effortSection: some View {
+        if let row = model.effortRow {
+            effortLink(isEnabled: row.isEnabled)
+        }
+    }
+
+    private func effortLink(isEnabled: Bool) -> some View {
         Section {
             NavigationLink(value: ModelEffortRoute()) {
                 LabeledContent("Effort") {
@@ -145,7 +151,7 @@ struct ModelContentView: View {
                     }
                 }
             }
-            .disabled(model.isSwitchingModel)
+            .disabled(!isEnabled)
             .accessibilityIdentifier("model.effort")
         }
     }
@@ -164,15 +170,18 @@ struct ModelContentView: View {
             .accessibilityIdentifier("model.current")
         } footer: {
             Group {
-                if let lock = model.modelChoiceLock {
+                switch model.modelFootnote {
+                case .locked(let lock):
                     Text(lock.explanation(for: .model))
                         .accessibilityIdentifier("model.lock")
-                } else if model.agentLacksModelChoice {
+                case .agentLacksModelChoice:
                     Text("This agent doesn’t support changing the model from Purrdr. Change it in its terminal.")
                         .accessibilityIdentifier("model.lock")
-                } else if !model.isHerdrPane, model.modelName != nil, model.modelChoices.isEmpty {
+                case .noOtherModels:
                     Text("There are no other models to choose from here.")
                         .accessibilityIdentifier("model.lock")
+                case nil:
+                    EmptyView()
                 }
             }
             .sheetGlassText()
