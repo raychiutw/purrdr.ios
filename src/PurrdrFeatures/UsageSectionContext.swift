@@ -61,6 +61,7 @@ extension PlanUsage.Period.Kind {
         switch self {
         case .fiveHour: "fiveHour"
         case .week: "week"
+        case .month: "month"
         }
     }
 }

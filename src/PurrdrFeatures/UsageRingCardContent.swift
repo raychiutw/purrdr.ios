@@ -33,8 +33,11 @@ struct UsageRingCardContent: Equatable, Identifiable {
         return parts.joined(separator: ", ")
     }
 
-    /// 一天內只顯示時間，否則加上星期。時間依裝置地區與 12/24 小時制。
+    /// 一天內只顯示時間,一週內加上星期,再遠(每月週期)用日期。時間依裝置地區與 12/24 小時制。
     static func resetFormat(_ date: Date, now: Date = Date()) -> Date.FormatStyle {
-        date.timeIntervalSince(now) < PlanUsage.Period.day ? .dateTime.hour().minute() : .dateTime.weekday(.abbreviated).hour().minute()
+        let interval = date.timeIntervalSince(now)
+        if interval < PlanUsage.Period.day { return .dateTime.hour().minute() }
+        if interval < 7 * PlanUsage.Period.day { return .dateTime.weekday(.abbreviated).hour().minute() }
+        return .dateTime.month(.abbreviated).day().hour().minute()
     }
 }

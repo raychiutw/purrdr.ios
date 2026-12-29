@@ -140,6 +140,8 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
     case herdrSetup
     /// 其他對話來源:`hello.accepts_agent_sources` 之後的來源欄位與 `agent_sources.changed`(raychiutw/purrdr.host#438;`welcome.features` 的 `agent_sources`)。
     case agentSources
+    /// 帶 `pane_id` 的 `usage.claude`／`usage.codex`:其他對話來源的聊天用的帳號(raychiutw/purrdr.host#522;`welcome.features` 的 `agent_source_usage`)。
+    case agentSourceUsage
     /// 每個 ADE 的狀態與版本 `ade.status`(raychiutw/purrdr.host#509;`welcome.features` 的 `ade_status`)。
     case adeStatus
     /// 啟用 Agent `agent_activation.status`／`enable`／`disable`／`register`(raychiutw/purrdr.host#378、ADR-0033;`welcome.features` 的 `agent_activation`)。
@@ -183,6 +185,7 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
         case .denyReason: "deny_reason"
         case .agentActivation: "agent_activation"
         case .agentSources: "agent_sources"
+        case .agentSourceUsage: "agent_source_usage"
         case .adeStatus: "ade_status"
         case .herdrSetup: "herdr_setup"
         case .pairedDeviceDetails: "paired_device_details"

@@ -3,7 +3,7 @@ import Foundation
 /// 一次讀到的方案用量(#176):各用量週期已用的比例與重置時間。
 public struct PlanUsage: Equatable, Sendable {
     public struct Period: Equatable, Sendable {
-        public enum Kind: Equatable, Hashable, Sendable { case fiveHour, week }
+        public enum Kind: Equatable, Hashable, Sendable { case fiveHour, week, month }
 
         public var kind: Kind
         /// 這份用量屬於哪個模型群組(同一個用量週期可以依群組有多份,Antigravity,#448);Claude、Codex 只有 `.general`。
@@ -136,6 +136,7 @@ extension HostServiceProtocol.PlanUsagePeriodKind {
         switch self {
         case .fiveHour: .fiveHour
         case .week: .week
+        case .month: .month
         case .unrecognized: nil
         }
     }
