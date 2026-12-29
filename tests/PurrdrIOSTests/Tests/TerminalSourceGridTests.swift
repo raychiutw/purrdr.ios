@@ -95,15 +95,33 @@ struct TerminalSourceGridTests {
     }
 
     @Test("照來源的欄列數排時,回報手機放得下幾格(不是來源的格數)")
-    func reportsDeviceGrid() {
+    func reportsDeviceGrid() async throws {
         let (_, screen) = makeScreen()
         let device = TerminalGrid(columns: screen.terminalView.getTerminal().cols, rows: screen.terminalView.getTerminal().rows)
         var reported: [TerminalGrid] = []
         screen.onDeviceGrid = { reported.append($0) }
 
         screen.sourceGrid = TerminalGrid(columns: 160, rows: 50)
+        try await waitUntil { !reported.isEmpty }
 
         #expect(reported == [device])
+    }
+
+    @Test("放得下的格數在排版之後才回報,同一輪的變化併成最後一次")
+    func reportsAfterLayout() async throws {
+        let (_, screen) = makeScreen()
+        var reported: [TerminalGrid] = []
+        screen.onDeviceGrid = { reported.append($0) }
+
+        screen.sourceGrid = TerminalGrid(columns: 160, rows: 50)
+        screen.frame = CGRect(x: 0, y: 0, width: 300, height: 400)
+        screen.layoutIfNeeded()
+
+        #expect(reported.isEmpty)
+        try await waitUntil { !reported.isEmpty }
+        let grid = TerminalGrid(columns: screen.terminalView.getTerminal().cols, rows: screen.terminalView.getTerminal().rows)
+        #expect(reported.count == 1)
+        #expect(reported.first != grid)
     }
 
     @Test("照來源的欄列數排時,模擬器回報的格數不交給 model", arguments: [true, false])

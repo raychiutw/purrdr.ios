@@ -1218,6 +1218,7 @@ final class TerminalScreenContainer: UIView, UIScrollViewDelegate {
     /// 照來源的欄列數排時,手機放得下幾格(轉向、鍵盤以外的版面變化、字級改了才會不同)。
     var onDeviceGrid: ((TerminalGrid) -> Void)?
     private var deviceGrid: TerminalGrid?
+    private var isDeviceGridReportQueued = false
     /// 來源持有尺寸時包住終端機視圖的捲動容器:畫面比手機大時可上下左右移動。
     private(set) var panner: UIScrollView?
     /// 上次為它捲動過的游標位置;沒變就不動,使用者自己移開的畫面不被拉回去。
@@ -1312,7 +1313,19 @@ final class TerminalScreenContainer: UIView, UIScrollViewDelegate {
         let grid = TerminalGrid.fitting(width: bounds.width, height: height, cellWidth: cell.width, cellHeight: cell.height)
         guard grid != deviceGrid else { return }
         deviceGrid = grid
-        onDeviceGrid?(grid)
+        scheduleDeviceGridReport()
+    }
+
+    /// 這裡在排版(或 SwiftUI 更新)中途,改 model 要等它結束;同一輪的多次變化併成最後一次。
+    private func scheduleDeviceGridReport() {
+        guard !isDeviceGridReportQueued else { return }
+        isDeviceGridReportQueued = true
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.isDeviceGridReportQueued = false
+            // 期間換回手機持有尺寸就不用回報:模擬器會自己回報。
+            if let grid = self.deviceGrid { self.onDeviceGrid?(grid) }
+        }
     }
 
     private func revealCursor(cell: CGSize) {
