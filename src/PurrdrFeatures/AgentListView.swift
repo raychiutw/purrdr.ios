@@ -45,7 +45,7 @@ public struct AgentListView: View {
     /// 建立某台主機上某個 Agent 的對話 model(列表看到的 session)。由 composition root 提供。
     private let makeConversation: @MainActor (ChatRoute, String?) -> ConversationModel
     /// 建立某台主機上某個 Pane 的終端機 model(標題)。由 composition root 提供。
-    private let makeTerminal: (@MainActor (ChatRoute, String, TerminalSizing) -> PaneTerminalModel)?
+    private let makeTerminal: (@MainActor (ChatRoute, String, Bool) -> PaneTerminalModel)?
     /// 列表顯示時預先把前幾個聊天的快取讀進記憶體層,點進去時第一幀就有內容。
     private let prefetchConversations: (@MainActor ([ChatRoute], Bool) async -> Void)?
     /// 所在視窗的導覽狀態(#31)。有的話：列是 split view 的選取(對話顯示在對話欄)、套用側欄的 workspace 篩選;
@@ -69,7 +69,7 @@ public struct AgentListView: View {
         pushesChats: Bool = false,
         prefetchConversations: (@MainActor ([ChatRoute], Bool) async -> Void)? = nil,
         conversation: @escaping @MainActor (_ route: ChatRoute, _ sessionID: String?) -> ConversationModel,
-        terminal: (@MainActor (_ route: ChatRoute, _ title: String, _ sizing: TerminalSizing) -> PaneTerminalModel)? = nil
+        terminal: (@MainActor (_ route: ChatRoute, _ title: String, _ isSourceTerminal: Bool) -> PaneTerminalModel)? = nil
     ) {
         self.model = model
         self.makeConversation = conversation
@@ -176,7 +176,7 @@ public struct AgentListView: View {
     @ViewBuilder
     private func conversationScreen(_ route: ChatRoute) -> some View {
         if let title = model.terminalTitle(of: route), let makeTerminal {
-            PaneTerminalScreen(model: makeTerminal(route, title, .deviceOwned))
+            PaneTerminalScreen(model: makeTerminal(route, title, false))
         } else {
             ConversationScreen(
                 model: makeConversation(route, model.sessionID(of: route)),
@@ -453,7 +453,7 @@ public struct AgentListView: View {
 struct ConversationScreen: View {
     @State private var model: ConversationModel
     /// 同一台主機上某個 Pane 的終端機 model(pane id、標題、尺寸由誰持有)。
-    let makeTerminal: (@MainActor (String, String, TerminalSizing) -> PaneTerminalModel)?
+    let makeTerminal: (@MainActor (String, String, Bool) -> PaneTerminalModel)?
     let window: TopNavigationModel?
     let route: ChatRoute?
     @State private var terminal: PaneTerminalModel?
@@ -475,7 +475,7 @@ struct ConversationScreen: View {
     let modeChanged: (@MainActor (ChatPaneMode) -> Void)?
 
     init(
-        model: @autoclosure () -> ConversationModel, makeTerminal: (@MainActor (String, String, TerminalSizing) -> PaneTerminalModel)?,
+        model: @autoclosure () -> ConversationModel, makeTerminal: (@MainActor (String, String, Bool) -> PaneTerminalModel)?,
         window: TopNavigationModel? = nil, route: ChatRoute? = nil,
         initialMode: ChatPaneMode = .chat, modeChanged: (@MainActor (ChatPaneMode) -> Void)? = nil
     ) {
@@ -489,7 +489,7 @@ struct ConversationScreen: View {
         if initialMode == .terminal || conversation.features.opensInTerminal, let makeTerminal {
             if conversation.features.terminal {
                 _terminal = State(initialValue: makeTerminal(
-                    conversation.paneID, Self.terminalTitle(of: conversation), conversation.features.terminalSizing))
+                    conversation.paneID, Self.terminalTitle(of: conversation), conversation.features.isSourceTerminal))
             } else {
                 // 還不知道有沒有終端機(快照沒到):知道了再開。
                 _wantsTerminal = State(initialValue: true)
@@ -680,7 +680,7 @@ struct ConversationScreen: View {
             return
         }
         endEditing()  // 聊天輸入框的鍵盤先收起,終端機要點了才升起鍵盤(#918)。
-        terminal = makeTerminal(model.paneID, Self.terminalTitle(of: model), model.features.terminalSizing)
+        terminal = makeTerminal(model.paneID, Self.terminalTitle(of: model), model.features.isSourceTerminal)
         if let window, let route, window.openedTerminal != route { window.openedTerminal = route }
         if remembers { modeChanged?(.terminal) }
     }

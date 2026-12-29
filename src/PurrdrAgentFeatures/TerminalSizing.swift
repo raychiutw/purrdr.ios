@@ -42,40 +42,9 @@ public struct TerminalCellPosition: Equatable, Sendable {
     }
 }
 
-/// 手機依序要過、畫面還沒跟上的格數。畫面的格數是哪一種由它判定。
-struct AskedTerminalSizes {
-    enum Verdict {
-        /// 最後要的那一個。
-        case current
-        /// 之前要過、還沒跟上:過渡期,維持原樣。
-        case behind
-        /// 沒要過:別處改了尺寸。
-        case elsewhere
-    }
-
-    /// 上限同主機記的要過的格數。
-    private static let maximum = 16
-    private var grids: [TerminalGrid] = []
-
-    mutating func ask(_ grid: TerminalGrid) {
-        grids.append(grid)
-        if grids.count > Self.maximum { grids.removeFirst() }
-    }
-
-    mutating func verdict(of grid: TerminalGrid) -> Verdict {
-        // 依要的順序跟上:比它早要的已經過去,之後再出現就是別處改的。
-        guard let index = grids.firstIndex(of: grid) else {
-            grids.removeFirst(max(grids.count - 1, 0))
-            return .elsewhere
-        }
-        grids.removeFirst(index)
-        return grid == grids.last ? .current : .behind
-    }
-}
-
 /// 可能是其他對話來源的終端機 model。
 @MainActor
-public protocol SourceSizedTerminal: AnyObject {
+public protocol SourceTerminal: AnyObject {
     /// 是不是來源的終端機:認同一個 Agent、不代答程式的查詢。和尺寸由誰決定無關。
     var isSourceTerminal: Bool { get }
     var sizing: TerminalSizing { get }

@@ -6,17 +6,6 @@ import PurrdrCore
 ///
 /// 列數只來自主機的 `bottom_rows`(ADR-0037,app 不讀畫面文字);主機沒給、看不出、或畫面尺寸對不上就不隱藏(寧可多顯示)。
 public enum TerminalBottomHiding {
-    /// 終端機的格數(欄與列)。
-    public struct Grid: Equatable, Sendable {
-        public var columns: Int
-        public var rows: Int
-
-        public init(columns: Int, rows: Int) {
-            self.columns = columns
-            self.rows = rows
-        }
-    }
-
     /// 要略過的最底列數。三個列數必須一致才隱藏,否則 0:
     /// - `measured`:畫面量到的目前格數(`viewDidResize`),捏合字級、旋轉時馬上變;
     /// - `sent`:已送給主機的格數(resize 去抖 250 ms 後才更新,主機畫面是這個尺寸);
@@ -25,7 +14,7 @@ public enum TerminalBottomHiding {
     ///
     /// 不看捲動位置:略過的列數固定,捲到哪都一樣(歷史每一列在其他捲動位置都看得到,只有在最新時最底那幾列才是 CLI 的狀態列),
     /// 所以畫面不會因為捲動而跳動。
-    public static func hiddenRows(statusBar: ReportedStatusBar?, hides: Bool, measured: Grid?, sent: Grid?) -> Int {
+    public static func hiddenRows(statusBar: ReportedStatusBar?, hides: Bool, measured: TerminalGrid?, sent: TerminalGrid?) -> Int {
         guard hides, let statusBar, let bottomRows = statusBar.bottomRows, let screenRows = statusBar.screenRows,
             let measured, let sent, measured == sent, sent.rows == screenRows
         else { return 0 }

@@ -32,11 +32,11 @@ struct SourceTerminalTests {
     }
 
     static func model(
-        _ connection: FakeHostConnection, sizing: TerminalSizing = .sourceOwned, sleeper: RecordingSleeper = RecordingSleeper()
+        _ connection: FakeHostConnection, isSource: Bool = true, sleep: @escaping Sleep = RecordingSleeper().sleep
     ) -> (PaneTerminalModel, Recorder) {
         let model = PaneTerminalModel(
-            client: PaneTerminalClient(connection: connection), paneID: "nimbus:1", title: "Seed list", sizing: sizing,
-            resizeDebounce: .zero, sleep: sleeper.sleep)
+            client: PaneTerminalClient(connection: connection), paneID: "nimbus:1", title: "Seed list", isSourceTerminal: isSource,
+            resizeDebounce: .zero, sleep: sleep)
         let recorder = Recorder()
         model.attachSourceGrid { recorder.items.append($0.map(Recorder.Item.grid) ?? .device) }
         model.attach { _ in recorder.items.append(.output) }
@@ -45,13 +45,13 @@ struct SourceTerminalTests {
     }
 
     static func connected(
-        _ sizing: TerminalSizing = .sourceOwned, readOnly: Bool = false, replay: FakeHostConnection.PaneTerminalReplayStub? = nil,
+        isSource: Bool = true, readOnly: Bool = false, replay: FakeHostConnection.PaneTerminalReplayStub? = nil,
         ending: PaneTerminalEvent? = nil, agent: Agent = agent(), later: [Agent?] = []
     ) async throws -> (FakeHostConnection, PaneTerminalModel, Recorder) {
         let connection = FakeHostConnection()
         for next in [agent] + later { await stubAgent(next, on: connection) }
         await connection.expectPaneTerminal(replaying: fixture, readOnly: readOnly, replay: replay, ending: ending)
-        let (model, recorder) = model(connection, sizing: sizing)
+        let (model, recorder) = model(connection, isSource: isSource)
         model.viewDidResize(columns: 30, rows: 50)
         try await waitUntil { recorder.items.contains(.output) && (ending == nil || model.status != .connected) }
         return (connection, model, recorder)
@@ -76,7 +76,7 @@ struct SourceTerminalTests {
 
     @Test("手機持有尺寸(herdr)不回報主機的格數")
     func deviceOwnedHasNoSourceGrid() async throws {
-        let (_, _, recorder) = try await Self.connected(.deviceOwned)
+        let (_, _, recorder) = try await Self.connected(isSource: false)
 
         #expect(!recorder.items.contains { $0 != .output })
     }
@@ -374,7 +374,7 @@ struct SourceTerminalIdentityTests {
 
     @Test("herdr 的 Pane 不讀快照比對")
     func deviceOwnedSkipsTheCheck() async throws {
-        let (connection, model, _) = try await Base.connected(.deviceOwned)
+        let (connection, model, _) = try await Base.connected(isSource: false)
 
         await model.agentDidChange(nil)
 
@@ -408,17 +408,39 @@ struct SourceTerminalFitTests {
     typealias Base = SourceTerminalTests
 
     static func connected(
-        readOnly: Bool = false, replay: FakeHostConnection.PaneTerminalReplayStub? = nil, ending: PaneTerminalEvent? = nil
+        readOnly: Bool = false, replay: FakeHostConnection.PaneTerminalReplayStub? = nil, ending: PaneTerminalEvent? = nil,
+        features: Set<HostServiceFeature>? = [.agentTerminalFit], settle: DebounceGate = DebounceGate()
     ) async throws -> (FakeHostConnection, PaneTerminalModel, Base.Recorder) {
         let connection = FakeHostConnection()
-        await connection.setAdvertisedFeatures([.agentTerminalFit])
+        await connection.setAdvertisedFeatures(features)
         await Base.stubAgent(Base.agent(), on: connection)
         await connection.expectPaneTerminal(replaying: Base.fixture, readOnly: readOnly, replay: replay, ending: ending)
-        // 只讓改尺寸的去抖到期,其他等待(捲動拍子、重播期限)不到。
-        let (model, recorder) = Base.model(connection, sleeper: RecordingSleeper(fires: { $0 == .zero }))
+        let (model, recorder) = Base.model(connection, sleep: sleep(settle: settle))
         model.viewDidResize(columns: 40, rows: 12)
         try await waitUntil { recorder.items.contains(.output) && (ending == nil || model.status != .connected) }
         return (connection, model, recorder)
+    }
+
+    /// 改尺寸的去抖立刻到期;過渡期由 `settle` 控制(沒開就一直在過渡期);其他等待(捲動拍子、重播期限)不到。
+    static func sleep(settle: DebounceGate) -> Sleep {
+        let others = RecordingSleeper(fires: { $0 == .zero })
+        let debounced = others.sleep
+        let settled = settle.sleep
+        return { duration in
+            if duration == PaneTerminalModel.resizeSettle { try await settled(duration) } else { try await debounced(duration) }
+        }
+    }
+
+    @Test("主機沒有排成手機尺寸的能力:照電腦寬度顯示,說明要更新主機服務;不知道就不提示", arguments: [
+        (Optional(Set<HostServiceFeature>()), Optional("Update the host service to fit this terminal to your phone.")),
+        (nil, nil),
+    ])
+    func hostLacksFit(features: Set<HostServiceFeature>?, banner: String?) async throws {
+        let (_, model, recorder) = try await Self.connected(features: features)
+
+        #expect(recorder.items.first == .grid(try Base.sourceGrid))
+        #expect(model.bannerText == banner)
+        #expect(!model.canTakeOver)
     }
 
     @Test("主機能力的名稱")
@@ -554,6 +576,7 @@ struct SourceTerminalResizedElsewhereTests {
 
     nonisolated static let banner = "This terminal was resized on your host or another phone. Tap Take Over to fit it to this phone again."
     nonisolated static let computer = TerminalGrid(columns: 132, rows: 30)
+    nonisolated static let opened = TerminalGrid(columns: 40, rows: 12)
 
     /// 送一個指定格數的畫面,等畫面收到那批輸出。
     static func frame(
@@ -564,11 +587,20 @@ struct SourceTerminalResizedElsewhereTests {
         try await waitUntil { recorder.outputs > before }
     }
 
-    /// 錄製檔的三個畫面都收完。
-    static func connected() async throws -> (FakeHostConnection, PaneTerminalModel, Base.Recorder) {
-        let (connection, model, recorder) = try await Fit.connected()
+    /// 錄製檔的三個畫面都收完;過渡期還沒結束。
+    static func connected(
+        settle: DebounceGate = DebounceGate()
+    ) async throws -> (FakeHostConnection, PaneTerminalModel, Base.Recorder) {
+        let (connection, model, recorder) = try await Fit.connected(settle: settle)
         try await waitUntil { recorder.outputs == 3 }
         return (connection, model, recorder)
+    }
+
+    /// 讓目前的過渡期到期。
+    static func endTransition(_ model: PaneTerminalModel, _ settle: DebounceGate) async {
+        await settle.open()
+        await model.pendingSettle?.wait()
+        await settle.close()
     }
 
     static func resize(_ model: PaneTerminalModel, _ columns: Int, _ rows: Int) async {
@@ -576,9 +608,18 @@ struct SourceTerminalResizedElsewhereTests {
         await model.pendingResize?.wait()
     }
 
+    /// 畫面現在照哪個格數畫(`nil` 是跟著手機)。
+    static func drawn(_ recorder: Base.Recorder) -> TerminalGrid? {
+        let last = recorder.items.last { $0 != .output }
+        if case .grid(let grid)? = last { return grid }
+        return nil
+    }
+
     @Test("畫面的格數不是手機要的:照那個格數畫,提供「接管」")
     func followsTheFrame() async throws {
-        let (connection, model, recorder) = try await Self.connected()
+        let settle = DebounceGate()
+        let (connection, model, recorder) = try await Self.connected(settle: settle)
+        await Self.endTransition(model, settle)
 
         try await Self.frame(132, 30, connection, recorder)
 
@@ -590,24 +631,26 @@ struct SourceTerminalResizedElsewhereTests {
         #expect(!model.usesRemoteScroll)
     }
 
-    @Test("被改尺寸期間手機的格數變了:不要求改尺寸;尺寸符合時自動換回,再送目前的格數")
+    @Test("被改尺寸期間手機的格數變了:不要求改尺寸;主機回到要過的格數時換回,再送目前的格數")
     func comesBack() async throws {
-        let (connection, model, recorder) = try await Self.connected()
+        let settle = DebounceGate()
+        let (connection, model, recorder) = try await Self.connected(settle: settle)
+        await Self.endTransition(model, settle)
         try await Self.frame(132, 30, connection, recorder)
 
         await Self.resize(model, 60, 20)
-        #expect(!model.hasScheduledResize)
         try await Self.frame(40, 12, connection, recorder)
 
-        #expect(recorder.items.suffix(2) == [.device, .output])
         #expect(model.sizing == .deviceOwned)
         #expect(!model.canTakeOver)
         #expect(model.bannerText == nil)
         try await waitUntil { await !connection.paneTerminalInputs.isEmpty }
         #expect(await connection.paneTerminalInputs == [.resize(columns: 60, rows: 20)])
+        try await Self.frame(60, 20, connection, recorder)
+        #expect(Self.drawn(recorder) == nil)
     }
 
-    @Test("剛改尺寸、畫面還沒跟上:不切換", arguments: [
+    @Test("剛改尺寸、畫面還沒跟上:照畫面的格數畫、不說被改了;過渡期結束時已跟上就沒事", arguments: [
         // 手機依序要過的格數,與之後依序到的畫面格數
         ([TerminalGrid(columns: 60, rows: 20)],
          [TerminalGrid(columns: 40, rows: 12), TerminalGrid(columns: 60, rows: 20)]),
@@ -617,43 +660,89 @@ struct SourceTerminalResizedElsewhereTests {
          [TerminalGrid(columns: 70, rows: 25)]),
     ])
     func transition(asked: [TerminalGrid], frames: [TerminalGrid]) async throws {
-        let (connection, model, recorder) = try await Self.connected()
+        let settle = DebounceGate()
+        let (connection, model, recorder) = try await Self.connected(settle: settle)
         for size in asked { await Self.resize(model, size.columns, size.rows) }
 
         for size in frames {
             try await Self.frame(size.columns, size.rows, connection, recorder)
+            #expect(Self.drawn(recorder) == (size == asked.last ? nil : size))
             #expect(!model.canTakeOver)
         }
+        await Self.endTransition(model, settle)
 
-        #expect(recorder.items.allSatisfy { $0 == .output })
+        #expect(!model.canTakeOver)
+        #expect(model.bannerText == nil)
+    }
+
+    @Test("主機沒套用新的格數:過渡期結束後照畫面的格數畫並提供「接管」", arguments: [true, false])
+    func hostKeepsOldSize(sendsAnotherFrame: Bool) async throws {
+        let settle = DebounceGate()
+        let (connection, model, recorder) = try await Self.connected(settle: settle)
+        await Self.resize(model, 60, 20)
+        if sendsAnotherFrame { try await Self.frame(40, 12, connection, recorder) }
+
+        await Self.endTransition(model, settle)
+
+        #expect(Self.drawn(recorder) == Self.opened)
+        #expect(model.canTakeOver)
+        #expect(model.bannerText == Self.banner)
     }
 
     @Test("新尺寸的畫面到了之後又出現舊尺寸:是別處改的")
     func oldSizeAfterwards() async throws {
-        let (connection, model, recorder) = try await Self.connected()
+        let settle = DebounceGate()
+        let (connection, model, recorder) = try await Self.connected(settle: settle)
         await Self.resize(model, 60, 20)
         try await Self.frame(60, 20, connection, recorder)
+        await Self.endTransition(model, settle)
+        #expect(!model.canTakeOver)
 
         try await Self.frame(40, 12, connection, recorder)
 
         #expect(model.canTakeOver)
     }
 
-    @Test("手機放得下的格數比主機的下限小:照下限要,主機回來的畫面不算別處改的")
+    @Test("手機放得下的格數比主機的下限小:照下限要,模擬器也照下限排")
     func hostMinimum() async throws {
-        let (connection, model, recorder) = try await Self.connected()
+        let settle = DebounceGate()
+        let (connection, model, recorder) = try await Self.connected(settle: settle)
 
         await Self.resize(model, 12, 5)
         try await Self.frame(20, 8, connection, recorder)
+        await Self.endTransition(model, settle)
 
         try await waitUntil { await !connection.paneTerminalInputs.isEmpty }
         #expect(await connection.paneTerminalInputs == [.resize(columns: 20, rows: 8)])
+        #expect(Self.drawn(recorder) == TerminalGrid(columns: 20, rows: 8))
         #expect(!model.canTakeOver)
+    }
+
+    @Test("去抖期間收到畫面不送中間的格數", arguments: [false, true])
+    func noResizeWhileDebouncing(isSource: Bool) async throws {
+        let connection = FakeHostConnection()
+        await connection.setAdvertisedFeatures([.agentTerminalFit])
+        await Base.stubAgent(Base.agent(), on: connection)
+        await connection.expectPaneTerminal(replaying: Base.fixture)
+        // 去抖永遠不到期。
+        let (model, recorder) = Base.model(connection, isSource: isSource)
+        model.viewDidResize(columns: 40, rows: 12)
+        try await waitUntil { recorder.outputs == 3 }
+
+        model.viewDidResize(columns: 60, rows: 20)
+        try await Self.frame(40, 12, connection, recorder)
+        // 之後送的按鍵走同一條佇列:它到了,之前要送的也都到了。
+        model.press(.escape)
+        try await waitUntil { await connection.paneTerminalInputs.contains(.bytes(Data([0x1B]))) }
+
+        #expect(await connection.paneTerminalInputs == [.bytes(Data([0x1B]))])
     }
 
     @Test("接管:先放開再以手機目前的格數接上,只帶 takeover")
     func takeOver() async throws {
-        let (connection, model, recorder) = try await Self.connected()
+        let settle = DebounceGate()
+        let (connection, model, recorder) = try await Self.connected(settle: settle)
+        await Self.endTransition(model, settle)
         try await Self.frame(132, 30, connection, recorder)
         await Self.resize(model, 60, 20)
         await connection.expectPaneTerminal(replaying: Base.fixture)
@@ -662,23 +751,20 @@ struct SourceTerminalResizedElsewhereTests {
         await connection.holdPaneTerminalReleases()
 
         model.takeOver()
-        // 舊連線的 release 還在路上;沒等它就開新連線的話,下面的順序會看到兩次 open 相連。
-        try await waitUntil { await connection.paneTerminalReleaseCount >= 1 }
-        await mainActorSentinel()
-        _ = await Task.detached { await connection.paneTerminalOpenings.count }.value
+        // 舊連線的 release 停在路上:放行之後才開得了新連線。
+        try await waitUntil { await connection.heldPaneTerminalReleaseCount == 1 }
         await connection.releasePaneTerminalReleases()
         try await waitUntil { await connection.paneTerminalOpenings.count == 2 }
 
         #expect(await connection.paneTerminalOpenings.last
             == PaneTerminalOpening(target: "nimbus:1", columns: 60, rows: 20, takeover: true))
-        let lifecycle = await connection.paneTerminalLifecycle
-        #expect(try lifecycle.element(at: 1) == "released")
-        #expect(lifecycle.last == "open")
+        // 寫入者收到 release 後、收尾時各放開一次;兩次都完了才開新連線。
+        #expect(await connection.paneTerminalLifecycle == ["open", "released", "released", "open"])
     }
 
     @Test("herdr 的 Pane 不看畫面的格數")
     func herdrUnchanged() async throws {
-        let (connection, model, recorder) = try await Base.connected(.deviceOwned)
+        let (connection, model, recorder) = try await Base.connected(isSource: false)
 
         try await Self.frame(132, 30, connection, recorder)
 
@@ -723,7 +809,7 @@ struct SourceTerminalUserOpenedTests {
 
     @Test("herdr 的 Pane 不帶")
     func herdrNever() async throws {
-        let (connection, _, _) = try await Base.connected(.deviceOwned)
+        let (connection, _, _) = try await Base.connected(isSource: false)
 
         #expect(await connection.paneTerminalOpenings.map(\.userOpened) == [false])
     }

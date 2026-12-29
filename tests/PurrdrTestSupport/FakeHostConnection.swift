@@ -773,6 +773,9 @@ public actor FakeHostConnection: HostConnection {
     /// 之後的 Pane 終端機 release 先停住,直到 `releasePaneTerminalReleases()`(模擬放開控制的訊息還在路上)。
     public func holdPaneTerminalReleases() { holdsPaneTerminalReleases = true }
 
+    /// 正停在路上的 release 數。
+    public var heldPaneTerminalReleaseCount: Int { heldReleases.count }
+
     public func releasePaneTerminalReleases() {
         holdsPaneTerminalReleases = false
         let waiting = heldReleases

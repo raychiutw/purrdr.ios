@@ -36,6 +36,11 @@ public actor DebounceGate {
         resumed.values.forEach { $0.resume() }
     }
 
+    /// 之後的等待重新卡住(同一個時間要分好幾次到期的測試用)。
+    public func close() {
+        isOpen = false
+    }
+
     private func wait(_ duration: Duration) async throws {
         requested.append(duration)
         defer { if !Task.isCancelled { completed += 1 } }

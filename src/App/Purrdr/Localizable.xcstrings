@@ -24732,6 +24732,17 @@
         }
       }
     },
+    "Update the host service to fit this terminal to your phone." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新主機服務後，這個終端機才能配合手機的寬度。"
+          }
+        }
+      }
+    },
     "Update the host service to see Agent progress." : {
       "extractionState" : "manual",
       "localizations" : {

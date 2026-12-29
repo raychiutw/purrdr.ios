@@ -6,7 +6,7 @@ import Testing
 /// 隱藏 CLI 狀態列(#1378):純規則表格,與 model 對開關、捲動、畫面列數的接線。
 @Suite("終端機:隱藏 CLI 狀態列")
 struct TerminalBottomHidingTests {
-    typealias Grid = TerminalBottomHiding.Grid
+    typealias Grid = TerminalGrid
 
     struct Row: Sendable, CustomTestStringConvertible {
         let name: String
