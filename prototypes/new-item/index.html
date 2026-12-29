@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><title>Purrdr 主機與列表原型</title>
-<meta name="claude:search" content="Purrdr 手機 app 的可點擊原型:按「＋」先選要新增的種類,再填短表單。上方可切換主機裝了哪些工具(只有 herdr、只有 Orca、兩者都有、Orca 還沒連接、都沒有),並看聊天列表與主機頁。左邊淺色、右邊深色兩支手機。">
+<meta name="claude:search" content="Purrdr 手機 app 的可點擊原型。第一段比較 Agent 之間的訊息在聊天裡的三種畫法(卡片、單行、泡泡),可點開看全文。第二段:按「＋」先選要新增的種類,再填短表單。上方可切換主機裝了哪些工具(只有 herdr、只有 Orca、兩者都有、Orca 還沒連接、都沒有),並看聊天列表與主機頁。左邊淺色、右邊深色兩支手機。">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{color-scheme:dark}*{box-sizing:border-box;min-width:0}
@@ -43,8 +43,30 @@ input,textarea{width:100%;border:0;background:none;color:inherit;font:inherit;pa
 .em{text-align:center;padding:76px 20px 0}.em svg{width:46px;height:46px;stroke-width:1.2;margin:0 auto 14px}.em b{display:block;font-size:20px;margin-bottom:6px}
 .set{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:4px 20px;margin-top:14px}.set div{display:flex;gap:12px;align-items:center;min-height:44px}.set code{display:block;color:#bcc4c0;font-size:13px;overflow-wrap:anywhere}
 button:focus-visible,select:focus-visible{outline:3px solid #9fd0bf;outline-offset:2px}
-.mk{min-height:44px;padding:0 4px;background:none;border:0;font:inherit;font-weight:600}.mk:disabled{opacity:.4}.tg{display:inline-block;font-size:12px;line-height:18px;padding:0 6px;border-radius:6px;background:var(--fill);color:var(--sub);margin-left:6px}</style></head><body><main>
-<h1>按「＋」新增</h1>
+.mk{min-height:44px;padding:0 4px;background:none;border:0;font:inherit;font-weight:600}.mk:disabled{opacity:.4}.tg{display:inline-block;font-size:12px;line-height:18px;padding:0 6px;border-radius:6px;background:var(--fill);color:var(--sub);margin-left:6px}
+.chat{display:flex;flex-direction:column;gap:10px;padding:8px 14px 20px}
+.me{align-self:flex-end;max-width:78%;background:var(--acc);color:var(--on);border-radius:20px;padding:10px 14px;overflow-wrap:anywhere}
+.ai{align-self:flex-start;max-width:84%;background:var(--bub);border-radius:20px;padding:10px 14px}
+.who{display:flex;gap:8px;align-items:center;color:var(--sub);font-size:14px;margin-top:6px}.who i{font-style:normal;background:#8A5D4C;color:#fff;border-radius:6px;width:24px;height:24px;display:grid;place-items:center;font-size:13px;font-weight:600}
+.quiet{color:var(--sub);font-size:14px;padding:2px 4px}
+.mail{border:0;background:var(--bub);color:inherit;font:inherit;text-align:left;border-radius:18px;padding:10px 12px;display:flex;gap:10px;align-items:center;width:100%;min-height:58px;cursor:pointer}
+.mail .m,.ln .m{flex:1;overflow:hidden}.mail b,.mail small,.ln .m{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mail b{font-weight:600;font-size:16px}.mail small{font-size:14px;color:var(--sub)}.mail time{color:var(--sub);font-size:13px;align-self:flex-start;padding-top:2px}
+.mail .av{background:var(--fill)}
+.ln{border:0;background:none;color:var(--sub);font:inherit;font-size:15px;text-align:left;display:flex;gap:8px;align-items:center;width:100%;min-height:44px;padding:0 4px;cursor:pointer}.ln b{color:var(--ink);font-weight:600}
+.ln[aria-expanded=true]>svg:last-child{transform:rotate(90deg)}
+.open{border-left:2px solid var(--line);margin:0 4px 4px 16px;padding:2px 0 2px 14px;font-size:15px}
+.bb{align-self:flex-start;max-width:84%;background:none;border:1px solid var(--line);color:inherit;font:inherit;text-align:left;border-radius:20px;padding:10px 14px;cursor:pointer}.bb.out{align-self:flex-end}
+.bb .h{display:flex;gap:6px;align-items:center;color:var(--sub);font-size:14px;margin-bottom:3px}.bb .t{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.bb[aria-expanded=true] .t{display:block}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--card);border-radius:30px 30px 0 0;padding:14px 18px 30px;max-height:72%;overflow:auto;box-shadow:0 -6px 40px #0007}
+.sheet header{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center;font-weight:600;margin-bottom:8px}.sheet header .gb{background:var(--fill);box-shadow:none}
+.sheet .r{align-items:flex-start}.ph{--bub:#262629}.li{--bub:#fff}
+.inp{margin:0 14px 18px;min-height:48px;border-radius:99px;background:var(--card);color:var(--sub);display:flex;align-items:center;padding:0 18px;box-shadow:0 1px 8px #0002}
+</style></head><body><main>
+<h1>Agent 之間的訊息</h1>
+<p>同一段聊天，四種顯示方式。綠色泡泡只留給你說的話；分隔線、任務代碼和回覆指令都不顯示。點訊息可以看全文。</p>
+<div class="seg" id="mv"></div><p id="mw" style="min-height:3.2em;margin:16px 0 18px"></p><div class="two" id="mt"></div>
+<h2 style="margin-top:72px">按「＋」新增</h2>
 <p>「＋」裡只列這台主機真的能新增的東西。哪些能選，由主機回報，app 不預設一定有 herdr。</p>
 <div class="seg" id="hosts"></div><div class="seg" id="views"></div>
 <p id="why"></p><div class="two" id="two"></div>
@@ -130,5 +152,36 @@ document.addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;st
 $('set').innerHTML=SF.map(([i,n,s])=>`<div>${ic(i)}<span>${n}<code>${s}</code></span></div>`).join('');
 const hot=self.claude?.hot;hot?.snapshot?.(()=>st);const boot=d=>{if(d?.ui)st=d;const m=location.hash.slice(1).split('-');if(HOSTS[m[0]]){st.host=m[0];st.ui=blank();if(m[1]==='host')st.view='host';if(m[1]==='new')plus();if(FORM[m[1]])st.ui.stack.push('form:'+m[1]);if(m[2]==='folder')act.browse('proj')}draw(1)};
 hot?.ready?hot.ready(boot):boot(hot?.data);
+}
+</script><script>
+{
+const S={bot:'M12 3.500a8.500 8.500 0 1 0 0 17 8.500 8.500 0 0 0 0-17zM12 7.300a2.900 2.900 0 1 0 0 5.800 2.900 2.900 0 0 0 0-5.800zM6.300 18.200c1-2 3.100-3.200 5.700-3.200s4.700 1.200 5.700 3.200',next:'M9 5l7 7-7 7',back:'M15 5l-7 7 7 7',close:'M6 6l12 12M18 6L6 18',more:'M6 12h.01M12 12h.01M18 12h.01',copy:'M10 8h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2zM16 5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2',group:'M12 6a2.800 2.800 0 1 0 0 5.600A2.800 2.800 0 0 0 12 6zM6.500 18.500c0-2.800 2.300-4.500 5.500-4.500s5.500 1.700 5.500 4.500zM5 7.800a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM19 7.800a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',out:'M5 19L19 5M9 5h10v10'};
+const ic=(n,c='')=>`<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true"><path d="${S[n]}"/></svg>`;
+const V={now:['現在','寄來的訊息被當成你說的話，連指令也一起顯示；NO_REPLY 直接露出來。'],
+a:['甲　卡片（建議）','每則一張卡片：誰寄的、主旨、時間。點開從下方滑出全文。最接近 Orca 手機版，和一般對話分得最清楚。'],
+b:['乙　單行','每則只有一行淡色文字，在原地展開。最省空間，Agent 往來很多時不會洗掉對話，但比較容易看漏。'],
+c:['丙　泡泡','外框泡泡，直接看得到兩行內文；收到的靠左、交辦的靠右。資訊最多，也最占空間，靠右時和你說的話比較像。']};
+const M=[{out:1,n:'審查 Bot',s:'檢查 #559',t:'23:41',b:'請檢查 #559 的變更，確認測試都通過後回報。'},
+{n:'審查 Bot',s:'#559 完成',t:'23:55',b:'#559 已快轉併入 integration/client-features，commit aa6e617。完整 CI 通過（macOS）。'},
+{many:1,n:'審查 Bot、測試 Bot、文件 Bot',s:'3 則訊息',t:'23:58',b:'',l:[['審查 Bot','#560 完成','沒有發現問題。'],['測試 Bot','測試通過','共 214 條，全部通過。'],['文件 Bot','說明已更新','已補上安裝步驟。']]}];
+let st={v:'a',o:-1};
+const raw=m=>`<div class="me">──────── From: structworker_5c85ba18-58ec-41bc-89ee-3f763b69ede5 (handoff) ────────<br>Subject: ${m.s}<br>${m.b}<br>[Payload: {"taskId":"task_3becf251cc98"}]<br>[Reply: orca orchestration reply --id msg_8ff4c32fef2e --body '...']<br>────────────────</div>`;
+const full=m=>m.many?m.l.map(x=>`<div class="r">${ic('bot','sub')}<span class="m"><b>${x[0]}</b><span class="s">${x[1]}</span>${x[2]}</span></div>`).join(''):`<div style="font-weight:600;margin-bottom:4px">${m.s}</div>${m.b}`;
+const name=m=>(m.out?'交給 ':'')+m.n;
+const at=i=>`data-mail="${i}" aria-expanded="${st.o===i}"`;
+const one=(m,i)=>st.v==='a'?`<button class="mail" ${at(i)}><span class="av">${ic(m.many?'group':'bot')}</span><span class="m"><b>${name(m)}</b><small>${m.s}</small></span><time>${m.t}</time></button>`
+:st.v==='b'?`<div><button class="ln" ${at(i)}>${ic(m.many?'group':m.out?'out':'bot','sm')}<span class="m"><b>${name(m)}</b> · ${m.s}</span>${ic('next','sm')}</button>${st.o===i?`<div class="open">${full(m)}</div>`:''}</div>`
+:`<button class="bb ${m.out?'out':''}" ${at(i)}><span class="h">${ic(m.many?'group':'bot','sm')}${name(m)} · ${m.t}</span>${m.many?(st.o===i?full(m):`<span class="t">3 則訊息：${m.l.map(x=>x[1]).join('、')}</span>`):`<b>${m.s}</b><span class="t">${m.b}</span>`}</button>`;
+const ai=(t,x)=>`<div class="who"><i>C</i>Claude Code ${t}</div><div class="ai">${x}</div>`;
+function phone(){const now=st.v==='now',m=st.v==='a'&&st.o>=0?M[st.o]:null;
+return `<div class="nav"><span><span class="gb">${ic('back')}</span></span><span></span><span><span class="gb">${ic('more')}</span></span></div><div class="sc" style="padding:0"><div class="chat"><div class="me">請審查 Bot 檢查 #559，好了告訴我</div>${ai('23:41','好，我交給審查 Bot，完成後回報。')}`
++(now?`<div class="ai" style="font:13px/1.45 ui-monospace,Menlo,monospace">orca orchestration send …</div>${raw(M[1])}${ai('23:55','NO_REPLY')}`:`${one(M[0],0)}${one(M[1],1)}${ai('23:55','#559 已經檢查完，CI 通過，也併入了。')}${one(M[2],2)}<div class="quiet">沒有要回報的事</div>`)
++`</div></div><div class="inp">訊息</div>`+(m?`<button class="scrim" data-mail="${st.o}" aria-label="關閉"></button><div class="sheet"><header><button class="gb" data-mail="${st.o}" aria-label="關閉">${ic('close')}</button><span>${m.many?'3 則訊息':name(m)}</span><span class="gb" aria-label="拷貝">${ic('copy')}</span></header>${full(m)}</div>`:'')}
+const $=i=>document.getElementById(i);
+function draw(){$('mv').innerHTML='<span>畫法</span>'+Object.entries(V).map(([k,v])=>`<button data-mv="${k}" aria-pressed="${st.v===k}">${v[0]}</button>`).join('');$('mw').textContent=V[st.v][1];
+const y=[...$('mt').querySelectorAll('.sc')].map(e=>e.scrollTop);$('mt').innerHTML=`<div class="ph li">${phone()}</div><div class="ph">${phone()}</div>`;$('mt').querySelectorAll('.sc').forEach((e,i)=>e.scrollTop=y[i]||0)}
+document.addEventListener('click',e=>{const v=e.target.closest('[data-mv]'),b=e.target.closest('[data-mail]');if(v)st={v:v.dataset.mv,o:-1};else if(b){const i=+b.dataset.mail;st.o=st.o===i?-1:i}else return;draw()});
+if(/^#mail-(now|a|b|c)$/.test(location.hash))st.v=location.hash.slice(6);
+draw();
 }
 </script></body></html>
