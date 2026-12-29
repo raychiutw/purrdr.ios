@@ -32,8 +32,12 @@ enum ProductionEnvironment {
             previewColors: DemoPreviewColors(light: BrandHex.light, dark: BrandHex.dark),
             agentSource: .available)
         // 對話快取(#356):存在這支裝置的本機 SQLite(Caches,排除備份);前面再放一層記憶體快取(最近開過的聊天)。
-        let cache: any ConversationCache = MemoryFrontedConversationCache(
-            base: SQLiteConversationCache(file: URL.cachesDirectory.appending(path: "Purrdr/conversations.sqlite")))
+        // 使用者可以看用量、清除與關閉(#1724):開關與依序寫入在 `OfflineContentCache`。
+        let offlineSettings = UserDefaultsOfflineContentSettings()
+        let cache = MemoryFrontedConversationCache(
+            base: OfflineContentCache(
+                base: SQLiteConversationCache(file: URL.cachesDirectory.appending(path: "Purrdr/conversations.sqlite")),
+                settings: offlineSettings))
         // 通知與主機同步的本機狀態依會員分區(#405);升級時清掉舊的全域狀態(沒綁會員,登入後依會員重新整理)。
         let partition = MemberPartition()
         MemberLocalState.removeLegacyGlobalState()
@@ -65,6 +69,7 @@ enum ProductionEnvironment {
         return LaunchEnvironment(
             disablesAnimations: false,
             chatSeenStore: UserDefaultsChatSeenStore(),
+            offlineContent: OfflineContentModel(storage: cache, settings: offlineSettings),
             memberSession: session,
             relayBinding: relayBinding,
             relayTokenExpiry: relayTokenExpiry,

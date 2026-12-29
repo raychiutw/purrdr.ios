@@ -11,8 +11,11 @@ public struct ChatPreferences: Codable, Equatable, Sendable {
     /// session id → 最後開啟(進入或離開對話)的時間。未讀是由它與預覽推導出來的，不另存旗標(行為規格 F2.6)。
     /// 以 session 為鍵:herdr 回收 pane 給新 session 時，新 session 沒有紀錄，自然重新算未讀。
     public var opened: [String: Date]
+    /// 使用者自己標成未讀的 session(#1721);打開聊天就移除。和「未讀」(`opened` 推導)分開存,只在這支裝置。
+    public var markedUnread: Set<String>
 
-    public init(pinned: [String: Date] = [:], muted: Set<String> = [], opened: [String: Date] = [:]) {
+    public init(pinned: [String: Date] = [:], muted: Set<String> = [], opened: [String: Date] = [:], markedUnread: Set<String> = []) {
+        self.markedUnread = markedUnread
         self.pinned = pinned
         self.muted = muted
         self.opened = opened
@@ -27,7 +30,7 @@ public struct ChatPreferences: Codable, Equatable, Sendable {
         opened = opened.filter { liveSessions.contains($0.key) || $0.value >= cutoff }
     }
 
-    private enum CodingKeys: String, CodingKey { case pinned, muted, opened }
+    private enum CodingKeys: String, CodingKey { case pinned, muted, opened, markedUnread }
 
     /// #41 之前存的偏好沒有 `opened`:照樣讀出釘選與靜音。
     public init(from decoder: any Decoder) throws {
@@ -35,6 +38,7 @@ public struct ChatPreferences: Codable, Equatable, Sendable {
         pinned = try container.decode([String: Date].self, forKey: .pinned)
         muted = try container.decode(Set<String>.self, forKey: .muted)
         opened = try container.decodeIfPresent([String: Date].self, forKey: .opened) ?? [:]
+        markedUnread = try container.decodeIfPresent(Set<String>.self, forKey: .markedUnread) ?? []
     }
 }
 

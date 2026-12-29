@@ -122,6 +122,13 @@ struct TabChatActions {
     }
 }
 
+/// Tab 列長按選單的「標成未讀／已讀」(#1721)。
+@MainActor
+struct ReadStateAction {
+    let isUnread: Bool
+    let toggle: () -> Void
+}
+
 /// 一個 workspace 在列表裡的身分：列的操作需要的值。
 struct WorkspaceRowContext {
     var agent: Agent
@@ -148,7 +155,8 @@ extension View {
     func workspaceActionsMenu(
         _ target: WorkspaceTarget?, tab: TabTarget?, host: HostSelection, snapshot: HostSnapshot?, presentation: WorkspacePresentation,
         chats: TabChatActions? = nil, openInNewWindow: (() -> Void)? = nil, actions: WorkspaceActionsModel? = nil,
-        newChatHere: (() -> Void)? = nil, includesWorkspaceActions: Bool = false, liveActivity: LiveActivityTabAction? = nil
+        newChatHere: (() -> Void)? = nil, includesWorkspaceActions: Bool = false, liveActivity: LiveActivityTabAction? = nil,
+        readState: ReadStateAction? = nil
     ) -> some View {
         modifier(CloseTabDialog(presentation: presentation, tab: tab, actions: actions))
         .modifier(CloseWorkspaceDialog(presentation: presentation, target: target, anchorTabID: tab?.tabID, actions: actions))
@@ -158,16 +166,18 @@ extension View {
                 target: target, host: host, snapshot: snapshot, presentation: presentation, isReadOnly: isReadOnly, anchorTabID: tab?.tabID)
             // 沒有 Workspace(`target` 為 `nil`)的對話只有新視窗、釘選與靜音。
             let level = target == nil
-                ? WorkspaceMenuLevel.tabless(hasNewWindow: openInNewWindow != nil, hasChats: chats != nil)
+                ? WorkspaceMenuLevel.tabless(hasNewWindow: openInNewWindow != nil, hasChats: chats != nil, canMarkRead: readState != nil)
                 : WorkspaceMenuLevel.tab(
                     hasNewWindow: openInNewWindow != nil, hasChats: chats != nil, hasTab: tab != nil,
-                    canStartChat: newChatHere != nil, includesWorkspaceActions: includesWorkspaceActions, hasLiveActivity: liveActivity != nil)
+                    canStartChat: newChatHere != nil, includesWorkspaceActions: includesWorkspaceActions, hasLiveActivity: liveActivity != nil,
+                    canMarkRead: readState != nil)
             // 項目由 `WorkspaceMenuLevel` 一處決定(#536);「版面圖」前的分隔線只在前面有新視窗或釘選靜音時出現。
             ForEach(level.entries, id: \.self) { entry in
-                if entry == .showLayout, openInNewWindow != nil || chats != nil { Divider() }
+                if entry == .showLayout, openInNewWindow != nil || chats != nil || readState != nil { Divider() }
                 if entry == .renameWorkspace { Divider() }
                 buttons.view(
-                    for: entry, tab: tab, chats: chats, openInNewWindow: openInNewWindow, newChatHere: newChatHere, liveActivity: liveActivity)
+                    for: entry, tab: tab, chats: chats, openInNewWindow: openInNewWindow, newChatHere: newChatHere, liveActivity: liveActivity,
+                    readState: readState)
             }
         }
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
@@ -220,13 +230,20 @@ private struct WorkspaceButtons {
     @ViewBuilder
     func view(
         for entry: WorkspaceMenuEntry, tab: TabTarget?, chats: TabChatActions?, openInNewWindow: (() -> Void)?,
-        newChatHere: (() -> Void)? = nil, liveActivity: LiveActivityTabAction? = nil
+        newChatHere: (() -> Void)? = nil, liveActivity: LiveActivityTabAction? = nil, readState: ReadStateAction? = nil
     ) -> some View {
         switch entry {
         case .openInNewWindow:
             if let openInNewWindow {
                 Button("Open in New Window", systemImage: "macwindow.badge.plus", action: openInNewWindow)
                     .accessibilityIdentifier("menu.openInNewWindow")
+            }
+        case .readState:
+            if let readState {
+                Button(
+                    readState.isUnread ? "Mark as Read" : "Mark as Unread",
+                    systemImage: readState.isUnread ? "message" : "message.badge", action: readState.toggle)
+                    .accessibilityIdentifier("menu.readState")
             }
         case .pin:
             if let chats {
