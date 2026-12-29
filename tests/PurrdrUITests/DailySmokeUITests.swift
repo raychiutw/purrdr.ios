@@ -413,6 +413,20 @@ final class DailySmokeUITests: XCTestCase {
             deny.tap()
             XCTAssertTrue(app.element("approval.card").waitUntilGone(timeout: 10), "拒絕後核准卡還在")
         }
+        step("只停一個背景子 Agent:寫出是哪一個,確認後停那一個(#1722)") {
+            let text = app.element("composer.text")
+            text.tapWhenReady()
+            text.typeEnglish("ask subagents")
+            app.element("composer.send").tap()
+            app.dismissKeyboard()
+            app.conversationMoreItem("menu.backgroundAgents").tap()
+            app.buttons["subagent.stop.0"].firstMatch.tapWhenReady()
+            XCTAssertTrue(app.staticTexts["Stop “Review the export tests”?"].waitUntilExists(timeout: 10), "確認沒有寫出是哪一個")
+            app.buttons["subagent.stop.confirm"].firstMatch.tap()
+            let result = app.element("subagent.stop.result")
+            XCTAssertTrue(result.wait(for: NSPredicate(format: "label CONTAINS 'Stopped “Review the export tests”'"), timeout: 15), "沒有停止結果")
+            app.buttons["sheet.close"].firstMatch.tapWhenReady()
+        }
         step("離線內容:看得到讀過的聊天,清除前先確認(#1724)") {
             app.buttons["BackButton"].firstMatch.tapWhenReady()
             app.openSettingsPage("offlineContent")
@@ -1019,7 +1033,8 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(screen.wait(timeout: 10) { ($0.value as? String)?.contains("plan-beds") == true }, "畫面沒畫出來")
             XCTAssertFalse(app.element("chat.open").exists, "讀不了對話,不該能切到聊天")
             let panner = app.scrollViews["terminal.panner"]
-            XCTAssertFalse(panner.exists, "照手機寬度排時不該要左右捲")
+            // 剛開啟時格數可能還在量,會短暫照主機的格數排:等它收起,不在那一瞬間斷言。
+            XCTAssertTrue(panner.waitUntilGone(timeout: 10), "照手機寬度排時不該要左右捲")
             // Demo 以 Tab 鍵模擬電腦收回控制。
             app.element("terminal.key.tab").tapWhenReady()
             let takeOver = app.element("terminal.takeOver")
