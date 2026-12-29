@@ -31,6 +31,8 @@ public struct HostsStores {
     public var fileManagementSettings: any FileManagementSettingsStoring
     /// 各聊天上次用的模式(聊天或終端機,#1193)。
     public var chatModes: any ChatModeStoring
+    /// 上次開著的聊天(重開 app 後回到它,#1707)。
+    public var lastChat: any LastChatStore
     /// 各主機是否已做過「升級登記」(#1488)。
     public var agentRegistrations: any AgentRegistrationStoring
     /// 提問草稿的根資料夾(每台主機一個子資料夾);`nil` 不存。
@@ -44,7 +46,8 @@ public struct HostsStores {
         hostConsent: any HostWriteConsentStore, demoConsent: any HostWriteConsentStore,
         fileManagementSettings: any FileManagementSettingsStoring,
         agentRegistrations: any AgentRegistrationStoring,
-        chatModes: any ChatModeStoring = InMemoryChatModes(), questionDraftsDirectory: URL? = nil
+        chatModes: any ChatModeStoring = InMemoryChatModes(), lastChat: any LastChatStore,
+        questionDraftsDirectory: URL? = nil
     ) {
         self.hosts = hosts
         self.selection = selection
@@ -62,6 +65,7 @@ public struct HostsStores {
         self.demoConsent = demoConsent
         self.fileManagementSettings = fileManagementSettings
         self.chatModes = chatModes
+        self.lastChat = lastChat
         self.agentRegistrations = agentRegistrations
         self.questionDraftsDirectory = questionDraftsDirectory
     }
@@ -159,7 +163,7 @@ extension HostsModel {
             hostServiceUpdates: connectivity.hostServiceUpdates, push: services.push, tailscaleCheck: connectivity.tailscaleCheck,
             attachmentStore: services.attachmentStore, skeletonRowCounts: stores.skeletonRowCounts,
             offlineQueues: stores.offlineQueues,
-            fileManagementSettings: stores.fileManagementSettings, chatModes: stores.chatModes, agentRegistrations: stores.agentRegistrations, questionDraftsDirectory: stores.questionDraftsDirectory,
+            fileManagementSettings: stores.fileManagementSettings, chatModes: stores.chatModes, lastChat: stores.lastChat, agentRegistrations: stores.agentRegistrations, questionDraftsDirectory: stores.questionDraftsDirectory,
             diagnostics: services.diagnostics,
             publicModelCatalog: services.publicModelCatalog, sleep: services.sleep,
             answerHoldSleep: services.answerHoldSleep

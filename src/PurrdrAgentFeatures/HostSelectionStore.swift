@@ -96,3 +96,46 @@ public final class UserDefaultsCurrentHostStore: CurrentHostStore {
         if let host { defaults.set(host.storedValue, forKey: key) } else { defaults.removeObject(forKey: key) }
     }
 }
+
+/// 上次開著的聊天(主機加 Pane 或來源對話的識別,不存標題與內容)的本機存放處:`nil` 是停在聊天列表。
+@MainActor
+public protocol LastChatStore: AnyObject {
+    func load() -> ChatRoute?
+    func save(_ chat: ChatRoute?)
+}
+
+/// 只在記憶體：測試與 UI 測試用。
+@MainActor
+public final class InMemoryLastChatStore: LastChatStore {
+    private var chat: ChatRoute?
+
+    public init(_ chat: ChatRoute? = nil) {
+        self.chat = chat
+    }
+
+    public func load() -> ChatRoute? { chat }
+    public func save(_ chat: ChatRoute?) { self.chat = chat }
+}
+
+/// 存在 `UserDefaults`(只在這支裝置)。
+@MainActor
+public final class UserDefaultsLastChatStore: LastChatStore {
+    private let defaults: UserDefaults
+    private let key: String
+
+    public init(defaults: UserDefaults = .standard, key: String = "lastOpenChat") {
+        self.defaults = defaults
+        self.key = key
+    }
+
+    public func load() -> ChatRoute? {
+        guard let stored = defaults.dictionary(forKey: key) as? [String: String],
+              let host = stored["host"].flatMap(HostSelection.init(storedValue:)), let paneID = stored["pane"]
+        else { return nil }
+        return ChatRoute(host: host, paneID: paneID)
+    }
+
+    public func save(_ chat: ChatRoute?) {
+        if let chat { defaults.set(["host": chat.host.storedValue, "pane": chat.paneID], forKey: key) } else { defaults.removeObject(forKey: key) }
+    }
+}
