@@ -1,3 +1,4 @@
+import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
 import PurrdrTestSupport
@@ -52,6 +53,8 @@ struct ApprovalRestrictionTests {
         var testDescription: String
         var completeness: HostServiceProtocol.ApprovalCompleteness?
         var source: HostServiceProtocol.AgentRequestSource?
+        var toolName = "Bash"
+        var state: HostServiceProtocol.StructuredReadingState?
         var input = "{}"
         var preview: String?
         var details: HostServiceProtocol.ApprovalScreenDetails?
@@ -66,6 +69,11 @@ struct ApprovalRestrictionTests {
         .init(testDescription: "不認得的完整程度", completeness: .unrecognized, source: nil, preview: "ls", reasons: [.incompleteContent]),
         .init(testDescription: "舊主機的畫面請求什麼都沒給", source: .screen, reasons: [.unreadContent]),
         .init(testDescription: "畫面欄位全是空字串", source: .screen, details: .init(question: ""), reasons: [.unreadContent]),
+        .init(testDescription: "主機說完整,畫面請求卻什麼都沒給", completeness: .complete, source: .screen, advertises: true, reasons: [.unreadContent]),
+        .init(testDescription: "主機說完整,hook 請求沒有預覽可顯示", completeness: .complete, source: nil, advertises: true, reasons: [.unreadContent]),
+        .init(testDescription: "沒有參數的工具:工具名稱就是全部", completeness: .complete, source: nil, state: HostServiceProtocol.StructuredReadingState.none, reasons: []),
+        .init(testDescription: "沒有參數又沒有工具名稱", completeness: .complete, source: nil, toolName: "", state: HostServiceProtocol.StructuredReadingState.none, reasons: [.unreadContent]),
+        .init(testDescription: "畫面請求的工具名稱只是標題,不算內容", completeness: .complete, source: .screen, state: HostServiceProtocol.StructuredReadingState.none, reasons: [.unreadContent]),
         .init(testDescription: "舊主機的 hook 請求不變", source: nil, reasons: []),
         .init(testDescription: "舊主機的其他來源不變", source: .agentSource, reasons: []),
         .init(testDescription: "hook 預覽被截短", completeness: .truncated, source: nil, preview: "ls…", reasons: [.incompleteContent]),
@@ -84,7 +92,8 @@ struct ApprovalRestrictionTests {
 
     @Test("主機沒說要做什麼、或完整程度看不懂時收起放行", arguments: contents)
     func unreadContent(_ row: ContentCase) {
-        var content = Self.content(input: row.input, preview: row.preview)
+        var content = Self.content(toolName: row.toolName, input: row.input, preview: row.preview)
+        if let state = row.state { content.preview = .init(state: state) }
         content.completeness = row.completeness
         content.screenDetails = row.details
 
@@ -201,6 +210,26 @@ struct ApprovalRestrictionTests {
         #expect(model.restriction(Self.content(preview: nil), source: .screen).reasons == [row.reason])
         #expect(await model.answer(.allowOnce, forPane: "w1:p6") == .approvalWithheld)
         #expect(await model.answer(.denyWithReason("no"), forPane: "w1:p6") == .sent)
+    }
+
+    @Test("舊主機同時缺拒絕理由與完整程度:更新主機服務的連結只出現一次", arguments: [
+        (features: ["agent_requests"], hasContent: false, warning: true, denyHint: false),
+        (features: ["agent_requests"], hasContent: true, warning: false, denyHint: true),
+        (features: ["agent_requests", "deny_reason"], hasContent: false, warning: true, denyHint: false),
+    ])
+    func updateLinkAppearsOnce(_ row: (features: [String], hasContent: Bool, warning: Bool, denyHint: Bool)) async throws {
+        let host = AgentRequestsModelTests.FakeAgentRequestHost(features: row.features)
+        let link = try #require(URL(string: "purrdr://settings/host/1"))
+        let model = AgentRequestsModel(host: host, hostSettingsURL: link)
+        let observing = Task { await model.observe() }
+        defer { observing.cancel() }
+        try await pollWhile { host.subscriptions.withLock({ $0 }) == 0 }
+        host.push(.snapshot([]))
+        try await pollWhile { !model.isLive }
+        let restriction = model.restriction(Self.content(preview: row.hasContent ? "ls" : nil), source: .screen)
+
+        #expect((model.warningUpdateLink(for: restriction) == link) == row.warning)
+        #expect((model.denyReasonUpdateLink(for: restriction) == link) == row.denyHint)
     }
 
     struct QuestionCase: CustomTestStringConvertible, Sendable {

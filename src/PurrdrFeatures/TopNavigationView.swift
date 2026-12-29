@@ -141,7 +141,9 @@ public struct TopNavigationView: View {
             }
             .onChange(of: scenePhase) { _, phase in
                 switch phase {
-                case .background: hosts.sceneDidEnterBackground(at: .now)
+                case .background:
+                    navigation.enteredBackground()
+                    hosts.sceneDidEnterBackground(at: .now)
                 case .active:
                     Task { await hosts.sceneDidBecomeActive(at: .now) }
                     // 主機同步(開啟時):回到前景拿別台裝置的修改。

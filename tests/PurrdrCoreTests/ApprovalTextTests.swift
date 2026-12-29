@@ -28,39 +28,109 @@ struct ApprovalTextTests {
         #expect(ApprovalText.workingFolder(of: old) == nil)
     }
 
-    @Test("共用案例:看不到全部內容才收起放行(其他來源有全文除外),畫面欄位依摘要、內容、備註、問題的順序原樣顯示")
-    func completenessCases() throws {
+    /// 每個共用案例的預期,一案一列。`preview` 是主機一併送的預覽狀態(案例檔不含,見 approval-preview-cases.json):
+    /// `.found` 有內容可看、`.none` 是工具沒有參數、`nil` 不帶(畫面來源與讀不到的請求)。
+    struct CompletenessCase: CustomTestStringConvertible, Sendable {
+        var name: String
+        var preview: HostServiceProtocol.StructuredReadingState?
+        var reasons: [ApprovalWithholdingReason]
+        var testDescription: String { name }
+    }
+
+    nonisolated static let completeness: [CompletenessCase] = [
+        .init(name: "screen-command", preview: nil, reasons: []),
+        .init(name: "screen-edit-with-summary", preview: nil, reasons: []),
+        .init(name: "screen-codex-command", preview: nil, reasons: []),
+        .init(name: "screen-note", preview: nil, reasons: []),
+        .init(name: "screen-content-ends-with-ellipsis", preview: nil, reasons: []),
+        .init(name: "screen-trust-question-is-everything", preview: nil, reasons: []),
+        .init(name: "screen-details-offscreen", preview: nil, reasons: [.incompleteContent]),
+        .init(name: "screen-no-details", preview: nil, reasons: [.unreadContent]),
+        .init(name: "claude-command", preview: .found, reasons: []),
+        .init(name: "claude-command-at-limit", preview: .found, reasons: []),
+        .init(name: "claude-command-over-limit", preview: .found, reasons: [.incompleteContent]),
+        .init(name: "claude-command-ends-with-ellipsis", preview: .found, reasons: []),
+        .init(name: "claude-tool-without-arguments", preview: HostServiceProtocol.StructuredReadingState.none, reasons: []),
+        .init(name: "claude-input-absent", preview: nil, reasons: [.unreadContent]),
+        .init(name: "antigravity-command", preview: .found, reasons: []),
+        .init(name: "antigravity-raw-over-limit", preview: .found, reasons: [.incompleteContent]),
+        .init(name: "antigravity-input-absent", preview: nil, reasons: [.unreadContent]),
+        .init(name: "codex-command", preview: .found, reasons: []),
+        .init(name: "codex-patch", preview: .found, reasons: []),
+        .init(name: "codex-patch-over-limit", preview: .found, reasons: [.incompleteContent]),
+        .init(name: "codex-patch-unknown-shape", preview: .found, reasons: []),
+        .init(name: "agent-source-tool-input", preview: .found, reasons: []),
+        .init(name: "agent-source-text-ends-with-ellipsis", preview: .found, reasons: []),
+        .init(name: "agent-source-text-over-limit", preview: .found, reasons: []),
+        .init(name: "agent-source-nothing-asked", preview: nil, reasons: [.unreadContent]),
+        .init(name: "screen-title-only", preview: nil, reasons: [.unreadContent]),
+        .init(name: "screen-note-only", preview: nil, reasons: [.unreadContent]),
+        .init(name: "screen-tip-lines-inside-command-are-kept", preview: nil, reasons: []),
+        .init(name: "screen-blank-lines-inside-command-are-kept", preview: nil, reasons: []),
+        .init(name: "screen-lines-before-the-first-dashed-line-are-kept", preview: nil, reasons: []),
+        .init(name: "screen-indented-dashed-lines-are-content", preview: nil, reasons: []),
+        .init(name: "screen-indented-separator-is-content", preview: nil, reasons: []),
+        .init(name: "screen-separator-at-column-zero-inside-command", preview: nil, reasons: [.unreadContent]),
+        .init(name: "screen-collapsed-by-the-agent", preview: nil, reasons: [.incompleteContent]),
+        .init(name: "screen-diff-hidden-lines", preview: nil, reasons: [.incompleteContent]),
+        .init(name: "screen-codex-multiline-command", preview: nil, reasons: []),
+        .init(name: "screen-codex-collapsed-command", preview: nil, reasons: [.incompleteContent]),
+        .init(name: "screen-codex-command-not-found", preview: nil, reasons: [.unreadContent]),
+        .init(name: "screen-agy-real-long-command", preview: nil, reasons: [.incompleteContent]),
+        .init(name: "screen-agy-real-multiline-command", preview: nil, reasons: [.incompleteContent]),
+        .init(name: "screen-agy-real-collapsed-create", preview: nil, reasons: [.incompleteContent]),
+        .init(name: "screen-agy-real-wrapped-create", preview: nil, reasons: []),
+        .init(name: "screen-agy-real-short-command", preview: nil, reasons: []),
+        .init(name: "screen-agy-real-short-edit", preview: nil, reasons: []),
+        .init(name: "screen-agy-command-without-request-header", preview: nil, reasons: [.unreadContent]),
+        .init(name: "screen-trust-text-inside-a-command", preview: nil, reasons: []),
+        .init(name: "antigravity-command-empty-object", preview: nil, reasons: [.unreadContent]),
+        .init(name: "claude-bash-without-command", preview: nil, reasons: [.unreadContent]),
+        .init(name: "claude-bash-empty-command", preview: nil, reasons: [.unreadContent]),
+        .init(name: "claude-write-empty-object", preview: nil, reasons: [.unreadContent]),
+        .init(name: "codex-patch-empty-object", preview: nil, reasons: [.unreadContent]),
+        .init(name: "agent-source-command-empty-object", preview: nil, reasons: [.unreadContent]),
+        .init(name: "screen-codex-edit-with-only-a-reason", preview: nil, reasons: [.unreadContent]),
+        .init(name: "screen-codex-edit-with-files", preview: nil, reasons: []),
+        .init(name: "screen-trust-without-a-path", preview: nil, reasons: [.unreadContent]),
+        .init(name: "screen-command-that-mentions-lines-is-not-collapsed", preview: nil, reasons: []),
+        .init(name: "screen-collapse-marker-behind-a-border", preview: nil, reasons: [.incompleteContent]),
+        .init(name: "claude-write-shows-only-the-path", preview: .found, reasons: []),
+        .init(name: "claude-edit-shows-only-the-path", preview: .found, reasons: []),
+    ]
+
+    nonisolated private static func sharedCases() throws -> [String: [String: Any]] {
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "vendor/purrdr-host/protocol/approval-completeness-cases.json")
         let root = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
         let cases = try #require(root["cases"] as? [[String: Any]])
-        for object in cases {
-            let name = Comment(rawValue: "\(object["name"] ?? "")")
-            let source = object["source"] as? String
-            var expected = try #require(object["expected"] as? [String: Any])
-            expected["tool_name"] = "Tool"
-            expected["tool_input_json"] = object["tool_input_json"] as? String ?? ""
-            expected["options"] = [Any]()
-            let permission = try JSONDecoder().decode(
-                HostServiceProtocol.PermissionContent.self, from: JSONSerialization.data(withJSONObject: expected))
-            let restriction = ApprovalRestriction(
-                permission, source: source == "screen" ? .screen : source == "agent_source" ? .agentSource : nil,
-                advertisesCompleteness: true)
-            let completeness = expected["completeness"] as? String
-            let expectedReasons: [ApprovalWithholdingReason] =
-                switch completeness {
-                case "complete": []
-                case "missing": [.unreadContent]
-                case "truncated" where source == "agent_source": []
-                default: [.incompleteContent]
-                }
-            #expect(restriction.reasons == expectedReasons, name)
-            let details = expected["screen_details"] as? [String: String] ?? [:]
-            #expect(
-                ApprovalText.screenDetails(of: permission).map(\.text)
-                    == ["summary", "content", "note", "question"].compactMap { details[$0] }, name)
-        }
-        #expect(cases.count > 40)
+        return Dictionary(uniqueKeysWithValues: cases.map { ($0["name"] as? String ?? "", $0) })
+    }
+
+    @Test("共用案例每一案都有明寫的預期")
+    func completenessTableCoversCases() throws {
+        #expect(Set(try Self.sharedCases().keys) == Set(Self.completeness.map(\.name)))
+        #expect(Self.completeness.count == (try Self.sharedCases().count))
+    }
+
+    @Test("共用案例:看不到全部內容才收起放行,畫面欄位依摘要、內容、備註、問題的順序原樣顯示", arguments: completeness)
+    func completenessCases(_ row: CompletenessCase) throws {
+        let object = try #require(Self.sharedCases()[row.name])
+        let source = object["source"] as? String
+        var expected = try #require(object["expected"] as? [String: Any])
+        expected["tool_name"] = "Tool"
+        expected["tool_input_json"] = object["tool_input_json"] as? String ?? ""
+        expected["options"] = [Any]()
+        var permission = try JSONDecoder().decode(
+            HostServiceProtocol.PermissionContent.self, from: JSONSerialization.data(withJSONObject: expected))
+        permission.preview = row.preview.map { .init(state: $0, text: $0 == .found ? "preview" : nil) }
+        let restriction = ApprovalRestriction(
+            permission, source: source == "screen" ? .screen : source == "agent_source" ? .agentSource : nil,
+            advertisesCompleteness: true)
+
+        #expect(restriction.reasons == row.reasons)
+        let details = expected["screen_details"] as? [String: String] ?? [:]
+        #expect(ApprovalText.screenDetails(of: permission).map(\.text) == ["summary", "content", "note", "question"].compactMap { details[$0] })
     }
 
     @Test("選項:永遠允許某個指令")

@@ -47,10 +47,10 @@ struct RelayBindingSection: View {
                 .accessibilityIdentifier("account.relayBinding.version")
             tokenRows(for: service)
             if model.needsAppUpdate(for: service.accountID) {
-                RelayWarningLabel { Text("Your relay is newer than this version of Purrdr. Update Purrdr from the App Store.") }
+                CautionLabel { Text("Your relay is newer than this version of Purrdr. Update Purrdr from the App Store.") }
                     .accessibilityIdentifier("account.relayBinding.updateRequired")
             } else if model.isUpdateAvailable(for: service.accountID), !model.hasToken(accountID: service.accountID) {
-                RelayWarningLabel(systemImage: "arrow.up.circle") { Text("A newer relay is available. Paste this account’s Cloudflare token to update it.") }
+                CautionLabel(systemImage: "arrow.up.circle") { Text("A newer relay is available. Paste this account’s Cloudflare token to update it.") }
                     .accessibilityIdentifier("account.relayBinding.updateAvailable")
             }
             actionRows(for: service)
@@ -63,10 +63,10 @@ struct RelayBindingSection: View {
     private func tokenRows(for service: RelayService) -> some View {
         if model.hasToken(accountID: service.accountID) {
             if let expiry, expiry.isTokenInvalid(accountID: service.accountID) {
-                RelayWarningLabel { Text("Your Cloudflare token no longer works. Create a new one to keep your relay working.") }
+                CautionLabel { Text("Your Cloudflare token no longer works. Create a new one to keep your relay working.") }
                     .accessibilityIdentifier("account.relayBinding.tokenInvalid")
             } else if let expiry, let reminder = expiry.reminder(for: service.accountID) {
-                RelayWarningLabel { Text(verbatim: Self.text(for: reminder)) }
+                CautionLabel { Text(verbatim: Self.text(for: reminder)) }
                     .accessibilityIdentifier("account.relayBinding.expiryReminder")
             }
             LabeledContent("Token expires") {
