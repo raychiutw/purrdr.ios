@@ -36,13 +36,15 @@ struct StopBar: View {
     @ViewBuilder
     private var content: some View {
         switch model.stopPhase {
+        case nil where model.isStoppingSubagent:
+            stoppingRow(String(localized: "Stopping one subagent…"))
         case nil:
             StopBarWorkingRow(
                 isWriting: model.livePreview != nil, since: model.workingSince,
                 subagentCount: model.statusSummary.working?.runningBackgroundAgents ?? 0,
                 showSubagents: { model.showsBackgroundAgentsSheet = true }
             )
-        case .stopping?: stoppingRow
+        case .stopping?: stoppingRow(String(localized: "Stopping…"))
         case let phase?: result(phase)
         }
     }
@@ -50,10 +52,10 @@ struct StopBar: View {
     // MARK: - 停止中
 
     /// 停止中不能按,所以是一列狀態、不是停用的按鈕(停用外觀在深色玻璃上幾乎看不見);樣子同 `StopBarWorkingRow`。
-    private var stoppingRow: some View {
+    private func stoppingRow(_ title: String) -> some View {
         HStack(spacing: 6) {
             ProgressView()
-            Text("Stopping…")
+            Text(verbatim: title)
                 .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -61,7 +63,7 @@ struct StopBar: View {
         .foregroundStyle(.palette(.ink))
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("Stopping…"))
+        .accessibilityLabel(Text(verbatim: title))
         .accessibilityIdentifier("stopBar.stopping")
     }
 
@@ -90,7 +92,9 @@ struct StopBar: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: phase.title(agent: model.agentName))
                     .foregroundStyle(.palette(.ink))
-                if !isCompact, let detail = phase.detail(herdrPane: model.features.herdrPane) {
+                if !isCompact,
+                   let detail = model.isStoppingSubagent
+                    ? String(localized: "Stopping one subagent…") : phase.detail(herdrPane: model.features.herdrPane) {
                     Text(verbatim: detail)
                         .foregroundStyle(.palette(.inkSecondary))
                 }
@@ -126,6 +130,7 @@ struct StopBar: View {
                 Text("Try Again")
             }
             .stopBarButton()
+            .disabled(model.isStoppingSubagent)
             .accessibilityIdentifier("stopBar.retry")
         case .unconfirmed:
             Button {
@@ -151,6 +156,7 @@ struct StopBar: View {
                 Text("Stop Subagents…")
             }
             .stopBarButton()
+            .disabled(model.isStoppingSubagent)
             .accessibilityIdentifier("stopBar.stopBackground")
         case .backgroundStillRunning:
             Button {
@@ -159,6 +165,7 @@ struct StopBar: View {
                 Text("Try Again")
             }
             .stopBarButton()
+            .disabled(model.isStoppingSubagent)
             .accessibilityIdentifier("stopBar.retry")
         case .unreadable, .refused:
             Button {
@@ -167,6 +174,7 @@ struct StopBar: View {
                 Text("Try Again")
             }
             .stopBarButton()
+            .disabled(model.isStoppingSubagent)
             .accessibilityIdentifier("stopBar.retry")
         case .stopping, .stopped, .requested, .stillWorking, .needsAnswer, .stoppedWithRemaining, .nothingRunning:
             EmptyView()

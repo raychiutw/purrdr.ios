@@ -85,9 +85,20 @@ public actor DemoHost: HostChannel {
     /// 這次啟動中對 workspace 做過的改動(重新命名、關閉)。只在記憶體裡，重開 app 就回到原樣。
     private var state = DemoSnapshot.State()
 
-    /// 背景子代理情境:停過幾次子代理、是否已經停掉。
+    /// 背景子代理情境:停全部試過幾次、已經停掉的子代理、第二個子代理單獨停過幾次。
     private var backgroundStopAttempts = 0
-    private var backgroundAgentsStopped = false
+    private var stoppedSubagents: Set<String> = []
+    private var singleStopAttempts = 0
+    /// 送出「ask subagents」的聊天(背景子代理情境固定是 ledger)。
+    private var promptedSubagentPane: String?
+    private var subagentPane: String? { scenario == .backgroundAgents ? DemoTranscripts.ledger.paneID : promptedSubagentPane }
+    private static let subagents: [(id: String, task: String, elapsed: Int)] = [
+        ("demo-subagent-export", "Review the export tests", 128), ("demo-subagent-quoting", "Check CSV quoting", 74),
+    ]
+    private var runningSubagents: [(id: String, task: String, elapsed: Int)] {
+        Self.subagents.filter { !stoppedSubagents.contains($0.id) }
+    }
+    private var backgroundAgentsStopped: Bool { runningSubagents.isEmpty }
     /// `/branch` 情境:ledger 已經換成分支的 session。
     private var branched = false
     private static let branchSessionID = "d3m0d3m0-0000-4000-8000-0000000000b1"
@@ -390,7 +401,7 @@ public actor DemoHost: HostChannel {
     private func currentStatuses() -> [String: String] {
         var statuses = answers.statuses
         if needsYouLaterFired { statuses[Self.needsYouLaterPane] = "blocked" }
-        if scenario == .backgroundAgents, !backgroundAgentsStopped { statuses[DemoTranscripts.ledger.paneID] = "working" }
+        if let pane = subagentPane, !backgroundAgentsStopped { statuses[pane] = "working" }
         return statuses
     }
 
@@ -464,15 +475,42 @@ public actor DemoHost: HostChannel {
         let ledger = DemoTranscripts.ledger.paneID, weather = DemoTranscripts.weather.paneID
         guard request.paneId == ledger || request.paneId == weather else { return result(.unsupported) }
         if currentStatuses()[request.paneId] == "blocked" { return result(.blocked) }
-        guard scenario == .backgroundAgents, request.paneId == ledger else { return result(.nothingRunning) }
+        guard request.paneId == subagentPane else { return result(.nothingRunning) }
         if backgroundAgentsStopped { return result(.nothingRunning, shells: 1) }
-        guard request.target == .background else { return result(.backgroundOnly, agents: 2, shells: 1) }
+        let running = runningSubagents.count
+        guard request.target == .background else { return result(.backgroundOnly, agents: running, shells: 1) }
         backgroundStopAttempts += 1
-        guard backgroundStopAttempts > 1 else { return result(.notStopped, agents: 2, shells: 1) }
+        guard backgroundStopAttempts > 1 else { return result(.notStopped, agents: running, shells: 1) }
         let before = currentStatuses()
-        backgroundAgentsStopped = true
+        stoppedSubagents.formUnion(Self.subagents.map(\.id))
         await notifyStatusChanges(from: before)
         return result(.stopped, shells: 1)
+    }
+
+    // MARK: - 只停一個背景子代理(#1722)
+
+    func addingStopIDs(to pane: ReportedAgentsPane, paneID: String) -> ReportedAgentsPane {
+        guard paneID == subagentPane else { return pane }
+        var pane = pane
+        for index in pane.rows.indices {
+            pane.rows[index].stopID = Self.subagents.first { $0.task == pane.rows[index].task }?.id
+        }
+        return pane
+    }
+
+    /// 第一個一次就停;第二個第一次沒確認停下,再停一次才停。
+    func stopSubagent(paneID: String, stopID: String) async -> AgentStopReport {
+        guard paneID == subagentPane else { return AgentStopReport(outcome: .unsupported) }
+        if currentStatuses()[paneID] == "blocked" { return AgentStopReport(outcome: .blocked) }
+        guard runningSubagents.contains(where: { $0.id == stopID }) else { return AgentStopReport(outcome: .alreadyEnded) }
+        if stopID == Self.subagents.last?.id {
+            singleStopAttempts += 1
+            if singleStopAttempts == 1 { return AgentStopReport(outcome: .notStopped, backgroundAgents: runningSubagents.count) }
+        }
+        let before = currentStatuses()
+        stoppedSubagents.insert(stopID)
+        await notifyStatusChanges(from: before)
+        return AgentStopReport(outcome: .stopped, backgroundAgents: runningSubagents.count)
     }
 
     // MARK: - 其他來源的對話(#1605)
@@ -564,6 +602,12 @@ public actor DemoHost: HostChannel {
         switch target {
         case "w1:p1", "w2:p1", "w3:p1":
             answers.receivedPrompt(text, paneID: target)
+            if text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "ask subagents", target != "w3:p1" {
+                let before = currentStatuses()
+                promptedSubagentPane = target
+                stoppedSubagents = []
+                Task { [weak self] in await self?.notifyStatusChanges(from: before) }
+            }
             if let session = DemoTranscripts.sessions.first(where: { $0.paneID == target }) {
                 prompts += 1
                 let reply = DemoTranscripts.reply(to: text, number: prompts, at: Date(), previewColors: previewColors)
@@ -698,6 +742,13 @@ public actor DemoHost: HostChannel {
         // 背景 agents 窗格與狀態列只有 Claude Code 有;Demo 的 Claude Code 預設就有狀態列(App Review 看得到)。
         if want.contains(.agentsPane) {
             result.agentsPane = isClaude ? .init(state: .none) : .init(state: .unsupported)
+            if paneID == subagentPane, !backgroundAgentsStopped {
+                result.agentsPane = .init(
+                    state: .found,
+                    rows: runningSubagents.map {
+                        .init(state: .running, kind: "general-purpose", task: $0.task, elapsedSeconds: $0.elapsed)
+                    })
+            }
         }
         if want.contains(.statusBar) {
             var bar = Self.demoStatusBar

@@ -465,8 +465,12 @@ struct ComposerStopButton: View {
         .brandSolidButtonStyle()
         .buttonBorderShape(.circle)
         .frame(minWidth: 44, minHeight: 44)
+        // 停某一個子 Agent 的期間停用(#1722)。
+        .disabled(model.isStoppingSubagent)
         .accessibilityLabel(Text("Stop \(model.agentName)"))
-        .accessibilityHint(model.features.forceQuit
+        .accessibilityHint(model.isStoppingSubagent
+            ? Text("Stopping one subagent…")
+            : model.features.forceQuit
             ? Text("Interrupts the agent’s current turn. Touch and hold for Force Quit.")
             : Text("Interrupts the agent’s current turn."))
         .accessibilityIdentifier("composer.stop")

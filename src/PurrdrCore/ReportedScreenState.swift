@@ -79,14 +79,17 @@ public struct ReportedAgentsPane: Sendable, Equatable {
         public var task: String
         public var elapsedSeconds: Int
         public var tokens: Int?
+        /// 只停這一個用的識別碼(purrdr.ios#1722);`nil` = 不能單獨停。
+        public var stopID: String?
 
-        public init(id: Int, state: DelegationStatus, kind: String, task: String, elapsedSeconds: Int, tokens: Int?) {
+        public init(id: Int, state: DelegationStatus, kind: String, task: String, elapsedSeconds: Int, tokens: Int?, stopID: String? = nil) {
             self.id = id
             self.state = state
             self.kind = kind
             self.task = task
             self.elapsedSeconds = elapsedSeconds
             self.tokens = tokens
+            self.stopID = stopID
         }
     }
 
