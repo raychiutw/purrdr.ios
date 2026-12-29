@@ -3033,7 +3033,6 @@ public enum StopPhase: Sendable, Equatable {
     case refused
 }
 
-/// 只剩背景子代理在跑:停之前先問使用者(#1577)。`shells` 是停不掉的背景指令。
 /// 等使用者確認要停的那一個背景子 Agent(#1722):記下確認當下看到的內容,之後清單變了也認得出。
 public struct SubagentStopRequest: Sendable, Equatable {
     public var stopID: String
@@ -3054,6 +3053,7 @@ public enum SubagentStopLock: Sendable, Equatable {
     case readOnly, offline, needsAnswer
 }
 
+/// 只剩背景子代理在跑:停之前先問使用者(#1577)。`shells` 是停不掉的背景指令。
 public struct BackgroundStopRequest: Sendable, Equatable {
     public var agents: Int
     public var shells: Int
