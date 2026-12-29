@@ -78,6 +78,16 @@ public enum ConversationMessageEncoder {
             return object
         case .agentFile(let reference):
             return agentFile(reference)
+        case .agentMessages(let messages):
+            let items = messages.items.map { mail -> [String: Any] in
+                var item: [String: Any] = ["body": mail.body]
+                item["name"] = mail.name
+                item["subject"] = mail.subject
+                return item
+            }
+            return ["type": "agentMessages", "direction": messages.direction.rawValue, "items": items]
+        case .quiet:
+            return ["type": "quiet"]
         }
     }
 

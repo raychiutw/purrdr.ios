@@ -4,7 +4,7 @@ extension TranscriptPart {
     /// 不是使用者打的內容(系統註記、skill、任務通知、hand-back):整則訊息都是這些時角色是 system。
     package var isNoteOrSkill: Bool {
         switch self {
-        case .note, .interruption, .skill, .taskNotification, .handBack, .shellOutput: true
+        case .note, .interruption, .skill, .taskNotification, .handBack, .shellOutput, .agentMessages: true
         default: false
         }
     }

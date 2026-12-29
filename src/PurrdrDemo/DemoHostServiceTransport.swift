@@ -603,7 +603,7 @@ actor DemoHostServiceSession: WebSocketSession {
         var features = ["herdr_theme", "agent_requests", "agent_questions", "codex_launcher", "conversation_channel", "paged_tool_output", "you_should_know_actions", "folder_upload", "file_management", "pane_presence", "slash_list_context", "slash_list_agents", "authorized_key_restore", "device_revoke_self", "deny_reason", "push_preview", "push_shell_done", "screen_requests", "approval_completeness", "agent_controls", "agent_controls_switch", "agent_controls_switch_working", "agent_controls_ultracode", "agent_stop", "pane_screen_state", "pane_screen_agents_status", "sessions_list_all", "agent_launch_options"]
         features.append("herdr_setup")
         features.append("ade_status")
-        if includesAgentSources { features += ["agent_sources", "agent_terminal_fit", "agent_source_usage"] }
+        if includesAgentSources { features += ["agent_sources", "agent_terminal_fit", "agent_source_usage", "agent_messages", "conversation_suggestion"] }
         // 啟用 Agent(purrdr.host#378):開關送啟用與停用,主機把設定全部裝好或撤掉。
         features.append("agent_activation")
         // Codex 手機核准(#1048):只有 `codexRequests` 情境宣告(其他情境的 Demo 主機不會有 Codex 請求)。
@@ -771,8 +771,12 @@ actor DemoHostServiceSession: WebSocketSession {
             guard let path = Self.path(request.path, or: request.conversation) else { throw TranscriptReadError.invalidReference }
             let sessions = try await host.transcriptSessions(opening: path)
             guard let fileMessages = messages(ofPath: path, in: sessions) else { throw TranscriptReadError.absent }
-            let page = DemoConversationWire.openPage(
+            var page = DemoConversationWire.openPage(
                 messages: fileMessages, metadata: metadata(ofPath: path, in: sessions), limit: request.limit, cursor: request.cursor)
+            // 建議的下一句(#1728):只在還沒送過訊息時有,之後明確拿掉。
+            if path == DemoTranscripts.orca.path, page.reset {
+                page.suggestion = .init(text: fileMessages.count == DemoTranscripts.orca.messages.count ? DemoTranscripts.orcaSuggestion : nil)
+            }
             reply(.conversationOpenResult(.init(requestId: request.requestId, streamId: request.streamId, page: page)))
             transcriptFollows[request.streamId]?.cancel()
             transcriptFollows[request.streamId] = Task { [weak self] in

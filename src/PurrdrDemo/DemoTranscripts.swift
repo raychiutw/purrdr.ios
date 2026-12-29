@@ -44,7 +44,18 @@ enum DemoTranscripts {
         messages: [
             user("d3m0-o-01", "2026-11-16T07:10:00.000Z", "Sort the seed list by sowing month and drop duplicates."),
             assistantText("d3m0-o-02", "2026-11-16T07:11:00.000Z", "Done. The seed list is sorted by sowing month and two duplicate entries are gone."),
+            mail("d3m0-o-03", "2026-11-16T07:12:00.000Z", .sent, [("Review Bot", "Check the seed list", "Please confirm that no duplicate entries are left.")]),
+            mail("d3m0-o-04", "2026-11-16T07:13:00.000Z", .received, [
+                ("Review Bot", "Review finished", "No duplicate entries are left."),
+                ("Docs Bot", "Notes updated", "The planting notes now list the sowing months."),
+            ]),
+            assistantText("d3m0-o-05", "2026-11-16T07:14:00.000Z", "Both checks are back and the list is ready."),
+            mail("d3m0-o-06", "2026-11-16T07:15:00.000Z", .received, [(nil, "Heads-up", "Nothing else is waiting on you.")]),
+            TranscriptMessage(id: "d3m0-o-07", role: .assistant, date: at("2026-11-16T07:16:00.000Z"), parts: [.quiet]),
         ])
+
+    /// 示範對話裡主機建議的下一句(#1728)。
+    static let orcaSuggestion = "Add the harvest months too."
 
     /// 群組成員的示範對話(#1698):送出的訊息整個群組都看得到。
     static let groupReference = "demo-orca-3"
@@ -494,6 +505,13 @@ enum DemoTranscripts {
         let components = HostPathSyntax.components(line)
         guard components.count >= 3 else { return false }
         return UploadedImages.isUploadFolderName(components[components.count - 2])
+    }
+
+    private static func mail(
+        _ id: String, _ stamp: String, _ direction: AgentMessages.Direction, _ items: [(String?, String, String)]
+    ) -> TranscriptMessage {
+        TranscriptMessage(id: id, role: .system, date: at(stamp), parts: [.agentMessages(AgentMessages(
+            direction: direction, items: items.map { AgentMail(name: $0.0, subject: $0.1, body: $0.2) }))])
     }
 
     private static func assistantText(_ id: String, _ stamp: String, _ text: String) -> TranscriptMessage {

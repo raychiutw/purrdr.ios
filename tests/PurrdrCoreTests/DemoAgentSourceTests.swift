@@ -31,7 +31,7 @@ struct DemoAgentSourceTests {
         #expect(chat.workspaceID == nil)
         let reference = try #require(chat.conversationReference)
         let stream = try await connection.openConversation(.hostReference(reference), limit: 40, maxBytes: nil, cursor: nil)
-        #expect(stream.page.messages.count == 2)
+        #expect(stream.page.messages.count == 7)
         await connection.closeConversation(streamID: stream.streamID)
         await connection.disconnect()
     }
@@ -63,7 +63,7 @@ struct DemoAgentSourceTests {
         #expect(working.status == .working)
         let reference = try #require(working.conversationReference)
         let stream = try await connection.openConversation(.hostReference(reference), limit: 40, maxBytes: nil, cursor: nil)
-        #expect(stream.page.messages.count == 4)
+        #expect(stream.page.messages.count == 9)
         await connection.closeConversation(streamID: stream.streamID)
 
         #expect(await delivery.stop(paneID: chat.paneID, session: chat.session?.value, allowsKeyFallback: false) == .requested)
