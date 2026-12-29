@@ -52,6 +52,8 @@ public final class AgentRequestsModel {
         case answeredElsewhere
         /// 請求已換成新的版本,什麼都沒生效;等主機送來新的。
         case requestChanged
+        /// 這張核准的放行選項收起來了(`ApprovalRestriction`),放行的回答什麼都不送。
+        case approvalWithheld
         /// 主機或來源明確拒收,附白話說明。
         case rejected(String)
         case failed
@@ -252,6 +254,9 @@ public final class AgentRequestsModel {
         }
         let current = availability
         guard current == .canAnswer else { return .blocked(current) }
+        if let permission = card.request.permission, !ApprovalRestriction(permission, source: card.request.source).permits(choice) {
+            return .approvalWithheld
+        }
         var choice = choice
         var carriesReason = false
         let denyOption = card.request.permission?.denyOptionTakingText
