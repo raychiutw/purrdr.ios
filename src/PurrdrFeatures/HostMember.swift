@@ -105,6 +105,10 @@ package final class HostMember {
     var adeStatus: ADEStatusModel?
     /// 對話來源能新增什麼(#1712)。
     var creationCatalog: CreationCatalogModel?
+    /// 在對話來源新增的表單(結果不明的要留著)。
+    let creationForms = CreationForms()
+    /// 剛建立的聊天:列表可能還沒出現。
+    var createdPaneIDs: Set<String> = []
 
     /// 成員只依能力組建立畫面 model(#563):不看連線方式;`connectionForErrorText` 只用來寫連不上時的說明。
     init(

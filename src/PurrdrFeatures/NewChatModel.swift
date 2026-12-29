@@ -452,40 +452,21 @@ public final class NewChatModel {
         return options
     }
 
-    /// 模型列:有清單才出現;續接時主機說帶模型不生效就不出現。
-    public var showsModelRow: Bool {
-        guard let options = currentLaunchOptions else { return false }
-        return mode == .newChat || options.resumeAllowsModel
+    package var launchChoices: LaunchChoices {
+        let options = currentLaunchOptions
+        return LaunchChoices(
+            options: options, model: selectedModel,
+            allowsModel: mode == .newChat || options?.resumeAllowsModel == true,
+            allowsEffort: mode == .newChat || options?.resumeAllowsEffort == true)
     }
 
-    public var modelChoices: [AgentLaunchOptions.Model] { showsModelRow ? currentLaunchOptions?.models ?? [] : [] }
-
-    /// 沒選模型時 Agent 會用的模型的顯示名稱;主機沒回報預設就是 `nil`(畫面只寫「預設」)。
-    public var defaultModelDisplay: String? {
-        currentLaunchOptions?.model(currentLaunchOptions?.defaultModel)?.display
-    }
-
-    /// 要列推理強度的那個模型:選的,沒選就是主機回報的預設模型(不知道預設就不猜)。
-    private var effortModel: AgentLaunchOptions.Model? {
-        guard let options = currentLaunchOptions else { return nil }
-        return options.model(selectedModel ?? options.defaultModel)
-    }
-
-    public var effortChoices: [AgentLaunchOptions.Effort] { showsEffortRow ? effortModel?.efforts ?? [] : [] }
-
-    /// 推理強度列:模型有推理強度選項才出現;續接時主機說帶推理強度不生效就不出現。
-    public var showsEffortRow: Bool {
-        guard let options = currentLaunchOptions, let model = effortModel, !model.efforts.isEmpty else { return false }
-        return mode == .newChat || options.resumeAllowsEffort
-    }
-
-    public var defaultEffortDisplay: String? {
-        guard let model = effortModel, let value = model.defaultEffort else { return nil }
-        return model.efforts.first { $0.value == value }?.display
-    }
-
-    /// 選的推理強度可能被主機環境設定蓋過(只有 Claude 會是 true)。
-    public var effortMayBeIgnored: Bool { currentLaunchOptions?.effortMayBeIgnored ?? false }
+    public var showsModelRow: Bool { launchChoices.showsModelRow }
+    public var modelChoices: [AgentLaunchOptions.Model] { launchChoices.modelChoices }
+    public var defaultModelDisplay: String? { launchChoices.defaultModelDisplay }
+    public var effortChoices: [AgentLaunchOptions.Effort] { launchChoices.effortChoices }
+    public var showsEffortRow: Bool { launchChoices.showsEffortRow }
+    public var defaultEffortDisplay: String? { launchChoices.defaultEffortDisplay }
+    public var effortMayBeIgnored: Bool { launchChoices.effortMayBeIgnored }
 
     /// 能不能在主機上瀏覽資料夾:SSH 一開始就可以;HTTPS 要主機服務 0.12.0 以上,`loadAccess()` 查過才開(之前與不夠新時要輸入完整路徑)。
     public private(set) var canBrowseFolders: Bool

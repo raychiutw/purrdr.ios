@@ -101,6 +101,63 @@ struct SourceCreationModelTests {
             makeID: SequenceID().next)
     }
 
+    @Test("接手建好的工作區後改選別的,清單重讀不蓋回")
+    func adoptedOnlyOnce() async {
+        let creator = FakeCreator([
+            .success(.agentNotStarted(
+                project: .init(id: "p1", name: "garden", workspaces: []), workspace: .init(id: "w9", name: "new one")))
+        ])
+        let model = model(.project, creator)
+        _ = await model.submit()
+        #expect(model.workspaceID == "w9")
+
+        model.workspaceID = "w1"
+        model.update(source())
+
+        #expect(model.workspaceID == "w1")
+        #expect(model.selectedProject?.workspaces.map(\.id) == ["w1", "w9"])
+    }
+
+    @Test("命令列的第一則訊息沒送到:留在表單上顯示,開啟時不寫進草稿")
+    func terminalUndelivered() async {
+        let creator = FakeCreator([.success(.created(paneID: "nimbus:1", firstMessageDelivered: false))])
+        let model = model(.project, creator)
+        model.openMode = .terminal
+        model.message = "Water the beds."
+
+        #expect(await model.submit() == nil)
+
+        #expect(model.undelivered == .init(paneID: "nimbus:1", message: "Water the beds."))
+        #expect(!model.canSubmit)
+        #expect(model.openUndelivered() == .init(paneID: "nimbus:1", unsentMessage: nil))
+    }
+
+    @Test("主機可能蓋過推理強度時要提示")
+    func effortMayBeIgnored() {
+        var value = source()
+        value.agents = value.agents.map { agent in
+            var agent = agent
+            agent.options?.effortMayBeIgnored = true
+            return agent
+        }
+
+        #expect(model(.project, FakeCreator(), source: value).effortMayBeIgnored)
+    }
+
+    @Test("功能關閉或 Agent 沒安裝:重讀清單", arguments: [CreationResult.featureDisabled, .agentNotInstalled])
+    func reloadsAfterRefusal(_ result: CreationResult) async {
+        let off = source(offers: [.init(kind: "bot", unavailable: .featureDisabled)])
+        let model = SourceCreationModel(
+            kind: .bot, source: source(), creator: FakeCreator([.success(result)]), isReadOnlyDevice: { false },
+            reload: { off })
+        model.name = "Keeper"
+
+        _ = await model.submit()
+
+        #expect(model.unavailableReason != nil)
+        #expect(!model.canSubmit)
+    }
+
     @Test("沒選模型與推理強度就不送;Agent 沒安裝的不會被預選")
     func defaultsAreNotSent() async {
         let creator = FakeCreator([.success(.created(paneID: "nimbus:1", firstMessageDelivered: true))])
@@ -335,12 +392,24 @@ struct SourceFolderCreationTests {
 @MainActor
 @Suite("能不能開原本的新聊天")
 struct NewItemChatToolTests {
+    @Test("狀態不是現在的:照原本的阻擋規則不擋")
+    func staleIsNotBlocked() async throws {
+        var overview = try #require(
+            await HostAgentSourcesTests.loaded(HostAgentSourcesTests.snapshot([], unreadiness: .notInstalled)).overview)
+        overview.adesAreKnown = true
+        #expect(NewItemPlan.chatToolName(overview) == nil)
+        overview.adeReadFailed = true
+
+        #expect(NewItemPlan.chatToolName(overview) != nil)
+    }
+
     @Test("只有 herdr、只有其他來源、兩者都有、都沒有", arguments: [
         (nil, false, "herdr"), (HerdrUnreadiness.notInstalled, true, nil), (nil, true, "herdr"), (.notInstalled, false, nil),
     ] as [(HerdrUnreadiness?, Bool, String?)])
     func fourScenarios(_ unreadiness: HerdrUnreadiness?, _ hasSource: Bool, _ expected: String?) async {
         let sources = hasSource ? [HostAgentSourcesTests.source(.available)] : []
-        let overview = await HostAgentSourcesTests.loaded(HostAgentSourcesTests.snapshot(sources, unreadiness: unreadiness)).overview
+        var overview = await HostAgentSourcesTests.loaded(HostAgentSourcesTests.snapshot(sources, unreadiness: unreadiness)).overview
+        overview?.adesAreKnown = true
 
         #expect(NewItemPlan.chatToolName(overview) == expected)
     }
@@ -375,6 +444,23 @@ struct NewItemRouteTests {
         #expect(NewItemPlan.route(.existing, choice: .chat, hasPreselection: false, isCatalogLoading: false, heldForm: bot) == .chat)
     }
 
+    @Test("清單晚到:已開的新增聊天表單留著,不換成選擇頁")
+    func heldChatStays() {
+        let sections = [NewItemSection(id: "chat", title: nil, entries: [.init(.chat), .init(.source(sourceID: "nimbus", kind: .bot))])]
+
+        #expect(NewItemPlan.route(.menu(sections), choice: nil, hasPreselection: false, isCatalogLoading: false, heldForm: .chat) == .chat)
+        #expect(NewItemPlan.route(.existing, choice: nil, hasPreselection: false, isCatalogLoading: true, heldForm: .chat) == .chat)
+    }
+
+    @Test("全部用不了、也不能開聊天:走原本的設定引導")
+    func allUnavailableWithoutChat() {
+        let catalog = CreationCatalog(sources: [source(offers: [
+            .init(kind: "project", unavailable: .agentNotInstalled), .init(kind: "bot", unavailable: .featureDisabled),
+        ])])
+
+        #expect(NewItemPlan.make(chatToolName: nil, catalog: catalog) == .existing)
+    }
+
     @Test("多項又沒選過:先問;「在此新增聊天」直接開聊天")
     func chooser() {
         let sections = [NewItemSection(id: "chat", title: nil, entries: [.init(.chat), .init(.source(sourceID: "nimbus", kind: .bot))])]
@@ -382,6 +468,58 @@ struct NewItemRouteTests {
         #expect(NewItemPlan.route(.menu(sections), choice: nil, hasPreselection: false, isCatalogLoading: false, heldForm: nil)
             == .chooser(sections))
         #expect(NewItemPlan.route(.menu(sections), choice: nil, hasPreselection: true, isCatalogLoading: false, heldForm: nil) == .chat)
+    }
+}
+
+@MainActor
+@Suite("新增資料夾照檔案管理的閘門")
+struct SourceFolderGateTests {
+    private struct Capability: FileManagementCapabilityReading {
+        let result: Result<FileManagementCapability, HostServiceError>
+        func fileManagementCapability() async throws -> FileManagementCapability { try result.get() }
+    }
+
+    @Test("依序判斷離線、主機能力、開關", arguments: [
+        (Result<FileManagementCapability, HostServiceError>.failure(.unreachable), false, FileManagementGate.State.offline),
+        (.success(.needsNewerHostService(installedVersion: "1")), false, .needsNewerHostService(installedVersion: "1")),
+        (.success(.available), false, .switchedOff),
+        (.success(.available), true, .available),
+    ])
+    func order(_ result: Result<FileManagementCapability, HostServiceError>, _ isOn: Bool, _ expected: FileManagementGate.State) async {
+        let model = SourceCreationModel(
+            kind: .project, source: source(), creator: FakeCreator(), isReadOnlyDevice: { false },
+            folderGate: FileManagementGate(reader: Capability(result: result), isSwitchedOn: { isOn }))
+
+        await model.loadAccess()
+
+        #expect(model.folderCreationState == expected)
+    }
+}
+
+@MainActor
+@Suite("結果不明後離開再回來")
+struct CreationFormsTests {
+    private func form(_ forms: CreationForms, _ creator: FakeCreator) -> SourceCreationModel? {
+        forms.model(kind: .bot, source: source()) {
+            SourceCreationModel(kind: .bot, source: source(), creator: creator, isReadOnlyDevice: { false })
+        }
+    }
+
+    @Test("結果不明:同一份輸入與識別碼;有結果後換新的表單")
+    func keepsUnresolved() async {
+        let creator = FakeCreator([.success(.unknown), .success(.created(paneID: "nimbus:1", firstMessageDelivered: true))])
+        let forms = CreationForms()
+        let first = form(forms, creator)
+        first?.name = "Keeper"
+        _ = await first?.submit()
+
+        let again = form(forms, creator)
+        #expect(again?.name == "Keeper")
+        _ = await again?.submit()
+
+        let ids = await creator.requests.map(\.requestID)
+        #expect(ids.count == 2 && Set(ids).count == 1)
+        #expect(form(forms, creator)?.name == "")
     }
 }
 

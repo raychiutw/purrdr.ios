@@ -6669,6 +6669,17 @@
         }
       }
     },
+    "Created, but your first message wasn’t sent." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已建立，但第一則訊息沒有送出。"
+          }
+        }
+      }
+    },
     "Creates a git worktree on a new branch from “%@” and opens it as its own workspace, so its files aren’t shared with other chats in the same repo." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13585,6 +13596,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打開方式"
+          }
+        }
+      }
+    },
+    "Open Chat" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打開聊天"
           }
         }
       }
@@ -24317,6 +24339,17 @@
         }
       }
     },
+    "To add a new folder here, update Purrdr on this host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要在這裡新增資料夾，請更新這台主機上的 Purrdr。"
+          }
+        }
+      }
+    },
     "To check it yourself, run this on that host and compare:" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -27150,6 +27183,17 @@
         }
       },
       "comment" : "「主機離線」推播內文(後台 APNs payload 的 loc-key)"
+    },
+    "Your host can’t be reached, so you can’t add a new folder right now." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連不上主機，現在不能新增資料夾。"
+          }
+        }
+      }
     },
     "Your host can’t create this right now. What you entered is kept." : {
       "extractionState" : "manual",

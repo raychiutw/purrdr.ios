@@ -54,7 +54,9 @@ public enum NewItemPlan: Equatable, Sendable {
             }
             if !entries.isEmpty { sections.append(.init(id: "source.\(source.id)", title: source.name, entries: entries)) }
         }
-        guard !sections.isEmpty else { return .existing }
+        // 一種都用不了、也開不了聊天:走原本的設定引導,不給全灰的選單。
+        guard !sections.isEmpty, chatToolName != nil || sections.flatMap(\.entries).contains(where: { $0.unavailable == nil })
+        else { return .existing }
         if let chatToolName { sections.insert(.init(id: "chat", title: chatToolName, entries: [NewItemEntry(.chat)]), at: 0) }
         let entries = sections.flatMap(\.entries)
         let available = entries.filter { $0.unavailable == nil }
@@ -66,8 +68,8 @@ public enum NewItemPlan: Equatable, Sendable {
     /// 這台主機能開原本的新聊天時,那個工具的名稱;不能開(缺工具、只有對話來源)是 `nil`。
     static func chatToolName(_ overview: HostOverview?) -> String? {
         guard let overview else { return String(localized: "Chats") }
-        // 只在有來源可新增時用得到;這裡看連線上的狀態,不等工具清單讀完。
-        guard overview.ades.newChat == .available else { return nil }
+        // 和新增聊天頁的阻擋同一條規則。
+        guard NewChatBlocker(overview) == nil else { return nil }
         return overview.ades.purrdrManaged?.name ?? String(localized: "Chats")
     }
 
@@ -97,8 +99,11 @@ extension NewItemPlan {
     public static func route(
         _ plan: NewItemPlan, choice: NewItemChoice?, hasPreselection: Bool, isCatalogLoading: Bool, heldForm: NewItemChoice?
     ) -> NewItemRoute {
-        if case .source(let sourceID, let kind)? = heldForm, choice == nil || choice == heldForm {
-            return .source(sourceID: sourceID, kind: kind)
+        if let heldForm, choice == nil || choice == heldForm {
+            switch heldForm {
+            case .chat: return .chat
+            case .source(let sourceID, let kind): return .source(sourceID: sourceID, kind: kind)
+            }
         }
         if isCatalogLoading { return .loading }
         var picked: NewItemChoice?

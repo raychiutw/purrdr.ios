@@ -157,7 +157,11 @@ struct SourceCreationView: View {
                             .accessibilityIdentifier("newItem.error")
                     }
                 }
-                submitSection
+                if let undelivered = model.undelivered {
+                    undeliveredSection(undelivered.message)
+                } else {
+                    submitSection
+                }
             }
             .listRow()
         }
@@ -230,8 +234,8 @@ struct SourceCreationView: View {
         } header: {
             header("Project")
         } footer: {
-            if model.folderCreationNeedsFileManagement {
-                Text("To add a new folder here, turn on File Management for this host in Settings.")
+            if let note = folderCreationNote {
+                Text(note)
                     .accessibilityIdentifier("newItem.folderNeedsFileManagement")
             }
         }
@@ -280,6 +284,16 @@ struct SourceCreationView: View {
                 .accessibilityIdentifier("newItem.message")
         } header: {
             header("First Message (Optional)")
+        }
+    }
+
+    /// 為什麼不能當場新增資料夾;可以時沒有說明。
+    private var folderCreationNote: LocalizedStringKey? {
+        switch model.folderCreationState {
+        case .offline: "Your host can’t be reached, so you can’t add a new folder right now."
+        case .needsNewerHostService: "To add a new folder here, update Purrdr on this host."
+        case .switchedOff: "To add a new folder here, turn on File Management for this host in Settings."
+        case .available, .checking, nil: nil
         }
     }
 
@@ -401,38 +415,25 @@ struct SourceCreationView: View {
         }
     }
 
-    @ViewBuilder
     private var launchOptionsSection: some View {
-        if !model.modelChoices.isEmpty {
-            Section {
-                NavigationLink {
-                    LaunchChoicePage(
-                        title: "Model", defaultTitle: model.defaultModelDisplay,
-                        choices: model.modelChoices.map { ($0.value, $0.display, nil) }, selection: $model.model, identifier: "newItem.model")
-                } label: {
-                    LabeledContent("Model") {
-                        Text(verbatim: model.modelChoices.first { $0.value == model.model }?.display
-                            ?? NewChatView.defaultLabel(model.defaultModelDisplay))
-                    }
-                }
-                .accessibilityIdentifier("newItem.modelRow")
-                if !model.effortChoices.isEmpty {
-                    NavigationLink {
-                        LaunchChoicePage(
-                            title: "Reasoning Effort", defaultTitle: model.defaultEffortDisplay,
-                            choices: model.effortChoices.map { ($0.value, $0.display, $0.badge) }, selection: $model.effort,
-                            identifier: "newItem.effort")
-                    } label: {
-                        LabeledContent("Reasoning Effort") {
-                            Text(verbatim: model.effortChoices.first { $0.value == model.effort }?.display
-                                ?? NewChatView.defaultLabel(model.defaultEffortDisplay))
-                        }
-                    }
-                    .accessibilityIdentifier("newItem.effortRow")
-                }
-            } header: {
-                header("Model and Reasoning Effort")
+        LaunchOptionRows(choices: model.launchChoices, model: $model.model, effort: $model.effort, prefix: "newItem")
+    }
+
+    private func undeliveredSection(_ message: String) -> some View {
+        Section {
+            Label("Created, but your first message wasn’t sent.", systemImage: "exclamationmark.bubble")
+                .keepsIconColor()
+                .accessibilityIdentifier("newItem.undelivered")
+            Text(verbatim: message)
+                .textSelection(.enabled)
+            Button("Copy", systemImage: "document.on.document") { Clipboard.copy(message) }
+                .listAction()
+                .accessibilityIdentifier("newItem.copyMessage")
+            Button("Open Chat") {
+                if let created = model.openUndelivered() { onCreated(created) }
             }
+            .listAction()
+            .accessibilityIdentifier("newItem.open")
         }
     }
 

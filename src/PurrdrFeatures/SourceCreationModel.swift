@@ -63,13 +63,29 @@ public final class SourceCreationModel {
     /// 能不能瀏覽主機資料夾(「加入其他資料夾…」);`loadAccess()` 查過才開。
     public private(set) var canBrowseFolders = false
 
+    /// 建好了但第一則訊息沒送到,而且開的是命令列(草稿看不到):留在表單上顯示並可拷貝。
+    public private(set) var undelivered: Undelivered?
+    public struct Undelivered: Equatable, Sendable {
+        public var paneID: String
+        public var message: String
+    }
+    /// 看過沒送到的訊息後打開對話;訊息不寫進草稿。
+    public func openUndelivered() -> Created? {
+        undelivered.map { Created(paneID: $0.paneID, unsentMessage: nil) }
+    }
+    /// 能不能當場新增資料夾;`loadAccess()` 照檔案管理的閘門查(離線、主機能力、開關)。
+    public private(set) var folderCreationState: FileManagementGate.State?
+    private let folderGate: FileManagementGate?
+    private let reload: (@MainActor () async -> CreationSource?)?
+
     private let creator: any SourceCreating
     private let isReadOnlyDevice: @Sendable () async -> Bool
     private let folders: (any NewChatFolderBrowsing)?
     private let makeFolder: (@Sendable (String) async throws -> Void)?
-    /// 主機能新增資料夾,但這台主機的檔案管理還沒開。
-    public let folderCreationNeedsFileManagement: Bool
     private let makeID: @Sendable () -> String
+    /// 送出了、還不知道有沒有建立:離開再回來要沿用同一份(`CreationForms`)。
+    public var isUnresolved: Bool { isSubmitting || failure?.descriptor.code == "unknown" }
+
     /// 上一次送出、還不知道結果的內容與識別碼:內容一樣就沿用,重送不會建立兩份。
     private var pending: (item: CreationRequest.Item, id: String)?
 
@@ -78,9 +94,10 @@ public final class SourceCreationModel {
         isReadOnlyDevice: @escaping @Sendable () async -> Bool,
         makeID: @escaping @Sendable () -> String = { UUID().uuidString },
         folders: (any NewChatFolderBrowsing)? = nil, makeFolder: (@Sendable (String) async throws -> Void)? = nil,
-        folderCreationNeedsFileManagement: Bool = false
+        folderGate: FileManagementGate? = nil, reload: (@MainActor () async -> CreationSource?)? = nil
     ) {
-        self.folderCreationNeedsFileManagement = folderCreationNeedsFileManagement
+        self.folderGate = folderGate
+        self.reload = reload
         self.folders = folders
         self.makeFolder = makeFolder
         self.kind = kind
@@ -114,7 +131,7 @@ public final class SourceCreationModel {
         if !agents.contains(where: { $0.id == agentID && $0.unavailable == nil }) {
             agentID = agents.first { $0.unavailable == nil }?.id ?? ""
         }
-        if let adopted { adopt(adopted.project, adopted.workspace) }
+        if let adopted { list(adopted.project, adopted.workspace) }
         if case .project(let id) = location, !projects.contains(where: { $0.id == id }) { location = nil }
         if location == nil { location = projects.first.map { .project(id: $0.id) } }
         if let workspaceID, selectedProject?.workspaces.contains(where: { $0.id == workspaceID }) != true { self.workspaceID = nil }
@@ -128,23 +145,13 @@ public final class SourceCreationModel {
 
     public var agent: CreationAgent? { agents.first { $0.id == agentID } }
 
-    private var launchOptions: AgentLaunchOptions? {
-        guard let options = agent?.options, options.isSupported, !options.models.isEmpty else { return nil }
-        return options
+    public var launchChoices: LaunchChoices {
+        LaunchChoices(options: agent?.options, model: model)
     }
 
-    public var modelChoices: [AgentLaunchOptions.Model] { launchOptions?.models ?? [] }
-
-    public var defaultModelDisplay: String? { launchOptions?.model(launchOptions?.defaultModel)?.display }
-
-    private var effortModel: AgentLaunchOptions.Model? { launchOptions?.model(model ?? launchOptions?.defaultModel) }
-
-    public var effortChoices: [AgentLaunchOptions.Effort] { effortModel?.efforts ?? [] }
-
-    public var defaultEffortDisplay: String? {
-        guard let value = effortModel?.defaultEffort else { return nil }
-        return effortChoices.first { $0.value == value }?.display
-    }
+    public var modelChoices: [AgentLaunchOptions.Model] { launchChoices.modelChoices }
+    public var effortChoices: [AgentLaunchOptions.Effort] { launchChoices.effortChoices }
+    public var effortMayBeIgnored: Bool { launchChoices.effortMayBeIgnored }
 
     /// 選了的既有專案(可以挑它的工作區)。
     public var selectedProject: CreationProject? {
@@ -198,17 +205,20 @@ public final class SourceCreationModel {
         }
     }
 
-    public var canSubmit: Bool { !isSubmitting && readOnlyReason == nil && unavailableReason == nil && item != nil }
+    public var canSubmit: Bool { !isSubmitting && undelivered == nil && readOnlyReason == nil && unavailableReason == nil && item != nil }
 
     public func loadAccess() async {
         readOnlyReason = await isReadOnlyDevice() ? HostErrorText.message(for: HostServiceError.readOnlyDevice) : nil
         canBrowseFolders = await folders?.browsingAvailability() == .available
+        await folderGate?.refresh()
+        folderCreationState = folderGate?.state
     }
 
     /// 「加入其他資料夾…」的資料夾瀏覽;`makeFolder` 有值時可以當場新增資料夾。
     public func makeFolderPicker() -> FolderPickerModel? {
         guard let folders else { return nil }
-        return FolderPickerModel(folders: folders, start: nil, makeFolder: readOnlyReason == nil ? makeFolder : nil)
+        let canCreate = readOnlyReason == nil && (folderGate == nil || folderCreationState == .available)
+        return FolderPickerModel(folders: folders, start: nil, makeFolder: canCreate ? makeFolder : nil)
     }
 
     /// 送出。成功回傳要打開的對話;其他情況原因放在 `failure`,不自動重試。
@@ -238,7 +248,13 @@ public final class SourceCreationModel {
         switch result {
         case .created(let paneID, let delivered):
             var unsent: String?
-            if case .project(let project) = item, !delivered { unsent = project.firstMessage }
+            if case .project(let project) = item, !delivered {
+                if project.openMode == .terminal, let message = project.firstMessage {
+                    undelivered = Undelivered(paneID: paneID, message: message)
+                    return nil
+                }
+                unsent = project.firstMessage
+            }
             return Created(paneID: paneID, unsentMessage: unsent)
         case .nameTaken:
             fail("nameTaken", String(localized: "That name is already used. Choose another one."))
@@ -256,6 +272,7 @@ public final class SourceCreationModel {
         case .unknown:
             fail("unknown", Self.unknownMessage)
         }
+        if result == .featureDisabled || result == .agentNotInstalled, let reload { update(await reload()) }
         return nil
     }
 
@@ -267,16 +284,20 @@ public final class SourceCreationModel {
         failure = DisplayedError(text, category: "creation", code: code)
     }
 
-    /// 主機已經建好的工作區:記下來並選它,再試不會另建一個。
+    /// 主機已經建好的工作區:記下來並選它,再試不會另建一個。只在失敗當下選一次。
     private func adopt(_ project: CreationProject, _ workspace: CreationChoice) {
         adopted = (project, workspace)
-        var project = project
-        if let index = projects.firstIndex(where: { $0.id == project.id }) {
-            project.workspaces = projects[index].workspaces
-        }
-        if !project.workspaces.contains(where: { $0.id == workspace.id }) { project.workspaces.append(workspace) }
-        if let index = projects.firstIndex(where: { $0.id == project.id }) { projects[index] = project } else { projects.append(project) }
+        list(project, workspace)
         location = .project(id: project.id)
         workspaceID = workspace.id
+    }
+
+    /// 清單重讀後主機建好的工作區仍要列得到。
+    private func list(_ project: CreationProject, _ workspace: CreationChoice) {
+        var project = project
+        let index = projects.firstIndex { $0.id == project.id }
+        if let index { project.workspaces = projects[index].workspaces }
+        if !project.workspaces.contains(where: { $0.id == workspace.id }) { project.workspaces.append(workspace) }
+        if let index { projects[index] = project } else { projects.append(project) }
     }
 }

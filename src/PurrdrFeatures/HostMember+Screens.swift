@@ -84,7 +84,7 @@ extension HostMember {
             client: client, transcripts: transcripts, paneID: route.paneID, knownSessionID: sessionID,
             // 列表已有這個 pane 的 Agent:快取用它的對話鍵;找對話檔與讀主機狀態並行(#661)。
             knownAgent: list.updates.snapshot?.agents.first { $0.paneID == route.paneID },
-            cache: conversationCache, drafts: drafts,
+            awaitsNewAgent: createdPaneIDs.contains(route.paneID), cache: conversationCache, drafts: drafts,
             slashDiscovery: capabilities.slashDiscovery.value,
             haptics: environment.haptics(),
             // 標題列副標一律是聊天所在主機的名稱(#270)。
@@ -142,19 +142,23 @@ extension HostMember {
         return model
     }
 
-    /// 在對話來源新增專案、Bot 或群組的表單。
+    /// 在對話來源新增專案、Bot 或群組的表單;結果不明的那一份會原樣回來。
     package func sourceCreation(kind: CreationKind, source: CreationSource) -> SourceCreationModel? {
-        guard let creator = creationCatalogModel()?.creator else { return nil }
+        guard let catalog = creationCatalogModel() else { return nil }
         let connection = capabilities.connection
-        // 當場新增資料夾走檔案管理(`files.mkdir`):開關沒開就不提供。
-        let files = capabilities.hostServiceConnection.value
-        let canManageFiles = environment.fileManagementSettings.isOn(hostKey: host.storedValue)
-        let makeFolder: (@Sendable (String) async throws -> Void)? = canManageFiles
-            ? files.map { files in { @Sendable path in _ = try await files.filesMkdir(path: path) } } : nil
-        return SourceCreationModel(
-            kind: kind, source: source, creator: creator, isReadOnlyDevice: { (try? await connection.isReadOnlyDevice()) == true },
-            folders: capabilities.folders, makeFolder: makeFolder,
-            folderCreationNeedsFileManagement: files != nil && !canManageFiles)
+        // 當場新增資料夾走檔案管理(`files.mkdir`)。
+        let makeFolder: (@Sendable (String) async throws -> Void)? = capabilities.hostServiceConnection.value
+            .map { files in { @Sendable path in _ = try await files.filesMkdir(path: path) } }
+        return creationForms.model(kind: kind, source: source) {
+            SourceCreationModel(
+                kind: kind, source: source, creator: catalog.creator,
+                isReadOnlyDevice: { (try? await connection.isReadOnlyDevice()) == true },
+                folders: capabilities.folders, makeFolder: makeFolder, folderGate: fileManagementGate,
+                reload: {
+                    await catalog.load()
+                    return catalog.source(source.id)
+                })
+        }
     }
 
     /// 用量區(#389):面板(單一 Agent)與主機 tab(Claude 與 Codex)共用。HTTPS 主機沒有來源,整區是「等主機服務支援」。

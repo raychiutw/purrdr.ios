@@ -438,7 +438,8 @@ final class RootActions {
 private struct NewChatPage: View {
     let hosts: HostsModel
     @State private var picker: HostPickerModel
-    @State private var forms = SourceFormHolder()
+    /// 這一頁開著的表單:清單晚到、重讀、斷線重連都沿用,輸入的內容才不會不見。
+    @State private var held: HeldForm?
     let preselection: NewChatPreselection?
     /// 「＋」選的那一種(#1712)。
     let choice: NewItemChoice?
@@ -479,21 +480,20 @@ private struct NewChatPage: View {
             plan, choice: choice, hasPreselection: preselection != nil,
             // 有對話來源的主機要先知道能新增什麼,免得先畫出聊天表單又換掉。
             isCatalogLoading: catalog?.isLoaded == false && overview?.sources.isEmpty == false,
-            heldForm: forms.choice(for: host))
+            heldForm: held?.host == host ? held?.choice : nil)
         Group {
             switch route {
             case .loading:
                 ProgressView()
                     .accessibilityIdentifier("newItem.loading")
             case .chat: chatPage(host, preselected: preselected)
-            case .source(let sourceID, let kind):
-                if let model = forms.model(for: host, choice: .source(sourceID: sourceID, kind: kind), make: {
-                    catalog?.source(sourceID).flatMap { hosts.member(for: host).sourceCreation(kind: kind, source: $0) }
-                }) {
+            case .source(let sourceID, _):
+                if let model = held?.host == host ? held?.source : nil {
                     SourceCreationView(
                         model: model, source: catalog?.source(sourceID), unavailable: unavailable(in: plan), hostPicker: picker,
                         onLeave: onLeave
                     ) { created in
+                        hosts.member(for: host).createdPaneIDs.insert(created.paneID)
                         onStarted(CreatedWorkspace(workspaceID: "", rootPaneID: created.paneID), host, created.unsentMessage)
                     }
                     .id(ObjectIdentifier(model))
@@ -502,12 +502,25 @@ private struct NewChatPage: View {
                 NewItemChooserView(sections: sections, hostPicker: picker, choose: choose)
             }
         }
+        .onChange(of: FormTarget(host: host, route: route), initial: true) { open(route, on: host) }
         .task(id: ToolWatch(host: host, isActive: scenePhase == .active)) {
             if scenePhase == .active { await hosts.member(for: host).adeStatusModel()?.run() }
         }
         .task(id: CreationWatch(host: host, hosts: hosts, isActive: scenePhase == .active)) {
             if scenePhase == .active { await hosts.member(for: host).creationCatalogModel()?.load() }
         }
+    }
+
+    /// 路由指到一種新增表單時建立它(不在 body 求值中寫狀態)。
+    private func open(_ route: NewItemRoute, on host: HostSelection) {
+        guard case .source(let sourceID, let kind) = route else { return }
+        let choice = NewItemChoice.source(sourceID: sourceID, kind: kind)
+        guard held?.host != host || held?.choice != choice else { return }
+        let member = hosts.member(for: host)
+        guard let source = member.creationCatalogModel()?.source(sourceID),
+              let model = member.sourceCreation(kind: kind, source: source)
+        else { return }
+        held = HeldForm(host: host, choice: choice, source: model)
     }
 
     private func unavailable(in plan: NewItemPlan) -> [NewItemEntry] {
@@ -524,25 +537,21 @@ private struct NewChatPage: View {
         } else {
             NewChatForm(model: hosts.member(for: host).newChat(preselectingWorkspace: preselected), picker: picker, onLeave: onLeave) { onStarted($0, host, $1) }
                 .id(host)
+                .onAppear { held = HeldForm(host: host, choice: .chat, source: nil) }
         }
     }
 }
 
-/// 新增頁開著的表單:清單重讀、來源斷線重連都沿用同一個 model。刻意不是 `@Observable`,只在畫面建立時寫入。
-@MainActor
-private final class SourceFormHolder {
-    private var held: (host: HostSelection, choice: NewItemChoice, model: SourceCreationModel)?
+/// 新增頁開著的表單;新增聊天的 model 在 `NewChatForm` 自己手上。
+private struct HeldForm {
+    let host: HostSelection
+    let choice: NewItemChoice
+    let source: SourceCreationModel?
+}
 
-    func choice(for host: HostSelection) -> NewItemChoice? {
-        held?.host == host ? held?.choice : nil
-    }
-
-    func model(for host: HostSelection, choice: NewItemChoice, make: () -> SourceCreationModel?) -> SourceCreationModel? {
-        if let held, held.host == host, held.choice == choice { return held.model }
-        guard let model = make() else { return nil }
-        held = (host, choice, model)
-        return model
-    }
+private struct FormTarget: Equatable {
+    let host: HostSelection
+    let route: NewItemRoute
 }
 
 /// 對話來源的狀態變了就重讀能新增什麼。

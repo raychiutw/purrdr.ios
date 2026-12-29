@@ -298,44 +298,9 @@ public struct NewChatView: View {
         }
     }
 
-    /// 模型與推理強度(選填):清單與預設都由主機回報,取不到時整區不出現。
-    @ViewBuilder
+    /// 模型與推理強度(選填)。
     private var launchOptionsSection: some View {
-        if model.showsModelRow {
-            Section {
-                NavigationLink {
-                    LaunchChoicePage(
-                        title: "Model", defaultTitle: model.defaultModelDisplay, choices: model.modelChoices.map { ($0.value, $0.display, nil) },
-                        selection: $model.selectedModel, identifier: "newChat.model")
-                } label: {
-                    LabeledContent("Model") {
-                        Text(verbatim: model.modelChoices.first { $0.value == model.selectedModel }?.display ?? Self.defaultLabel(model.defaultModelDisplay))
-                    }
-                }
-                .accessibilityIdentifier("newChat.modelRow")
-                if model.showsEffortRow {
-                    NavigationLink {
-                        LaunchChoicePage(
-                            title: "Reasoning Effort", defaultTitle: model.defaultEffortDisplay,
-                            choices: model.effortChoices.map { ($0.value, $0.display, $0.badge) }, selection: $model.selectedEffort,
-                            identifier: "newChat.effort")
-                    } label: {
-                        LabeledContent("Reasoning Effort") {
-                            Text(verbatim: model.effortChoices.first { $0.value == model.selectedEffort }?.display ?? Self.defaultLabel(model.defaultEffortDisplay))
-                        }
-                    }
-                    .accessibilityIdentifier("newChat.effortRow")
-                }
-            } header: {
-                Text("Model and Reasoning Effort")
-                    .foregroundStyle(.palette(.inkSecondary))
-            } footer: {
-                if model.effortMayBeIgnored, model.selectedEffort != nil {
-                    Text("Your host may override the reasoning effort.")
-                        .accessibilityIdentifier("newChat.effortMayBeIgnored")
-                }
-            }
-        }
+        LaunchOptionRows(choices: model.launchChoices, model: $model.selectedModel, effort: $model.selectedEffort, prefix: "newChat")
     }
 
     /// 「預設(值)」;主機沒回報預設值時只寫「預設」。
