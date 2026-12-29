@@ -213,7 +213,7 @@ public final class MergedAgentListModel {
 
     /// 使用者標成未讀(#1721):記在 Tab 目前的 session 上;只存這支裝置。
     public func markUnread(_ tab: SpacesTab) {
-        unresolvedOpenings = unresolvedOpenings.filter { $0.host != tab.host }
+        unresolvedOpenings = unresolvedOpenings.filter { !Self.covers($0, tab) }
         actions(for: tab.host)?.setMarkedUnread(true, sessionIDs: tab.chatSessionIDs)
     }
 
@@ -226,26 +226,42 @@ public final class MergedAgentListModel {
         chatSeen.markSeen(host: tab.host, key: tab.key)
     }
 
-    /// 打開聊天時列表還沒讀到(推播冷啟動)、還不知道是哪個 session 的:離開時再清一次。
+    /// 打開聊天時列表還沒讀到(推播冷啟動)、還不知道是哪個 session 的:讀到列表時補做,離開時再清一次。
     private var unresolvedOpenings: Set<ChatRoute> = []
+
+    /// 列表讀到之後,補做打開時做不到的事(清標記、記開啟時間、看過動態)。
+    func resolvePendingOpenings() {
+        for route in unresolvedOpenings where session(of: route) != nil {
+            clearUnreadMark(route)
+            markOpened(route)
+            markSeen(route)
+        }
+    }
+
+    private func session(of route: ChatRoute) -> String? {
+        snapshot(for: route.host)?.agents.first { $0.paneID == route.paneID }?.sessionID
+    }
 
     /// 打開聊天:清掉它所在 Tab 的未讀標記。
     private func clearUnreadMark(_ route: ChatRoute) {
-        guard let session = snapshot(for: route.host)?.agents.first(where: { $0.paneID == route.paneID })?.sessionID else {
+        guard let session = session(of: route) else {
             unresolvedOpenings.insert(route)
             return
         }
+        unresolvedOpenings.remove(route)
         let tab = allTabs.first { $0.host == route.host && $0.chatSessionIDs.contains(session) }
         actions(for: route.host)?.setMarkedUnread(false, sessionIDs: tab?.chatSessionIDs ?? [session])
     }
 
     /// 打開聊天就標記「未看過的動態」已看過(Tab 以 pane 對回:單一 pane 的 Tab、或 Tab 的代表 Agent)。
     private func markSeen(_ route: ChatRoute) {
-        guard let tab = allTabs.first(where: { tab in
-            tab.host == route.host
-                && (tab.target == .pane(route) || tab.agent?.paneID == route.paneID || tab.blockedPaneIDs.contains(route.paneID))
-        }) else { return }
+        guard let tab = allTabs.first(where: { Self.covers(route, $0) }) else { return }
         chatSeen.markSeen(host: route.host, key: tab.key)
+    }
+
+    private static func covers(_ route: ChatRoute, _ tab: SpacesTab) -> Bool {
+        tab.host == route.host
+            && (tab.target == .pane(route) || tab.agent?.paneID == route.paneID || tab.blockedPaneIDs.contains(route.paneID))
     }
 
     /// 這個聊天這次開著之前，上次離開的時間(#308)。開著期間不變;只有進聊天(`chatAppeared`)之後才有，沒開過的聊天是 `nil`。
@@ -260,7 +276,7 @@ public final class MergedAgentListModel {
 
     /// 對話離開畫面：再記一次開啟時間(看著的時候來的回覆也算讀過)。
     public func chatDisappeared(_ route: ChatRoute) {
-        if unresolvedOpenings.remove(route) != nil { clearUnreadMark(route) }
+        if unresolvedOpenings.contains(route) { clearUnreadMark(route) }
         unresolvedOpenings.remove(route)
         markOpened(route)
         if let count = visibleCounts[route] { visibleCounts[route] = count > 1 ? count - 1 : nil }

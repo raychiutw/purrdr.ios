@@ -129,6 +129,22 @@ struct ReadStateAction {
     let toggle: () -> Void
 }
 
+/// Tab 列長按選單裡、由列自己帶進來的動作;沒有的就是 `nil`。
+@MainActor
+struct TabMenuActions {
+    var chats: TabChatActions?
+    var openInNewWindow: (() -> Void)?
+    var newChatHere: (() -> Void)?
+    var liveActivity: LiveActivityTabAction?
+    var readState: ReadStateAction?
+
+    func availability(hasTab: Bool, includesWorkspaceActions: Bool) -> WorkspaceMenuAvailability {
+        WorkspaceMenuAvailability(
+            newWindow: openInNewWindow != nil, chats: chats != nil, tab: hasTab, newChatHere: newChatHere != nil,
+            workspaceActions: includesWorkspaceActions, liveActivity: liveActivity != nil, readState: readState != nil)
+    }
+}
+
 /// 一個 workspace 在列表裡的身分：列的操作需要的值。
 struct WorkspaceRowContext {
     var agent: Agent
@@ -154,9 +170,7 @@ extension View {
     /// 改名改的是這個 Tab;Workspace 的改名、關閉等在同一個選單(單一列表沒有段落標題,#1224)。`tab` 為 nil(沒有 Tab 的 pane)時沒有改名項目。
     func workspaceActionsMenu(
         _ target: WorkspaceTarget?, tab: TabTarget?, host: HostSelection, snapshot: HostSnapshot?, presentation: WorkspacePresentation,
-        chats: TabChatActions? = nil, openInNewWindow: (() -> Void)? = nil, actions: WorkspaceActionsModel? = nil,
-        newChatHere: (() -> Void)? = nil, includesWorkspaceActions: Bool = false, liveActivity: LiveActivityTabAction? = nil,
-        readState: ReadStateAction? = nil
+        menu: TabMenuActions = TabMenuActions(), actions: WorkspaceActionsModel? = nil, includesWorkspaceActions: Bool = false
     ) -> some View {
         modifier(CloseTabDialog(presentation: presentation, tab: tab, actions: actions))
         .modifier(CloseWorkspaceDialog(presentation: presentation, target: target, anchorTabID: tab?.tabID, actions: actions))
@@ -164,25 +178,19 @@ extension View {
             let isReadOnly = actions?.isReadOnly ?? false
             let buttons = WorkspaceButtons(
                 target: target, host: host, snapshot: snapshot, presentation: presentation, isReadOnly: isReadOnly, anchorTabID: tab?.tabID)
-            // 沒有 Workspace(`target` 為 `nil`)的對話只有新視窗、釘選與靜音。
-            let level = target == nil
-                ? WorkspaceMenuLevel.tabless(hasNewWindow: openInNewWindow != nil, hasChats: chats != nil, canMarkRead: readState != nil)
-                : WorkspaceMenuLevel.tab(
-                    hasNewWindow: openInNewWindow != nil, hasChats: chats != nil, hasTab: tab != nil,
-                    canStartChat: newChatHere != nil, includesWorkspaceActions: includesWorkspaceActions, hasLiveActivity: liveActivity != nil,
-                    canMarkRead: readState != nil)
-            // 項目由 `WorkspaceMenuLevel` 一處決定(#536);「版面圖」前的分隔線只在前面有新視窗或釘選靜音時出現。
+            // 沒有 Workspace(`target` 為 `nil`)的對話只有新視窗、標成已讀、釘選與靜音。
+            let availability = menu.availability(hasTab: tab != nil, includesWorkspaceActions: includesWorkspaceActions)
+            let level = target == nil ? WorkspaceMenuLevel.tabless(availability) : .tab(availability)
+            // 項目由 `WorkspaceMenuLevel` 一處決定(#536);「版面圖」前的分隔線只在前面有新視窗、標成已讀或釘選靜音時出現。
             ForEach(level.entries, id: \.self) { entry in
-                if entry == .showLayout, openInNewWindow != nil || chats != nil || readState != nil { Divider() }
+                if entry == .showLayout, availability.newWindow || availability.chats || availability.readState { Divider() }
                 if entry == .renameWorkspace { Divider() }
-                buttons.view(
-                    for: entry, tab: tab, chats: chats, openInNewWindow: openInNewWindow, newChatHere: newChatHere, liveActivity: liveActivity,
-                    readState: readState)
+                buttons.view(for: entry, tab: tab, menu: menu)
             }
         }
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
             // 左滑釘選與取消(#1226);沒有聊天(只有終端機)的 Tab 不能釘。
-            if let chats, !chats.sessionIDs.isEmpty {
+            if let chats = menu.chats, !chats.sessionIDs.isEmpty {
                 let pinned = chats.actions.arePinned(sessionIDs: chats.sessionIDs)
                 Button(pinned ? "Unpin" : "Pin", systemImage: pinned ? "pin.slash" : "pin") {
                     chats.actions.togglePin(sessionIDs: chats.sessionIDs)
@@ -228,25 +236,22 @@ private struct WorkspaceButtons {
 
     /// 依選單項目(`WorkspaceMenuEntry`)給對應的按鈕。
     @ViewBuilder
-    func view(
-        for entry: WorkspaceMenuEntry, tab: TabTarget?, chats: TabChatActions?, openInNewWindow: (() -> Void)?,
-        newChatHere: (() -> Void)? = nil, liveActivity: LiveActivityTabAction? = nil, readState: ReadStateAction? = nil
-    ) -> some View {
+    func view(for entry: WorkspaceMenuEntry, tab: TabTarget?, menu: TabMenuActions) -> some View {
         switch entry {
         case .openInNewWindow:
-            if let openInNewWindow {
+            if let openInNewWindow = menu.openInNewWindow {
                 Button("Open in New Window", systemImage: "macwindow.badge.plus", action: openInNewWindow)
                     .accessibilityIdentifier("menu.openInNewWindow")
             }
         case .readState:
-            if let readState {
+            if let readState = menu.readState {
                 Button(
                     readState.isUnread ? "Mark as Read" : "Mark as Unread",
                     systemImage: readState.isUnread ? "message" : "message.badge", action: readState.toggle)
                     .accessibilityIdentifier("menu.readState")
             }
         case .pin:
-            if let chats {
+            if let chats = menu.chats {
                 let pinned = chats.actions.arePinned(sessionIDs: chats.sessionIDs)
                 Button(pinned ? "Unpin" : "Pin", systemImage: pinned ? "pin.slash" : "pin") {
                     chats.actions.togglePin(sessionIDs: chats.sessionIDs)
@@ -254,7 +259,7 @@ private struct WorkspaceButtons {
                 .accessibilityIdentifier("menu.pin")
             }
         case .mute:
-            if let chats {
+            if let chats = menu.chats {
                 let muted = chats.actions.areMuted(sessionIDs: chats.sessionIDs)
                 Button(muted ? "Unmute" : "Mute", systemImage: muted ? "bell" : "bell.slash") {
                     chats.actions.toggleMute(sessionIDs: chats.sessionIDs)
@@ -262,7 +267,7 @@ private struct WorkspaceButtons {
                 .accessibilityIdentifier("menu.mute")
             }
         case .liveActivity:
-            if let liveActivity {
+            if let liveActivity = menu.liveActivity {
                 if liveActivity.needsNotifications {
                     Button("Turn on notifications for this host first", systemImage: "bell.badge") {}
                         .disabled(true)
@@ -279,7 +284,7 @@ private struct WorkspaceButtons {
         case .renameTab: if let tab { renameTab(tab, showsCurrent: false) }
         case .closeTab: if let tab { closeTab(tab) }
         case .newChatHere:
-            if let newChatHere {
+            if let newChatHere = menu.newChatHere {
                 Button("New Chat Here", systemImage: "plus.bubble", action: newChatHere)
                     .accessibilityIdentifier("menu.newChatHere")
                     .disabled(isReadOnly)

@@ -40,7 +40,7 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(ledger.label.contains("On Demo, ledger"), "列的朗讀句沒有主機與 workspace:\(ledger.label)")
             // 第一次載入既有的動態只當基準(完成的 ledger、一開始就需要你的 weather-app 都不是未看過)。
             // 否定斷言只在句子格式確定存在時才有意義:有正向案例(下面 notes 句首是 New Activity),這裡先確認句子以 Tab 名稱開頭。
-            // 字重本身無法由 UI 測試讀取,由截圖(PR 證據)與單元層(`ChatSeenTests`、`ChatRowContent.hasUnseenActivity`)證明。
+            // 字重本身無法由 UI 測試讀取,由截圖(PR 證據)與單元層(`ChatSeenTests`、`ChatRowContent.showsNewActivity`)證明。
             XCTAssertTrue(ledger.label.hasPrefix("Tab 1, "), "列的朗讀句格式不對:\(ledger.label)")
             XCTAssertFalse(ledger.label.contains("New Activity"), "第一次載入時既有的完成不該算未看過:\(ledger.label)")
         }

@@ -43,7 +43,7 @@ struct MarkUnreadTests {
         tab = try Self.p6Tab(model)
         #expect(model.isUnread(tab))
         #expect(Self.status(tab) == .done)
-        #expect(ChatRowContent(tab: tab).hasUnseenActivity)
+        #expect(ChatRowContent(tab: tab).showsNewActivity)
         #expect(ChatRowView.accessibilityText(tab).hasPrefix("New Activity, "))
         #expect(Base.row("w1:p6", in: model)?.isUnread == true)
 
@@ -51,7 +51,7 @@ struct MarkUnreadTests {
         tab = try Self.p6Tab(model)
         #expect(!model.isUnread(tab))
         #expect(Self.status(tab) == .idle)
-        #expect(!ChatRowContent(tab: tab).hasUnseenActivity)
+        #expect(!ChatRowContent(tab: tab).showsNewActivity)
     }
 
     @Test("已經未讀(有新回覆)的聊天:標成已讀清掉一般的未讀")
@@ -101,6 +101,40 @@ struct MarkUnreadTests {
         model.chatDisappeared(Self.p6)
 
         #expect(preferences.load().markedUnread.isEmpty)
+    }
+
+    @Test("推播冷啟動打開的聊天:列表讀到就清標記,不必等離開")
+    func coldStartClearsWhenTheListArrives() async throws {
+        let preferences = InMemoryChatPreferencesStore(ChatPreferences(markedUnread: [Base.sessionP6]))
+        let studio = await Base.host(Base.studio, clock: MarkerClock(Base.t0), preferences: preferences)
+        let model = Base.merged([studio])
+        let driver = Task { await model.chatSeen.run(observing: model) }
+        defer { driver.cancel() }
+
+        model.chatAppeared(Self.p6)
+        await model.load()
+
+        #expect(await pollUntil { preferences.load().markedUnread.isEmpty })
+    }
+
+    @Test("標別的聊天未讀,不影響同一台主機上還在等 session 的已開聊天")
+    func markingAnotherChatKeepsPendingOpenings() async throws {
+        let other = ChatRoute(host: Base.studio, paneID: "w1:pA")
+        let session = "pending-session"
+        let preferences = InMemoryChatPreferencesStore(ChatPreferences(markedUnread: [session]))
+        let (model, _) = await Self.loaded(
+            MarkerClock(Base.t0), preferences: preferences,
+            snapshots: [
+                { SnapshotEdit.agent(other.paneID, in: &$0) { $0["agent_session"] = nil } },
+                { SnapshotEdit.agent(other.paneID, in: &$0) { $0["agent_session"] = ["source": "claude", "kind": "id", "value": session, "agent": "claude"] } },
+            ])
+        model.chatAppeared(other)
+
+        model.markUnread(try Self.p6Tab(model))
+        await model.load()
+        model.chatDisappeared(other)
+
+        #expect(preferences.load().markedUnread == [Base.sessionP6])
     }
 
     @Test("同一個 Tab 換了 session:新的聊天不沿用標記")
@@ -191,8 +225,8 @@ struct MarkUnreadTests {
 
     @Test("選單:有 session 的聊天才有標成未讀／已讀,沒有 Tab 的對話也有")
     func menuEntries() {
-        #expect(WorkspaceMenuLevel.tabless(hasNewWindow: false, hasChats: true, canMarkRead: true).entries == [.readState, .pin, .mute])
-        #expect(WorkspaceMenuLevel.tab(hasNewWindow: true, hasChats: true, hasTab: false, canMarkRead: true).entries.prefix(3) == [.openInNewWindow, .readState, .pin])
-        #expect(!WorkspaceMenuLevel.tab(hasNewWindow: true, hasChats: true, hasTab: true).entries.contains(.readState))
+        #expect(WorkspaceMenuLevel.tabless(WorkspaceMenuAvailability(chats: true, readState: true)).entries == [.readState, .pin, .mute])
+        #expect(WorkspaceMenuLevel.tab(WorkspaceMenuAvailability(newWindow: true, chats: true, readState: true)).entries.prefix(3) == [.openInNewWindow, .readState, .pin])
+        #expect(!WorkspaceMenuLevel.tab(WorkspaceMenuAvailability(newWindow: true, chats: true, tab: true)).entries.contains(.readState))
     }
 }

@@ -110,8 +110,8 @@ struct ChatSeenTests {
 
     @Test("ChatRowContent 預設是一般字重,帶旗標才算未看過;頭像狀態決定動態種類")
     func contentFlagAndActivity() {
-        #expect(ChatRowContent(tab: Self.tab(status: .done)).hasUnseenActivity == false)
-        #expect(ChatRowContent(tab: Self.tab(status: .done), hasUnseenActivity: true).hasUnseenActivity)
+        #expect(ChatRowContent(tab: Self.tab(status: .done)).showsNewActivity == false)
+        #expect(ChatRowContent(tab: Self.tab(status: .done), hasUnseenActivity: true).showsNewActivity)
         #expect(ChatActivity(tab: Self.tab(status: .blocked)) == .needsYou)
         #expect(ChatActivity(tab: Self.tab(status: .done)) == .done)
         #expect(ChatActivity(tab: Self.tab(status: .working)) == nil)
