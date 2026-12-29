@@ -256,7 +256,7 @@ struct SourceCreationView: View {
         if let project = model.selectedProject {
             Section {
                 Picker(String(localized: "Project Workspace Header"), selection: $model.workspaceID) {
-                    Text("New Workspace").tag(String?.none)
+                    Text("New Project Workspace").tag(String?.none)
                     ForEach(project.workspaces) { workspace in
                         Text(verbatim: workspace.name).tag(Optional(workspace.id))
                     }

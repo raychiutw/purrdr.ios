@@ -11824,6 +11824,23 @@
         }
       }
     },
+    "New Project Workspace" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New Workspace"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新的工作區"
+          }
+        }
+      }
+    },
     "New Window" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11831,17 +11848,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新視窗"
-          }
-        }
-      }
-    },
-    "New Workspace" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "新的工作區"
           }
         }
       }
@@ -23156,17 +23162,6 @@
         }
       }
     },
-    "This folder is empty." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這個資料夾是空的"
-          }
-        }
-      }
-    },
     "This file was removed or renamed, or no longer has changes." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -23174,6 +23169,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這個檔案已刪除或改名，或已經沒有變更。"
+          }
+        }
+      }
+    },
+    "This folder is empty." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個資料夾是空的"
           }
         }
       }
