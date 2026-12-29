@@ -4132,6 +4132,17 @@
         }
       }
     },
+    "Clear" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除"
+          }
+        }
+      }
+    },
     "Clear Authorization" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4172,6 +4183,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "清除裝置授權…"
+          }
+        }
+      }
+    },
+    "Clear Offline Content" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除離線內容"
+          }
+        }
+      }
+    },
+    "Clear Offline Content?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要清除離線內容嗎？"
           }
         }
       }
@@ -5078,6 +5111,17 @@
         }
       }
     },
+    "Conversations you’ve read are kept only on this device so you can read them offline. They aren’t separately encrypted, and they’re deleted when you remove the host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讀過的對話只存在這支裝置，讓你離線時也能閱讀。內容沒有另外加密，移除主機時會一起刪除。"
+          }
+        }
+      }
+    },
     "Copied" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5565,6 +5609,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法透過 %@ 連線"
+          }
+        }
+      }
+    },
+    "Couldn’t delete everything. Some offline content is still on this device." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有全部刪除成功，這支裝置上還留有部分離線內容。"
           }
         }
       }
@@ -10019,6 +10074,17 @@
         }
       }
     },
+    "Keep Offline Content" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保留離線內容"
+          }
+        }
+      }
+    },
     "Keep Separate" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10778,6 +10844,28 @@
         }
       }
     },
+    "Mark as Read" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "標成已讀"
+          }
+        }
+      }
+    },
+    "Mark as Unread" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "標成未讀"
+          }
+        }
+      }
+    },
     "Markdown" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10961,6 +11049,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這段對話的訊息會顯示在這裡。"
+          }
+        }
+      }
+    },
+    "Messages that haven’t been sent are kept." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還沒送出的訊息會留著。"
           }
         }
       }
@@ -12578,6 +12677,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "離線"
+          }
+        }
+      }
+    },
+    "Offline Content" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "離線內容"
           }
         }
       }
@@ -16600,6 +16710,17 @@
         }
       }
     },
+    "Saved conversations are deleted from this device. Messages that haven’t been sent are kept." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "存在這支裝置上的對話會刪除。還沒送出的訊息會留著。"
+          }
+        }
+      }
+    },
     "Say what’s next…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -18341,6 +18462,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "來源"
+          }
+        }
+      }
+    },
+    "Space Used" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用空間"
           }
         }
       }
@@ -24224,6 +24356,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "關閉通知…"
+          }
+        }
+      }
+    },
+    "Turn Off Offline Content?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要關閉離線內容嗎？"
+          }
+        }
+      }
+    },
+    "Turn Off and Delete" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關閉並刪除"
           }
         }
       }
