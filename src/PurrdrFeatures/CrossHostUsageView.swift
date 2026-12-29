@@ -38,7 +38,7 @@ struct CrossHostUsageView: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
-        .refreshable { await model.refresh() }
+        .pullToReload { await model.refresh() }
         .task { await model.load() }
         .accessibilityIdentifier("crossHostUsage")
     }

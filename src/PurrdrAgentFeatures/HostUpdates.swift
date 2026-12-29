@@ -317,7 +317,7 @@ public final class HostUpdates {
                     || (snapshot?.herdrUnreadiness == nil) != subscribesToHerdr
             } catch HerdrError.herdr(code: "events_lost", _) {
                 resubscribeNow = true
-            } catch HerdrError.herdr(code: "pane_not_found", _) where !subscriptionStarted && !readBeforeSubscribing {
+            } catch HerdrError.herdr(code: "pane_not_found", _) where !readBeforeSubscribing {
                 // 手上快照的 pane 已經不在：讀快照換成現有的 pane 再訂閱。剛讀過還這樣就照一般失敗退避。
                 needsSnapshot = true
                 resubscribeNow = true

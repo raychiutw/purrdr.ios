@@ -84,7 +84,7 @@ struct PairedDevicesClearingSheet: View {
             .listRow()
         }
         .appSheetList()
-        .refreshable { await model.load() }
+        .pullToReload { await model.load() }
     }
 
     private var confirming: [PairedDeviceRecord] { model.confirmation?.devices ?? [] }

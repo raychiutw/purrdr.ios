@@ -579,6 +579,10 @@ private struct SettingsRootView: View {
             .listRow()
         }
         .appGroupedList()
+        .pullToReload {
+            await hosts.agentList.reload()
+            await hosts.checkHostServiceVersions()
+        }
         .accessibilityIdentifier("settings.root")
     }
 

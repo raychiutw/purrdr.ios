@@ -59,6 +59,7 @@ struct PushDevicesView: View {
             .listRow()
         }
         .appGroupedList()
+        .pullToReload { await model.load() }
         .accessibilityIdentifier("account.pushDevices")
         .navigationTitle("Notification Devices")
         #if os(iOS)

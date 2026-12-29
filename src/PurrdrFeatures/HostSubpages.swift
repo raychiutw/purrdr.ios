@@ -58,6 +58,11 @@ struct HostServicePage: View {
             .listRow()
         }
         .appGroupedList()
+        .pullToReload {
+            await models.hostService?.refresh()
+            await models.pairedDevices?.load()
+            await hosts.checkHostServiceVersions()
+        }
         .pairedDevicesClearingSheet(models.pairedDevices)
         .task {
             if removal == nil, let host = hosts.hosts.first(where: { $0.id == hostID }), let installer = hosts.hostServiceInstaller(for: host) {

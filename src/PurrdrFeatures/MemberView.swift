@@ -84,6 +84,7 @@ public struct MemberContent: View {
                     .listRow()
                 }
                 .appGroupedList()
+                .pullToReload { await model.restore() }
             }
         } else {
             AccountView(
@@ -383,7 +384,7 @@ struct AccountView: View {
         .accessibilityIdentifier("sheet.account")
         .disabled(model.isWorking)
         .task(id: signedInMember?.id) { await loadAccountPage() }
-        .refreshable { await loadAccountPage() }
+        .pullToReload { await loadAccountPage() }
         .manageSubscriptions(isPresented: $managingSubscription)
         .pushDevicesLoading(signedInMember != nil ? pushDevices : nil, notifyingHostNames: notifyingHostNames)
         .alert(plus?.notice?.title ?? "", isPresented: subscriptionNoticePresented, presenting: plus?.notice) { _ in
@@ -514,6 +515,7 @@ struct SignInAndDevicesView: View {
             .listRow()
         }
         .appGroupedList()
+        .pullToReload { await model.signInDevices.load() }
         .disabled(model.isWorking)
         .accessibilityIdentifier("account.signInAndDevices")
         .navigationTitle("Sign-In and Devices")

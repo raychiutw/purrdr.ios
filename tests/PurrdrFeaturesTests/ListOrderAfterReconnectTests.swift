@@ -97,6 +97,18 @@ struct ListOrderAfterReconnectTests {
         #expect(Self.order(merged).first == "w1:p6")
     }
 
+    @Test("往下拉重新載入:狀態沒變、卻多了訊息的聊天也重讀,排到最前面")
+    func pullToReloadMovesChatToTop() async throws {
+        let (host, merged, _, visible) = try await Self.start(thenReplies: [Self.idleSnapshot, Self.idleSnapshot])
+        defer { visible.cancel() }
+
+        try await host.shell.append(Self.reply("沒收到事件的回覆", at: "00:09:00"), to: Self.gardenPath)
+        await merged.reload()
+
+        // 只有這次重讀會帶來新訊息:等到它排上去就是讀到了。
+        try await waitUntil { await MainActor.run { Self.order(merged).first == "w1:p6" } }
+    }
+
     @Test("聊天畫面開著、訂閱沒斷,列表沒在看的期間多了訊息:回到列表就排到最前面")
     func newMessageWhileChatIsOpenMovesChatToTop() async throws {
         let (host, merged, list, visible) = try await Self.start(thenReplies: [Self.idleSnapshot, Self.idleSnapshot])

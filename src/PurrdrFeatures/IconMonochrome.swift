@@ -52,9 +52,5 @@ extension View {
     /// 有系統大標題的整頁空狀態(聊天、檔案)要接它:放進捲動容器,放得下就置中、放不下可以捲。
     /// 不接的話,輔助字級時系統大標題與放不下的空狀態會反覆改安全區域、一直重新排版,主執行緒停不下來
     /// (#1580;以 `-UIViewLayoutFeedbackLoopDebuggingThreshold` 抓到 `safeAreaInsetsDidChange` 迴圈)。
-    func scrollableEmptyState() -> some View {
-        ScrollView { frame(maxWidth: .infinity) }
-            .defaultScrollAnchor(.center, for: .alignment)
-            .scrollBounceBehavior(.basedOnSize)
-    }
+    func scrollableEmptyState() -> some View { modifier(ScrollableEmptyState()) }
 }

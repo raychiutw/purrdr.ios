@@ -185,6 +185,7 @@ struct FolderBrowserView: View {
                 .listRow()
             }
             .appGroupedList()
+            .pullToReload { await model.load() }
         case .outOfScope:
             List {
                 Group {
@@ -210,6 +211,7 @@ struct FolderBrowserView: View {
                 .listRow()
             }
             .appGroupedList()
+            .pullToReload { await model.load() }
         case .loaded(let listing):
             List {
                 Group {
@@ -277,7 +279,7 @@ struct FolderBrowserView: View {
                 .listRow()
             }
             .appGroupedList()
-            .refreshable { await model.load() }
+            .pullToReload { await model.load() }
             .accessibilityIdentifier("files.list")
         }
     }

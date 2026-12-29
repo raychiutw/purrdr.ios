@@ -107,6 +107,7 @@ public struct ConversationView: View {
                 if isEmptyState {
                     // 撐滿可用空間：輸入列(底部的 safeAreaBar)才會貼在畫面底部，不跟著佔位內容置中(#114)。
                     placeholder
+                        .allowsHitTesting(ConversationListContentBuilder.placeholderTakesTouches(model))
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }

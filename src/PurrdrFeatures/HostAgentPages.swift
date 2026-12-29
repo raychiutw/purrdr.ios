@@ -44,13 +44,13 @@ struct HostNotificationsPage: View {
     let pair: (UUID) -> Void
 
     var body: some View {
+        let section = HostNotificationsSection(hosts: hosts, host: host, phase: member.phase, openAccount: openAccount, pair: pair)
         List {
-            Group {
-                HostNotificationsSection(hosts: hosts, host: host, phase: member.phase, openAccount: openAccount, pair: pair)
-            }
-            .listRow()
+            Group { section }
+                .listRow()
         }
         .appGroupedList()
+        .pullToReload { await section.load() }
         .hostPushConfirmation(hosts.hostPushes.first { $0.host == host }.map { [$0] } ?? [])
         .accessibilityIdentifier("hosts.notifications.page")
     }

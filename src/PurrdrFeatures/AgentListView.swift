@@ -228,6 +228,7 @@ public struct AgentListView: View {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("agentList.offline")
             .scrollableEmptyState()
+            .pullToReload(reload)
         case .failed(let message):
             ContentUnavailableView {
                 Label("Can’t Load Agents", systemImage: "exclamationmark.triangle")
@@ -243,6 +244,7 @@ public struct AgentListView: View {
                 fingerprint: message.hashValue, descriptor: model.allFailedDescriptor ?? ErrorDescriptor(category: "HostUpdates", code: "failed"),
                 area: "AgentList")
             .scrollableEmptyState()
+            .pullToReload(reload)
         case .empty:
             ContentUnavailableView(
                 "No Agents",
@@ -251,8 +253,10 @@ public struct AgentListView: View {
             )
             .emptyStateLabels()
             .scrollableEmptyState()
+            .pullToReload(reload)
         case .herdrNotReady(let waiting):
             HerdrNotReadyEmptyState(waiting: waiting, window: window)
+                .pullToReload(reload)
         case .list:
             list
         }
@@ -279,8 +283,11 @@ public struct AgentListView: View {
         .listStyle(.insetGrouped)
         .appGroupedList()
         #endif
+        .pullToReload(reload)
         .accessibilityIdentifier("agentList.loading")
     }
+
+    private func reload() async { await model.reload() }
 
     /// 裝置離線(已有列時)與還在連線的主機：放在大標題下面，一眼看到哪台在連(#221)。
     @ViewBuilder
@@ -362,6 +369,7 @@ public struct AgentListView: View {
         .listStyle(.insetGrouped)
         .appGroupedList()
         #endif
+        .pullToReload(reload)
         .environment(\.pushesChatsByPath, window != nil && pushesChats)
         // 記住列數,下次冷啟動的載入骨架照這個數量(#496)。
         .onAppear { model.rememberRowCount(of: sections) }

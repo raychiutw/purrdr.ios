@@ -323,6 +323,35 @@ struct HostUpdatesTests {
         #expect(await sleeper.requested == [.seconds(1)])
     }
 
+    @Test("連上過之後重連,訂閱當場被拒(手上的 pane 已經關掉):讀快照換成現有的 pane 再訂閱,列表不停在舊的")
+    func refusedResubscriptionReadsSnapshotThenResubscribes() async throws {
+        let connection = FakeHostConnection()
+        await connection.expect(.snapshot, wire: Self.snapshot)
+        await connection.expectSubscription(wire: Self.started)
+        await connection.expect(.snapshot, wire: Self.snapshot)
+        await connection.expectSubscription(failure: HerdrError.herdr(code: "pane_not_found", message: "pane w1:pB not found"))
+        let withoutB = Fixtures.modifiedLine("session.snapshot.ndjson") { SnapshotEdit.removeAgent("w1:pB", in: &$0) }
+        await connection.expect(.snapshot, wire: withoutB)
+        await connection.expectSubscription(wire: Self.started)
+        await connection.expect(.snapshot, wire: withoutB)
+        // 斷線後的退避放行,再退避一次就停住(壞掉時會停在這裡)。
+        let sleeper = Sleeper(blockAfter: 2)
+        let (updates, task) = Self.start(connection, sleep: sleeper.sleep)
+        defer { task.cancel() }
+        try await waitUntil { await MainActor.run { updates.isSubscribed } }
+
+        try await connection.finish(subscription: 0)
+
+        try await waitUntil {
+            let (requests, sleeps) = (await connection.requests.count, await sleeper.durations.count)
+            return requests == 7 || sleeps == 2
+        }
+        #expect(await sleeper.durations == [.seconds(1)], "訂閱被拒後又退避,沒有重讀快照")
+        #expect(await Self.methods(connection).suffix(4) == ["events.subscribe", "session.snapshot", "events.subscribe", "session.snapshot"])
+        #expect(updates.snapshot?.agents.contains { $0.paneID == "w1:pB" } == false)
+        #expect(updates.phase == .loaded)
+    }
+
     @MainActor
     private final class GapLog {
         var values: [Bool] = []

@@ -18,7 +18,7 @@ struct ChangesView: View {
             #endif
             .safeAreaBar(edge: .bottom) { ChangesReviewBar(model: model, submit: submit) }
             .task { if model.phase == .loading { await model.load() } }
-            .refreshable { await model.load() }
+            .pullToReload { await model.load() }
     }
 
     @ViewBuilder
