@@ -84,6 +84,7 @@ public struct MemberContent: View {
                     .listRow()
                 }
                 .appGroupedList()
+                .pullToReload { await model.restore() }
             }
         } else {
             AccountView(

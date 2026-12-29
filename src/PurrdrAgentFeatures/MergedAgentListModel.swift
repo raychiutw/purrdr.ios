@@ -560,15 +560,17 @@ public final class MergedAgentListModel {
         }
     }
 
-    /// 使用者往下拉重新載入:連上的主機重讀(等讀完);讀不到的重新連線,不等它——狀態列自己會顯示「連線中」。
+    /// 使用者往下拉重新載入:連上的主機重讀(等讀完),這次讀不到就重新連線;讀不到的重新連線,不等它——狀態列自己會顯示「連線中」。
+    /// 還在連線的不打斷:重新開始只會更慢(要重新開始用「再試一次」)。
     /// - Parameter host: 只重新載入這一台;`nil` 是全部。
     public func reload(only host: HostSelection? = nil) async {
         let targets = sources.filter { host == nil || $0.host == host }
-        let connected = targets.map(\.list).filter { $0.phase == .loaded }
-        retry(targets)
+        let connected = targets.filter { $0.list.phase == .loaded }
+        retry(targets.filter { $0.list.phase != .loading })
         await withTaskGroup(of: Void.self) { group in
-            for list in connected { group.addTask { await list.reload() } }
+            for list in connected.map(\.list) { group.addTask { await list.reload() } }
         }
+        retry(connected.filter { $0.list.phase != .loading })
     }
 
     /// 每台主機各自的即時更新，同時進行，直到所在的 task 被取消。一台卡在退避不會擋住其他台。

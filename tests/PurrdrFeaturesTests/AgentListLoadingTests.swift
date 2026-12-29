@@ -235,6 +235,38 @@ struct AgentListLoadingTests {
         try await waitUntil { await lab.disconnectCount == 1 }
     }
 
+    @Test("往下拉:還在連線中的主機不打斷、不重新開始")
+    func reloadKeepsConnectingAttempt() async throws {
+        let clock = Clock()
+        let lab = await Self.hangingFake()
+        let model = MergedAgentListModel()
+        model.update(sources: [Self.source(Self.lab, name: "Lab", connection: lab, clock: clock)], selected: Self.lab)
+        let loading = Task { await model.load() }
+        defer { loading.cancel() }
+        try await waitUntil { await lab.heldCount == 1 }
+        clock.advance(seconds: 12)
+
+        await model.reload()
+
+        #expect(model.hostStatuses(at: clock.now).map(\.state) == [.stillConnecting], "重新開始會退回「連線中」")
+    }
+
+    @Test("往下拉:連上的主機這次讀不到,就重新連線,不停在讀不到")
+    func reloadReconnectsWhenLoadedHostFails() async throws {
+        let clock = Clock()
+        let lab = FakeHostConnection()
+        await lab.expect(.snapshot, wire: Self.snapshot)
+        let model = MergedAgentListModel()
+        model.update(sources: [Self.source(Self.lab, name: "Lab", connection: lab, clock: clock)], selected: Self.lab)
+        await model.load()
+
+        await model.reload()
+
+        #expect(model.failures.isEmpty)
+        #expect(model.hostStatuses(at: clock.now).map(\.state) == [.connecting])
+        #expect(model.sections.flatMap(\.rows).count == 3, "手上的列照常顯示")
+    }
+
     @Test("在一台主機的頁面往下拉:只重讀那一台")
     func reloadOnlyOneHost() async throws {
         let clock = Clock()

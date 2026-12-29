@@ -16,6 +16,11 @@ enum ConversationListContentBuilder {
             && !model.showsWorkingIndicator
     }
 
+    /// 整頁說明要不要接手觸控:只有帶按鈕或可拷貝指令的才要;其餘讓手指按在說明上也拉得到底下的訊息列表。
+    static func placeholderTakesTouches(_ model: ConversationModel) -> Bool {
+        model.showsOpenFailure || model.phase == .missingSession || model.phase == .needsIntegration
+    }
+
     private static func rendersPendingRow(_ item: PendingItem, model: ConversationModel) -> Bool {
         switch item.kind {
         case .offlineQueued, .offlineProblem: model.queuedPrompts.contains { "queued-\($0.id.uuidString)" == item.id }

@@ -155,6 +155,7 @@ private struct FileManagementGateView<Available: View>: View {
                 .emptyStateLabels()
                 .accessibilityIdentifier("files.unsupported")
                 .scrollableEmptyState()
+                .pullToReload { await gate.refresh() }
                 .topBarPage(unavailableContent())
             case .switchedOff:
                 ContentUnavailableView {
@@ -174,6 +175,7 @@ private struct FileManagementGateView<Available: View>: View {
                 TabUnavailableView(
                     title: "Can’t Reach This Host", systemImage: "wifi.slash",
                     message: "Check that the host is on, then try again.", identifier: "files.offline")
+                    .pullToReload { await gate.refresh() }
                     .topBarPage(unavailableContent())
             }
         }

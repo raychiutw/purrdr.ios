@@ -1,6 +1,7 @@
 import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
+@testable import PurrdrFeatures
 import PurrdrTestSupport
 import Testing
 
@@ -112,5 +113,6 @@ struct ConversationOpenGateTests {
         #expect(rig.model.openPrepare.phase == .failed)
         #expect(rig.model.isHoldingForOpen)
         #expect(rig.model.showsOpenFailure)
+        #expect(ConversationListContentBuilder.placeholderTakesTouches(rig.model), "骨架上的「再試一次」要點得到")
     }
 }
