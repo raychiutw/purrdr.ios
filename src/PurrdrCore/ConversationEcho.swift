@@ -110,6 +110,17 @@ public enum ConversationEntry: Sendable, Equatable, Identifiable {
     }
 }
 
+extension ConversationItem {
+    /// 開始新的一輪:使用者訊息,或收到別的 Agent 的訊息。
+    var opensTurn: Bool {
+        switch self {
+        case .user: true
+        case .agentMail(let card): card.direction == .received
+        default: false
+        }
+    }
+}
+
 extension ConversationEntry {
     /// 每一輪第一則 Agent 文字的 id(#351):使用者訊息或回音之後的第一則;只有這一則顯示頭像、名稱與時間。
     public static func turnStartTextIDs(in entries: [ConversationEntry]) -> Set<String> {
@@ -117,9 +128,9 @@ extension ConversationEntry {
         var turnHasText = false
         for entry in entries {
             switch entry {
-            case .echo, .item(.user):
+            case .echo:
                 turnHasText = false
-            case .item(.agentMail(let card)) where card.direction == .received:
+            case .item(let item) where item.opensTurn:
                 turnHasText = false
             case .item(.agentText(let text)):
                 if !turnHasText { ids.insert(text.id) }

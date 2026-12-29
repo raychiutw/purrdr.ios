@@ -76,6 +76,9 @@ public actor DemoHost: HostChannel {
     /// 送出 prompt 後各 session 接上的對話紀錄行(只在記憶體)。
     private var appended: [String: [TranscriptMessage]] = [:]
     private var prompts = 0
+
+    /// 這次 Demo 有沒有送過訊息給其他來源的那段對話(建議的下一句只在送出前有,#1728)。
+    var hasPromptedOrca: Bool { appended[DemoTranscripts.orca.sessionID] != nil }
     /// Orca 的示範對話(#1605)收到訊息後在工作,停止後回到閒置。
     private(set) var isOrcaWorking = false
     /// 大量輸出情境：寫出的時間(第一次定位 ledger 後才定)與是否已寫出。

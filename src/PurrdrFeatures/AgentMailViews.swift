@@ -8,7 +8,7 @@ struct AgentMailDisplay {
     /// 寄件者;寄出的是「交給 某某」。多則列出名稱,沒有名稱的寫「另一個 Agent」。
     var title: String {
         var names = card.names
-        if card.entries.contains(where: { $0.mail.name?.isEmpty != false }) { names.append(Self.anotherAgent) }
+        if card.entries.contains(where: { $0.mail.name == nil }) { names.append(Self.anotherAgent) }
         return directed(names.formatted(.list(type: .and, width: .narrow)))
     }
 
@@ -26,7 +26,7 @@ struct AgentMailDisplay {
 
     /// 全文 sheet 裡一則的寄件者。
     func sender(of mail: AgentMail) -> String {
-        directed(mail.name.flatMap { $0.isEmpty ? nil : $0 } ?? Self.anotherAgent)
+        directed(mail.name ?? Self.anotherAgent)
     }
 
     var copyText: String {
@@ -107,10 +107,10 @@ struct AgentMailSheet: View {
                 VStack(alignment: .leading, spacing: 20) {
                     ForEach(card.entries) { entry in
                         VStack(alignment: .leading, spacing: 4) {
-                            if card.entries.count > 1 {
-                                Text(verbatim: display.sender(of: entry.mail))
-                                    .font(.subheadline.weight(.semibold))
-                            }
+                            // 只有一封時標題也是寄件者,但最大字級的標題會被截掉,內文區照樣放一份。
+                            Text(verbatim: display.sender(of: entry.mail))
+                                .font(.subheadline.weight(.semibold))
+                                .accessibilityIdentifier("agentMail.sender")
                             if let date = entry.date {
                                 Text(date, format: .dateTime.month().day().hour().minute())
                                     .font(.caption)
@@ -137,7 +137,7 @@ struct AgentMailSheet: View {
             .toolbar {
                 SheetCloseToolbar()
                 ToolbarItem(placement: .primaryAction) {
-                    Button("Copy", systemImage: "doc.on.doc") { Clipboard.copy(display.copyText) }
+                    Button("Copy", systemImage: "document.on.document") { Clipboard.copy(display.copyText) }
                         .iconMonochrome()
                         .accessibilityIdentifier("agentMail.copy")
                 }

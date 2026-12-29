@@ -479,7 +479,8 @@ package final class TranscriptFeed {
             var snapshotPage = page
             if replacing { snapshotPage.reset = true }
             if let cursor = page.cursor { channelCursor = cursor }
-            if let suggestion = page.suggestion { onEvent?(.suggestion(suggestion.text)) }
+            // 整頁重來卻沒帶建議:舊的那一句不屬於這一份內容。
+            if let suggestion = page.suggestion { onEvent?(.suggestion(suggestion.text)) } else if page.reset { onEvent?(.suggestion(nil)) }
             next.metadata = ConversationPageDecoding.metadata(applying: snapshotPage, to: next.metadata)
             progress = ConversationPageDecoding.progress(applying: snapshotPage, to: progress)
             if replacing {

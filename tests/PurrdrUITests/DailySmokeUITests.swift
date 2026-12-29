@@ -438,6 +438,12 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(confirm.waitUntilExists(timeout: 10), "清除前沒有確認")
             confirm.tap()
             XCTAssertTrue(UITestWait.until(timeout: 10) { chats.label.hasSuffix("0") }, "清除後聊天數不是 0:\(chats.label)")
+            let toggle = app.switches["settings.offline.toggle"].firstMatch
+            toggle.tapSwitchControl()
+            let turnOff = app.buttons["Turn Off and Delete"].firstMatch
+            XCTAssertTrue(turnOff.waitUntilExists(timeout: 10), "關閉前沒有確認")
+            turnOff.tap()
+            XCTAssertTrue(UITestWait.until(timeout: 10) { toggle.value as? String == "0" }, "確認後開關沒有關上")
         }
     }
 
@@ -976,8 +982,14 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.staticTexts["No duplicate entries are left."].exists, "沒有全文")
             app.element("sheet.close").tap()
             XCTAssertTrue(app.element("agentMail.copy").waitUntilGone(timeout: 5), "全文沒有收起")
-            XCTAssertTrue(app.buttons.matching(identifier: "conversation.agentMail")
-                .matching(NSPredicate(format: "label BEGINSWITH %@", "To Review Bot")).firstMatch.exists, "沒有寄出的卡")
+            let sent = app.buttons.matching(identifier: "conversation.agentMail")
+                .matching(NSPredicate(format: "label BEGINSWITH %@", "To Review Bot")).firstMatch
+            XCTAssertTrue(sent.exists, "沒有寄出的卡")
+            // 只有一封時寄件者在標題之外,內文區也要有:最大字級的標題會被截掉。
+            sent.tapWhenReady()
+            XCTAssertTrue(app.staticTexts["agentMail.sender"].waitUntilExists(timeout: 5), "全文內容區沒有寄件者")
+            app.element("sheet.close").tap()
+            XCTAssertTrue(app.element("agentMail.copy").waitUntilGone(timeout: 5), "全文沒有收起")
         }
         step("其他來源的對話:可以讀、送訊息與停止、看用量,沒有附件與終端機(#1602、#1605、#1712)") {
             let reply = app.element("conversation.agent")
