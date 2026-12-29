@@ -124,7 +124,9 @@ public struct NewChatView: View {
                 }
                 if let hostPicker {
                     ToolbarItem(placement: .primaryAction) {
-                        HostMenuButton(model: hostPicker, identifier: "newChat.host")
+                        HostMenuButton(
+                            model: hostPicker, identifier: "newChat.host",
+                            discard: .init(hasInput: model.hasUnsentInput, title: "Discard this new chat?"))
                             .disabled(model.isStarting)
                     }
                 }

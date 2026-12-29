@@ -71,8 +71,12 @@ public final class SourceCreationModel {
     }
     /// 看過沒送到的訊息後打開對話;訊息不寫進草稿。
     public func openUndelivered() -> Created? {
-        undelivered.map { Created(paneID: $0.paneID, unsentMessage: nil) }
+        openedUndelivered = true
+        return undelivered.map { Created(paneID: $0.paneID, unsentMessage: nil) }
     }
+    private var openedUndelivered = false
+    /// 有一則沒送到、使用者還沒帶走的訊息:離開再回來要留著這一份(`CreationForms`)。
+    public var holdsUndeliveredMessage: Bool { undelivered != nil && !openedUndelivered }
     /// 能不能當場新增資料夾;`loadAccess()` 照檔案管理的閘門查(離線、主機能力、開關)。
     public private(set) var folderCreationState: FileManagementGate.State?
     /// 建立要用的連線;主機成員重建後要拿新的,所以每次用時才取。
@@ -108,7 +112,10 @@ public final class SourceCreationModel {
     /// 有結果不明的請求(含正在送出的):可能已經建立。離開再回來要留著這一份(`CreationForms`)。
     public var mayAlreadyBeCreated: Bool { !pending.isEmpty }
 
-    public func discard() { isDiscarded = true }
+    public func discard() {
+        isDiscarded = true
+        clearInput()
+    }
 
     public convenience init(
         kind: CreationKind, source: CreationSource, creator: any SourceCreating,

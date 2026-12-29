@@ -102,18 +102,21 @@ struct SourceCreationView: View {
     let unavailable: [NewItemEntry]
     let hostPicker: HostPickerModel
     let onLeave: () -> Void
+    /// 換主機、確認捨棄:丟掉這一份表單。
+    let onDiscard: () -> Void
     let onCreated: (SourceCreationModel.Created) -> Void
     @State private var confirmingLeave = false
 
     init(
         model: SourceCreationModel, source: CreationSource?, unavailable: [NewItemEntry], hostPicker: HostPickerModel,
-        onLeave: @escaping () -> Void, onCreated: @escaping (SourceCreationModel.Created) -> Void
+        onLeave: @escaping () -> Void, onDiscard: @escaping () -> Void, onCreated: @escaping (SourceCreationModel.Created) -> Void
     ) {
         self.model = model
         self.source = source
         self.unavailable = unavailable
         self.hostPicker = hostPicker
         self.onLeave = onLeave
+        self.onDiscard = onDiscard
         self.onCreated = onCreated
     }
 
@@ -196,7 +199,12 @@ struct SourceCreationView: View {
                 }
             }
             ToolbarItem(placement: .primaryAction) {
-                HostMenuButton(model: hostPicker, identifier: "newChat.host")
+                HostMenuButton(
+                    model: hostPicker, identifier: "newChat.host",
+                    discard: .init(
+                        hasInput: model.hasUnsentInput, title: "Discard what you entered?",
+                        warning: model.mayAlreadyBeCreated ? "It may already have been created. Check your chats first." : nil,
+                        action: onDiscard))
                     .disabled(model.isSubmitting)
             }
         }

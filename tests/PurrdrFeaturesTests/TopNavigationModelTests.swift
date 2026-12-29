@@ -8,6 +8,21 @@ import Testing
 @MainActor
 @Suite("iPhone 頂層導覽")
 struct TopNavigationModelTests {
+    @Test("建立中離開新增頁(之後又開一次):回來的結果不算這一次,不跳進新聊天")
+    func resultAfterLeavingDoesNotOpen() {
+        let model = TopNavigationModel()
+        model.openNewChat()
+        let visit = model.newChatVisit
+        model.isNewChatOpen = false
+        #expect(!model.finishNewChat(startedIn: visit))
+
+        model.openNewChat()
+        #expect(!model.finishNewChat(startedIn: visit))
+        #expect(model.isNewChatOpen)
+        #expect(model.finishNewChat(startedIn: model.newChatVisit))
+        #expect(!model.isNewChatOpen)
+    }
+
     @Test("深層連結 purrdr://settings 切到設定 tab,收起 sheet,不開帳號 sheet(#852)")
     func settingsDeepLinkSwitchesToSettingsTab() throws {
         let model = TopNavigationModel()
