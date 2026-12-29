@@ -244,6 +244,7 @@ public final class ChatSeenModel {
             if input == last { continue }
             last = input
             observe(input.hosts, visible: input.visible)
+            merged.resolvePendingOpenings()
         }
     }
 }

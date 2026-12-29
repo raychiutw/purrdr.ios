@@ -1,6 +1,7 @@
 import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
+@testable import PurrdrFeatures
 import PurrdrSSH
 import PurrdrTestSupport
 import Testing
@@ -147,7 +148,9 @@ struct ConversationBranchTests {
         let drafts: DraftStore
     }
 
-    private static func chat(offlineQueue: Bool = false, sendWhenDone: SendWhenDoneModel? = nil) async throws -> Chat {
+    private static func chat(
+        offlineQueue: Bool = false, sendWhenDone: SendWhenDoneModel? = nil, clock: TestClock = TestClock()
+    ) async throws -> Chat {
         let shell = try LocalShellHost.temporary()
         try shell.write(ConversationModelTests.fixture, to: ConversationModelTests.transcriptPath)
         let host = RoutingHost(shell: shell)
@@ -156,7 +159,7 @@ struct ConversationBranchTests {
             ? SendStages(offlineQueue: OfflineQueueStep(queue: OfflineQueueTests.queue())) : SendStages()
         let model = ConversationModel(
             client: HerdrClient(channel: host), transcripts: TranscriptReader(connection: ShellConversationConnection(host: host)),
-            paneID: paneID, knownSessionID: ConversationModelTests.sessionID, cache: InMemoryConversationCache(), clock: TestClock().clock,
+            paneID: paneID, knownSessionID: ConversationModelTests.sessionID, cache: InMemoryConversationCache(), clock: clock.clock,
             drafts: drafts, sendStages: stages, links: ConversationModel.HostLinks(sendWhenDoneQueue: sendWhenDone))
         await host.bridge.expect(HerdrCommand.bridge(), reply: ConversationModelTests.snapshot { $0["agent_status"] = "idle" })
         await model.poll()
@@ -290,10 +293,30 @@ struct ConversationBranchTests {
 
         try await Self.branch(chat)
 
-        #expect(chat.model.sendWhenDone?.pause == .sessionChanged, "畫面依它顯示原因")
-        #expect(chat.model.sendWhenDone?.items.map(\.text) == ["做完跑測試"])
+        #expect(chat.model.visibleSendWhenDoneQueue?.pause == .sessionChanged, "畫面依它顯示原因")
+        #expect(chat.model.visibleSendWhenDoneQueue?.items.map(\.text) == ["做完跑測試"])
         await chat.model.editSendWhenDone("q1")
         #expect(chat.model.draft == "做完跑測試")
     }
 
+    @Test("主機上的舊佇列真的排進對話列表")
+    func sendWhenDoneQueueIsListed() async throws {
+        let host = FakeSendWhenDoneHost(queues: [
+            SendWhenDoneQueue(
+                paneID: Self.paneID, items: [SendWhenDoneItem(id: "q1", text: "做完跑測試", expectedSession: ConversationModelTests.sessionID)]),
+        ])
+        let queue = SendWhenDoneModel(host: host, paneID: Self.paneID, sleep: { _ in })
+        let clock = TestClock()
+        let chat = try await Self.chat(sendWhenDone: queue, clock: clock)
+        // 進入聊天的準備完成,列表才收得到內容。
+        chat.model.beginOpen()
+        await chat.model.poll()
+        clock.advance(by: 1)
+        chat.model.openTick()
+        let running = Task { await queue.run() }
+        defer { running.cancel() }
+        try await waitUntil { await MainActor.run { queue.hasLoaded } }
+
+        #expect(ConversationListContentBuilder.make(chat.model).ids.contains("sendWhenDone-q1"))
+    }
 }

@@ -83,6 +83,14 @@ struct AgentMailTests {
         }
     }
 
+    @Test("空的寄件者名稱解碼成沒有名稱")
+    func emptyNameIsNil() throws {
+        let part = #"{"type":"agentMessages","direction":"received","items":[{"name":"","body":"x"}]}"#
+        let message = try #require(JournalMessageDecoder.decode(#"{"id":"m","role":"system","parts":[\#(part)]}"#))
+
+        #expect(message.parts == [.agentMessages(AgentMessages(direction: .received, items: [AgentMail(name: nil, subject: nil, body: "x")]))])
+    }
+
     @Test("編碼與解碼來回一致(Demo 主機與快取用)")
     func roundTrips() throws {
         for message in [Self.mail("a", .sent, [AgentMail(name: nil, subject: nil, body: "內文")]), Self.quiet("b")] {
@@ -131,6 +139,11 @@ struct AgentMailTests {
         ([user("u"), reply("r"), quiet("q")], 0),
         ([mail("a"), mail("s", .sent), quiet("q")], 0),
         ([user("u"), tool("t"), quiet("q"), mail("a"), quiet("q2")], 1),
+        // 先說沒事、同一輪後來又做事:淡色行收掉。
+        ([mail("a"), quiet("q"), tool("t")], 0),
+        ([user("u"), quiet("q"), reply("r")], 0),
+        ([quiet("q"), mail("s", .sent)], 0),
+        ([user("u"), quiet("q"), user("u2"), tool("t")], 1),
     ])
     func quietVisibility(_ messages: [TranscriptMessage], _ expected: Int) {
         #expect(Self.quietCount(Conversation.items(from: messages)) == expected)
@@ -163,7 +176,7 @@ struct AgentMailTests {
     }
 
     @Test("往前翻頁補到這一輪做過事:原本顯示的淡色一行收掉")
-    func prependReveaLsTurnDidWork() {
+    func prependRevealsTurnDidWork() {
         var timeline = ConversationTimeline()
         _ = timeline.append([Self.quiet("q")])
         #expect(Self.quietCount(timeline.items) == 1)
@@ -172,6 +185,31 @@ struct AgentMailTests {
 
         #expect(Self.quietCount(timeline.items) == 0)
         #expect(timeline.items == Conversation.items(from: [Self.user("u"), Self.tool("t"), Self.quiet("q")]))
+    }
+
+    @Test("淡色行顯示後同一輪又做事(串流):收掉,結果等於整份重建")
+    func streamedWorkRemovesQuietLine() {
+        let messages = [Self.user("u"), Self.quiet("q"), Self.tool("t")]
+        var timeline = ConversationTimeline()
+        _ = timeline.append(Array(messages.prefix(2)))
+        #expect(Self.quietCount(timeline.items) == 1)
+
+        _ = timeline.append(Array(messages.suffix(1)))
+
+        #expect(Self.quietCount(timeline.items) == 0)
+        #expect(timeline.items == Conversation.items(from: messages))
+        #expect(timeline.rows.map(\.id) == timeline.items.map(\.id))
+    }
+
+    @Test("舊頁尾端是淡色行、接著的這頁同一輪做了事:往前翻頁後收掉")
+    func prependOlderQuietBeforeWork() {
+        var timeline = ConversationTimeline()
+        _ = timeline.append([Self.tool("t")])
+
+        _ = timeline.prependOlder([Self.user("u"), Self.quiet("q")])
+
+        #expect(Self.quietCount(timeline.items) == 0)
+        #expect(timeline.items == Conversation.items(from: [Self.user("u"), Self.quiet("q"), Self.tool("t")]))
     }
 
     @Test("往前翻頁後接著串流:這一輪做過事的狀態延續")

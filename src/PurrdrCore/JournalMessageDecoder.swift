@@ -65,7 +65,8 @@ public enum JournalMessageDecoder {
             // 看不懂的方向或沒有任何一封:照認不得的片段保留原文。
             if let direction = (object["direction"] as? String).flatMap(AgentMessages.Direction.init(rawValue:)) {
                 let items = (object["items"] as? [[String: Any]] ?? []).map {
-                    AgentMail(name: $0["name"] as? String, subject: $0["subject"] as? String, body: $0["body"] as? String ?? "")
+                    AgentMail(
+                        name: ($0["name"] as? String).flatMap { $0.isEmpty ? nil : $0 }, subject: $0["subject"] as? String, body: $0["body"] as? String ?? "")
                 }
                 if !items.isEmpty { return .agentMessages(AgentMessages(direction: direction, items: items)) }
             }

@@ -11,20 +11,23 @@ public actor FakeSendWhenDoneHost: SendWhenDoneHosting {
 
     public private(set) var calls: [Call] = []
     public private(set) var changeStreamsOpened = 0
-    public var availability: SendWhenDoneAvailability
+    /// `readsSendWhenDoneQueue()` 的回答;`nil` 是連不上。
+    public var readsQueue: Bool?
     /// 下一次操作丟這個錯誤(用掉就清掉)。
     public var failure: (any Error)?
     private var queues: [String: SendWhenDoneQueue]
     private var observers: [AsyncThrowingStream<SendWhenDoneChange, any Error>.Continuation] = []
 
-    public init(availability: SendWhenDoneAvailability = .available, queues: [SendWhenDoneQueue] = []) {
-        self.availability = availability
+    public init(readsQueue: Bool? = true, queues: [SendWhenDoneQueue] = []) {
+        self.readsQueue = readsQueue
         self.queues = Dictionary(uniqueKeysWithValues: queues.map { ($0.paneID, $0) })
     }
 
+    public func setReadsQueue(_ value: Bool?) { readsQueue = value }
+
     public func setFailure(_ error: (any Error)?) { failure = error }
 
-    public func sendWhenDoneAvailability() async -> SendWhenDoneAvailability { availability }
+    public func readsSendWhenDoneQueue() async -> Bool? { readsQueue }
 
     public func sendWhenDoneQueues() async throws -> [SendWhenDoneQueue] {
         calls.append(.queues)

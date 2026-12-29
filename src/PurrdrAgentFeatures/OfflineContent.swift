@@ -21,11 +21,15 @@ public protocol ConversationStorage: ConversationCache {
     func usage() async -> ConversationCacheUsage?
     /// 刪掉全部內容;回傳是否真的都刪掉了。
     func eraseAll() async -> Bool
+    /// 刪掉 key 以 `prefix` 開頭的內容(移除主機);回傳是否真的刪掉了。
+    func purge(chatKeyPrefix prefix: String) async -> Bool
 }
 
 /// 「保留離線內容」開關的存放處(存這支裝置,預設開)。
 public protocol OfflineContentSettingsStoring: AnyObject, Sendable {
     var isEnabled: Bool { get set }
+    /// 移除主機時沒刪掉的 key 開頭,下次啟動再刪。
+    var pendingRemovalPrefixes: [String] { get set }
 }
 
 public final class UserDefaultsOfflineContentSettings: OfflineContentSettingsStoring, @unchecked Sendable {
@@ -39,12 +43,23 @@ public final class UserDefaultsOfflineContentSettings: OfflineContentSettingsSto
         get { defaults.object(forKey: key) as? Bool ?? true }
         set { defaults.set(newValue, forKey: key) }
     }
+
+    public var pendingRemovalPrefixes: [String] {
+        get { defaults.stringArray(forKey: "offlineContentPendingRemovals") ?? [] }
+        set { defaults.set(newValue, forKey: "offlineContentPendingRemovals") }
+    }
 }
 
 public final class InMemoryOfflineContentSettings: OfflineContentSettingsStoring {
     private let state = Mutex(true)
+    private let pending = Mutex<[String]>([])
 
     public init() {}
+
+    public var pendingRemovalPrefixes: [String] {
+        get { pending.withLock { $0 } }
+        set { pending.withLock { $0 = newValue } }
+    }
 
     public var isEnabled: Bool {
         get { state.withLock { $0 } }
@@ -57,13 +72,30 @@ public final class InMemoryOfflineContentSettings: OfflineContentSettingsStoring
 public final class OfflineContentCache: ConversationStorage {
     private let base: any ConversationStorage
     private let settings: any OfflineContentSettingsStoring
+    private let report: @Sendable (String) -> Void
     private let tail = Mutex<Task<Void, Never>?>(nil)
 
-    public init(base: any ConversationStorage, settings: any OfflineContentSettingsStoring) {
+    public init(
+        base: any ConversationStorage, settings: any OfflineContentSettingsStoring, report: @escaping @Sendable (String) -> Void = { _ in }
+    ) {
         self.base = base
         self.settings = settings
+        self.report = report
         // 上次關閉時沒刪完(刪除失敗或 app 被結束):再刪一次。
         if !settings.isEnabled { _ = submitEraseAll() }
+        // 移除主機時沒刪掉的內容也是。
+        for prefix in settings.pendingRemovalPrefixes { _ = submitPurge(prefix) }
+    }
+
+    private func submitPurge(_ prefix: String) -> Task<Void, Never> {
+        submit { [base, settings, report] in
+            var pending = settings.pendingRemovalPrefixes.filter { $0 != prefix }
+            if await !base.purge(chatKeyPrefix: prefix) {
+                pending.append(prefix)
+                report("移除主機的離線內容沒有刪掉,下次啟動再試")
+            }
+            settings.pendingRemovalPrefixes = pending
+        }
     }
 
     private func submit<Value: Sendable>(_ work: @escaping @Sendable () async -> Value) -> Task<Value, Never> {
@@ -104,7 +136,12 @@ public final class OfflineContentCache: ConversationStorage {
     }
 
     public func removeAll(chatKeyPrefix prefix: String) async {
-        await submit { [base] in await base.removeAll(chatKeyPrefix: prefix) }.value
+        await submitPurge(prefix).value
+    }
+
+    public func purge(chatKeyPrefix prefix: String) async -> Bool {
+        await submitPurge(prefix).value
+        return !settings.pendingRemovalPrefixes.contains(prefix)
     }
 
     public func usage() async -> ConversationCacheUsage? {
@@ -145,6 +182,8 @@ public final class OfflineContentModel {
     public func load() async {
         usage = await storage.usage()
         isUsageUnreadable = usage == nil
+        // 關閉後不該還有內容:有,就是上次(例如重開 app 時的重刪)沒刪掉。
+        if !isEnabled, let usage, usage.chats > 0 { deletionFailed = true }
     }
 
     /// 開啟直接生效;關閉要先確認(會刪掉已經存的內容)。

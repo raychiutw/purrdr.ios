@@ -40,7 +40,7 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(ledger.label.contains("On Demo, ledger"), "列的朗讀句沒有主機與 workspace:\(ledger.label)")
             // 第一次載入既有的動態只當基準(完成的 ledger、一開始就需要你的 weather-app 都不是未看過)。
             // 否定斷言只在句子格式確定存在時才有意義:有正向案例(下面 notes 句首是 New Activity),這裡先確認句子以 Tab 名稱開頭。
-            // 字重本身無法由 UI 測試讀取,由截圖(PR 證據)與單元層(`ChatSeenTests`、`ChatRowContent.hasUnseenActivity`)證明。
+            // 字重本身無法由 UI 測試讀取,由截圖(PR 證據)與單元層(`ChatSeenTests`、`ChatRowContent.showsNewActivity`)證明。
             XCTAssertTrue(ledger.label.hasPrefix("Tab 1, "), "列的朗讀句格式不對:\(ledger.label)")
             XCTAssertFalse(ledger.label.contains("New Activity"), "第一次載入時既有的完成不該算未看過:\(ledger.label)")
         }
@@ -438,6 +438,12 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(confirm.waitUntilExists(timeout: 10), "清除前沒有確認")
             confirm.tap()
             XCTAssertTrue(UITestWait.until(timeout: 10) { chats.label.hasSuffix("0") }, "清除後聊天數不是 0:\(chats.label)")
+            let toggle = app.switches["settings.offline.toggle"].firstMatch
+            toggle.tapSwitchControl()
+            let turnOff = app.buttons["Turn Off and Delete"].firstMatch
+            XCTAssertTrue(turnOff.waitUntilExists(timeout: 10), "關閉前沒有確認")
+            turnOff.tap()
+            XCTAssertTrue(UITestWait.until(timeout: 10) { toggle.value as? String == "0" }, "確認後開關沒有關上")
         }
     }
 
@@ -983,8 +989,14 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.staticTexts["No duplicate entries are left."].exists, "沒有全文")
             app.element("sheet.close").tap()
             XCTAssertTrue(app.element("agentMail.copy").waitUntilGone(timeout: 5), "全文沒有收起")
-            XCTAssertTrue(app.buttons.matching(identifier: "conversation.agentMail")
-                .matching(NSPredicate(format: "label BEGINSWITH %@", "To Review Bot")).firstMatch.exists, "沒有寄出的卡")
+            let sent = app.buttons.matching(identifier: "conversation.agentMail")
+                .matching(NSPredicate(format: "label BEGINSWITH %@", "To Review Bot")).firstMatch
+            XCTAssertTrue(sent.exists, "沒有寄出的卡")
+            // 只有一封時寄件者在標題之外,內文區也要有:最大字級的標題會被截掉。
+            sent.tapWhenReady()
+            XCTAssertTrue(app.staticTexts["agentMail.sender"].waitUntilExists(timeout: 5), "全文內容區沒有寄件者")
+            app.element("sheet.close").tap()
+            XCTAssertTrue(app.element("agentMail.copy").waitUntilGone(timeout: 5), "全文沒有收起")
         }
         step("其他來源的對話:可以讀、送訊息與停止、看用量,沒有附件與終端機(#1602、#1605、#1712)") {
             let reply = app.element("conversation.agent")

@@ -120,21 +120,21 @@ struct HTTPSSendWhenDoneTests {
         defer { Task { await service.stop() } }
         let connection = Self.connection(service)
 
-        #expect(await connection.sendWhenDoneAvailability() == .needsHostService)
+        #expect(await connection.readsSendWhenDoneQueue() == false)
         await #expect(throws: HostServiceError.hostServiceUpdateRequired(.agentObserver, installedVersion: "0.6.0")) {
             try await connection.sendWhenDoneRemove(paneID: "w1:p1", itemID: "q1")
         }
         #expect(service.messages(ofType: "queue.remove").isEmpty)
     }
 
-    @Test("可用性:0.7.0 可寫入的裝置可用;唯讀裝置停用")
+    @Test("讀不讀佇列:0.7.0 可寫入的裝置讀;唯讀裝置不讀")
     func availability() async throws {
         let writable = try await Self.start()
         defer { Task { await writable.stop() } }
-        #expect(await Self.connection(writable).sendWhenDoneAvailability() == .available)
+        #expect(await Self.connection(writable).readsSendWhenDoneQueue() == true)
 
         let readOnly = try await Self.start(readOnly: true)
         defer { Task { await readOnly.stop() } }
-        #expect(await Self.connection(readOnly).sendWhenDoneAvailability() == .readOnlyDevice)
+        #expect(await Self.connection(readOnly).readsSendWhenDoneQueue() == false)
     }
 }

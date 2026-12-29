@@ -149,8 +149,8 @@ struct AgentSourceListTests {
 
     @Test("長按選單沒有版面圖、重新命名、關閉與在此新增聊天")
     func menu() {
-        #expect(WorkspaceMenuLevel.tabless(hasNewWindow: true, hasChats: true).entries == [.openInNewWindow, .pin, .mute])
-        #expect(WorkspaceMenuLevel.tabless(hasNewWindow: false, hasChats: false).entries.isEmpty)
+        #expect(WorkspaceMenuLevel.tabless(WorkspaceMenuAvailability(newWindow: true, chats: true)).entries == [.openInNewWindow, .pin, .mute])
+        #expect(WorkspaceMenuLevel.tabless(WorkspaceMenuAvailability()).entries.isEmpty)
     }
 
     @Test("不進即時動態")

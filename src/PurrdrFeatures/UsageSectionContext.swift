@@ -6,8 +6,8 @@ import SwiftUI
 /// 由 `TopNavigationView` 依 `HostsModel` 設定;沒設定(預覽)時不顯示用量區。
 struct UsageSectionContext {
     var display: UsageDisplaySetting
-    /// 最後一個是其他對話來源聊天的 Pane(查那段對話的帳號);其他情況 `nil`。
-    var section: @MainActor (HostSelection, [AgentID], Bool, String?) -> UsageSectionModel
+    /// 最後一個是查誰的帳號(其他對話來源的聊天查那段對話的)。
+    var section: @MainActor (HostSelection, [AgentID], Bool, PlanUsageAccount) -> UsageSectionModel
     var planUsage: @MainActor (HostSelection, AgentID?) -> PlanUsageModel
 }
 
@@ -39,7 +39,7 @@ extension UsageSectionContext {
     init(hosts: HostsModel) {
         self.init(
             display: hosts.usageDisplay,
-            section: { hosts.member(for: $0).usageSection(agents: $1, detectsInstallation: $2, paneID: $3) },
+            section: { hosts.member(for: $0).usageSection(agents: $1, detectsInstallation: $2, account: $3) },
             planUsage: { hosts.screens.planUsage(host: $0, agent: $1) })
     }
 }
@@ -51,10 +51,10 @@ extension AgentID {
     }
 
     /// 聊天 Agent 種類(herdr 回報的 `kind`)對應的用量 Agent;沒有方案用量的種類不顯示用量區。
-    /// 其他對話來源的聊天沒有 Antigravity:主機沒有依 Pane 查它的方法。
+    /// 其他對話來源的聊天只有 `hasSourceChatUsage` 的種類。
     static func planUsageAgent(agentKind: String?, fromSource: Bool) -> AgentID? {
         let agent = agentKind.map(AgentID.init(herdrName:))
-        return agent.flatMap { AgentHostCapabilities.planUsageAgents.contains($0) && !(fromSource && $0 == .agy) ? $0 : nil }
+        return agent.flatMap { AgentHostCapabilities.planUsageAgents.contains($0) && (!fromSource || $0.hasSourceChatUsage) ? $0 : nil }
     }
 }
 

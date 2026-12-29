@@ -24,7 +24,7 @@ struct OfflineContentSettingsPage: View {
                             Text("Saved conversations are deleted from this device. Messages that haven’t been sent are kept.")
                         }
                 } footer: { // help:exempt 隱私揭露:內容存在哪裡、有沒有另外加密、何時刪除
-                    Text("Conversations you’ve read are kept only on this device so you can read them offline. They aren’t separately encrypted, and they’re deleted when you remove the host.")
+                    Text("Conversations you’ve read are kept only on this device so you can read them offline. They aren’t separately encrypted, and they’re deleted when you remove the host. If you turn this off, what you read is still there until you quit the app.")
                         .foregroundStyle(.palette(.inkSecondary))
                 }
                 Section {

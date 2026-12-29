@@ -787,7 +787,7 @@ actor DemoHostServiceSession: WebSocketSession {
                 messages: fileMessages, metadata: metadata(ofPath: path, in: sessions), limit: request.limit, cursor: request.cursor)
             // 建議的下一句(#1728):只在還沒送過訊息時有,之後明確拿掉。
             if path == DemoTranscripts.orca.path, page.reset {
-                page.suggestion = .init(text: fileMessages.count == DemoTranscripts.orca.messages.count ? DemoTranscripts.orcaSuggestion : nil)
+                page.suggestion = .init(text: await host.hasPromptedOrca ? nil : DemoTranscripts.orcaSuggestion)
             }
             reply(.conversationOpenResult(.init(requestId: request.requestId, streamId: request.streamId, page: page)))
             transcriptFollows[request.streamId]?.cancel()

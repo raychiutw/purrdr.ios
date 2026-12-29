@@ -171,6 +171,45 @@ struct TranscriptFeedChannelTests {
         setup.feed.stopFollowing()
     }
 
+    @Test("清除離線內容之前開始的讀取,讀完不存回;清除之後開新快照照常存(#1724)", arguments: [true, false])
+    func readStartedBeforeEraseIsNotSaved(eraseWhileReading: Bool) async throws {
+        let cache = MemoryFrontedConversationCache(base: InMemoryConversationCache())
+        let channel = ScriptedChannel(
+            base: FakeHostConnection(), openPage: Page(reset: true, messages: [Self.json("a", "user", "hi"), Self.json("b")], cursor: "c1"),
+            locatedFile: TranscriptFile(path: Self.path, size: 1))
+        let feed = TranscriptFeed(
+            reader: TranscriptReader(connection: channel), cache: cache, chatKey: "w1:p6", knownKey: .session(Self.sessionID),
+            clock: TestClock().clock, readLimits: { TranscriptReadLimits(openLines: 40, maxBytes: 0, emptyWindowBackfillPages: 25) },
+            pageLines: 200, timings: nil)
+        let target = Self.target()
+        _ = await feed.bind(to: target)
+        if eraseWhileReading {
+            await channel.holdOpenCalls()
+            let reading = Task { await feed.read(target) }
+            #expect(await pollUntil { await channel.openedCursors.count == 1 })
+            _ = await cache.eraseAll()
+            await channel.releaseOpens()
+            _ = await reading.value
+        } else {
+            _ = await feed.read(target)
+            _ = await cache.eraseAll()
+            await feed.saveCache()
+        }
+
+        #expect(await cache.load(chatKey: "w1:p6") == nil)
+
+        // 清除之後重新開始的讀取照常存。
+        let after = TranscriptFeed(
+            reader: TranscriptReader(connection: channel), cache: cache, chatKey: "w1:p6", knownKey: .session(Self.sessionID),
+            clock: TestClock().clock, readLimits: { TranscriptReadLimits(openLines: 40, maxBytes: 0, emptyWindowBackfillPages: 25) },
+            pageLines: 200, timings: nil)
+        _ = await after.bind(to: target)
+        _ = await after.read(target)
+        #expect(await cache.load(chatKey: "w1:p6") != nil)
+        feed.stopFollowing()
+        after.stopFollowing()
+    }
+
     @Test("增量:新訊息接在後面;同 id 的更正以整份原地更新交出")
     func updatesAppendAndCorrect() async throws {
         let setup = await Self.setup(openPage: Page(reset: true, messages: [Self.json("a", "assistant", "streaming")], cursor: "c1"))

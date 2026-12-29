@@ -13,10 +13,13 @@ public protocol ConversationCache: Sendable {
     func removeAll(chatKeyPrefix prefix: String) async
     /// 同步讀取記憶體裡最近開過的聊天(打開聊天時直接有內容,不等非同步讀取);沒有記憶體層的實作回 `nil`。
     func cachedConversation(chatKey: String) -> CachedConversation?
+    /// 全部清除過幾次(#1724):讀取開始時記下,之後變了就不把讀到的內容存回。
+    var eraseGeneration: Int { get }
 }
 
 extension ConversationCache {
     public func cachedConversation(chatKey: String) -> CachedConversation? { nil }
+    public var eraseGeneration: Int { 0 }
 }
 
 /// 某台主機的對話快取：key 前面加上主機身分，因為 pane id(`w1:p1`)在每台主機都會重複(行為規格 F1.3)。
@@ -37,6 +40,7 @@ public struct HostScopedConversationCache: ConversationCache {
     public func remove(chatKey: String) async { await base.remove(chatKey: prefix + chatKey) }
     public func removeAll(chatKeyPrefix: String) async { await base.removeAll(chatKeyPrefix: prefix + chatKeyPrefix) }
     public func cachedConversation(chatKey: String) -> CachedConversation? { base.cachedConversation(chatKey: prefix + chatKey) }
+    public var eraseGeneration: Int { base.eraseGeneration }
 }
 
 /// 一個聊天的快取內容。
@@ -101,6 +105,11 @@ public actor InMemoryConversationCache: ConversationStorage {
 
     public func usage() -> ConversationCacheUsage? {
         ConversationCacheUsage(chats: entries.count, bytes: entries.values.reduce(0) { $0 + ((try? JSONEncoder().encode($1))?.count ?? 0) })
+    }
+
+    public func purge(chatKeyPrefix prefix: String) -> Bool {
+        removeAll(chatKeyPrefix: prefix)
+        return true
     }
 
     public func eraseAll() -> Bool {

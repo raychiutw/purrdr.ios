@@ -1,7 +1,9 @@
 import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
+@testable import PurrdrFeatures
 import PurrdrTestSupport
+import Synchronization
 import Testing
 
 /// 其他對話來源的建議提示詞(#1728):只讀主機隨對話推送的 `suggestion`,不讀 Pane 畫面。
@@ -13,10 +15,12 @@ struct AgentSourceSuggestionTests {
 
     private static let paneID = "n:chat-1"
 
-    private static func chat(_ status: AgentStatus = .idle) -> Agent {
+    private static func chat(
+        _ status: AgentStatus = .idle, capabilities: Set<ConversationCapability> = [.read, .send]
+    ) -> Agent {
         Agent(
             paneID: paneID, workspaceID: nil, kind: "claude", status: status, userTitle: "Seeds", conversationReference: "ref-1",
-            source: ConversationSource(id: "nimbus", name: "Nimbus", capabilities: [.read, .send]))
+            source: ConversationSource(id: "nimbus", name: "Nimbus", capabilities: capabilities))
     }
 
     private static func page(_ suggestion: String??, reset: Bool = false, message: String? = nil) -> Page {
@@ -38,9 +42,11 @@ struct AgentSourceSuggestionTests {
         }
     }
 
-    private static func setup(_ opening: String??, status: AgentStatus = .idle) async -> Setup {
+    private static func setup(
+        _ opening: String??, status: AgentStatus = .idle, capabilities: Set<ConversationCapability> = [.read, .send]
+    ) async -> Setup {
         let fake = FakeHostConnection()
-        await fake.stub(.snapshot, HostSnapshot(version: "", agents: [chat(status)]))
+        await fake.stub(.snapshot, HostSnapshot(version: "", agents: [chat(status, capabilities: capabilities)]))
         let host = ReferenceHost(base: fake, openPages: [page(opening, reset: true, message: "m1")])
         let model = ConversationModel(
             client: HerdrClient(connection: host), transcripts: TranscriptReader(connection: host), paneID: paneID, knownSessionID: nil,
@@ -62,6 +68,56 @@ struct AgentSourceSuggestionTests {
         #expect(setup.model.suggestion == "開 PR")
 
         try await setup.push(.some(nil), message: "m4")
+        #expect(setup.model.suggestion == nil)
+    }
+
+    @Test("整頁重來(reset)沒帶建議:拿掉")
+    func resetWithoutFieldClears() async throws {
+        let setup = await Self.setup("跑測試")
+
+        await setup.host.push(Self.page(nil, reset: true, message: "m2"))
+        try await waitUntil { await MainActor.run { setup.model.items.contains { $0.id.hasPrefix("m2") } } }
+
+        #expect(setup.model.suggestion == nil)
+    }
+
+    @Test("來源不能用:不顯示")
+    func hiddenWhenSourceUnavailable() async {
+        let setup = await Self.setup("跑測試")
+        var snapshot = HostSnapshot(
+            version: "", agents: [Agent(
+                paneID: Self.paneID, workspaceID: nil, kind: "claude", status: .idle, userTitle: "Seeds",
+                source: ConversationSource(id: "nimbus", name: "Nimbus", capabilities: [.read, .send]))])
+        snapshot.agentSources = [AgentSourceStatus(id: "nimbus", name: "Nimbus", state: .notRunning)]
+        await setup.fake.stub(.snapshot, snapshot)
+
+        await setup.model.poll()
+
+        #expect(setup.model.banner == .sourceUnavailable("Nimbus"))
+        #expect(setup.model.suggestion == nil)
+    }
+
+    @Test("輸入列的文字當拒絕理由送出後:舊建議清掉")
+    func clearedAfterDenyReason() async throws {
+        let setup = await Self.setup("跑測試", capabilities: [.read, .send, .answer])
+        let host = ConversationDenyReasonSendTests.Host()
+        let requests = AgentRequestsModel(host: host)
+        setup.model.agentRequests = requests
+        let observing = Task { await requests.observe() }
+        defer { observing.cancel() }
+        try await pollWhile(interval: .milliseconds(10)) { !host.subscribed.withLock({ $0 }) }
+        let deny = HostServiceProtocol.PermissionOption(index: 0, suggestionJson: "{}", label: "No", semantic: .deny, acceptsText: true)
+        host.push(.snapshot([HostServiceProtocol.AgentRequest(
+            agentRequestId: "a", kind: .permission, paneId: Self.paneID, sessionId: "s", openedAt: 1,
+            permission: .init(toolName: "Bash", toolInputJson: "{}", options: [deny]))]))
+        try await pollWhile(interval: .milliseconds(10)) { !requests.isLive }
+        #expect(setup.model.sendsAsDenyReason)
+        setup.model.draft = "改用 rg"
+
+        await setup.model.send()
+
+        #expect(host.answers.withLock { $0 } == [.denyWithReason("改用 rg")])
+        #expect(requests.board.cards.first?.resolution == .answered)
         #expect(setup.model.suggestion == nil)
     }
 

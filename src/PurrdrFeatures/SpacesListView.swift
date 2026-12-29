@@ -74,11 +74,12 @@ struct SpacesSectionsContent: View {
                 workspaceID.map { WorkspaceTarget(workspaceID: $0, label: workspace, snapshot: model.snapshot(for: host)) },
                 tab: workspaceID.flatMap { _ in TabTarget(tabID: tab.key, snapshot: model.snapshot(for: host), workspaceLabel: workspace) },
                 host: host, snapshot: model.snapshot(for: host), presentation: presentation,
-                chats: TabChatActions(actions: model.actions(for: host), sessionIDs: tab.chatSessionIDs),
-                openInNewWindow: newWindowAction(tab, host: host),
-                actions: model.actions(for: host),
-                newChatHere: workspaceID.flatMap { newChatHere(host: host, workspaceID: $0) }, includesWorkspaceActions: true,
-                liveActivity: liveActivityAction(tab), readState: readStateAction(tab))
+                menu: TabMenuActions(
+                    chats: TabChatActions(actions: model.actions(for: host), sessionIDs: tab.chatSessionIDs),
+                    openInNewWindow: newWindowAction(tab, host: host),
+                    newChatHere: workspaceID.flatMap { newChatHere(host: host, workspaceID: $0) },
+                    liveActivity: liveActivityAction(tab), readState: readStateAction(tab)),
+                actions: model.actions(for: host), includesWorkspaceActions: true)
             .accessibilityIdentifier("spaces.tab.\(tab.id)")
     }
 

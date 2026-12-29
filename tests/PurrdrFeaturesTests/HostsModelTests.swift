@@ -445,10 +445,19 @@ struct HostsModelTests {
         hostConsent.grant("claude-usage", host: Self.studio.id.uuidString)
         hostConsent.grant("theme", host: Self.studio.id.uuidString)
         hostConsent.grant("claude-usage", host: other.id.uuidString)
-        let model = HostsModel(store: store, demoChannel: InertHostChannel(), hostConsent: hostConsent, makeChannel: ChannelFactory().make)
+        // 使用者標成未讀的記號(#1721)跟著主機的偏好一起清。
+        let preferences = InMemoryHostChatPreferencesStore()
+        for id in [Self.studio.id, other.id] {
+            preferences.store(for: .host(id)).save(ChatPreferences(markedUnread: ["s1"]))
+        }
+        let model = HostsModel(
+            store: store, demoChannel: InertHostChannel(), preferences: preferences, hostConsent: hostConsent, makeChannel: ChannelFactory().make)
         model.load()
 
         try await model.delete(Self.studio.id)
+
+        #expect(preferences.store(for: .host(Self.studio.id)).load().markedUnread.isEmpty)
+        #expect(preferences.store(for: .host(other.id)).load().markedUnread == ["s1"])
 
         #expect(store.hosts.map(\.id) == [other.id])
         #expect(model.rows.map(\.id) == [other.id])

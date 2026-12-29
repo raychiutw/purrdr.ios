@@ -20,7 +20,7 @@ private struct ManagedBridge: ForwardingHostConnection, HostServiceManaging {
 private struct SendWhenDoneBridge: ForwardingHostConnection, SendWhenDoneHosting {
     let base: any HostConnection
     var queue = FakeSendWhenDoneHost()
-    func sendWhenDoneAvailability() async -> SendWhenDoneAvailability { await queue.sendWhenDoneAvailability() }
+    func readsSendWhenDoneQueue() async -> Bool? { await queue.readsSendWhenDoneQueue() }
     func sendWhenDoneQueues() async throws -> [SendWhenDoneQueue] { try await queue.sendWhenDoneQueues() }
     func sendWhenDoneRemove(paneID: String, itemID: String) async throws {
         try await queue.sendWhenDoneRemove(paneID: paneID, itemID: itemID)

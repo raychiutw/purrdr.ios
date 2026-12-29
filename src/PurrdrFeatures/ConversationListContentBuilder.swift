@@ -24,7 +24,7 @@ enum ConversationListContentBuilder {
     private static func rendersPendingRow(_ item: PendingItem, model: ConversationModel) -> Bool {
         switch item.kind {
         case .offlineQueued, .offlineProblem: model.queuedPrompts.contains { "queued-\($0.id.uuidString)" == item.id }
-        case .sendWhenDone(let position): position == 1 && model.sendWhenDone != nil
+        case .sendWhenDone(let position): position == 1 && model.visibleSendWhenDoneQueue != nil
         }
     }
 
@@ -50,7 +50,7 @@ enum ConversationListContentBuilder {
         let turnStartIDs = ConversationEntry.turnStartTextIDs(in: rows.map(\.entry))
         let turnHeader = agentTurnHeader(model)
         let pendingItems = model.pendingItems.filter { rendersPendingRow($0, model: model) }
-        let noticeText = model.sendWhenDone?.notice
+        let noticeText = model.visibleSendWhenDoneQueue?.notice
         let sourceHint = model.answerAtSourceName != nil || model.isReadingSourceRequest
         let showsPrompt = model.approvalCard != nil || model.needsHostServiceUpdateToAnswer || sourceHint
         let showsWorking = model.showsWorkingIndicator && model.workingSince != nil

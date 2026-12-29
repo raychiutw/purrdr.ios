@@ -225,7 +225,7 @@ extension HTTPSHostConnection {
     }
 
     /// 主機沒宣告 `feature`(`welcome.features`)就丟需要更新主機服務,不送出。
-    private func requireAdvertised(_ feature: HostServiceFeature) async throws {
+    func requireAdvertised(_ feature: HostServiceFeature) async throws {
         let welcome = try await withDeadline(HostCommandDeadline.standard) { try await self.hostServiceInfo() }
         guard feature.isAdvertised(in: welcome.features) else {
             throw HostServiceError.hostServiceUpdateRequired(feature, installedVersion: welcome.hostServiceVersion)

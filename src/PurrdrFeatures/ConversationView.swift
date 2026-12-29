@@ -90,7 +90,7 @@ public struct ConversationView: View {
             // Send When Done 佇列跟著主機的推送(#305);回到前景時重新讀回。
             .task(id: scenePhase == .active && model.features.sendWhenDone) {
                 guard scenePhase == .active else { return }
-                await model.sendWhenDone?.run()
+                await model.visibleSendWhenDoneQueue?.run()
             }
             // 手機核准(#762):訂閱這台主機的 Agent 請求。
             .modifier(AgentRequestsRunning(requests: model.agentRequests))
@@ -129,8 +129,8 @@ public struct ConversationView: View {
             }
         case .sendWhenDone(let position):
             // 做完再送的佇列是一個元件畫全部項目，只在第一項處畫一次。
-            if position == 1, let sendWhenDone = model.sendWhenDone {
-                SendWhenDoneQueueView(conversation: model, model: sendWhenDone)
+            if position == 1, let queue = model.visibleSendWhenDoneQueue {
+                SendWhenDoneQueueView(conversation: model, model: queue)
             }
         }
     }

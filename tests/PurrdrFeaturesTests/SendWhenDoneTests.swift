@@ -35,6 +35,19 @@ struct SendWhenDoneTests {
         #expect(model.pause == .sessionChanged)
     }
 
+    @Test("開聊天時連不上主機:重連後舊佇列照樣出現(#1718)")
+    func readsQueueAfterReconnect() async throws {
+        let host = FakeSendWhenDoneHost(
+            readsQueue: nil,
+            queues: [SendWhenDoneQueue(paneID: Self.paneID, items: [Self.item("q1")])])
+        let model = SendWhenDoneModel(host: host, paneID: Self.paneID, sleep: { _ in await host.setReadsQueue(true) })
+        let task = Task { await model.run() }
+        defer { task.cancel() }
+
+        try await waitUntil { model.hasLoaded }
+        #expect(model.items == [Self.item("q1")])
+    }
+
     @Test("調整順序:往前移動一格,送出重排請求、畫面換成新順序")
     func movesItemUp() async throws {
         let host = FakeSendWhenDoneHost(queues: [SendWhenDoneQueue(paneID: Self.paneID, items: [Self.item("q1"), Self.item("q2"), Self.item("q3")])])
@@ -114,7 +127,7 @@ struct SendWhenDoneTests {
 
     @Test("唯讀裝置:不讀佇列")
     func readOnlyDeviceDoesNotReadQueue() async {
-        let host = FakeSendWhenDoneHost(availability: .readOnlyDevice)
+        let host = FakeSendWhenDoneHost(readsQueue: false)
         let model = SendWhenDoneModel(host: host, paneID: Self.paneID, sleep: { _ in })
         await model.run()
 

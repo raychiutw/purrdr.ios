@@ -111,6 +111,25 @@ struct HTTPSAgentControlsTests {
         #expect(await connection.hostAdvertises(.agentControlsSwitch) == false)
     }
 
+    @Test("只宣告 agent_source_controls(沒有 herdr 的 agent_controls 旗標):讀取與切換照樣送出")
+    func sourceControlsAlone() async throws {
+        let service = try await FakeHostService.start({
+            var settings = FakeHostService.Settings(hostServiceVersion: "0.31.0")
+            settings.features = ["agent_source_controls"]
+            settings.usageReplies = ["agent.controls.switch": [Self.busyReply]]
+            return settings
+        }())
+        defer { Task { await service.stop() } }
+        let connection = Self.connection(service)
+
+        _ = try await connection.switchAgentControl(paneID: "orca:demo-1", control: .effort, value: "high", expecting: SendExpectation())
+        // 假主機沒有設定 agent.controls 的回應:只看請求有沒有送出。
+        _ = try? await connection.agentControls(paneID: "orca:demo-1")
+
+        #expect(service.messages(ofType: "agent.controls.switch").count == 1)
+        #expect(service.messages(ofType: "agent.controls").count == 1)
+    }
+
     // MARK: - Ultracode(purrdr.ios#1448)
 
     private static let ultracodeReply = #"{"type":"agent.controls.switch.result","control":"ultracode","requested":"on","outcome":"switched","controls":{"agent":"claude","model":{"state":"known","value":"claude-opus-5-5","source":"transcript"},"effort":{"state":"known","value":"medium","source":"transcript"},"permission_mode":{"state":"known","value":"normal","source":"screen"},"permission_mode_options":["normal"],"effort_options":["low"],"ultracode":{"state":"known","value":"on","source":"screen"}}}"#

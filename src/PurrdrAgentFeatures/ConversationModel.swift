@@ -803,12 +803,12 @@ public final class ConversationModel {
     }
 
     /// 主機上的 Send When Done 佇列(#305);這個聊天沒有時是 `nil`。
-    public var sendWhenDone: SendWhenDoneModel? { features.sendWhenDone ? sendWhenDoneQueue : nil }
+    public var visibleSendWhenDoneQueue: SendWhenDoneModel? { features.sendWhenDone ? sendWhenDoneQueue : nil }
     package let sendWhenDoneQueue: SendWhenDoneModel?
 
     /// 編輯 Send When Done 佇列裡的一則:從主機佇列拿掉，文字放回輸入框(接在目前的草稿前面)。
     public func editSendWhenDone(_ id: SendWhenDoneItem.ID) async {
-        guard let text = await sendWhenDone?.takeBack(id) else { return }
+        guard let text = await visibleSendWhenDoneQueue?.takeBack(id) else { return }
         putBackInDraft(text)
     }
 
@@ -1460,7 +1460,7 @@ public final class ConversationModel {
         }
         waitingSince = nil
         if await feed.bind(to: target) {
-            hostSuggestion = nil
+            clearSuggestions()
             workflowModels = [:]
             hasReadHistory = false
             isRefreshing = true
@@ -1475,6 +1475,11 @@ public final class ConversationModel {
         if items.isEmpty { _ = await feed.showCachedWhileOffline(key: agent.conversationKey) }
         isRefreshing = false
         markSourceUnavailable()
+    }
+
+    private var isSourceUnavailable: Bool {
+        if case .sourceUnavailable = banner { return true }
+        return phase == .sourceUnreadable
     }
 
     private func markSourceUnavailable() {
@@ -2070,6 +2075,8 @@ public final class ConversationModel {
         notice = nil
         draft = ""
         let outcome: AgentRequestsModel.AnswerOutcome = await requests.answer(.denyWithReason(text), forPane: paneID, requestID: requestID)
+        // 拒絕送出了(理由沒送到也算):那一輪之前的建議不再適用。
+        if outcome == .sent || outcome == .sentReasonNotDelivered { clearSuggestions() }
         if outcome == .sent { return }
         putBackInDraft(text)
         switch outcome {
@@ -2174,8 +2181,7 @@ public final class ConversationModel {
     private func deliver(_ outgoing: OutgoingPrompt, source: SendSource) async {
         let text = outgoing.text
         // 送出後舊建議已不適用;下次完成時重讀(herdr 可能來不及回報工作中,#123)。
-        clearSuggestion()
-        hostSuggestion = nil
+        clearSuggestions()
         let sentImages = attachments
         let echo = PromptEcho(
             id: UUID().uuidString, text: text, date: clock.now(), knownUserIDs: userMessageIDs,
@@ -2601,7 +2607,7 @@ public final class ConversationModel {
         guard let source = currentAgent?.source else { return detectedSuggestion }
         // 其他對話來源:主機推送的那一句,只有能送、連得上、不在工作或等回覆時給看(#1728)。
         guard source.capabilities.contains(.send), !isOffline, !hasAwaitingRequest,
-              agentStatus != .working, agentStatus != .blocked else { return nil }
+              agentStatus != .working, agentStatus != .blocked, !isSourceUnavailable else { return nil }
         return hostSuggestion
     }
 
@@ -3034,6 +3040,12 @@ public final class ConversationModel {
         if read.suggestion != nil { suggestionReadsLeft = 0 }
     }
 
+    /// 連主機推送的那一句一起清掉。只清畫面判讀的用 `clearSuggestion`:主機的那一句沒改就不會重送。
+    private func clearSuggestions() {
+        clearSuggestion()
+        hostSuggestion = nil
+    }
+
     private func clearSuggestion() {
         detectedSuggestion = nil
         suggestionReadsLeft = Self.suggestionReadLimit
@@ -3098,7 +3110,7 @@ public final class ConversationModel {
 
     /// 解除目前的對話綁定。`keepingDisplay` 時畫面上的訊息留到新內容讀回來(#329),`isRefreshing` 標示讀取中。
     private func unbind(keepingDisplay: Bool = false) {
-        hostSuggestion = nil
+        clearSuggestions()
         workflowModels = [:]
         hasReadHistory = false
         feed.unbind(keepingDisplay: keepingDisplay)

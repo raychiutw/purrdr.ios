@@ -93,6 +93,9 @@ public final class TopNavigationModel {
         }
     }
 
+    /// 使用者在列表欄再點開著的聊天的次數。
+    private(set) var reselections = 0
+
     /// 寬視窗列表欄選取的內容(聊天或版面圖)。
     var sidebarSelection: SidebarSelection? {
         get {
@@ -102,7 +105,10 @@ public final class TopNavigationModel {
         }
         set {
             switch newValue {
-            case .chat(let route): selectedChat = route
+            case .chat(let route):
+                // 再點一次開著的那一列:選取沒變,但使用者又打開了它(#1721)。
+                if route == selectedChat { reselections += 1 }
+                selectedChat = route
             case .layout(let route): selectedLayout = route
             case nil: selectedChat = nil; selectedLayout = nil
             }

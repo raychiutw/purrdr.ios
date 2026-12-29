@@ -109,6 +109,9 @@ public struct AgentListView: View {
             if let window {
                 content
                     // 對話欄打開與換掉的聊天各記一次開啟時間;開在旁邊的不算未讀(行為規格 F2.6)。
+                    .onChange(of: window.reselections) {
+                        if let chat = window.selectedChat { model.chatReopened(chat) }
+                    }
                     .onChange(of: window.selectedChat, initial: true) { old, new in
                         window.reportVisibleChat(new, to: model)
                     }
@@ -717,10 +720,10 @@ private struct ConversationContent: View {
             usageSection?.disappeared()
             return
         }
-        let paneID = model.sourceUsagePaneID
+        let account = model.sourceUsagePaneID.map(PlanUsageAccount.sourceChat) ?? .host
         if usageSection == nil, let usageContext, let usageHost,
-            let agent = AgentID.planUsageAgent(agentKind: model.agentKind, fromSource: paneID != nil) {
-            let section = usageContext.section(usageHost, [agent], false, paneID)
+            let agent = AgentID.planUsageAgent(agentKind: model.agentKind, fromSource: account != .host) {
+            let section = usageContext.section(usageHost, [agent], false, account)
             section.activeGroup = model.modelName.flatMap(PlanUsage.Group.init(modelName:))
             // 這台主機沒有啟用這個 Agent 的用量(#477):當作沒有來源。
             if !section.agents.isEmpty { usageSection = section }
