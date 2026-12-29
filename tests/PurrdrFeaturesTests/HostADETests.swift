@@ -291,3 +291,54 @@ struct HostADEGuideTests {
         #expect(ADEGuide(paired, isCurrent: isCurrent).note == (isCurrent ? nil : stale))
     }
 }
+
+/// 「＋」在這台主機不能新增聊天時,先說明原因與下一步(#1716)。
+@MainActor
+@Suite("新增聊天:這台主機不能新增時")
+struct NewChatBlockerTests {
+    static func ades(herdr: ADEStatus.State, orca: ADEStatus.State, herdrVersion: String? = nil) -> HostADEs {
+        HostADEs(
+            reported: [
+                ADEStatus(id: "herdr", name: "herdr", state: herdr, version: herdrVersion),
+                ADEStatus(id: "orca", name: "Cumulus", state: orca),
+            ], link: .init())
+    }
+
+    struct Case: Sendable {
+        var herdr: ADEStatus.State
+        var orca: ADEStatus.State
+        var version: String? = nil
+        var title: String?
+        var actions: [String] = []
+    }
+
+    nonisolated static let cases = [
+        Case(herdr: .available, orca: .notInstalled, title: nil),
+        Case(herdr: .notInstalled, orca: .available, title: "Start Chats on Your Host", actions: ["herdr"]),
+        Case(herdr: .notInstalled, orca: .notInstalled, title: "Pick a Tool First", actions: ["herdr", "orca"]),
+        Case(herdr: .notInstalled, orca: .notPaired, title: "Finish Setting Up Cumulus", actions: ["orca"]),
+        Case(herdr: .notRunning, orca: .notInstalled, title: "Finish Setting Up herdr", actions: ["herdr"]),
+        Case(herdr: .available, orca: .notInstalled, version: "0.9.0", title: "Update herdr First", actions: ["herdr"]),
+    ]
+
+    @Test("標題說原因,按鈕是下一步", arguments: cases)
+    func explains(_ expected: Case) {
+        let blocker = NewChatBlocker(Self.ades(herdr: expected.herdr, orca: expected.orca, herdrVersion: expected.version))
+        #expect(blocker?.title == expected.title)
+        #expect((blocker?.actions.map(\.id) ?? []) == expected.actions)
+    }
+
+    @Test("下一步:herdr 到 herdr 頁,其他工具到它自己的頁")
+    func routes() {
+        let navigation = TopNavigationModel()
+        let tools = Self.ades(herdr: .notInstalled, orca: .notPaired).tools
+        let host = UUID()
+
+        navigation.openToolSetup(tools[0], of: host)
+        #expect(navigation.pendingHerdrSetup == host)
+        #expect(navigation.tab == .settings)
+
+        navigation.openToolSetup(tools[1], of: host)
+        #expect(navigation.pendingADEPage == .init(host: host, ade: "orca"))
+    }
+}

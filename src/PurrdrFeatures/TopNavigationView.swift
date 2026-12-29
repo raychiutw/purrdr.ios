@@ -218,6 +218,9 @@ public struct TopNavigationView: View {
             canNewChatInWorkspace: actions.canNewChatInWorkspace,
             addHost: actions.addHost)
         @Bindable var navigation = navigation
+        let tools = HostToolsAccess(
+            ades: { hosts.overview(for: $0)?.ades },
+            watch: { await hosts.member(for: $0).adeStatusModel()?.run() })
         return AgentListView(
             model: hosts.agentList, window: navigation, openInNewWindow: open, topBar: topBar, chatDestination: chatDestination,
             pushesChats: sizeClass == .compact,
@@ -227,6 +230,7 @@ public struct TopNavigationView: View {
         } terminal: { route, title, sizing in
             hosts.member(for: route.host).terminal(paneID: route.paneID, title: title, sizing: sizing)
         }
+        .environment(\.hostTools, tools)
         // 新增聊天從右推入(#621):左上「<」離開;開好後先退回列表再開新聊天。
         // 窄視窗推進列表堆疊;寬視窗推進對話欄的堆疊(`WindowDetail`),所以這裡只在窄視窗開。
         .navigationDestination(isPresented: sizeClass == .compact ? $navigation.isNewChatOpen : .constant(false)) {
@@ -245,6 +249,10 @@ public struct TopNavigationView: View {
             // agent 停在啟動問題時沒送的第一則訊息：放進聊天的輸入框，回答後自己送(#272)。
             if let unsentMessage { hosts.member(for: host).keepDraft(unsentMessage, paneID: workspace.rootPaneID) }
             Task { navigation.openChat(await hosts.startedChat(workspace, on: host)) }
+        } setUpTool: { tool, host in
+            guard case .host(let id) = host, hosts.canOpenInSettings(id) else { return }
+            navigation.isNewChatOpen = false
+            navigation.openToolSetup(tool, of: id)
         }
         .appNavigationBackground()
     }
@@ -312,7 +320,7 @@ private struct RootTabs<Chats: View>: View {
                 SettingsTab(
                     hosts: hosts, member: member, plus: plus, hostSync: hostSync, importURL: $navigation.pendingHostImport,
                     hostServiceID: $navigation.pendingHostService, addHost: $navigation.pendingAddHost, openAllUsage: $navigation.pendingAllUsage,
-                    openAgentsHostID: $navigation.pendingAgentSettings, openHerdrHostID: $navigation.pendingHerdrSetup,
+                    openAgentsHostID: $navigation.pendingAgentSettings, openHerdrHostID: $navigation.pendingHerdrSetup, openADEPage: $navigation.pendingADEPage,
                     openHostID: $navigation.pendingSettingsHost, openAccountPage: $navigation.pendingAccount,
                     openPlusPage: $navigation.pendingPlus,
                     settings: generalSettings, isSelected: navigation.tab == .settings, interruptions: navigation.interruptions)
@@ -416,11 +424,15 @@ private struct NewChatPage: View {
     let preselection: NewChatPreselection?
     let onLeave: () -> Void
     let onStarted: (CreatedWorkspace, HostSelection, String?) -> Void
+    let setUpTool: (HostADEs.Tool, HostSelection) -> Void
+    @Environment(\.scenePhase) private var scenePhase
 
     init(
         hosts: HostsModel, picker: @autoclosure () -> HostPickerModel, preselection: NewChatPreselection?, onLeave: @escaping () -> Void,
-        onStarted: @escaping (CreatedWorkspace, HostSelection, String?) -> Void
+        onStarted: @escaping (CreatedWorkspace, HostSelection, String?) -> Void,
+        setUpTool: @escaping (HostADEs.Tool, HostSelection) -> Void
     ) {
+        self.setUpTool = setUpTool
         self.hosts = hosts
         _picker = State(wrappedValue: picker())
         self.preselection = preselection
@@ -428,12 +440,28 @@ private struct NewChatPage: View {
         self.onStarted = onStarted
     }
 
+    private func canSetUp(_ host: HostSelection) -> Bool {
+        if case .host(let id) = host { hosts.canOpenInSettings(id) } else { false }
+    }
+
     var body: some View {
         let host = picker.selection
         // 預選只在主機沒被改掉時有效。
         let preselected = preselection.flatMap { $0.host == host ? $0.workspaceID : nil }
-        NewChatForm(model: hosts.member(for: host).newChat(preselectingWorkspace: preselected), picker: picker, onLeave: onLeave) { onStarted($0, host, $1) }
-            .id(host)
+        Group {
+            // 不能新增時先說明,不讓使用者填完才失敗(#1716)。
+            if let blocker = (hosts.overview(for: host)?.ades).flatMap(NewChatBlocker.init) {
+                NewChatBlockedView(
+                    blocker: blocker, hostPicker: picker,
+                    setUp: canSetUp(host) ? { setUpTool($0, host) } : nil)
+            } else {
+                NewChatForm(model: hosts.member(for: host).newChat(preselectingWorkspace: preselected), picker: picker, onLeave: onLeave) { onStarted($0, host, $1) }
+                    .id(host)
+            }
+        }
+        .task(id: ToolWatch(host: host, isActive: scenePhase == .active)) {
+            if scenePhase == .active { await hosts.member(for: host).adeStatusModel()?.run() }
+        }
     }
 }
 
@@ -511,4 +539,9 @@ private struct CompactChatPage: View {
                 if let chat { shown = chat }
             }
     }
+}
+
+private struct ToolWatch: Equatable {
+    let host: HostSelection
+    let isActive: Bool
 }

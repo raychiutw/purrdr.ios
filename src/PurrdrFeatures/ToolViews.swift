@@ -1,0 +1,82 @@
+import PurrdrAgentFeatures
+import PurrdrCore
+import SwiftUI
+
+/// 這台主機不能新增聊天的原因與下一步(#1716)。
+struct NewChatBlocker: Equatable {
+    var title: String
+    var message: String
+    /// 下一步可以設定的工具,每個一顆按鈕。
+    var actions: [HostADEs.Tool]
+
+    /// 能新增就是 `nil`。
+    init?(_ ades: HostADEs) {
+        switch ades.newChat {
+        case .available, .setUp(.none):
+            return nil
+        case .onHost(let usable):
+            let names = usable.map(\.name).formatted(.list(type: .or))
+            title = String(localized: "Start Chats on Your Host")
+            message = String(localized: "Open \(names) on that host and start an agent there. It then shows up in Chats.")
+            actions = ades.purrdrManaged.map { [$0] } ?? []
+        case .setUp(.choose(let tools)):
+            title = String(localized: "Pick a Tool First")
+            message = String(localized: "Pick the tool you want to use on this host. You can add the other one later.")
+            actions = tools
+        case .setUp(.setUp(let tool)):
+            if tool.needsUpdate {
+                title = String(localized: "Update \(tool.name) First")
+                message = String(localized: "\(tool.name) on that host is too old to start a chat.")
+            } else {
+                title = String(localized: "Finish Setting Up \(tool.name)")
+                message = String(localized: "\(tool.name) isn’t ready on that host yet.")
+            }
+            actions = [tool]
+        }
+    }
+}
+
+/// 新增聊天頁在這台主機不能新增時的內容:原因、下一步,右上仍可換主機(#1716)。
+struct NewChatBlockedView: View {
+    let blocker: NewChatBlocker
+    let hostPicker: HostPickerModel
+    /// 只有已存主機能去設定。
+    let setUp: ((HostADEs.Tool) -> Void)?
+
+    var body: some View {
+        ContentUnavailableView {
+            Label(blocker.title, systemImage: "wrench.and.screwdriver")
+        } description: {
+            Text(verbatim: blocker.message)
+        } actions: {
+            if let setUp {
+                ForEach(blocker.actions) { tool in
+                    Button("Set Up \(tool.name)") { setUp(tool) }
+                        .primaryInlineButton()
+                        .accessibilityIdentifier("newChat.setUp.\(tool.id)")
+                }
+            }
+        }
+        .emptyStateLabels()
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("newChat.blocked")
+        .scrollableEmptyState()
+        .navigationTitle("New Chat")
+        .hidesCollapsedTitle()
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                HostMenuButton(model: hostPicker, identifier: "newChat.host")
+            }
+        }
+    }
+}
+
+/// 聊天列表要看的:各主機的工具清單,以及在畫面上時持續讀取。
+struct HostToolsAccess {
+    var ades: @MainActor (HostSelection) -> HostADEs?
+    var watch: @MainActor (HostSelection) async -> Void
+}
+
+extension EnvironmentValues {
+    @Entry var hostTools: HostToolsAccess?
+}

@@ -39,6 +39,7 @@ public struct AgentListView: View {
     @Bindable var model: MergedAgentListModel
     @State private var presentation = WorkspacePresentation()
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.hostTools) private var hostTools
     /// 聊天是推入(窄視窗的 `NavigationStack`)還是選取(寬視窗,對話在對話欄)。由視窗層級的 size class 決定:
     /// 列表欄自己的環境 size class 在 split view 的欄裡可能是 compact(實測),不能用。
     private let pushesChats: Bool
@@ -246,7 +247,7 @@ public struct AgentListView: View {
             ContentUnavailableView(
                 "No Agents",
                 systemImage: "bubble.left.and.text.bubble.right",
-                description: Text("Agents you start in herdr on your hosts appear here.")
+                description: Text("Agents you start on your hosts appear here.")
             )
             .emptyStateLabels()
             .scrollableEmptyState()
@@ -297,8 +298,14 @@ public struct AgentListView: View {
         if !waiting.isEmpty {
             Section {
                 ForEach(waiting, id: \.host) { waiting in
+                    let next = hostTools?.ades(waiting.host)?.nextStep ?? .none
                     Button {
-                        if case .host(let id) = waiting.host { window?.openHerdrSetup(of: id) }
+                        guard case .host(let id) = waiting.host else { return }
+                        switch next {
+                        case .setUp(let tool): window?.openToolSetup(tool, of: id)
+                        case .choose: window?.openHostPage(id)
+                        case .none: window?.openHerdrSetup(of: id)
+                        }
                     } label: {
                         LabeledContent {
                             Text(verbatim: waiting.reason.shortTitle).foregroundStyle(.palette(.inkSecondary))
@@ -307,7 +314,7 @@ public struct AgentListView: View {
                         }
                     }
                     .listAction()
-                    .accessibilityLabel(Text(verbatim: "\(waiting.name), \(waiting.reason.connectedTitle)"))
+                    .accessibilityLabel(Text(verbatim: "\(waiting.name), \(next.connectedTitle(waiting.reason))"))
                     .accessibilityIdentifier("agentList.herdrNotReady.row")
                 }
             }
