@@ -63,6 +63,10 @@ public final class ChangesModel {
     public private(set) var files: [ChangedFile] = []
     /// 依寫下的順序;送出時依檔案與行的順序排。
     public private(set) var comments: [GitReviewComment] = []
+    /// 送出前正在重新讀取差異:這段期間不能再按送出。
+    public private(set) var isCheckingReview = false
+    /// 每次取消或重新開啟就換一代,舊的確認回來後不再動任何東西。
+    private var reviewGeneration = 0
     private var diffs: [String: FileDiff] = [:]
     /// 全部 diff 總量達上限：標成過大的檔案要單獨再讀。
     private var truncated = false
@@ -93,6 +97,12 @@ public final class ChangesModel {
                 return ChangedFile(path: change.path, kind: change.kind, stats: stats)
             }
             phase = .loaded
+            for path in Set(comments.map(\.path)) {
+                let file = loadedDiffs.files.first { $0.path == path }
+                // 總量截斷而只列路徑的檔案,等單獨讀到時再對。
+                if loadedDiffs.truncated, file?.content == .omitted(.tooLarge) { continue }
+                recheck(path, with: GitDiffSet(files: file.map { [$0] } ?? [], truncated: false))
+            }
         } catch {
             phase = .failed(ChangesProblem(error))
         }
@@ -112,10 +122,8 @@ public final class ChangesModel {
                 diffs[path] = .failed(.failed)
                 return
             }
-            diffs[path] = Self.fileDiff(file.content)
-            if case .lines(let lines) = diffs[path], let index = files.firstIndex(where: { $0.path == path }) {
-                files[index].stats = GitDiffStats(lines)
-            }
+            show(file)
+            recheck(path, with: result)
         } catch {
             diffs[path] = .failed(ChangesProblem(error))
         }
@@ -123,20 +131,44 @@ public final class ChangesModel {
 
     public func diff(of path: String) -> FileDiff { diffs[path] ?? .loading }
 
+    /// 插在這一行下面的評論;已經對不上的不在這裡(見 `outdatedComments(in:)`)。
     public func comment(on line: GitDiffLine, in path: String) -> GitReviewComment? {
-        comments.first { $0.path == path && $0.line.id == line.id }
+        comments.first { $0.path == path && $0.line.id == line.id && !$0.isOutdated }
     }
+
+    public func comment(id: GitReviewComment.ID) -> GitReviewComment? {
+        comments.first { $0.id == id }
+    }
+
+    /// 這個檔案裡那一行已經變了的評論。
+    public func outdatedComments(in path: String) -> [GitReviewComment] {
+        comments.filter { $0.path == path && $0.isOutdated }
+    }
+
+    /// 最近一次確認有問題、要使用者決定的評論。
+    public var flaggedComments: [GitReviewComment] { comments.filter { $0.issue != nil } }
 
     /// 寫下或改寫某一行的評論;空白是刪除。標頭與附註不能評論。
     public func setComment(_ body: String, on line: GitDiffLine, in path: String) {
         guard line.isCommentable else { return }
-        let index = comments.firstIndex { $0.path == path && $0.line.id == line.id }
-        if body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            if let index { comments.remove(at: index) }
-        } else if let index {
-            comments[index].body = body
+        if let existing = comment(on: line, in: path) {
+            updateComment(id: existing.id, body: body)
+        } else if !Self.isBlank(body) {
+            var lines: [GitDiffLine] = []
+            if case .lines(let current)? = diffs[path] { lines = current }
+            comments.append(GitReviewComment(
+                path: path, line: line, body: body,
+                fileKind: files.first { $0.path == path }?.kind ?? .modified, fileLines: lines))
+        }
+    }
+
+    /// 改寫一則評論;空白是刪除。
+    public func updateComment(id: GitReviewComment.ID, body: String) {
+        guard let index = comments.firstIndex(where: { $0.id == id }) else { return }
+        if Self.isBlank(body) {
+            comments.remove(at: index)
         } else {
-            comments.append(GitReviewComment(path: path, line: line, body: body))
+            comments[index].body = body
         }
     }
 
@@ -146,13 +178,99 @@ public final class ChangesModel {
     /// 聊天現在能不能送出(唯讀裝置、離線、Agent 不在時不能);評論照樣可以寫。
     public var canSendReview: Bool { canSend() }
 
-    /// 組成要送的訊息並清空評論;不能送出或沒有評論時是 `nil`(評論留著)。
+    /// 送出前重新讀取有評論的檔案(#1723)。都沒變(或只是移動)時回傳要送的訊息並清空評論;
+    /// 有問題的評論標在 `flaggedComments` 上、回傳 `nil`。取消、確認中再按、讀取途中評論被改過都回傳 `nil`,評論留著。
+    public func prepareReview() async -> String? {
+        guard !isCheckingReview, canSendReview, !comments.isEmpty else { return nil }
+        isCheckingReview = true
+        let generation = reviewGeneration
+        let checked = comments
+        let commented = Set(checked.map(\.path))
+        let order = files.map(\.path).filter(commented.contains) + commented.subtracting(files.map(\.path)).sorted()
+        var results: [(path: String, set: GitDiffSet?)] = []
+        for path in order {
+            // 逐檔讀:整份讀取總量太大時會只列路徑。
+            let set = try? await reader.gitDiff(cwd: cwd, path: path)
+            guard generation == reviewGeneration else { return nil }
+            if Task.isCancelled {
+                isCheckingReview = false
+                return nil
+            }
+            results.append((path, set))
+        }
+        isCheckingReview = false
+        for (path, set) in results {
+            if let set {
+                if let file = set.files.first(where: { $0.path == path }) { show(file) }
+                recheck(path, with: set)
+            } else {
+                for index in comments.indices where comments[index].path == path && !comments[index].isOutdated {
+                    comments[index].issue = .unreadable
+                }
+            }
+        }
+        // 讀取途中新增或改過的評論沒有確認過(或使用者正在改),這次不送。
+        guard comments.map(\.id) == checked.map(\.id), comments.map(\.body) == checked.map(\.body),
+              flaggedComments.isEmpty
+        else { return nil }
+        return takeReview()
+    }
+
+    /// 離開畫面或取消:正在進行的確認作廢,評論留著。
+    public func cancelReview() {
+        reviewGeneration += 1
+        isCheckingReview = false
+    }
+
+    /// 帶著評論再開一次變更頁:重新讀取(讀完會把評論對到新的差異)。
+    public func reopen() {
+        cancelReview()
+        phase = .loading
+    }
+
+    /// 不再確認、照目前的評論組成訊息並清空(確認通過,或使用者選「照樣送出」);
+    /// 不能送出、確認中或沒有評論時是 `nil`(評論留著)。
     public func takeReview() -> String? {
-        guard canSendReview, !comments.isEmpty else { return nil }
+        guard !isCheckingReview, canSendReview, !comments.isEmpty else { return nil }
         let message = GitReviewMessage.compose(comments, fileOrder: files.map(\.path))
         guard !message.isEmpty else { return nil }
         comments = []
         return message
+    }
+
+    private func recheck(_ path: String, with set: GitDiffSet) {
+        for index in comments.indices where comments[index].path == path {
+            switch GitReviewRecheck.verdict(for: comments[index], in: set) {
+            case .unchanged(let line), .moved(let line):
+                comments[index].line = line
+                comments[index].issue = nil
+                if let file = set.files.first(where: { $0.path == path }), case .hunks(let text) = file.content {
+                    comments[index].fileKind = file.kind
+                    comments[index].fileLines = GitDiffLines.parse(text)
+                }
+            case .changed: comments[index].issue = .lineChanged
+            case .fileGone: comments[index].issue = .fileGone
+            // 已經知道對不上的,讀不到時不要改回「只是讀不到」(那會讓它插回不相干的行下面)。
+            case .unreadable where !comments[index].isOutdated: comments[index].issue = .unreadable
+            case .unreadable: break
+            }
+        }
+    }
+
+    /// 換上重新讀到的差異;沒有文字(不顯示)時保留原本顯示的內容。
+    private func show(_ file: GitFileDiff) {
+        if case .hunks = file.content {
+        } else if case .lines? = diffs[file.path] {
+            return
+        }
+        diffs[file.path] = Self.fileDiff(file.content)
+        if case .lines(let lines) = diffs[file.path], let index = files.firstIndex(where: { $0.path == file.path }) {
+            files[index].stats = GitDiffStats(lines)
+        }
+    }
+
+    private static func isBlank(_ text: String) -> Bool {
+        text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     private static func fileDiff(_ content: GitFileDiff.Content) -> FileDiff {

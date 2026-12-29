@@ -348,10 +348,19 @@ public final class ConversationModel {
     public let gitChanges: (any GitChangesReading)?
 
     /// 這個 Agent 工作目錄的變更頁;沒有 git 讀取或還不知道工作目錄時是 `nil`。
+    /// 同一個工作目錄還有沒送出的評論時沿用同一份:離開變更頁再進來,評論還在(只在記憶體,#1723)。
     public func makeChanges() -> ChangesModel? {
         guard let gitChanges, let cwd = currentAgent?.cwd else { return nil }
-        return ChangesModel(reader: gitChanges, cwd: cwd) { [weak self] in self?.canSendReview ?? false }
+        if let openedChanges, openedChanges.cwd == cwd, !openedChanges.comments.isEmpty {
+            openedChanges.reopen()
+            return openedChanges
+        }
+        let changes = ChangesModel(reader: gitChanges, cwd: cwd) { [weak self] in self?.canSendReview ?? false }
+        openedChanges = changes
+        return changes
     }
+
+    @ObservationIgnored private var openedChanges: ChangesModel?
 
     /// 能不能開變更頁(有 git 讀取、知道 Agent 的工作目錄)。
     public var canOpenChanges: Bool { features.gitChanges && gitChanges != nil && currentAgent?.cwd != nil }

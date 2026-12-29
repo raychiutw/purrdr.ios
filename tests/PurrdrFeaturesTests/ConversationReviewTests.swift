@@ -77,6 +77,21 @@ struct ConversationReviewTests {
         #expect(changes.canSendReview)
     }
 
+    @Test("還有沒送出的評論時,離開變更頁再進來是同一份")
+    func changesKeepUnsentComments() async throws {
+        let git = FakeGitChanges(
+            status: GitWorkingTreeStatus(branch: nil, files: []), diffs: GitDiffSet(files: [], truncated: false))
+        let setup = try await Self.opened(steps: [], git: git)
+        let first = try #require(setup.model.makeChanges())
+        first.setComment("改", on: try GitDiffLines.parse("@@ -1 +1 @@\n+a\n").element(at: 1), in: "a")
+
+        let again = try #require(setup.model.makeChanges())
+
+        #expect(again === first)
+        #expect(again.phase == .loading)
+        #expect(again.comments.count == 1)
+    }
+
     // MARK: - 更多選單的 Git 變更項目(#381)
 
     @Test("Git 變更項目:沒有 git 讀取時停用，原因是這個連線讀不了")

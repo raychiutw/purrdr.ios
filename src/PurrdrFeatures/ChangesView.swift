@@ -16,7 +16,7 @@ struct ChangesView: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .safeAreaBar(edge: .bottom) { ChangesReviewBar(model: model, submit: submit) }
+            .modifier(ChangesReviewSending(model: model, submit: submit))
             .task { if model.phase == .loading { await model.load() } }
             .pullToReload { await model.load() }
     }
@@ -237,10 +237,10 @@ struct ChangesFileView: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .safeAreaBar(edge: .bottom) { ChangesReviewBar(model: model, submit: submit) }
+            .modifier(ChangesReviewSending(model: model, submit: submit))
             .task(id: path) { await model.loadDiff(of: path) }
-            .sheet(item: $editing) { comment in
-                ChangesCommentEditor(model: model, path: path, line: comment.line)
+            .sheet(item: $editing) { target in
+                ChangesCommentEditor(model: model, target: target)
                     .interruptionTask()
             }
     }
@@ -259,7 +259,7 @@ struct ChangesFileView: View {
                 .accessibilityIdentifier("changes.omitted")
                 .scrollableEmptyState()
         case .lines(let lines):
-            if lines.isEmpty {
+            if lines.isEmpty && model.outdatedComments(in: path).isEmpty {
                 ContentUnavailableView("No Text Changes", systemImage: "doc", description: Text("Only the file mode or an empty file changed."))
                 .emptyStateLabels()
                 .scrollableEmptyState()
@@ -272,12 +272,16 @@ struct ChangesFileView: View {
     private func diff(_ lines: [GitDiffLine]) -> some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
+                // 那一行已經變了的評論沒有行可以插,放在最上面(#1723)。
+                ForEach(model.outdatedComments(in: path)) { comment in
+                    ReviewCommentCard(comment: comment) { editing = EditingComment(comment) }
+                }
                 ForEach(lines) { line in
                     DiffLineRow(line: line, isSelected: editing?.line.id == line.id || model.comment(on: line, in: path) != nil) {
-                        editing = EditingComment(line: line)
+                        editing = EditingComment(path: path, line: line)
                     }
                     if let comment = model.comment(on: line, in: path) {
-                        ReviewCommentCard(comment: comment) { editing = EditingComment(line: line) }
+                        ReviewCommentCard(comment: comment) { editing = EditingComment(comment) }
                     }
                 }
             }
@@ -304,9 +308,22 @@ struct ChangesFileView: View {
     }
 }
 
+/// 正在寫的評論:在某一行上,或改寫已有的一則(`commentID`)。
 private struct EditingComment: Identifiable {
+    let path: String
     let line: GitDiffLine
-    var id: Int { line.id }
+    var commentID: GitReviewComment.ID?
+    var id: String { commentID?.uuidString ?? "\(path)#\(line.id)" }
+
+    init(path: String, line: GitDiffLine) {
+        self.path = path
+        self.line = line
+    }
+
+    init(_ comment: GitReviewComment) {
+        self.init(path: comment.path, line: comment.line)
+        commentID = comment.id
+    }
 }
 
 /// diff 的一行：行號、+/− 與內容(換行顯示，不橫捲)。可評論的行整列可點(點行號選行)。
@@ -372,7 +389,9 @@ private struct ReviewCommentCard: View {
     var body: some View {
         Button(action: edit) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Your Comment · Line \(comment.line.number ?? 0)")
+                Text(comment.isOutdated
+                    ? "Your Comment · Line \(comment.line.number ?? 0) Changed"
+                    : "Your Comment · Line \(comment.line.number ?? 0)")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.palette(.inkSecondary))
                 Text(verbatim: comment.body)
@@ -387,25 +406,37 @@ private struct ReviewCommentCard: View {
         .buttonStyle(.plain)
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
-        .accessibilityIdentifier("changes.comment.\(comment.line.id)")
+        .accessibilityIdentifier(comment.isOutdated ? "changes.outdated.\(comment.line.id)" : "changes.comment.\(comment.line.id)")
     }
 }
 
 /// 寫評論的 sheet:引用那一行，取消／儲存;已有評論時可刪除。
 private struct ChangesCommentEditor: View {
     let model: ChangesModel
-    let path: String
-    let line: GitDiffLine
+    let target: EditingComment
     @State private var text = ""
     @Environment(\.dismiss) private var dismiss
     @FocusState private var focused: Bool
+
+    private var existing: GitReviewComment? {
+        target.commentID.flatMap { model.comment(id: $0) } ?? model.comment(on: target.line, in: target.path)
+    }
+
+    private func save(_ body: String) {
+        if let existing {
+            model.updateComment(id: existing.id, body: body)
+        } else {
+            model.setComment(body, on: target.line, in: target.path)
+        }
+        dismiss()
+    }
 
     var body: some View {
         NavigationStack {
             Form {
                 Group {
                     Section {
-                        Text(verbatim: line.diffText)
+                        Text(verbatim: target.line.diffText)
                             .font(.purrdr(.command))
                             .foregroundStyle(.palette(.inkSecondary))
                     }
@@ -416,11 +447,10 @@ private struct ChangesCommentEditor: View {
                             .focused($focused)
                             .accessibilityIdentifier("changes.comment.field")
                     }
-                    if model.comment(on: line, in: path) != nil {
+                    if existing != nil {
                         Section {
                             Button("Delete Comment", role: .destructive) {
-                                model.setComment("", on: line, in: path)
-                                dismiss()
+                                save("")
                             }
                             .destructiveListAction()
                             .accessibilityIdentifier("changes.comment.delete")
@@ -430,7 +460,7 @@ private struct ChangesCommentEditor: View {
                 .listRow()
             }
             .appGroupedList()
-            .navigationTitle(Text("Line \(line.number ?? 0)"))
+            .navigationTitle(Text("Line \(target.line.number ?? 0)"))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -440,15 +470,59 @@ private struct ChangesCommentEditor: View {
                     title: "Save", identifier: "changes.comment.save",
                     isEnabled: !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 ) {
-                    model.setComment(text, on: line, in: path)
-                    dismiss()
+                    save(text)
                 }
             }
         }
         .appSheet(detents: [.medium, .large])
         .onAppear {
-            text = model.comment(on: line, in: path)?.body ?? ""
+            text = existing?.body ?? ""
             focused = true
+        }
+    }
+}
+
+/// 底部送出列與送出前的重新確認(#1723):先重新讀取有評論的差異,沒事就送;有問題的開 sheet 讓使用者決定。
+/// 離開這一頁就取消確認,評論留著。
+private struct ChangesReviewSending: ViewModifier {
+    let model: ChangesModel
+    let submit: (String) -> Void
+    @State private var checking: Task<Void, Never>?
+    @State private var showsProblems = false
+    /// sheet 收掉後才送:送出會把變更頁退掉。
+    @State private var pendingMessage: String?
+
+    func body(content: Content) -> some View {
+        content
+            .safeAreaBar(edge: .bottom) { ChangesReviewBar(model: model, send: check) }
+            .sheet(isPresented: $showsProblems, onDismiss: {
+                if let pendingMessage { submit(pendingMessage) }
+                pendingMessage = nil
+            }) {
+                ChangesRecheckSheet(model: model) { message in
+                    pendingMessage = message
+                    showsProblems = false
+                }
+                .interruptionTask()
+            }
+            .onDisappear {
+                guard let checking else { return }
+                checking.cancel()
+                model.cancelReview()
+                self.checking = nil
+            }
+    }
+
+    private func check() {
+        checking = Task {
+            let message = await model.prepareReview()
+            guard !Task.isCancelled else { return }
+            checking = nil
+            if let message {
+                submit(message)
+            } else if !model.flaggedComments.isEmpty {
+                showsProblems = true
+            }
         }
     }
 }
@@ -456,7 +530,7 @@ private struct ChangesCommentEditor: View {
 /// 底部固定列：「N 則評論，共 M 個檔案」與「送出評論」。沒有評論時不顯示;聊天不能送出時停用並說明。
 private struct ChangesReviewBar: View {
     let model: ChangesModel
-    let submit: (String) -> Void
+    let send: () -> Void
 
     var body: some View {
         if !model.comments.isEmpty {
@@ -465,13 +539,13 @@ private struct ChangesReviewBar: View {
                     .font(.subheadline)
                     .foregroundStyle(.palette(.inkSecondary))
                     .accessibilityIdentifier("changes.review.summary")
-                Button {
-                    if let message = model.takeReview() { submit(message) }
-                } label: {
-                    Label("Send Comments", systemImage: "paperplane.fill")
+                Button(action: send) {
+                    Label(
+                        model.isCheckingReview ? "Checking Changes…" : "Send Comments",
+                        systemImage: "paperplane.fill")
                 }
                 .primaryInlineButton()
-                .disabled(!model.canSendReview)
+                .disabled(!model.canSendReview || model.isCheckingReview)
                 .accessibilityIdentifier("changes.review.send")
                 if !model.canSendReview {
                     Text("You can’t send to this agent right now.")
@@ -482,6 +556,107 @@ private struct ChangesReviewBar: View {
             .frame(maxWidth: .infinity)
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
+        }
+    }
+}
+
+/// 送出前發現有問題的評論:逐則修改或刪除,或照樣送出(不是主要按鈕);左上關閉就是先不送。
+private struct ChangesRecheckSheet: View {
+    let model: ChangesModel
+    let send: (String) -> Void
+    @State private var editing: EditingComment?
+    @State private var checking: Task<Void, Never>?
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Group {
+                    ForEach(model.flaggedComments) { comment in
+                        Section {
+                            FlaggedCommentRow(comment: comment)
+                            Button("Edit Comment") { editing = EditingComment(comment) }
+                                .listAction()
+                                .accessibilityIdentifier("changes.recheck.edit")
+                            Button("Delete Comment", role: .destructive) { model.updateComment(id: comment.id, body: "") }
+                                .destructiveListAction()
+                                .accessibilityIdentifier("changes.recheck.delete")
+                        }
+                    }
+                    Section {
+                        Button(model.isCheckingReview ? "Checking Changes…" : "Check Again", action: checkAgain)
+                            .listAction()
+                            .disabled(!model.canSendReview || model.isCheckingReview)
+                            .accessibilityIdentifier("changes.recheck.retry")
+                        Button("Send Anyway") {
+                            if let message = model.takeReview() { send(message) }
+                        }
+                        .listAction()
+                        .disabled(!model.canSendReview || model.isCheckingReview)
+                        .accessibilityIdentifier("changes.recheck.sendAnyway")
+                    }
+                }
+                .listRow()
+            }
+            .appGroupedList()
+            .navigationTitle("Check Your Comments")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar { SheetCloseToolbar() }
+        }
+        .appSheet(detents: [.medium, .large])
+        .sheet(item: $editing) { target in
+            ChangesCommentEditor(model: model, target: target)
+                .interruptionTask()
+        }
+        .onChange(of: model.flaggedComments.isEmpty) { _, resolved in
+            if resolved { dismiss() }
+        }
+        .onDisappear {
+            guard let checking else { return }
+            checking.cancel()
+            model.cancelReview()
+        }
+    }
+
+    private func checkAgain() {
+        checking = Task {
+            let message = await model.prepareReview()
+            guard !Task.isCancelled else { return }
+            checking = nil
+            if let message { send(message) }
+        }
+    }
+}
+
+/// 一則有問題的評論:位置、當時引用的那一行、評論與原因。
+private struct FlaggedCommentRow: View {
+    let comment: GitReviewComment
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(verbatim: comment.line.number.map { "\(comment.path):\($0)" } ?? comment.path)
+                .font(.footnote)
+                .foregroundStyle(.palette(.inkSecondary))
+            Text(verbatim: comment.line.diffText)
+                .font(.purrdr(.command))
+                .foregroundStyle(.palette(.inkSecondary))
+            Text(verbatim: comment.body)
+                .foregroundStyle(.palette(.ink))
+            Label(reason, systemImage: ErrorLabel.symbolName)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.palette(.ink))
+                .keepsIconColor()
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var reason: LocalizedStringKey {
+        switch comment.issue {
+        case .fileGone: "This file was removed or renamed, or no longer has changes."
+        case .unreadable: "Couldn’t check this line again."
+        case .lineChanged, nil: "This line changed or is gone."
         }
     }
 }

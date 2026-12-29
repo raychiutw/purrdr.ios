@@ -207,19 +207,38 @@ public struct GitDiffStats: Sendable, Equatable {
 
 // MARK: - 行內評論
 
+/// 送出前重新確認差異後，這則評論要使用者決定的原因(#1723)。
+public enum GitReviewIssue: Sendable, Equatable {
+    /// 那一行改了、不見了，或同樣的行有好幾處、分不出是哪一處。
+    case lineChanged
+    /// 檔案已經不在變更裡、被刪除或改名。
+    case fileGone
+    /// 重新讀不到這個檔案的差異(連線失敗、差異過大…):無法確認。
+    case unreadable
+}
+
 /// diff 某一行上的評論。
 public struct GitReviewComment: Sendable, Equatable, Identifiable {
+    public var id = UUID()
     public var path: String
     public var line: GitDiffLine
     public var body: String
+    /// 寫下(或上次確認)時檔案的變更種類與整份差異，重新確認時用來找回那一行。
+    public var fileKind: GitChangeKind
+    public var fileLines: [GitDiffLine]
+    /// 最近一次重新確認的結果;`nil` 是沒有問題(或還沒確認過)。
+    public var issue: GitReviewIssue?
 
-    public init(path: String, line: GitDiffLine, body: String) {
+    public init(path: String, line: GitDiffLine, body: String, fileKind: GitChangeKind = .modified, fileLines: [GitDiffLine] = []) {
         self.path = path
         self.line = line
         self.body = body
+        self.fileKind = fileKind
+        self.fileLines = fileLines
     }
 
-    public var id: String { "\(path)#\(line.id)" }
+    /// 那一行已經對不上目前的差異:不再插在行下面。
+    public var isOutdated: Bool { issue == .lineChanged || issue == .fileGone }
 }
 
 public enum GitReviewMessage {
