@@ -1403,6 +1403,7 @@ public final class ConversationModel {
             workflowModels = [:]
             hasReadHistory = false
             isRefreshing = true
+            clearSubagentStop()
         }
         await read(target)
         carryDraftToContinuedSession()
@@ -1426,6 +1427,7 @@ public final class ConversationModel {
             workflowModels = [:]
             hasReadHistory = false
             isRefreshing = true
+            clearSubagentStop()
         }
         await read(target)
         carryDraftToContinuedSession()
@@ -1448,6 +1450,11 @@ public final class ConversationModel {
             banner = .sourceUnavailable(name)
             phase = .ready
         }
+    }
+
+    private func clearSubagentStop() {
+        subagentStopRequest = nil
+        subagentStop = nil
     }
 
     /// `/branch` 換了 session 而對話接得上:草稿改以新 session 存,重開聊天才找得回來(#1577)。
@@ -2222,6 +2229,71 @@ public final class ConversationModel {
         setEcho(echoID, state: .sent)
     }
 
+    public private(set) var subagentStopRequest: SubagentStopRequest?
+    public private(set) var subagentStop: SubagentStop?
+    /// 清單看得到、但現在不能停的原因。
+    public var subagentStopLock: SubagentStopLock? {
+        if isReadOnly { return .readOnly }
+        if isOffline { return .offline }
+        // 「需要你」的 agent 永不中斷(F6.7)。
+        return agentStatus == .blocked ? .needsAnswer : nil
+    }
+
+    /// 現在可以停某一個:沒有停止原因,也沒有另一個停止在路上。
+    public var canStopSubagent: Bool {
+        features.stop && features.herdrPane && subagentStopLock == nil && !isStopping
+            && (subagentStop == nil || subagentStop?.outcome != nil)
+    }
+
+    /// 只停一個(#1722):先問;沒有停止識別碼的列不能單獨停。
+    public func requestSubagentStop(_ row: ReportedAgentsPane.Row) {
+        guard canStopSubagent, let stopID = row.stopID else { return }
+        subagentStopRequest = SubagentStopRequest(
+            stopID: stopID, kind: row.kind, task: row.task, session: boundSessionID ?? knownSessionID)
+    }
+
+    public func cancelSubagentStop() { subagentStopRequest = nil }
+
+    /// 確認停這一個:先同步取走確認再開 Task(#1002)。確認期間清單變了就不送,不改停別的。
+    @discardableResult
+    public func acceptSubagentStop() -> Task<Void, Never>? {
+        guard let request = subagentStopRequest else { return nil }
+        subagentStopRequest = nil
+        guard canStopSubagent else { return nil }
+        guard let row = agentsPane?.rows.first(where: { $0.stopID == request.stopID }) else {
+            subagentStop = SubagentStop(request: request, outcome: .alreadyEnded)
+            return nil
+        }
+        guard row.kind == request.kind, row.task == request.task else {
+            subagentStop = SubagentStop(request: request, outcome: .targetChanged)
+            return nil
+        }
+        subagentStop = SubagentStop(request: request, outcome: nil)
+        return Task { await performSubagentStop(request) }
+    }
+
+    /// 收掉結果;停止中不收。
+    public func dismissSubagentStop() {
+        if subagentStop?.outcome != nil { subagentStop = nil }
+    }
+
+    private func performSubagentStop(_ request: SubagentStopRequest) async {
+        let delivery = delivery, paneID = paneID, sleep = sleep
+        let outcome = await withTaskGroup(of: SubagentStopOutcome.self) { group in
+            group.addTask { await delivery.stopSubagent(paneID: paneID, stopID: request.stopID, session: request.session) }
+            group.addTask {
+                try? await sleep(Self.stopTimeout)
+                return .unconfirmed
+            }
+            let first = await group.next() ?? .unconfirmed
+            group.cancelAll()
+            return first
+        }
+        // 途中換了對話就不寫。
+        guard subagentStop == SubagentStop(request: request, outcome: nil) else { return }
+        subagentStop?.outcome = outcome
+    }
+
     /// 只剩背景子代理在跑,等使用者確認要不要停(畫面是確認對話框,#1577)。
     public private(set) var backgroundStopRequest: BackgroundStopRequest?
 
@@ -2962,6 +3034,26 @@ public enum StopPhase: Sendable, Equatable {
 }
 
 /// 只剩背景子代理在跑:停之前先問使用者(#1577)。`shells` 是停不掉的背景指令。
+/// 等使用者確認要停的那一個背景子 Agent(#1722):記下確認當下看到的內容,之後清單變了也認得出。
+public struct SubagentStopRequest: Sendable, Equatable {
+    public var stopID: String
+    public var kind: String
+    public var task: String
+    /// 使用者看到清單時的 session。
+    public var session: String?
+}
+
+/// 一次「只停一個」的進度;`outcome` 為 `nil` 是停止中。
+public struct SubagentStop: Sendable, Equatable {
+    public var request: SubagentStopRequest
+    public var outcome: SubagentStopOutcome?
+}
+
+/// 清單看得到、但現在不能停的原因。
+public enum SubagentStopLock: Sendable, Equatable {
+    case readOnly, offline, needsAnswer
+}
+
 public struct BackgroundStopRequest: Sendable, Equatable {
     public var agents: Int
     public var shells: Int

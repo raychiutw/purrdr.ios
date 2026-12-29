@@ -256,6 +256,40 @@ public struct PromptDelivery: Sendable {
         return await stopWithEscape(paneID: paneID)
     }
 
+    /// 只停一個背景子代理(#1722):只經主機、只送一次,沒有送按鍵的後備。
+    public func stopSubagent(paneID: String, stopID: String, session: String?) async -> SubagentStopOutcome {
+        let report: AgentStopReport
+        do {
+            report = try await client.stopAgent(paneID: paneID, target: .subagent(id: stopID), expecting: SendExpectation(session: session))
+        } catch HostServiceError.hostServiceUpdateRequired, HostServiceError.unsupported {
+            return .unsupported
+        } catch HostServiceError.paneChanged {
+            return .conversationChanged
+        } catch HostServiceError.readOnlyDevice {
+            return .failed
+        } catch HostServiceError.agentSourceUnavailable {
+            return .refused
+        } catch HerdrError.herdr(let code, _) where HerdrError.actionNotDoneCodes.contains(code) {
+            return .refused
+        } catch is HerdrError {
+            return .failed
+        } catch is RequestNotSentError {
+            return .failed
+        } catch {
+            // 送出後沒有回覆:不知道停了沒,也不自動再送。
+            return .unconfirmed
+        }
+        return switch report.outcome {
+        case .stopped: .stopped
+        case .alreadyEnded, .nothingRunning: .alreadyEnded
+        case .targetChanged: .targetChanged
+        case .unsupported: .unsupported
+        case .blocked: .needsAnswer
+        case .unreadable: .unreadable
+        case .notStopped, .accepted, .backgroundOnly: .unconfirmed
+        }
+    }
+
     /// `nil`:這台主機(或這個 Agent)不由主機停,什麼都沒送。
     private func stopByHost(paneID: String, target: AgentStopTarget, session: String?, allowsKeyFallback: Bool) async -> StopOutcome? {
         let report: AgentStopReport
@@ -294,6 +328,8 @@ public struct PromptDelivery: Sendable {
         case .unreadable: return allowsKeyFallback && target == .turn ? nil : .unreadable
         case .unsupported: return nil
         case .accepted: return .requested
+        // 只有「只停一個」會回(#1722),停主回合與停全部收不到。
+        case .alreadyEnded, .targetChanged: return .failed
         }
     }
 

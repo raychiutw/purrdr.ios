@@ -23,6 +23,17 @@ public struct DemoHostServiceTransport: HostServiceTransport {
     }
 }
 
+extension DemoHostServiceTransport: SubagentStopping {
+    package func addingStopIDs(to pane: ReportedAgentsPane, paneID: String) async -> ReportedAgentsPane {
+        await host.addingStopIDs(to: pane, paneID: paneID)
+    }
+
+    package func stopSubagent(paneID: String, stopID: String, expectedSession: String?) async throws -> AgentStopReport {
+        try await host.ensureReachable()
+        return await host.stopSubagent(paneID: paneID, stopID: stopID)
+    }
+}
+
 /// 一條 Demo 主機服務連線:收協定訊息、回協定訊息。
 actor DemoHostServiceSession: WebSocketSession {
     static let hostServiceVersion = "0.29.1"

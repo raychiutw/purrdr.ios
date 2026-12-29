@@ -297,6 +297,17 @@
       },
       "comment" : "推播內文(後台 APNs payload 的 loc-key,%@ 是 Agent 種類)"
     },
+    "%@ needs you. Nothing was stopped." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 需要你，沒有停止任何東西。"
+          }
+        }
+      }
+    },
     "%@ of %@ tokens" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2456,6 +2467,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "請到終端機回答，或更新主機服務後就能在這裡回答。"
+          }
+        }
+      }
+    },
+    "Answer the agent’s question before stopping a subagent." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先回答 Agent 的問題，才能停止子 Agent。"
           }
         }
       }
@@ -5580,6 +5602,17 @@
         }
       }
     },
+    "Couldn’t confirm “%@” stopped. Check the list or your host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法確認「%@」停了沒。請看清單，或到電腦上確認。"
+          }
+        }
+      }
+    },
     "Couldn’t connect" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6181,6 +6214,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "送不出停止"
+          }
+        }
+      }
+    },
+    "Couldn’t send Stop. Check the connection and try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止沒有送出。請檢查連線後再試一次。"
           }
         }
       }
@@ -9755,6 +9799,17 @@
         }
       }
     },
+    "It can’t be stopped from here right now. Nothing was stopped." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "現在無法從這裡停止，沒有停止任何東西。"
+          }
+        }
+      }
+    },
     "It can’t be stopped from here right now. Try again, or stop it on your host." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13286,6 +13341,17 @@
         }
       }
     },
+    "Only this subagent is stopped. The chat and other subagents keep running." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只停這一個子 Agent。聊天和其他子 Agent 照常執行。"
+          }
+        }
+      }
+    },
     "Open" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15760,6 +15826,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重新連線"
+          }
+        }
+      }
+    },
+    "Reconnect to stop a subagent." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新連上後才能停止子 Agent。"
           }
         }
       }
@@ -18697,6 +18774,17 @@
         }
       }
     },
+    "Stop" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止"
+          }
+        }
+      }
+    },
     "Stop %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -18726,6 +18814,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "要停止 1 個背景子 Agent 嗎？"
+          }
+        }
+      }
+    },
+    "Stop Subagent" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止子 Agent"
           }
         }
       }
@@ -18785,6 +18884,17 @@
         }
       }
     },
+    "Stop “%@”?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要停止「%@」嗎？"
+          }
+        }
+      }
+    },
     "Stopped" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -18792,6 +18902,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已停止"
+          }
+        }
+      }
+    },
+    "Stopped “%@”" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已停止「%@」"
           }
         }
       }
@@ -18814,6 +18935,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已停止，但背景子 Agent 還在執行"
+          }
+        }
+      }
+    },
+    "Stopping “%@”…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在停止「%@」…"
           }
         }
       }
@@ -20113,6 +20245,17 @@
         }
       }
     },
+    "The conversation changed. Nothing was stopped." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "對話已變更，沒有停止任何東西。"
+          }
+        }
+      }
+    },
     "The current model doesn’t offer that effort level, so nothing was changed." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -20861,6 +21004,17 @@
         }
       }
     },
+    "The list changed. Nothing was stopped." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清單已經變了，沒有停止任何東西。"
+          }
+        }
+      }
+    },
     "The other device said no, so this one wasn’t added. Get a new pairing code to try again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -21000,6 +21154,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "畫面已經變了，請看最新的選項。"
+          }
+        }
+      }
+    },
+    "The screen on your host couldn’t be read. Nothing was stopped." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讀不到電腦上的畫面，沒有停止任何東西。"
           }
         }
       }
@@ -21576,6 +21741,17 @@
         }
       }
     },
+    "This agent can’t stop just one subagent. Use Stop in the chat to stop them all." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個 Agent 不能只停一個子 Agent。請用聊天裡的停止來全部停止。"
+          }
+        }
+      }
+    },
     "This agent doesn’t offer that model right now, so nothing was changed." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -22111,6 +22287,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這支裝置以唯讀方式配對，只能看這個畫面，不能輸入。"
+          }
+        }
+      }
+    },
+    "This device is read-only, so it can’t stop subagents." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台裝置是唯讀的，無法停止子 Agent。"
           }
         }
       }
@@ -27608,6 +27795,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "「%1$@」大小為 %2$@。經中繼傳送會用掉一部分你 Cloudflare 帳號的免費額度。"
+          }
+        }
+      }
+    },
+    "“%@” is no longer in the list. Nothing was stopped." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」已經不在清單上，沒有停止任何東西。"
           }
         }
       }
