@@ -206,6 +206,13 @@ public final class MergedAgentListModel {
         markSeen(route)
     }
 
+    /// 開著的聊天又被點一次(寬視窗的列表欄):和打開一樣清掉未讀,不重複計開著的視窗。
+    public func chatReopened(_ route: ChatRoute) {
+        clearUnreadMark(route)
+        markOpened(route)
+        markSeen(route)
+    }
+
     /// 列上算未讀(選單據此顯示「標成已讀」):有新回覆、使用者標的,或有還沒看過的動態(#1721)。
     public func isUnread(_ tab: SpacesTab) -> Bool {
         tab.hasNewReply || tab.isMarkedUnread || chatSeen.hasUnseenActivity(tab)

@@ -102,6 +102,9 @@ public struct AgentListView: View {
             if let window {
                 content
                     // 對話欄打開與換掉的聊天各記一次開啟時間;開在旁邊的不算未讀(行為規格 F2.6)。
+                    .onChange(of: window.reselections) {
+                        if let chat = window.selectedChat { model.chatReopened(chat) }
+                    }
                     .onChange(of: window.selectedChat, initial: true) { old, new in
                         window.reportVisibleChat(new, to: model)
                     }
