@@ -93,20 +93,18 @@ public struct SendStepClosure: SendStep {
 }
 
 /// 聊天的送出管線有哪些步驟(#566):各步驟以具名欄位給,畫面直接拿到它們,管線不必以型別取回。
-/// 順序固定:機密偵測、Send When Done、離線佇列,最後才是 `custom`(測試或其他步驟)。
+/// 順序固定:機密偵測、離線佇列,最後才是 `custom`(測試或其他步驟)。
 @MainActor
 public struct SendStages {
     public var secretCheck: SecretCheck?
-    public var sendWhenDone: SendWhenDoneStep?
     public var offlineQueue: OfflineQueueStep?
     public var custom: [any SendStep]
 
     public init(
-        secretCheck: SecretCheck? = nil, sendWhenDone: SendWhenDoneStep? = nil,
+        secretCheck: SecretCheck? = nil,
         offlineQueue: OfflineQueueStep? = nil, custom: [any SendStep] = []
     ) {
         self.secretCheck = secretCheck
-        self.sendWhenDone = sendWhenDone
         self.offlineQueue = offlineQueue
         self.custom = custom
     }
@@ -115,14 +113,13 @@ public struct SendStages {
     var steps: [any SendStep] {
         var all: [any SendStep] = []
         if let secretCheck { all.append(secretCheck) }
-        if let sendWhenDone { all.append(sendWhenDone) }
         if let offlineQueue { all.append(offlineQueue) }
         return all + custom
     }
 }
 
 /// 送出管線(#299,spec #298):依序跑步驟，全部通過後由呼叫端交給主機。
-/// 聊天輸入列與 Send When Done 共用;步驟與時鐘都由建立者注入。
+/// 聊天輸入列使用;步驟與時鐘都由建立者注入。
 @MainActor
 public struct SendPipeline {
     public let steps: [any SendStep]

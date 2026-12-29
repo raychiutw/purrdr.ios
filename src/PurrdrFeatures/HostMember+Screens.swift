@@ -94,10 +94,8 @@ extension HostMember {
                 isOnCellular: { [meter = environment.trafficMeter()] in meter?.currentNetwork == .cellular }),
             updates: list.updates,
             // 送出管線(#299):機密偵測在最前面(#302,只在本機判斷),離線時排進這台主機的離線佇列(#301)。
-            // 「做完再送」開著時排進主機的佇列(#305),不經離線佇列。
             sendStages: SendStages(
                 secretCheck: SecretCheck(),
-                sendWhenDone: SendWhenDoneStep(model: SendWhenDoneModel(host: sendWhenDoneHost, paneID: route.paneID)),
                 offlineQueue: OfflineQueueStep(queue: environment.offlineQueues.queue(for: host))),
             // 註記屬於聊天所在的主機(#23)、圖片縮圖讀這台(#225)、變更頁讀這台的 git(#310)、
             // context 取自這台主機服務的 session 狀態(#388、#793)、
@@ -113,7 +111,9 @@ extension HostMember {
                 // 讀對話失敗的原因與作答結果記進診斷(#713;橫幅本身不說原因)。
                 diagnosticEvents: environment.diagnosticEvents(), agentIntegration: agentIntegrationModel(),
                 // 依序送出(#892):與這台主機的離線佇列同一條。
-                sendLane: environment.offlineQueues.lane(for: host)),
+                sendLane: environment.offlineQueues.lane(for: host),
+                // 舊版 app 或其他用戶端留在主機佇列裡的訊息(#305、#1718):看得到、刪得掉。
+                sendWhenDoneQueue: SendWhenDoneModel(host: sendWhenDoneHost, paneID: route.paneID)),
             // 模型目錄(#385、#783):主機快取(主機服務)→ 公開目錄 → 內建對照表。
             modelCatalog: ModelCatalogResolver(host: capabilities.modelCatalog.value, publicCatalog: environment.publicModelCatalog),
             readOnlyDevice: state.readOnly)

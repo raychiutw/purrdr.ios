@@ -1,7 +1,7 @@
 import Foundation
 import PurrdrCore
 
-/// Send When Done(#305):主機服務的 `queue.list`／`queue.add`／`queue.remove`／`queue.reorder` 與推送 `queue.changed`。
+/// Send When Done(#305):主機服務的 `queue.list`／`queue.remove`／`queue.reorder` 與推送 `queue.changed`。
 extension HTTPSHostConnection: SendWhenDoneHosting {
     public func sendWhenDoneAvailability() async -> SendWhenDoneAvailability {
         guard let info = try? await hostServiceInfo(),
@@ -17,15 +17,6 @@ extension HTTPSHostConnection: SendWhenDoneHosting {
         }
         guard case .queueListResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
         return result.queues.map(SendWhenDoneQueue.init)
-    }
-
-    public func sendWhenDoneAdd(paneID: String, text: String, expectedSession: String) async throws -> String {
-        try await requireHostService(.agentObserver)
-        let reply = try await withDeadline(HostCommandDeadline.standard) {
-            try await self.send { .queueAdd(.init(requestId: $0, paneId: paneID, text: text, expectedSession: expectedSession)) }
-        }
-        guard case .queueAddResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
-        return result.itemId
     }
 
     public func sendWhenDoneRemove(paneID: String, itemID: String) async throws {

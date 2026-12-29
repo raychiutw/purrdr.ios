@@ -41,7 +41,7 @@ public enum DialFailure: Sendable, Equatable {
             case .hostIdentityChanged, .hostIdentityMissing, .hostIdentityInvalid, .tlsKeyChanged: return .identityMismatch
             case .notPaired, .deviceTokenInvalid, .deviceTokenRevoked: return .needsPairing
             case .devicePendingApproval, .pairingCodeInvalid, .pairingCodeExpired, .protocolVersionUnsupported, .hostServiceUpdateRequired,
-                .herdrUnavailable, .herdrCapabilityMissing, .readOnlyDevice, .unsupported, .paneChanged, .queueFull, .queueItemUnknown,
+                .herdrUnavailable, .herdrCapabilityMissing, .readOnlyDevice, .unsupported, .paneChanged, .queueItemUnknown,
                 .agentArgumentNotAllowed, .bypassPermissionsDisabled:
                 return .actionRequired
             default: return .unreachable

@@ -775,9 +775,9 @@ public final class ConversationModel {
         offlineQueue?.remove(id)
     }
 
-    /// 管線裡的 Send When Done(#305):輸入列的「做完再送」開關與主機上的佇列;沒有這個步驟時是 `nil`。
-    public var sendWhenDone: SendWhenDoneModel? { features.sendWhenDone ? sendWhenDoneStep?.model : nil }
-    package let sendWhenDoneStep: SendWhenDoneStep?
+    /// 主機上的 Send When Done 佇列(#305);這個聊天沒有時是 `nil`。
+    public var sendWhenDone: SendWhenDoneModel? { features.sendWhenDone ? sendWhenDoneQueue : nil }
+    package let sendWhenDoneQueue: SendWhenDoneModel?
 
     /// 編輯 Send When Done 佇列裡的一則:從主機佇列拿掉，文字放回輸入框(接在目前的草稿前面)。
     public func editSendWhenDone(_ id: SendWhenDoneItem.ID) async {
@@ -926,6 +926,8 @@ public final class ConversationModel {
         public var readLimits: @MainActor () -> TranscriptReadLimits
         /// 同一台主機的依序送出(#892,與離線佇列共用):同一個對話一次只送一則;`nil` 時這個聊天自己一條。
         public var sendLane: SendLane?
+        /// 主機上的 Send When Done 佇列(#305),只讀回與整理,不排入新訊息。
+        public var sendWhenDoneQueue: SendWhenDoneModel?
 
         public init(
             youShouldKnow: YouShouldKnowModel? = nil, agentFiles: AgentFileLoads? = nil,
@@ -933,8 +935,10 @@ public final class ConversationModel {
             agentSessionStatusReaders: [AgentID: any ClaudeSessionStatusReading] = [:],
             onPromptDelivered: (@MainActor () -> Void)? = nil, awayStart: (@MainActor () -> Date?)? = nil,
             operationTimings: OperationTimingSink? = nil, readLimits: @escaping @MainActor () -> TranscriptReadLimits = { .conservative },
-            diagnosticEvents: DiagnosticEvents? = nil, agentIntegration: AgentIntegrationModel? = nil, sendLane: SendLane? = nil
+            diagnosticEvents: DiagnosticEvents? = nil, agentIntegration: AgentIntegrationModel? = nil, sendLane: SendLane? = nil,
+            sendWhenDoneQueue: SendWhenDoneModel? = nil
         ) {
+            self.sendWhenDoneQueue = sendWhenDoneQueue
             self.sendLane = sendLane
             self.agentIntegration = agentIntegration
             self.diagnosticEvents = diagnosticEvents
@@ -998,7 +1002,7 @@ public final class ConversationModel {
         sendLane = links.sendLane ?? SendLane(diagnostics: { [events = links.diagnosticEvents] in events ?? .discarding })
         screens = PaneScreenRound()
         secretCheck = sendStages.secretCheck
-        sendWhenDoneStep = sendStages.sendWhenDone
+        sendWhenDoneQueue = links.sendWhenDoneQueue
         offlineQueueStep = sendStages.offlineQueue
         youShouldKnow = links.youShouldKnow
         agentFiles = links.agentFiles

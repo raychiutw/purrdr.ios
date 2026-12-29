@@ -5,7 +5,6 @@ import PurrdrCore
 public actor FakeSendWhenDoneHost: SendWhenDoneHosting {
     public enum Call: Equatable, Sendable {
         case queues
-        case add(paneID: String, text: String, expectedSession: String)
         case remove(paneID: String, itemID: String)
         case reorder(paneID: String, itemIDs: [String])
     }
@@ -17,7 +16,6 @@ public actor FakeSendWhenDoneHost: SendWhenDoneHosting {
     public var failure: (any Error)?
     private var queues: [String: SendWhenDoneQueue]
     private var observers: [AsyncThrowingStream<SendWhenDoneChange, any Error>.Continuation] = []
-    private var nextItem = 0
 
     public init(availability: SendWhenDoneAvailability = .available, queues: [SendWhenDoneQueue] = []) {
         self.availability = availability
@@ -32,18 +30,6 @@ public actor FakeSendWhenDoneHost: SendWhenDoneHosting {
         calls.append(.queues)
         try throwFailure()
         return Array(queues.values)
-    }
-
-    public func sendWhenDoneAdd(paneID: String, text: String, expectedSession: String) async throws -> String {
-        calls.append(.add(paneID: paneID, text: text, expectedSession: expectedSession))
-        try throwFailure()
-        nextItem += 1
-        let item = SendWhenDoneItem(id: "q\(nextItem)", text: text, expectedSession: expectedSession)
-        var queue = queues[paneID] ?? SendWhenDoneQueue(paneID: paneID, items: [])
-        queue.items.append(item)
-        queues[paneID] = queue
-        broadcast(SendWhenDoneChange(queue: queue))
-        return item.id
     }
 
     public func sendWhenDoneRemove(paneID: String, itemID: String) async throws {
