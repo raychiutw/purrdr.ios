@@ -34,6 +34,13 @@ final class HerdrSetupUITests: XCTestCase {
         app.buttons["guide.save"].tapWhenReady(timeout: 15)
         app.continuePastHostServiceCheck()
 
+        // 一個工具都沒裝:兩個地位相同,使用者選 herdr。
+        let herdr = app.buttons["toolChoice.herdr"]
+        XCTAssertTrue(herdr.waitUntilExists(timeout: 15), "沒有請使用者選工具\n\(app.debugDescription)")
+        XCTAssertTrue(app.buttons["toolChoice.orca"].exists)
+        app.scrollIntoView(herdr, timeout: 5)
+        herdr.tap()
+
         let install = app.buttons["herdrSetup.primary"]
         XCTAssertTrue(install.waitUntilExists(timeout: 15), "沒有停在「還差一步」\n\(app.debugDescription)")
         XCTAssertTrue(app.buttons["guide.herdrLater"].exists, "沒有「稍後再裝」")
@@ -46,8 +53,8 @@ final class HerdrSetupUITests: XCTestCase {
     @MainActor
     func testChatListEmptyStateFailureThenRetry() {
         let app = XCUIApplication.launchUITesting(flags: [.seedHost, .demoHerdrSetupFails])
-        let finish = app.buttons["agentList.finishSetup"]
-        XCTAssertTrue(finish.waitUntilExists(timeout: 15), "聊天列表沒有「完成設定」\n\(app.debugDescription)")
+        let finish = app.buttons["agentList.setUp.herdr"]
+        XCTAssertTrue(finish.waitUntilExists(timeout: 15), "聊天列表沒有請使用者選工具\n\(app.debugDescription)")
         finish.tap()
         XCTAssertTrue(app.navigationBars["Set Up herdr"].waitUntilExists(timeout: 10) || app.staticTexts["Set Up herdr"].exists, "herdr 頁沒有標題")
 
@@ -74,9 +81,42 @@ final class HerdrSetupUITests: XCTestCase {
         let app = XCUIApplication.launchUITesting(
             flags: [.seedHost, .demoHerdrMissing], arguments: ["-AppleLanguages", "(zh-Hant)", "-AppleLocale", "zh_TW"],
             contentSize: "UICTContentSizeCategoryAccessibilityXXXL")
-        XCTAssertTrue(app.buttons["agentList.finishSetup"].waitUntilExists(timeout: 15))
-        XCTAssertTrue(app.staticTexts["打開主機完成設定。"].exists, "輔助字級也要有說明")
-        app.buttons["agentList.finishSetup"].tapWhenReady(timeout: 15)
+        XCTAssertTrue(app.buttons["agentList.setUp.herdr"].waitUntilExists(timeout: 15))
+        XCTAssertTrue(app.staticTexts["選一個要在這台主機使用的工具,另一個之後也能加。"].exists, "輔助字級也要有說明")
+        app.scrollIntoView(app.buttons["agentList.setUp.herdr"], timeout: 5)
+        app.buttons["agentList.setUp.herdr"].tapWhenReady(timeout: 15)
         XCTAssertTrue(app.buttons["herdrSetup.primary"].waitUntilExists(timeout: 10))
+    }
+
+    /// 只有 Orca 的主機(#1716):聊天照常、herdr 那一列只寫沒有安裝、看得到 Agent 設定;「＋」先說明要在主機上開始。
+    @MainActor
+    func testOrcaOnlyHostWorksAndExplainsNewChat() {
+        let app = XCUIApplication.launchUITesting(flags: [.seedHost, .demoHerdrMissing, .demoAgentSources])
+        let row = app.element("spaces.tab.5EED0000-0000-4000-8000-000000000001/orca:demo-1")
+        XCTAssertTrue(app.reveal(row), "列表上沒有 Orca 那一列\n\(app.debugDescription)")
+
+        app.buttons["toolbar.newChat"].tapWhenReady()
+        XCTAssertTrue(app.element("newChat.blocked").waitUntilExists(timeout: 10), "「＋」沒有先說明")
+        XCTAssertTrue(app.staticTexts["Start Chats on Your Host"].waitUntilExists(timeout: 5))
+        XCTAssertTrue(app.buttons["newChat.setUp.herdr"].exists)
+
+        app.navigationBars.buttons.firstMatch.tap()
+        app.openHostDetail()
+        app.openHostAgentsList()
+        let herdr = app.element("hosts.ade.herdr")
+        XCTAssertTrue(app.scrollIntoView(herdr, search: .up, limit: 12, timeout: 10))
+        XCTAssertTrue(herdr.label.contains("Not Installed"), herdr.label)
+    }
+
+    /// Orca 裝了還沒連接(#1716):空白列表直接帶到它的連接步驟。
+    @MainActor
+    func testUnconnectedOrcaLeadsToItsSteps() {
+        let app = XCUIApplication.launchUITesting(flags: [.seedHost, .demoHerdrMissing, .demoAgentSourceNotPaired])
+        let finish = app.buttons["agentList.finishSetup"]
+        XCTAssertTrue(app.staticTexts["Connected · Orca Isn’t Connected Yet"].waitUntilExists(timeout: 15), "標題沒有說 Orca 還沒連接\n\(app.debugDescription)")
+        finish.tap()
+        XCTAssertTrue(app.element("ade.page").waitUntilExists(timeout: 10))
+        let command = app.staticTexts["purrdr orca connect"].firstMatch
+        XCTAssertTrue(app.scrollIntoView(command, search: .down, limit: 20, timeout: 5), "沒有連接指令")
     }
 }

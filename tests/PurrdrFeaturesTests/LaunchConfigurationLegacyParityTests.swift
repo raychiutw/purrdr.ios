@@ -64,6 +64,7 @@ struct LaunchConfigurationLegacyParityTests {
         ("-demoCompanions", [], { $0.showsDemoCompanions }),
         ("-selectDemo", [], { $0.selectsDemo }),
         ("-demoAgentSources", [], { $0.demoAgentSource == .connected }),
+        ("-demoAgentSourceNotPaired", [], { $0.demoAgentSource == .notPaired }),
         ("-demoAgentSourceNotRunning", [], { $0.demoAgentSource == .notRunning }),
         ("-demoAgentSourceReconnect", [], { $0.demoAgentSource == .reconnectRequired }),
         ("-demoAgentSourceUnsupported", [], { $0.demoAgentSource == .unsupportedVersion }),
