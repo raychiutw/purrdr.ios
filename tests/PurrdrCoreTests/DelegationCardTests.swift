@@ -130,6 +130,8 @@ struct DelegationCardTests {
             case .note: "note"
             case .shell: "shell"
             case .agentFile: "file"
+            case .agentMail: "mail"
+            case .quiet: "quiet"
             }
         }
 

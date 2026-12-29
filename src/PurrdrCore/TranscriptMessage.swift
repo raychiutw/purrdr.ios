@@ -60,6 +60,41 @@ public enum TranscriptPart: Sendable, Equatable, Codable {
     case shellOutput(ShellOutput)
     /// Agent 寫入或修改的主機檔案(#224):成為檔案卡片。
     case agentFile(AgentFileReference)
+    /// Agent 之間互相寄的訊息(主機給的片段,#1727):成為左側灰底卡片,不是使用者的話。
+    case agentMessages(AgentMessages)
+    /// 整則回覆只是「沒有要回報的事」(主機給的片段,#1727)。
+    case quiet
+}
+
+/// 一則 `agentMessages` 片段。
+public struct AgentMessages: Sendable, Equatable, Codable {
+    public enum Direction: String, Sendable, Equatable, Codable {
+        /// 別的 Agent 寄給這段對話。
+        case received
+        /// 這段對話寄出(交給別的 Agent)。
+        case sent
+    }
+
+    public var direction: Direction
+    public var items: [AgentMail]
+
+    public init(direction: Direction, items: [AgentMail]) {
+        self.direction = direction
+        self.items = items
+    }
+}
+
+/// 一封訊息:寄件者(寄出時是收件者)、主旨、內文。名稱與主旨可能沒有。
+public struct AgentMail: Sendable, Equatable, Codable {
+    public var name: String?
+    public var subject: String?
+    public var body: String
+
+    public init(name: String?, subject: String?, body: String) {
+        self.name = name
+        self.subject = subject
+        self.body = body
+    }
 }
 
 /// 中斷的種類。

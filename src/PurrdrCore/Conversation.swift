@@ -20,6 +20,10 @@ public enum ConversationItem: Sendable, Equatable, Identifiable {
     case shell(ShellRun)
     /// 檔案卡片：Agent 寫入或修改的檔案(#224)。
     case agentFile(AgentFileCard)
+    /// Agent 之間的訊息卡片:連續的同方向訊息收成一張(#1727)。
+    case agentMail(AgentMailCard)
+    /// 淡色的「沒有要回報的事」(那一輪什麼都沒做時才有,#1727)。
+    case quiet(QuietNote)
 
     public var id: String {
         switch self {
@@ -32,8 +36,47 @@ public enum ConversationItem: Sendable, Equatable, Identifiable {
         case .workflow(let item): item.id
         case .shell(let item): item.id
         case .agentFile(let item): item.id
+        case .agentMail(let item): item.id
+        case .quiet(let item): item.id
         }
     }
+}
+
+public struct AgentMailCard: Sendable, Equatable {
+    public struct Entry: Sendable, Equatable, Identifiable {
+        public var id: String
+        public var mail: AgentMail
+        public var date: Date?
+
+        public init(id: String, mail: AgentMail, date: Date?) {
+            self.id = id
+            self.mail = mail
+            self.date = date
+        }
+    }
+
+    /// 列身分:第一次出現時的第一封,之後接上或往前補都不改。
+    public var id: String
+    public var direction: AgentMessages.Direction
+    public var entries: [Entry]
+
+    public init(id: String, direction: AgentMessages.Direction, entries: [Entry]) {
+        self.id = id
+        self.direction = direction
+        self.entries = entries
+    }
+
+    /// 出現過的名稱(不重複,依序);沒有名稱的不列。
+    public var names: [String] {
+        var seen = Set<String>()
+        return entries.compactMap(\.mail.name).filter { !$0.isEmpty && seen.insert($0).inserted }
+    }
+}
+
+public struct QuietNote: Sendable, Equatable {
+    public var id: String
+
+    public init(id: String) { self.id = id }
 }
 
 public struct UserBubble: Sendable, Equatable {
@@ -410,6 +453,20 @@ public enum Conversation {
         /// 有「只能整份重建才對得上」的跨頁相依(找不到卡片的通知、沒有呼叫的檔案路徑、沒有指令的輸出…),不能增量往上補。
         var needsFullRebuildToPrepend = false
 
+        // MARK: 這一輪的狀態(「沒有要回報的事」只在什麼都沒做時顯示,#1727)
+
+        /// 這一輪(使用者訊息或收到的訊息之後)有沒有做事;思考不算。
+        var turnDidWork = false
+        /// 這批訊息裡看得到這一輪是從哪裡開始的。
+        var sawTurnStart = false
+        /// 顯示了淡色一行、但還沒看到這一輪的開頭:往前補到做過事的舊頁時要整份重建。
+        var showsUnanchoredQuiet = false
+
+        mutating func startTurn() {
+            turnDidWork = false
+            sawTurnStart = true
+        }
+
         struct OrphanResult {
             var callID: String?
             var text: String
@@ -438,12 +495,14 @@ public enum Conversation {
                     userTexts.append(text)
                 case .text(let text):
                     close()
+                    turnDidWork = true
                     items.append(.agentText(AgentText(id: partID, markdown: text, date: message.date)))
                 case .thinking(let text):
                     append(ToolStep(id: partID, kind: .thinking(text)))
                 case .toolCall(let callID, let name, let input, let path, let displayName):
                     let call = ToolCallStep(name: displayName ?? name, category: Conversation.category(ofTool: name),
                                             input: input, path: path, result: nil, isError: false)
+                    turnDidWork = true
                     let location = append(ToolStep(id: partID, kind: .call(call)))
                     if let callID { callsByID[callID] = location } else { callsWithoutID.append(location) }
                     if let callID, let path { callPaths[callID] = path }
@@ -466,6 +525,7 @@ public enum Conversation {
                     }
                 case .delegation(let call):
                     close()
+                    turnDidWork = true
                     addCard(call, id: partID, date: message.date)
                 case .taskNotification(let notification):
                     if !report(notification) { needsFullRebuildToPrepend = true }
@@ -473,6 +533,7 @@ public enum Conversation {
                     if let index = delegationsByTask[from] { handBack(text, at: index) } else { needsFullRebuildToPrepend = true }
                 case .skill(let name):
                     close()
+                    turnDidWork = true
                     items.append(.skill(SkillLoaded(id: partID, name: name)))
                 case .note(let text):
                     close()
@@ -484,6 +545,7 @@ public enum Conversation {
                     images += count
                 case .shellInput(let command):
                     close()
+                    startTurn()
                     items.append(.shell(ShellRun(id: partID, command: command, date: message.date, output: .running)))
                     pendingShell = items.count - 1
                 case .shellOutput(let output):
@@ -493,6 +555,14 @@ public enum Conversation {
                     } else {
                         needsFullRebuildToPrepend = true
                     }
+                case .agentMessages(let messages):
+                    close()
+                    addMail(messages, partID: partID, date: message.date)
+                case .quiet:
+                    guard !turnDidWork else { break }
+                    close()
+                    if !sawTurnStart { showsUnanchoredQuiet = true }
+                    items.append(.quiet(QuietNote(id: partID)))
                 case .agentFile(var file):
                     if file.path.isEmpty {
                         // Read 圖片：路徑取自同一行工具結果對應的呼叫;呼叫不在視窗內就不顯示。
@@ -510,9 +580,27 @@ public enum Conversation {
             let content = message.userContent(texts: userTexts, images: images)
             if !content.text.isEmpty || content.imageCount > 0 || !content.filePaths.isEmpty {
                 close()
+                startTurn()
                 items.append(.user(UserBubble(
                     id: message.id, text: content.text, date: message.date, imageCount: content.imageCount,
                     imagePaths: content.imagePaths, filePaths: content.filePaths)))
+            }
+        }
+
+        /// 同方向、緊接著的訊息併進同一張卡;其他任何一列夾在中間就另起一張。
+        mutating func addMail(_ messages: AgentMessages, partID: String, date: Date?) {
+            let entries = messages.items.enumerated().map { index, mail in
+                AgentMailCard.Entry(id: index == 0 ? partID : "\(partID):\(index)", mail: mail, date: date)
+            }
+            if case .agentMail(var card) = items.last, card.direction == messages.direction {
+                card.entries += entries
+                items[items.count - 1] = .agentMail(card)
+            } else {
+                items.append(.agentMail(AgentMailCard(id: partID, direction: messages.direction, entries: entries)))
+            }
+            switch messages.direction {
+            case .received: startTurn()
+            case .sent: turnDidWork = true
             }
         }
 
@@ -704,6 +792,11 @@ public enum Conversation {
         mutating func prepend(_ older: Builder) -> Bool {
             guard !needsFullRebuildToPrepend, !items.isEmpty, older.pendingShell == nil,
                   generatedImages.isDisjoint(with: older.generatedImages) else { return false }
+            // 淡色一行的顯示與否、訊息卡片的合併跨過頁界時,整份重建(列身分由時間軸沿用)。
+            if showsUnanchoredQuiet, older.turnDidWork { return false }
+            if case .agentMail(let first) = items.first, case .agentMail(let last) = older.items.last, first.direction == last.direction {
+                return false
+            }
             var older = older
 
             // 這邊找不到呼叫的結果,依序回頭補到舊頁的呼叫;補不上的留著等更舊的頁。
@@ -770,6 +863,9 @@ public enum Conversation {
             generatedImages.formUnion(older.generatedImages)
             orphans = older.orphans + remaining
             needsFullRebuildToPrepend = older.needsFullRebuildToPrepend
+            showsUnanchoredQuiet = older.showsUnanchoredQuiet || (!older.sawTurnStart && showsUnanchoredQuiet)
+            turnDidWork = sawTurnStart ? turnDidWork : (older.turnDidWork || turnDidWork)
+            sawTurnStart = sawTurnStart || older.sawTurnStart
             items.replaceAll(newItems.values)
             return true
         }

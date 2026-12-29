@@ -37,6 +37,8 @@ package final class TranscriptFeed {
         case readFailed(any Error)
         /// 追蹤又收到內容:先前的讀取失敗橫幅可以收起。
         case recovered
+        /// 主機換了這段對話的建議提示詞(`nil` 是拿掉);頁面沒帶欄位不會有這個事件。
+        case suggestion(String?)
     }
 
     /// 一次 `read` 的結果。
@@ -470,6 +472,7 @@ package final class TranscriptFeed {
             var snapshotPage = page
             if replacing { snapshotPage.reset = true }
             if let cursor = page.cursor { channelCursor = cursor }
+            if let suggestion = page.suggestion { onEvent?(.suggestion(suggestion.text)) }
             next.metadata = ConversationPageDecoding.metadata(applying: snapshotPage, to: next.metadata)
             progress = ConversationPageDecoding.progress(applying: snapshotPage, to: progress)
             if replacing {
@@ -775,7 +778,7 @@ package final class TranscriptFeed {
                 switch part {
                 case .text(let text):
                     if message.role == .user { userTexts.append(text) } else { return true }
-                case .delegation, .skill, .note, .shellInput, .agentFile: return true
+                case .delegation, .skill, .note, .shellInput, .agentFile, .agentMessages, .quiet: return true
                 case .images(let count): images += count
                 default: break
                 }

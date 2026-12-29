@@ -1421,7 +1421,6 @@ public final class ConversationModel {
 
     /// 其他來源的聊天:能不能讀只看主機給的能力與參照;不看 Agent 種類、不等 session、不談 herdr 整合。
     private func readSourceConversation(_ agent: Agent, sources: [AgentSourceStatus]) async {
-        clearSuggestion()
         guard let target = agent.transcriptTarget else {
             // 來源能不能用看主機回報的狀態;好好的只是這段對話不能讀,已經讀過的留在畫面上。
             if sources.contains(where: { $0.id == agent.source?.id && $0.state != .available }) {
@@ -1433,6 +1432,7 @@ public final class ConversationModel {
         }
         waitingSince = nil
         if await feed.bind(to: target) {
+            hostSuggestion = nil
             workflowModels = [:]
             hasReadHistory = false
             isRefreshing = true
@@ -1698,6 +1698,7 @@ public final class ConversationModel {
     private func handle(_ event: TranscriptFeed.Event) {
         switch event {
         case .delta(let delta): apply(delta)
+        case .suggestion(let text): hostSuggestion = text
         case .readFailed(let error): showReadFailure(error)
         case .recovered: if banner == .readFailed || banner == .refreshFailed { banner = nil }
         }
@@ -2128,6 +2129,7 @@ public final class ConversationModel {
         let text = outgoing.text
         // 送出後舊建議已不適用;下次完成時重讀(herdr 可能來不及回報工作中,#123)。
         clearSuggestion()
+        hostSuggestion = nil
         let sentImages = attachments
         let echo = PromptEcho(
             id: UUID().uuidString, text: text, date: clock.now(), knownUserIDs: userMessageIDs,
@@ -2478,7 +2480,14 @@ public final class ConversationModel {
 
     /// 輸入列上方要顯示的 Claude Code 建議提示詞;沒有建議、或輸入框已有文字時為 `nil`
     /// (不蓋掉使用者打的字，#121 故事 4)。
-    public var suggestion: String? { draft.isEmpty ? detectedSuggestion : nil }
+    public var suggestion: String? {
+        guard draft.isEmpty else { return nil }
+        guard let source = currentAgent?.source else { return detectedSuggestion }
+        // 其他對話來源:主機推送的那一句,只有能送、連得上、不在工作或等回覆時給看(#1728)。
+        guard source.capabilities.contains(.send), !isOffline, !hasAwaitingRequest,
+              agentStatus != .working, agentStatus != .blocked else { return nil }
+        return hostSuggestion
+    }
 
     /// 輸入框上方這時要顯示的一樣(需要你 > 工作中(停止列) > 建議卡,#240)。
     public var topAccessory: ComposerTopAccessory? {
@@ -2761,6 +2770,8 @@ public final class ConversationModel {
 
     /// 從 Pane 畫面認出的建議(輸入框有字時保留，清空後再顯示)。
     private var detectedSuggestion: String?
+    /// 其他對話來源:主機隨對話推送的建議(`ConversationPage.suggestion`);herdr 聊天不用它。
+    private var hostSuggestion: String?
     /// 這段完成期間還能讀幾次畫面找建議。Claude Code 回完之後才另外產生建議，第一次讀常常還沒有，
     /// 所以沒讀到時之後的輪詢再讀，讀到就停;次數有上限(指令預算 R-F01)。離開完成、送出、離線時重來。
     @ObservationIgnored private var suggestionReadsLeft = ConversationModel.suggestionReadLimit
@@ -2891,6 +2902,7 @@ public final class ConversationModel {
 
     /// 解除目前的對話綁定。`keepingDisplay` 時畫面上的訊息留到新內容讀回來(#329),`isRefreshing` 標示讀取中。
     private func unbind(keepingDisplay: Bool = false) {
+        hostSuggestion = nil
         workflowModels = [:]
         hasReadHistory = false
         feed.unbind(keepingDisplay: keepingDisplay)
