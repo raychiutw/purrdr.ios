@@ -94,6 +94,12 @@ public final class AgentListModel {
         await refreshPreviews(namedPanes: [])
     }
 
+    /// 使用者往下拉重新載入:重讀快照;狀態沒變的聊天也核對預覽(由 `run()` 接著讀)。
+    package func reload() async {
+        isPreviewRecheckDue = true
+        await updates.load()
+    }
+
     /// 即時更新(與聊天畫面共用主機更新來源)並跟著快照更新預覽，直到所在的 task 被取消。只在畫面可見、app 在前景時執行。
     /// 預覽在快照讀取之外讀(慢的預覽不延後下一份快照);讀取期間到的快照併成讀完後的下一次。
     public func run() async {

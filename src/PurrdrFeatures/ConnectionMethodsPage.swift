@@ -74,6 +74,7 @@ struct ConnectionMethodsPage: View {
             if rows.count >= 2 { failoverSection }
         }
         .appGroupedList()
+        .pullToReload { await hosts.agentList.reload(only: .host(hostID)) }
         #if os(iOS)
         // 2 組以上:排序圖示常駐(編輯模式恆開,沒有刪除鈕——移除走明細選單或長按選單)。
         .environment(\.editMode, .constant(rows.count >= 2 ? .active : .inactive))

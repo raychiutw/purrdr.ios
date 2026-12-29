@@ -107,6 +107,8 @@ public struct ConversationView: View {
                 if isEmptyState {
                     // 撐滿可用空間：輸入列(底部的 safeAreaBar)才會貼在畫面底部，不跟著佔位內容置中(#114)。
                     placeholder
+                        // 沒有按鈕的說明不攔觸控:手指按在說明上也拉得到底下的訊息列表(往下拉重新載入)。
+                        .allowsHitTesting(model.phase == .missingSession || model.phase == .needsIntegration)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }

@@ -260,6 +260,7 @@ struct ADEPage: View {
             .padding(16)
             .frame(maxWidth: .infinity)
         }
+        .pullToReload { await hosts.member(for: host).adeStatusModel()?.refresh() }
         .accessibilityIdentifier("ade.page")
         .navigationTitle(ade.name)
         .hidesCollapsedTitle()

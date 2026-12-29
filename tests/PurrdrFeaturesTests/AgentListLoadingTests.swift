@@ -193,6 +193,68 @@ struct AgentListLoadingTests {
         #expect(model.failures.isEmpty)
     }
 
+    // MARK: - 往下拉重新載入
+
+    @Test("往下拉:連上的主機重讀清單,主機上關掉的聊天消失")
+    func reloadReadsLoadedHostsAgain() async throws {
+        let lab = FakeHostConnection()
+        await lab.expect(.snapshot, wire: Self.snapshot)
+        let model = MergedAgentListModel()
+        model.update(sources: [Self.source(Self.lab, name: "Lab", connection: lab, clock: Clock())], selected: Self.lab)
+        await model.load()
+        #expect(model.sections.flatMap(\.rows).count == 3)
+
+        await lab.expect(.snapshot, wire: Fixtures.modifiedLine("session.snapshot.ndjson") { SnapshotEdit.removeAgent("w1:pB", in: &$0) })
+        await model.reload()
+
+        #expect(model.sections.flatMap(\.rows).count == 2)
+        #expect(await lab.disconnectCount == 0, "連上的主機不該斷線重連")
+    }
+
+    @Test("往下拉:讀不到的主機改回連線中重新連線,不拖住轉圈,連上的主機照常重讀")
+    func reloadReconnectsFailedHostsWithoutWaiting() async throws {
+        let clock = Clock()
+        let studio = FakeHostConnection()
+        await studio.expect(.snapshot, wire: Self.snapshot)
+        let lab = FakeHostConnection()
+        let model = MergedAgentListModel()
+        model.update(sources: [
+            Self.source(Self.studio, name: "Studio", connection: studio, clock: clock),
+            Self.source(Self.lab, name: "Lab", connection: lab, clock: clock),
+        ], selected: Self.studio)
+        await model.load()
+        #expect(model.failures.map(\.host) == [Self.lab])
+        let before = await studio.requests.count
+
+        await studio.expect(.snapshot, wire: Self.snapshot)
+        await model.reload()
+
+        #expect(await studio.requests.count == before + 1)
+        #expect(model.failures.isEmpty)
+        #expect(model.hostStatuses(at: clock.now).map(\.state) == [.connecting])
+        try await waitUntil { await lab.disconnectCount == 1 }
+    }
+
+    @Test("在一台主機的頁面往下拉:只重讀那一台")
+    func reloadOnlyOneHost() async throws {
+        let clock = Clock()
+        let (studio, lab) = (FakeHostConnection(), FakeHostConnection())
+        for connection in [studio, lab] { await connection.expect(.snapshot, wire: Self.snapshot) }
+        let model = MergedAgentListModel()
+        model.update(sources: [
+            Self.source(Self.studio, name: "Studio", connection: studio, clock: clock),
+            Self.source(Self.lab, name: "Lab", connection: lab, clock: clock),
+        ], selected: Self.studio)
+        await model.load()
+        let before = (await studio.requests.count, await lab.requests.count)
+
+        await lab.expect(.snapshot, wire: Self.snapshot)
+        await model.reload(only: Self.lab)
+
+        #expect(await studio.requests.count == before.0)
+        #expect(await lab.requests.count == before.1 + 1)
+    }
+
     // MARK: - 前景重撥的卡住重建、再試一次(#1211)
 
     @Test("前景重撥:連線中超過 15 秒就丟掉卡住的連線、重新讀一次(回報重建台數);未滿 15 秒沿用不動")

@@ -275,6 +275,6 @@ private struct RelayUsageLoading: ViewModifier {
     func body(content: Content) -> some View {
         content
             .task(id: scenePhase == .active) { if scenePhase == .active { await model?.load() } }
-            .refreshable { await model?.load() }
+            .pullToReload { await model?.load() }
     }
 }

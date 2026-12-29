@@ -560,6 +560,17 @@ public final class MergedAgentListModel {
         }
     }
 
+    /// 使用者往下拉重新載入:連上的主機重讀(等讀完);讀不到的重新連線,不等它——狀態列自己會顯示「連線中」。
+    /// - Parameter host: 只重新載入這一台;`nil` 是全部。
+    public func reload(only host: HostSelection? = nil) async {
+        let targets = sources.filter { host == nil || $0.host == host }
+        let connected = targets.map(\.list).filter { $0.phase == .loaded }
+        retry(targets)
+        await withTaskGroup(of: Void.self) { group in
+            for list in connected { group.addTask { await list.reload() } }
+        }
+    }
+
     /// 每台主機各自的即時更新，同時進行，直到所在的 task 被取消。一台卡在退避不會擋住其他台。
     ///
     /// iPad 多視窗時每個視窗都會呼叫;每台主機的迴圈經 `AgentListModel.liveUpdates` 共用，各只跑一份(#31)。
@@ -599,7 +610,9 @@ public final class MergedAgentListModel {
 
     /// 「再試一次」:讀不到的主機各自重試並改回連線中(取消 Tailscale 重新驗證而停著的，重新開始即時更新);
     /// 還在連的主機丟掉卡住的連線重新開始(#221)。
-    public func retry() {
+    public func retry() { retry(sources) }
+
+    private func retry(_ sources: [Source]) {
         for source in sources where source.list.phase != .loaded {
             if source.list.isWaitingForRetry {
                 Task { await source.list.load() }

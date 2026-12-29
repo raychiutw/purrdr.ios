@@ -73,6 +73,10 @@ public struct PlusView: View {
             .listRow()
         }
         .appSheetList()
+        .pullToReload {
+            await model.loadPlans()
+            await model.refresh()
+        }
         // 識別碼要在加底部 inset 之前套:放在 inset 之後會往下蓋掉釘住的訂閱鈕自己的 `plus.subscribe`。
         .accessibilityIdentifier("plus.list")
         .safeAreaInset(edge: .bottom, spacing: 0) {

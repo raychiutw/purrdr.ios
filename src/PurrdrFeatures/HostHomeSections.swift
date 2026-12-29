@@ -86,7 +86,7 @@ struct HostNotificationsSection: View {
         }
     }
 
-    private func load() async {
+    func load() async {
         guard !needsSignIn else { return }
         // 只查已開啟的主機:未開啟的不為了顯示裝置數另開連線。
         if let push, push.support == .supported, push.model.state == .on {
