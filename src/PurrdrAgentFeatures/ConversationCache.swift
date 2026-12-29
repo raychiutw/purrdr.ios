@@ -1,5 +1,6 @@
 import Foundation
 import PurrdrCore
+import Synchronization
 
 /// 對話的本地快取(行為規格 F5.2)。離線時顯示、開啟時秒開。
 ///
@@ -9,17 +10,18 @@ public protocol ConversationCache: Sendable {
     func load(chatKey: String) async -> CachedConversation?
     func save(_ conversation: CachedConversation, chatKey: String) async
     func remove(chatKey: String) async
-    /// 移除 key 以 `prefix` 開頭的所有聊天(刪除主機時清掉那台主機的快取)。
-    func removeAll(chatKeyPrefix prefix: String) async
+    /// 移除 key 以 `prefix` 開頭的所有聊天(刪除主機時清掉那台主機的快取);回傳是否真的刪掉了。
+    @discardableResult
+    func removeAll(chatKeyPrefix prefix: String) async -> Bool
     /// 同步讀取記憶體裡最近開過的聊天(打開聊天時直接有內容,不等非同步讀取);沒有記憶體層的實作回 `nil`。
     func cachedConversation(chatKey: String) -> CachedConversation?
     /// 全部清除過幾次(#1724):讀取開始時記下,之後變了就不把讀到的內容存回。
+    /// 沒有預設值:每個實作自己算,包裝的要把底層的次數一起轉出去(不依賴包裝順序)。
     var eraseGeneration: Int { get }
 }
 
 extension ConversationCache {
     public func cachedConversation(chatKey: String) -> CachedConversation? { nil }
-    public var eraseGeneration: Int { 0 }
 }
 
 /// 某台主機的對話快取：key 前面加上主機身分，因為 pane id(`w1:p1`)在每台主機都會重複(行為規格 F1.3)。
@@ -38,7 +40,8 @@ public struct HostScopedConversationCache: ConversationCache {
     public func load(chatKey: String) async -> CachedConversation? { await base.load(chatKey: prefix + chatKey) }
     public func save(_ conversation: CachedConversation, chatKey: String) async { await base.save(conversation, chatKey: prefix + chatKey) }
     public func remove(chatKey: String) async { await base.remove(chatKey: prefix + chatKey) }
-    public func removeAll(chatKeyPrefix: String) async { await base.removeAll(chatKeyPrefix: prefix + chatKeyPrefix) }
+    @discardableResult
+    public func removeAll(chatKeyPrefix: String) async -> Bool { await base.removeAll(chatKeyPrefix: prefix + chatKeyPrefix) }
     public func cachedConversation(chatKey: String) -> CachedConversation? { base.cachedConversation(chatKey: prefix + chatKey) }
     public var eraseGeneration: Int { base.eraseGeneration }
 }
@@ -95,24 +98,27 @@ public struct CachedConversation: Sendable, Equatable, Codable {
 /// 存在記憶體的快取(app 執行期間有效)。
 public actor InMemoryConversationCache: ConversationStorage {
     private var entries: [String: CachedConversation] = [:]
+    private let erases = Mutex(0)
 
     public init() {}
+
+    public nonisolated var eraseGeneration: Int { erases.withLock { $0 } }
 
     public func load(chatKey: String) -> CachedConversation? { entries[chatKey] }
     public func save(_ conversation: CachedConversation, chatKey: String) { entries[chatKey] = conversation }
     public func remove(chatKey: String) { entries[chatKey] = nil }
-    public func removeAll(chatKeyPrefix prefix: String) { entries = entries.filter { !$0.key.hasPrefix(prefix) } }
+    @discardableResult
+    public func removeAll(chatKeyPrefix prefix: String) -> Bool {
+        entries = entries.filter { !$0.key.hasPrefix(prefix) }
+        return true
+    }
 
     public func usage() -> ConversationCacheUsage? {
         ConversationCacheUsage(chats: entries.count, bytes: entries.values.reduce(0) { $0 + ((try? JSONEncoder().encode($1))?.count ?? 0) })
     }
 
-    public func purge(chatKeyPrefix prefix: String) -> Bool {
-        removeAll(chatKeyPrefix: prefix)
-        return true
-    }
-
     public func eraseAll() -> Bool {
+        erases.withLock { $0 += 1 }
         entries = [:]
         return true
     }

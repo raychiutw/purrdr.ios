@@ -27,7 +27,7 @@ public final class MemoryFrontedConversationCache: ConversationStorage {
         state.withLock { $0.recent.value(for: chatKey) }
     }
 
-    public var eraseGeneration: Int { state.withLock { $0.erases } }
+    public var eraseGeneration: Int { state.withLock { $0.erases } + base.eraseGeneration }
 
     public func load(chatKey: String) async -> CachedConversation? {
         let (hit, revisionBefore) = state.withLock { ($0.recent.value(for: chatKey), $0.revision) }
@@ -55,14 +55,10 @@ public final class MemoryFrontedConversationCache: ConversationStorage {
         await base.remove(chatKey: chatKey)
     }
 
-    public func removeAll(chatKeyPrefix prefix: String) async {
+    @discardableResult
+    public func removeAll(chatKeyPrefix prefix: String) async -> Bool {
         forget(keyPrefix: prefix)
-        await base.removeAll(chatKeyPrefix: prefix)
-    }
-
-    public func purge(chatKeyPrefix prefix: String) async -> Bool {
-        forget(keyPrefix: prefix)
-        return await base.purge(chatKeyPrefix: prefix)
+        return await base.removeAll(chatKeyPrefix: prefix)
     }
 
     private func forget(keyPrefix prefix: String) {

@@ -1,6 +1,7 @@
 import Foundation
 import PurrdrAgentFeatures
 import SQLite3
+import Synchronization
 
 /// 對話的本機磁碟快取(#356):app 重開、從推播冷啟動打開聊天時，先從這裡顯示最近的訊息，再背景和主機同步。
 ///
@@ -36,6 +37,9 @@ public actor SQLiteConversationCache: ConversationStorage {
     private var handleOwner: Handle?
     private var database: OpaquePointer? { handleOwner?.pointer }
     private var openFailed = false
+    private let erases = Mutex(0)
+
+    public nonisolated var eraseGeneration: Int { erases.withLock { $0 } }
 
     /// - Parameters:
     ///   - file: 資料庫檔案(資料夾不存在會建立)。
@@ -80,11 +84,8 @@ public actor SQLiteConversationCache: ConversationStorage {
         execute(database, "DELETE FROM chats WHERE key = ?1", chatKey)
     }
 
-    public func removeAll(chatKeyPrefix prefix: String) {
-        _ = purge(chatKeyPrefix: prefix)
-    }
-
-    public func purge(chatKeyPrefix prefix: String) -> Bool {
+    @discardableResult
+    public func removeAll(chatKeyPrefix prefix: String) -> Bool {
         // 沒有檔案就沒有內容。
         guard database != nil || FileManager.default.fileExists(atPath: file.path) else { return true }
         guard let database = ensureOpen() else { return false }
@@ -105,6 +106,7 @@ public actor SQLiteConversationCache: ConversationStorage {
 
     /// 刪掉資料庫檔案本身(只刪列的話內容還留在檔案的空頁裡);下次寫入重新建立。
     public func eraseAll() -> Bool {
+        erases.withLock { $0 += 1 }
         handleOwner = nil
         openFailed = false
         var erased = true

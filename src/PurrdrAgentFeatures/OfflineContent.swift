@@ -21,8 +21,6 @@ public protocol ConversationStorage: ConversationCache {
     func usage() async -> ConversationCacheUsage?
     /// 刪掉全部內容;回傳是否真的都刪掉了。
     func eraseAll() async -> Bool
-    /// 刪掉 key 以 `prefix` 開頭的內容(移除主機);回傳是否真的刪掉了。
-    func purge(chatKeyPrefix prefix: String) async -> Bool
 }
 
 /// 「保留離線內容」開關的存放處(存這支裝置,預設開)。
@@ -74,6 +72,7 @@ public final class OfflineContentCache: ConversationStorage {
     private let settings: any OfflineContentSettingsStoring
     private let report: @Sendable (String) -> Void
     private let tail = Mutex<Task<Void, Never>?>(nil)
+    private let erases = Mutex(0)
 
     public init(
         base: any ConversationStorage, settings: any OfflineContentSettingsStoring, report: @escaping @Sendable (String) -> Void = { _ in }
@@ -90,7 +89,7 @@ public final class OfflineContentCache: ConversationStorage {
     private func submitPurge(_ prefix: String) -> Task<Void, Never> {
         submit { [base, settings, report] in
             var pending = settings.pendingRemovalPrefixes.filter { $0 != prefix }
-            if await !base.purge(chatKeyPrefix: prefix) {
+            if await !base.removeAll(chatKeyPrefix: prefix) {
                 pending.append(prefix)
                 report("移除主機的離線內容沒有刪掉,下次啟動再試")
             }
@@ -118,7 +117,8 @@ public final class OfflineContentCache: ConversationStorage {
     }
 
     package func submitEraseAll() -> Task<Bool, Never> {
-        submit { [base] in await base.eraseAll() }
+        erases.withLock { $0 += 1 }
+        return submit { [base] in await base.eraseAll() }
     }
 
     public func load(chatKey: String) async -> CachedConversation? {
@@ -135,11 +135,10 @@ public final class OfflineContentCache: ConversationStorage {
         await submit { [base] in await base.remove(chatKey: chatKey) }.value
     }
 
-    public func removeAll(chatKeyPrefix prefix: String) async {
-        await submitPurge(prefix).value
-    }
+    public var eraseGeneration: Int { erases.withLock { $0 } + base.eraseGeneration }
 
-    public func purge(chatKeyPrefix prefix: String) async -> Bool {
+    @discardableResult
+    public func removeAll(chatKeyPrefix prefix: String) async -> Bool {
         await submitPurge(prefix).value
         return !settings.pendingRemovalPrefixes.contains(prefix)
     }

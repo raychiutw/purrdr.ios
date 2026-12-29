@@ -34,7 +34,8 @@ struct ConversationMainThreadCostTests {
         func load(chatKey: String) -> CachedConversation? { last }
         func save(_ conversation: CachedConversation, chatKey: String) { saves += 1; last = conversation }
         func remove(chatKey: String) {}
-        func removeAll(chatKeyPrefix prefix: String) {}
+        func removeAll(chatKeyPrefix prefix: String) -> Bool { true }
+        nonisolated var eraseGeneration: Int { 0 }
     }
 
     /// 開啟聊天後追加 `pairs` 組工具步驟(每組一段),等到都套用;回傳模型與取消用的 task。
