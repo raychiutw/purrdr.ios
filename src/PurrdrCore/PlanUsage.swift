@@ -136,7 +136,8 @@ extension HostServiceProtocol.PlanUsagePeriodKind {
         switch self {
         case .fiveHour: .fiveHour
         case .week: .week
-        case .unrecognized: nil
+        // 月週期由用量那張票接上畫面;在那之前不當成別的週期。
+        case .month, .unrecognized: nil
         }
     }
 }

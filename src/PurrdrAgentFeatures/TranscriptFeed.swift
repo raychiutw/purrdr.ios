@@ -775,7 +775,7 @@ package final class TranscriptFeed {
                 switch part {
                 case .text(let text):
                     if message.role == .user { userTexts.append(text) } else { return true }
-                case .delegation, .skill, .note, .shellInput, .agentFile: return true
+                case .delegation, .skill, .note, .shellInput, .agentFile, .agentMessages, .quiet: return true
                 case .images(let count): images += count
                 default: break
                 }

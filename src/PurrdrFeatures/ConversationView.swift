@@ -641,6 +641,8 @@ struct ConversationItemView: View {
             VideoAttachmentView(card: card)
         case .agentFile(let card):
             AgentFileCardView(card: card)
+        case .agentMail, .quiet:
+            EmptyView()
         }
     }
 }

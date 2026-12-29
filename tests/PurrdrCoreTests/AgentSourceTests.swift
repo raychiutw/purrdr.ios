@@ -29,6 +29,7 @@ struct AgentSourceTests {
 
         guard case .hello(let hello) = host.received.first else { Issue.record("第一則不是 hello"); return }
         #expect(hello.acceptsAgentSources == true)
+        #expect(hello.acceptsAgentMessages == true)
     }
 
     @Test("來源的 Agent 帶名稱、能力與參照,沒有 Workspace 與 Tab;herdr 的 Agent 不變")

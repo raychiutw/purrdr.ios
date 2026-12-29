@@ -119,6 +119,8 @@ extension ConversationEntry {
             switch entry {
             case .echo, .item(.user):
                 turnHasText = false
+            case .item(.agentMail(let card)) where card.direction == .received:
+                turnHasText = false
             case .item(.agentText(let text)):
                 if !turnHasText { ids.insert(text.id) }
                 turnHasText = true
@@ -140,7 +142,8 @@ extension ConversationItem {
         case .workflow(let card): card.startedAt
         case .shell(let run): run.date
         case .agentFile(let card): card.date
-        case .toolRun, .skill, .note: nil
+        case .agentMail(let card): card.entries.first?.date
+        case .toolRun, .skill, .note, .quiet: nil
         }
     }
 }
