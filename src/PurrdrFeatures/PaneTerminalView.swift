@@ -894,9 +894,9 @@ struct TerminalScreen: UIViewRepresentable {
             view.setContentOffset(CGPoint(x: view.contentOffset.x, y: bottom), animated: true)
         }
         // 來源持有尺寸:格數在那批輸出之前套到畫面(要在 attach 之前登記)。
-        (model as? any SourceSizedTerminal)?.attachSourceGrid { [weak screen] grid in screen?.sourceGrid = grid }
         // 照來源的欄列數排時,模擬器回報的是來源的格數:手機放得下幾格改由容器回報。
         screen.onDeviceGrid = { [model] grid in model.viewDidResize(columns: grid.columns, rows: grid.rows) }
+        (model as? any SourceSizedTerminal)?.attachSourceGrid { [weak screen] grid in screen?.sourceGrid = grid }
         model.attach { [weak view] bytes in
             guard let view else { return }
             view.feed(byteArray: ArraySlice(bytes))
