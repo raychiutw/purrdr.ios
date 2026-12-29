@@ -177,7 +177,7 @@ struct RealHostServiceEndToEndTests {
     @Test("終端機:第一個 frame 是整張畫面，輸入回聲，release 結束", .enabled(if: RealHostService.isAvailable))
     func paneTerminalEchoesInputAndReleases() async throws {
         try await Self.withPairedHost { _, connection in
-            let terminal = try await connection.openPaneTerminal(target: Self.paneID, columns: 40, rows: 12, takeover: false)
+            let terminal = try await connection.openPaneTerminal(target: Self.paneID, columns: 40, rows: 12, takeover: false, userOpened: false)
             var events = terminal.events.makeAsyncIterator()
 
             guard case .frame(let first)? = await events.next() else {

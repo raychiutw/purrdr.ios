@@ -94,28 +94,28 @@ struct DemoAgentSourceTests {
         let agent = try #require(try await connection.readSnapshot().agents.first { $0.source?.capabilities == [.terminal] })
         #expect(agent.conversationReference == nil)
 
-        let terminal = try await connection.openPaneTerminal(target: agent.paneID, columns: 40, rows: 20, takeover: false)
+        let terminal = try await connection.openPaneTerminal(target: agent.paneID, columns: 40, rows: 20, takeover: false, userOpened: false)
         var events = terminal.events.makeAsyncIterator()
         func next() async -> String {
             guard case .frame(let frame)? = await events.next() else { return "沒有畫面" }
             return "\(frame.columns)×\(frame.rows)"
         }
-        let at40x20_0 = await next()
-        #expect(at40x20_0 == "40×20")
+        let openedGrid = await next()
+        #expect(openedGrid == "40×20")
 
         try await terminal.send(.resize(columns: 60, rows: 25))
-        let at60x25_1 = await next()
-        #expect(at60x25_1 == "60×25")
+        let resizedGrid = await next()
+        #expect(resizedGrid == "60×25")
         try await terminal.send(.bytes(Data("ls".utf8)))
-        let at60x25_2 = await next()
-        #expect(at60x25_2 == "60×25")
+        let gridAfterTyping = await next()
+        #expect(gridAfterTyping == "60×25")
 
         try await terminal.send(.bytes(Data("\t".utf8)))
-        let at132x30_3 = await next()
-        #expect(at132x30_3 == "132×30")
+        let gridAfterTakeback = await next()
+        #expect(gridAfterTakeback == "132×30")
         await terminal.release()
 
-        let again = try await connection.openPaneTerminal(target: agent.paneID, columns: 60, rows: 25, takeover: true)
+        let again = try await connection.openPaneTerminal(target: agent.paneID, columns: 60, rows: 25, takeover: true, userOpened: false)
         var reopened = again.events.makeAsyncIterator()
         guard case .frame(let frame)? = await reopened.next() else { Issue.record("沒有畫面"); return }
         #expect("\(frame.columns)×\(frame.rows)" == "60×25")

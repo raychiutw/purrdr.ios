@@ -346,10 +346,3 @@ public struct AgentStartRequest: Sendable, Equatable {
 extension HostConnection {
     public func stopFollowingTranscript(path: String) async {}
 }
-
-extension HostConnection {
-    /// 不是使用者剛打開畫面的開啟(自動重接、接管、測試)。
-    public func openPaneTerminal(target: String, columns: Int, rows: Int, takeover: Bool) async throws -> PaneTerminalConnection {
-        try await openPaneTerminal(target: target, columns: columns, rows: rows, takeover: takeover, userOpened: false)
-    }
-}

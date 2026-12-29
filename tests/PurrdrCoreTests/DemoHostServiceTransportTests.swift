@@ -272,7 +272,7 @@ struct DemoHostServiceTransportTests {
     func paneTerminalStartsWithFullFrame() async throws {
         let connection = makeConnection()
 
-        let terminal = try await connection.openPaneTerminal(target: "w1:p1", columns: 80, rows: 24, takeover: false)
+        let terminal = try await connection.openPaneTerminal(target: "w1:p1", columns: 80, rows: 24, takeover: false, userOpened: false)
         var events = terminal.events.makeAsyncIterator()
 
         guard case .frame(let frame)? = await events.next() else {
@@ -429,7 +429,7 @@ struct DemoHostServiceTransportTests {
     @Test("Pane 終端機:輸入會回顯，ls 有輸出")
     func paneTerminalEchoesInput() async throws {
         let connection = makeConnection()
-        let terminal = try await connection.openPaneTerminal(target: "w1:p1", columns: 80, rows: 24, takeover: false)
+        let terminal = try await connection.openPaneTerminal(target: "w1:p1", columns: 80, rows: 24, takeover: false, userOpened: false)
         var events = terminal.events.makeAsyncIterator()
         _ = await events.next()
 
