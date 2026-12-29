@@ -12,7 +12,7 @@ public enum ConversationOrigin: Equatable, Sendable {
 }
 
 public struct ConversationFeatures: Equatable, Sendable {
-    /// 是不是 herdr 的 Pane:畫面判讀、`agent.controls`、在場回報、status line、內建 slash 指令與整合狀態都只有 herdr 有。
+    /// 是不是 herdr 的 Pane:畫面判讀、在場回報、status line、內建 slash 指令與整合狀態都只有 herdr 有。
     public var herdrPane: Bool
     /// 輸入列(唯讀裝置沒有)。
     public var composer: Bool
@@ -26,7 +26,8 @@ public struct ConversationFeatures: Equatable, Sendable {
     public var shellMode: Bool
     /// 用量環與用量面板。
     public var usage: Bool
-    /// 模型、effort 與權限模式。
+    /// 模型、effort 與權限模式。其他來源要能直接送訊息給那個 Agent(群組發言不算);
+    /// 主機支不支援另看 `agent_source_controls`。
     public var modelAndPermission: Bool
     /// 強制結束(送按鍵)。
     public var forceQuit: Bool
@@ -88,7 +89,7 @@ public struct ConversationFeatures: Equatable, Sendable {
             skills: herdr || (capabilities.contains(.send) && !posts),
             shellMode: herdr,
             // 其他來源的聊天也看得到(帶 Pane 查那段對話的帳號);唯讀裝置一樣看得到。
-            usage: origin != nil, modelAndPermission: herdr,
+            usage: origin != nil, modelAndPermission: herdr || (capabilities.contains(.send) && !posts),
             // 強制結束是送 ctrl+c 給 herdr 的 Pane;其他來源只有停止。
             forceQuit: herdr && stop,
             // 其他來源排隊時主機要比對 session,沒有 session 的對話排不進去。
