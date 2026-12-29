@@ -107,7 +107,8 @@ struct SpacesSectionsContent: View {
     }
 
     private func chatRow(_ tab: SpacesTab, justNow: Bool) -> some View {
-        ChatRowView(content: ChatRowContent(tab: tab, hasUnseenActivity: model.chatSeen.hasUnseenActivity(tab)), justNowText: justNow ? JustNowLabel.text : nil)
+        ChatRowView(content: ChatRowContent(tab: tab, hasUnseenActivity: model.chatSeen.hasUnseenActivity(tab), query: model.query),
+            justNowText: justNow ? JustNowLabel.text : nil)
     }
 
     @ViewBuilder

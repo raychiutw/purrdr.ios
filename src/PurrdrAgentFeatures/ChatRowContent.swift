@@ -29,6 +29,8 @@ public struct ChatRowContent: Equatable, Sendable {
     /// 頭像右下角的狀態圓點;只有終端機的 Tab 在主機提供 shell 活動(#1011)時才有。
     public var statusDot: AvatarStatusDot?
     public var lines: [Line]
+    /// 第一行名稱依搜尋字切段(#1706);沒在搜尋或沒符合時是整段、不標示。
+    public var titleSegments: [ChatSearch.Segment] = []
     public var time: AgentRow.Time?
     /// 右欄的狀態文字(Agent 的列才有;終端機沒有)。
     public var statusText: String?
@@ -45,7 +47,7 @@ public struct ChatRowContent: Equatable, Sendable {
     /// 看過(打開過那個聊天)就是一般字重;字重不是唯一差異(VoiceOver 句子帶文字)。
     public var hasUnseenActivity = false
 
-    public init(tab: SpacesTab, hasUnseenActivity: Bool = false) {
+    public init(tab: SpacesTab, hasUnseenActivity: Bool = false, query: String = "") {
         self.hasUnseenActivity = hasUnseenActivity
         isPinned = tab.pinnedAt != nil
         switch tab.avatar {
@@ -70,6 +72,7 @@ public struct ChatRowContent: Equatable, Sendable {
         }
         let first = tab.tabName ?? tab.contentTitle
         let second = first == tab.contentTitle ? nil : tab.contentTitle
+        titleSegments = ChatSearch.segments(of: first, query: query)
         var lines: [Line] = [.title(first)]
         if let location = tab.location {
             // 單一列表(#1224、ADR-0032;#1255 起三行):Tab 名稱、主機 · 標籤、預覽。
