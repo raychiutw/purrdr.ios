@@ -89,6 +89,9 @@ public actor DemoHost: HostChannel {
     private var backgroundStopAttempts = 0
     private var stoppedSubagents: Set<String> = []
     private var singleStopAttempts = 0
+    /// 送出「ask subagents」的聊天(背景子代理情境固定是 ledger)。
+    private var promptedSubagentPane: String?
+    private var subagentPane: String? { scenario == .backgroundAgents ? DemoTranscripts.ledger.paneID : promptedSubagentPane }
     private static let subagents: [(id: String, task: String, elapsed: Int)] = [
         ("demo-subagent-export", "Review the export tests", 128), ("demo-subagent-quoting", "Check CSV quoting", 74),
     ]
@@ -396,7 +399,7 @@ public actor DemoHost: HostChannel {
     private func currentStatuses() -> [String: String] {
         var statuses = answers.statuses
         if needsYouLaterFired { statuses[Self.needsYouLaterPane] = "blocked" }
-        if scenario == .backgroundAgents, !backgroundAgentsStopped { statuses[DemoTranscripts.ledger.paneID] = "working" }
+        if let pane = subagentPane, !backgroundAgentsStopped { statuses[pane] = "working" }
         return statuses
     }
 
@@ -470,7 +473,7 @@ public actor DemoHost: HostChannel {
         let ledger = DemoTranscripts.ledger.paneID, weather = DemoTranscripts.weather.paneID
         guard request.paneId == ledger || request.paneId == weather else { return result(.unsupported) }
         if currentStatuses()[request.paneId] == "blocked" { return result(.blocked) }
-        guard scenario == .backgroundAgents, request.paneId == ledger else { return result(.nothingRunning) }
+        guard request.paneId == subagentPane else { return result(.nothingRunning) }
         if backgroundAgentsStopped { return result(.nothingRunning, shells: 1) }
         let running = runningSubagents.count
         guard request.target == .background else { return result(.backgroundOnly, agents: running, shells: 1) }
@@ -485,7 +488,7 @@ public actor DemoHost: HostChannel {
     // MARK: - 只停一個背景子代理(#1722)
 
     func addingStopIDs(to pane: ReportedAgentsPane, paneID: String) -> ReportedAgentsPane {
-        guard scenario == .backgroundAgents, paneID == DemoTranscripts.ledger.paneID else { return pane }
+        guard paneID == subagentPane else { return pane }
         var pane = pane
         for index in pane.rows.indices {
             pane.rows[index].stopID = Self.subagents.first { $0.task == pane.rows[index].task }?.id
@@ -495,7 +498,7 @@ public actor DemoHost: HostChannel {
 
     /// 第一個一次就停;第二個第一次沒確認停下,再停一次才停。
     func stopSubagent(paneID: String, stopID: String) async -> AgentStopReport {
-        guard scenario == .backgroundAgents, paneID == DemoTranscripts.ledger.paneID else { return AgentStopReport(outcome: .unsupported) }
+        guard paneID == subagentPane else { return AgentStopReport(outcome: .unsupported) }
         if currentStatuses()[paneID] == "blocked" { return AgentStopReport(outcome: .blocked) }
         guard runningSubagents.contains(where: { $0.id == stopID }) else { return AgentStopReport(outcome: .alreadyEnded) }
         if stopID == Self.subagents.last?.id {
@@ -597,6 +600,12 @@ public actor DemoHost: HostChannel {
         switch target {
         case "w1:p1", "w2:p1", "w3:p1":
             answers.receivedPrompt(text, paneID: target)
+            if text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "ask subagents", target != "w3:p1" {
+                let before = currentStatuses()
+                promptedSubagentPane = target
+                stoppedSubagents = []
+                Task { [weak self] in await self?.notifyStatusChanges(from: before) }
+            }
             if let session = DemoTranscripts.sessions.first(where: { $0.paneID == target }) {
                 prompts += 1
                 let reply = DemoTranscripts.reply(to: text, number: prompts, at: Date(), previewColors: previewColors)
@@ -731,7 +740,7 @@ public actor DemoHost: HostChannel {
         // 背景 agents 窗格與狀態列只有 Claude Code 有;Demo 的 Claude Code 預設就有狀態列(App Review 看得到)。
         if want.contains(.agentsPane) {
             result.agentsPane = isClaude ? .init(state: .none) : .init(state: .unsupported)
-            if scenario == .backgroundAgents, paneID == DemoTranscripts.ledger.paneID, !backgroundAgentsStopped {
+            if paneID == subagentPane, !backgroundAgentsStopped {
                 result.agentsPane = .init(
                     state: .found,
                     rows: runningSubagents.map {

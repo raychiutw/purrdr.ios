@@ -31,6 +31,7 @@ public enum AgentStopTarget: Sendable, Equatable {
 
 /// 只停一個背景子代理的結果(purrdr.ios#1722):只照主機回報,app 不自己判斷、不自動再送。
 public enum SubagentStopOutcome: Sendable, Equatable {
+    case hostServiceOutdated, readOnly
     /// 那一個已確認停下。
     case stopped
     /// 那一個已經不在:什麼都沒停。

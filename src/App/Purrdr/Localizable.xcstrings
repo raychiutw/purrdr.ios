@@ -18950,6 +18950,17 @@
         }
       }
     },
+    "Stopping one subagent…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在停止一個子 Agent…"
+          }
+        }
+      }
+    },
     "Stopping “%@”…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -21763,13 +21774,13 @@
         }
       }
     },
-    "This agent can’t stop just one subagent. Use Stop in the chat to stop them all." : {
+    "This agent can’t stop just one subagent. Nothing was stopped." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這個 Agent 不能只停一個子 Agent。請用聊天裡的停止來全部停止。"
+            "value" : "這種 Agent 不能只停一個子 Agent。什麼都沒停。"
           }
         }
       }
@@ -22320,6 +22331,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台裝置是唯讀的，無法停止子 Agent。"
+          }
+        }
+      }
+    },
+    "This device is read-only. Nothing was stopped." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置是唯讀的。什麼都沒停。"
           }
         }
       }
@@ -25306,6 +25328,17 @@
         }
       }
     },
+    "Update the host service on your host to stop just one subagent. Nothing was stopped." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請先更新主機上的主機服務,才能只停一個子 Agent。什麼都沒停。"
+          }
+        }
+      }
+    },
     "Update the host service to change Ultracode." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -25929,6 +25962,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "請稍等一下，再重新掃描 QR code。"
+          }
+        }
+      }
+    },
+    "Wait until Stop finishes before stopping one subagent." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止完成後才能單獨停一個子 Agent。"
           }
         }
       }

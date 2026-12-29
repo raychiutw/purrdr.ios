@@ -209,11 +209,13 @@ extension SubagentStop {
         case .stopped?: String(localized: "Stopped “\(task)”")
         case .alreadyEnded?: String(localized: "“\(task)” is no longer in the list. Nothing was stopped.")
         case .targetChanged?: String(localized: "The list changed. Nothing was stopped.")
-        case .unsupported?: String(localized: "This agent can’t stop just one subagent. Use Stop in the chat to stop them all.")
+        case .unsupported?: String(localized: "This agent can’t stop just one subagent. Nothing was stopped.")
         case .unconfirmed?: String(localized: "Couldn’t confirm “\(task)” stopped. Check the list or your host.")
         case .needsAnswer?: String(localized: "\(agent) needs you. Nothing was stopped.")
         case .unreadable?: String(localized: "The screen on your host couldn’t be read. Nothing was stopped.")
         case .conversationChanged?: String(localized: "The conversation changed. Nothing was stopped.")
+        case .hostServiceOutdated?: String(localized: "Update the host service on your host to stop just one subagent. Nothing was stopped.")
+        case .readOnly?: String(localized: "This device is read-only. Nothing was stopped.")
         case .refused?: String(localized: "It can’t be stopped from here right now. Nothing was stopped.")
         case .failed?: String(localized: "Couldn’t send Stop. Check the connection and try again.")
         }
@@ -223,6 +225,7 @@ extension SubagentStop {
 extension SubagentStopLock {
     var reason: String {
         switch self {
+        case .stoppingAll: String(localized: "Wait until Stop finishes before stopping one subagent.")
         case .readOnly: String(localized: "This device is read-only, so it can’t stop subagents.")
         case .offline: String(localized: "Reconnect to stop a subagent.")
         case .needsAnswer: String(localized: "Answer the agent’s question before stopping a subagent.")

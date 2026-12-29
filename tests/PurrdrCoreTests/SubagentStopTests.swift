@@ -35,8 +35,9 @@ struct SubagentStopTests {
         "錯誤:沒送出、唯讀、對話已換、主機太舊、送出後沒回覆",
         arguments: [
             (HostServiceError.paneChanged, SubagentStopOutcome.conversationChanged),
-            (.readOnlyDevice, .failed),
-            (.hostServiceUpdateRequired(.agentStop, installedVersion: nil), .unsupported),
+            (.readOnlyDevice, .readOnly),
+            (.hostServiceUpdateRequired(.agentStop, installedVersion: nil), .hostServiceOutdated),
+            (.unsupported("agent.stop"), .hostServiceOutdated),
             (.connectionLost, .unconfirmed),
         ])
     func failures(error: HostServiceError, expected: SubagentStopOutcome) async {
@@ -64,6 +65,20 @@ struct SubagentStopTests {
             _ = try await connection.stopAgent(paneID: "w1:p1", target: .subagent(id: "a"), expecting: .none)
         }
         #expect(service.messages(ofType: "agent.stop").isEmpty)
+    }
+
+    @Test("Demo 主機:預設情境送出「ask subagents」就有兩個可單獨停的背景子 Agent")
+    func demoPromptStartsSubagents() async throws {
+        let host = DemoHost(sleep: { _ in })
+        let connection = HTTPSHostConnection(transport: DemoHostServiceTransport(host: host), deviceToken: { "demo-device-token" })
+
+        _ = try await connection.sendPrompt(target: "w1:p1", text: "ask subagents", wait: nil, expecting: .none)
+
+        let rows = try await Self.rows(connection)
+        #expect(rows.compactMap(\.stopID).count == 2)
+        let first = try #require(rows.first?.stopID)
+        #expect(try await connection.stopAgent(paneID: "w1:p1", target: .subagent(id: first), expecting: .none).outcome == .stopped)
+        #expect(try await Self.rows(connection).count == 1)
     }
 
     private static func demo() -> (DemoHost, HTTPSHostConnection) {

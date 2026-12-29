@@ -27,12 +27,12 @@ struct ConversationSendExpectationTests {
         }
     }
 
-    static func opened(status: String = "idle") async -> (FakeHostConnection, ConversationModel) {
+    static func opened(status: String = "idle", sleep: @escaping Sleep = Sleeping.task) async -> (FakeHostConnection, ConversationModel) {
         let connection = FakeHostConnection()
         await connection.setChecksSendExpectations(true)
         let model = ConversationModel(
             client: HerdrClient(connection: connection), transcripts: TranscriptReader(connection: connection), paneID: paneID,
-            knownSessionID: session, cache: InMemoryConversationCache(), clock: ConversationClock(now: { Date(timeIntervalSince1970: 1_794_614_400) }))
+            knownSessionID: session, cache: InMemoryConversationCache(), clock: ConversationClock(now: { Date(timeIntervalSince1970: 1_794_614_400) }), sleep: sleep)
         await connection.expect(.snapshot, wire: snapshot(status))
         return (connection, model)
     }
