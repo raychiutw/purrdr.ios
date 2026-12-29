@@ -70,6 +70,8 @@ final class HostsUITests: XCTestCase {
 
         // 診斷元素要在:卡住時才有東西可印(#1713)。
         XCTAssertTrue(app.otherElements["testing.animations"].firstMatch.exists, "沒有動畫診斷元素")
+        // 正常狀態的對照:卡住時印出的清單和這份一樣,就不是殘留動畫造成的。
+        app.printRemainingAnimations(label: "baseline")
 
         step("取消編輯:沒改動與改了位址") {
             cancelEditingWithKeyboardUp(app, edits: false, label: "en")

@@ -360,10 +360,10 @@ extension XCUIApplication {
 
     /// 返回鈕點完卡很久時的診斷輸出(#1713)。
     @MainActor
-    private func printRemainingAnimations() {
+    func printRemainingAnimations(label: String = "stuck") {
         let probe = otherElements["testing.animations"].firstMatch
         guard probe.exists else { return }
-        print("[remaining-animations] \(probe.value as? String ?? "")")
+        print("[remaining-animations] \(label): \(probe.value as? String ?? "")")
     }
 
     /// 聊天 tab 右上的新增聊天(`square.and.pencil`)。

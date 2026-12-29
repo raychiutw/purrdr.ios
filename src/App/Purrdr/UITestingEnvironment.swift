@@ -85,7 +85,7 @@ enum UITestingEnvironment {
             allowsTestingLinks: true, usesTestingSignIn: configuration.usesTestingSignIn,
             tracksReadingDrift: configuration.tracksReadingDrift,
             hidesOtherAgentsWaiting: configuration.hidesOtherAgentsWaiting,
-                reportsAnimations: configuration.reportsAnimations)
+            reportsAnimations: configuration.reportsAnimations)
         let hitchLog = DiagnosticLogFile(
             directory: FileManager.default.temporaryDirectory.appending(path: "purrdr-ui-testing-hitch-\(UUID().uuidString)"))
         // `-uiTestingRelayMode`:這支手機已有一個中繼服務,中繼模式選項才出現;部署走不到網路(UI 測試不部署)。
