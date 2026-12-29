@@ -26,7 +26,8 @@ struct ChangesModelTests {
     ], truncated: true)
 
     static func model(_ reader: FakeGitChanges, canSend: Bool = true) -> ChangesModel {
-        ChangesModel(reader: reader, cwd: cwd, sessionID: "s1", canSend: { canSend })
+        ChangesModel(
+            reader: reader, cwd: cwd, sessionID: "s1", canSend: { canSend }, currentSessionID: { "s1" }, latestSessionID: { "s1" })
     }
 
     @Test("讀變更清單：分支、每個檔案的種類與 +/−;不顯示 diff 的檔案沒有行數")
@@ -118,7 +119,7 @@ struct ChangesModelTests {
         let review = try #require(model.reviewAsIs())
 
         #expect(review.message == "README.md:3\n> +New.\n改成 New\n\nSources/CSVExport.swift:41\n> +  guard ok else { return v }\n換行也要算")
-        #expect(model.handOff(review) { _ in true })
+        #expect(model.handOff(review) { _, _ in true })
         #expect(model.comments.isEmpty)
         #expect(model.reviewAsIs() == nil)
     }
@@ -322,7 +323,7 @@ struct ChangesModelTests {
         let (model, _) = try await Self.commented()
         let review = try #require(await model.prepareReview())
 
-        #expect(!model.handOff(review) { _ in false })
+        #expect(!model.handOff(review) { _, _ in false })
         #expect(model.comments.count == 1)
     }
 
@@ -333,7 +334,7 @@ struct ChangesModelTests {
         model.updateComment(id: try #require(model.comments.first).id, body: "改一下")
 
         var accepted: [String] = []
-        #expect(!model.handOff(review) { accepted.append($0); return true })
+        #expect(!model.handOff(review) { message, _ in accepted.append(message); return true })
         #expect(accepted.isEmpty)
     }
 
@@ -435,5 +436,14 @@ struct ChangesModelTests {
         #expect(!model.canReopen(cwd: Self.cwd, sessionID: "s2"))
         model.updateComment(id: try #require(model.comments.first).id, body: "")
         #expect(!model.canReopen(cwd: Self.cwd, sessionID: "s1"))
+    }
+
+    @Test("讀不到而照樣送出,也寫成原本的行號")
+    func sendingUnreadableUsesOriginalLine() async throws {
+        let (model, reader) = try await Self.commented()
+        await reader.setDiffFailure(HostServiceError.connectionLost)
+        #expect(await model.prepareReview() == nil)
+
+        #expect(model.reviewAsIs()?.message.hasPrefix("Sources/CSVExport.swift (originally line 41)\n") == true)
     }
 }

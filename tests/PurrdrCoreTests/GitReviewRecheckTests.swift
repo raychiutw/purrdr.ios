@@ -89,6 +89,18 @@ struct GitReviewRecheckTests {
         Case(
             name: "整檔新增的檔案移動:鄰行有內容且全部相同", before: "@@ -0,0 +1,3 @@\n+start()\n+run()\n+stop()\n", line: 2,
             after: .hunks("@@ -0,0 +1,4 @@\n+// head\n+start()\n+run()\n+stop()\n"), expected: .moved(3)),
+        Case(
+            name: "同一行號但鄰行只有括號", before: "@@ -10,0 +11,2 @@\n+  return nil\n+}\n", line: 1,
+            after: .hunks("@@ -10,0 +11,3 @@\n+  return nil\n+}\n+x()\n"), expected: .changed),
+        Case(
+            name: "整份差異相同就算鄰行只有括號也沒變", before: "@@ -10,0 +11,2 @@\n+  return nil\n+}\n", line: 1,
+            after: .hunks("@@ -10,0 +11,2 @@\n+  return nil\n+}\n"), expected: .unchanged(11)),
+        Case(
+            name: "原本是第一行,新的前面多了行", before: "@@ -0,0 +1,3 @@\n+start()\n+run()\n+stop()\n", line: 1,
+            after: .hunks("@@ -0,0 +1,4 @@\n+// head\n+start()\n+run()\n+stop()\n"), expected: .changed),
+        Case(
+            name: "原本是最後一行,新的後面多了行", before: "@@ -0,0 +1,3 @@\n+start()\n+run()\n+stop()\n", line: 3,
+            after: .hunks("@@ -0,0 +1,4 @@\n+start()\n+run()\n+stop()\n+// tail\n"), expected: .changed),
     ]
 
     @Test("比對結果", arguments: cases)

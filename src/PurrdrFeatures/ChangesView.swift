@@ -488,10 +488,14 @@ private struct ChangesReviewSending: ViewModifier {
     }
 
     private func check() {
+        if model.isConversationChanged {
+            showsProblems = true
+            return
+        }
         model.startReview { review in
             if let review {
                 submit(review)
-            } else if !model.flaggedComments.isEmpty {
+            } else if !model.flaggedComments.isEmpty || model.isConversationChanged {
                 showsProblems = true
             }
         }
@@ -511,14 +515,18 @@ private struct ChangesReviewBar: View {
                     .foregroundStyle(.palette(.inkSecondary))
                     .accessibilityIdentifier("changes.review.summary")
                 Button(action: send) {
-                    Label(
-                        model.isCheckingReview ? "Checking Changes…" : "Send Comments",
-                        systemImage: "paperplane.fill")
+                    if model.isConversationChanged {
+                        Label("Review Comments", systemImage: "text.bubble")
+                    } else {
+                        Label(
+                            model.isCheckingReview ? "Checking Changes…" : "Send Comments",
+                            systemImage: "paperplane.fill")
+                    }
                 }
                 .primaryInlineButton()
-                .disabled(!model.canSendReview || model.isCheckingReview)
+                .disabled(!model.isConversationChanged && (!model.canSendReview || model.isCheckingReview))
                 .accessibilityIdentifier("changes.review.send")
-                if !model.canSendReview {
+                if !model.canSendReview, !model.isConversationChanged {
                     Text("You can’t send to this agent right now.")
                         .font(.footnote)
                         .foregroundStyle(.palette(.inkSecondary))
@@ -542,32 +550,49 @@ private struct ChangesRecheckSheet: View {
         NavigationStack {
             List {
                 Group {
-                    ForEach(model.flaggedComments) { comment in
+                    if model.isConversationChanged {
+                        Section {
+                            Text("The conversation has changed, so these comments can’t be sent to it. Copy what you need, or delete them.")
+                                .foregroundStyle(.palette(.ink))
+                                .accessibilityIdentifier("changes.recheck.conversationChanged")
+                        }
+                    }
+                    ForEach(model.isConversationChanged ? model.comments : model.flaggedComments) { comment in
                         Section {
                             FlaggedCommentRow(comment: comment, readFailure: model.readFailure(of: comment.path))
-                            Button("Edit Comment") { editing = EditingComment(comment) }
-                                .listAction()
-                                .accessibilityIdentifier("changes.recheck.edit")
+                            if model.isConversationChanged {
+                                Button("Copy") { Clipboard.copy(model.copyText(of: comment)) }
+                                    .listAction()
+                                    .accessibilityIdentifier("changes.recheck.copy")
+                            } else {
+                                Button("Edit Comment") { editing = EditingComment(comment) }
+                                    .listAction()
+                                    .accessibilityIdentifier("changes.recheck.edit")
+                            }
                             Button("Delete Comment", role: .destructive) { model.updateComment(id: comment.id, body: "") }
                                 .destructiveListAction()
                                 .accessibilityIdentifier("changes.recheck.delete")
                         }
                     }
-                    Section {
-                        Button(model.isCheckingReview ? "Checking Changes…" : "Check Again") {
-                            model.startReview { review in
-                                if let review { send(review) }
+                    if !model.isConversationChanged {
+                        Section {
+                            Button(model.isCheckingReview ? "Checking Changes…" : "Check Again") {
+                                model.startReview { review in
+                                    if let review { send(review) }
+                                }
                             }
+                            .listAction()
+                            .disabled(!model.canSendReview || model.isCheckingReview)
+                            .accessibilityIdentifier("changes.recheck.retry")
+                            Button("Send Anyway") {
+                                model.startSendAnyway { review in
+                                    if let review { send(review) }
+                                }
+                            }
+                            .listAction()
+                            .disabled(!model.canSendReview || model.isCheckingReview)
+                            .accessibilityIdentifier("changes.recheck.sendAnyway")
                         }
-                        .listAction()
-                        .disabled(!model.canSendReview || model.isCheckingReview)
-                        .accessibilityIdentifier("changes.recheck.retry")
-                        Button("Send Anyway") {
-                            if let review = model.reviewAsIs() { send(review) }
-                        }
-                        .listAction()
-                        .disabled(!model.canSendReview || model.isCheckingReview)
-                        .accessibilityIdentifier("changes.recheck.sendAnyway")
                     }
                 }
                 .listRow()
@@ -584,7 +609,7 @@ private struct ChangesRecheckSheet: View {
             ChangesCommentEditor(model: model, target: target)
                 .interruptionTask()
         }
-        .onChange(of: model.flaggedComments.isEmpty) { _, resolved in
+        .onChange(of: model.isConversationChanged ? model.comments.isEmpty : model.flaggedComments.isEmpty) { _, resolved in
             if resolved { dismiss() }
         }
         .onDisappear { model.cancelReview() }
@@ -606,10 +631,12 @@ private struct FlaggedCommentRow: View {
                 .foregroundStyle(.palette(.inkSecondary))
             Text(verbatim: comment.body)
                 .foregroundStyle(.palette(.ink))
-            Label(reason, systemImage: "questionmark.circle")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(.palette(.ink))
-                .keepsIconColor()
+            if comment.issue != nil {
+                Label(reason, systemImage: "questionmark.circle")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.palette(.ink))
+                    .keepsIconColor()
+            }
             if comment.issue == .unreadable, let readFailure {
                 ErrorLabel(readFailure.text, area: "Changes", error: readFailure.descriptor)
                     .font(.footnote)

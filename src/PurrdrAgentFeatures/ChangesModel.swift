@@ -83,12 +83,13 @@ public final class ChangesModel {
     /// 檢查通過(或使用者選照樣送出)、還沒交給送出流程的評論。
     public struct PreparedReview: Sendable, Equatable {
         public let message: String
+        public let sessionID: String?
         let comments: [GitReviewComment]
     }
 
     /// Agent 的工作目錄。
     public let cwd: String
-    /// 開變更頁時的 Agent session;換了就不沿用評論。
+    /// 開變更頁時的 Agent session,評論屬於它;換了就不送、不沿用。
     public let sessionID: String?
     public private(set) var phase: Phase = .loading
     public private(set) var branch: String?
@@ -97,6 +98,8 @@ public final class ChangesModel {
     public private(set) var comments: [GitReviewComment] = []
     /// 送出前正在重新讀取差異:這段期間不能再按送出。
     public private(set) var isCheckingReview = false
+    /// 確認時重讀主機,發現 session 換了。
+    private var foundSessionReplaced = false
     /// 正在進行的確認(畫面按下送出後的那一個)。
     public private(set) var reviewCheck: Task<Void, Never>?
     /// 讀不到的檔案各自的原因。
@@ -109,12 +112,21 @@ public final class ChangesModel {
 
     private let reader: any GitChangesReading
     private let canSend: @MainActor () -> Bool
+    /// 聊天目前知道的 session(不連網路)。
+    private let currentSessionID: @MainActor () -> String?
+    /// 向主機重讀的 session:變更頁蓋住聊天時聊天不輪詢,目前知道的可能是舊的。
+    private let latestSessionID: @MainActor () async -> String?
 
     /// - Parameter canSend: 聊天現在能不能送出(唯讀裝置、離線、Agent 不在時不能)。
-    public init(reader: any GitChangesReading, cwd: String, sessionID: String?, canSend: @escaping @MainActor () -> Bool) {
+    public init(
+        reader: any GitChangesReading, cwd: String, sessionID: String?, canSend: @escaping @MainActor () -> Bool,
+        currentSessionID: @escaping @MainActor () -> String?, latestSessionID: @escaping @MainActor () async -> String?
+    ) {
         self.reader = reader
         self.cwd = cwd
         self.sessionID = sessionID
+        self.currentSessionID = currentSessionID
+        self.latestSessionID = latestSessionID
         self.canSend = canSend
     }
 
@@ -223,13 +235,30 @@ public final class ChangesModel {
     public var commentedFileCount: Int { Set(comments.map(\.path)).count }
 
     /// 聊天現在能不能送出(唯讀裝置、離線、Agent 不在時不能);評論照樣可以寫。
-    public var canSendReview: Bool { canSend() }
+    public var canSendReview: Bool { !isConversationChanged && canSend() }
+
+    /// 評論所屬的對話已經換了:不送,讓使用者拷貝或刪除。
+    public var isConversationChanged: Bool { foundSessionReplaced || currentSessionID() != sessionID }
+
+    /// 拷貝一則評論用的文字(位置、引用的行、內容)。
+    public func copyText(of comment: GitReviewComment) -> String { message(of: [comment]) }
 
     /// 畫面按下送出:確認完呼叫 `completion`(有問題時是 `nil`);被取消就不呼叫。
     public func startReview(_ completion: @escaping @MainActor (PreparedReview?) -> Void) {
+        start({ await self.prepareReview() }, completion)
+    }
+
+    /// 使用者選「照樣送出」:不再比對差異,但仍確認對話沒換。
+    public func startSendAnyway(_ completion: @escaping @MainActor (PreparedReview?) -> Void) {
+        start({ await self.prepareReviewAsIs() }, completion)
+    }
+
+    private func start(
+        _ work: @escaping @MainActor () async -> PreparedReview?, _ completion: @escaping @MainActor (PreparedReview?) -> Void
+    ) {
         guard reviewCheck == nil, !isCheckingReview else { return }
         reviewCheck = Task {
-            let review = await prepareReview()
+            let review = await work()
             guard !Task.isCancelled else { return }
             reviewCheck = nil
             completion(review)
@@ -261,6 +290,7 @@ public final class ChangesModel {
             }
             results.append((path, result))
         }
+        guard await confirmsSession(generation: generation) else { return nil }
         isCheckingReview = false
         for (path, result) in results {
             switch result {
@@ -289,16 +319,40 @@ public final class ChangesModel {
     /// 不再確認、照目前的評論組成(確認通過,或使用者選「照樣送出」);不能送出、確認中或沒有評論時是 `nil`。
     public func reviewAsIs() -> PreparedReview? {
         guard !isCheckingReview, canSendReview, !comments.isEmpty else { return nil }
-        let message = GitReviewMessage.compose(comments, fileOrder: files.map(\.path)) { path, number in
+        let message = message(of: comments)
+        guard !message.isEmpty else { return nil }
+        return PreparedReview(message: message, sessionID: sessionID, comments: comments)
+    }
+
+    private func prepareReviewAsIs() async -> PreparedReview? {
+        guard !isCheckingReview, canSendReview else { return nil }
+        isCheckingReview = true
+        guard await confirmsSession(generation: reviewGeneration) else { return nil }
+        isCheckingReview = false
+        return reviewAsIs()
+    }
+
+    /// 向主機確認評論所屬的對話還是同一個;換了、取消或過期回傳 `false`。
+    private func confirmsSession(generation: Int) async -> Bool {
+        let latest = await latestSessionID()
+        guard generation == reviewGeneration else { return false }
+        guard !Task.isCancelled, latest == sessionID else {
+            if latest != sessionID { foundSessionReplaced = true }
+            isCheckingReview = false
+            return false
+        }
+        return true
+    }
+
+    private func message(of comments: [GitReviewComment]) -> String {
+        GitReviewMessage.compose(comments, fileOrder: files.map(\.path)) { path, number in
             String(localized: "\(path) (originally line \(number))")
         }
-        guard !message.isEmpty else { return nil }
-        return PreparedReview(message: message, comments: comments)
     }
 
     /// 交給送出流程;`accept` 收下了才清掉評論。評論在這之間改過、或沒收下時回傳 `false`,評論留著。
-    public func handOff(_ review: PreparedReview, to accept: (String) -> Bool) -> Bool {
-        guard review.comments == comments, accept(review.message) else { return false }
+    public func handOff(_ review: PreparedReview, to accept: (String, String?) -> Bool) -> Bool {
+        guard review.comments == comments, !isConversationChanged, accept(review.message, review.sessionID) else { return false }
         comments = []
         return true
     }

@@ -12,13 +12,9 @@ enum DemoGitChanges {
         GitChange(path: "Tests/CSVQuotingTests.swift", kind: .added),
     ])
 
-    /// 每個檔案的 `git diff` 輸出(含檔頭，像真的主機)。
+    /// 每個檔案的差異:像真的主機服務(`git_changes.rs`),只有 `@@` hunk、沒有檔頭。
     static let diffs: [String: String] = [
         "Sources/CSVExport.swift": """
-            diff --git a/Sources/CSVExport.swift b/Sources/CSVExport.swift
-            index 3f1c2aa..8b0d4e1 100644
-            --- a/Sources/CSVExport.swift
-            +++ b/Sources/CSVExport.swift
             @@ -38,7 +38,9 @@ struct CSVExport {
                  }
 
@@ -33,11 +29,6 @@ enum DemoGitChanges {
 
             """,
         "Tests/CSVQuotingTests.swift": """
-            diff --git a/Tests/CSVQuotingTests.swift b/Tests/CSVQuotingTests.swift
-            new file mode 100644
-            index 0000000..5d2c9f0
-            --- /dev/null
-            +++ b/Tests/CSVQuotingTests.swift
             @@ -0,0 +1,12 @@
             +import Testing
             +@testable import Ledger
@@ -54,11 +45,6 @@ enum DemoGitChanges {
 
             """,
         "Fixtures/draft.csv": """
-            diff --git a/Fixtures/draft.csv b/Fixtures/draft.csv
-            deleted file mode 100644
-            index 7a1e0b3..0000000
-            --- a/Fixtures/draft.csv
-            +++ /dev/null
             @@ -1,3 +0,0 @@
             -date,item,amount
             -2026-11-02,coffee,3.20

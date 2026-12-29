@@ -607,7 +607,7 @@ private struct ConversationContent: View {
                 if let changes {
                     ChangesView(model: changes) { review in
                         // 聊天收下了才清評論並回到聊天(機密偵測的確認在聊天畫面);沒收下就留在原頁。
-                        if changes.handOff(review, to: { model.sendReview($0) != nil }) { self.changes = nil }
+                        if changes.handOff(review, to: { model.sendReview($0, sessionID: $1) != nil }) { self.changes = nil }
                     }
                 }
             }

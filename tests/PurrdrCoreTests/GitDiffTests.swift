@@ -66,4 +66,17 @@ struct GitDiffTests {
         let line = try GitDiffLines.parse(Self.example).element(at: 4)
         #expect(GitReviewMessage.compose([GitReviewComment(path: "README.md", line: line, body: " \n ", file: GitReviewFile(kind: .modified, lines: []))], fileOrder: ["README.md"]) { _, _ in "" }.isEmpty)
     }
+
+    @Test("CRLF 的差異一行一行切開,內容不帶 \\r")
+    func parsesCRLF() {
+        let lines = GitDiffLines.parse("@@ -1,2 +1,2 @@\r\n one\r\n-two\r\n+three\r\n")
+        #expect(lines.map(\.text) == ["@@ -1,2 +1,2 @@", "one", "two", "three"])
+        #expect(lines.map(\.newLine) == [nil, 1, nil, 2])
+    }
+
+    @Test("第一個 @@ 之前的檔頭不是差異的行")
+    func skipsFileHeaders() {
+        let lines = GitDiffLines.parse("diff --git a/a b/a\nindex 1..2 100644\n--- a/a\n+++ b/a\n@@ -1 +1 @@\n-x\n+y\n")
+        #expect(lines.map(\.text) == ["@@ -1 +1 @@", "x", "y"])
+    }
 }

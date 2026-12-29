@@ -144,20 +144,25 @@ public struct GitDiffLine: Sendable, Hashable, Identifiable {
 
 public enum GitDiffLines {
     /// 把 unified diff 的 hunk 拆成行，依 `@@ -舊起始,數 +新起始,數 @@` 算出每行的行號。
+    /// 第一個 `@@` 之前的列(檔頭)不算。逐 unicode scalar 切行並去掉行尾的 `\r`:Swift 把 `\r\n` 當成一個字元,
+    /// CRLF 的檔案以字元切會黏成一行。
     public static func parse(_ hunks: String) -> [GitDiffLine] {
-        var rows = hunks.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+        var rows = hunks.unicodeScalars.split(separator: "\n", omittingEmptySubsequences: false).map { row in
+            String(String.UnicodeScalarView(row.last == "\r" ? row.dropLast() : row))
+        }
         if rows.last == "" { rows.removeLast() }
         var lines: [GitDiffLine] = []
         var old = 0, new = 0
-        for row in rows {
+        for row in rows.drop(while: { !$0.hasPrefix("@@") }) {
             let id = lines.count
             if row.hasPrefix("@@") {
                 (old, new) = starts(ofHunkHeader: row)
                 lines.append(GitDiffLine(id: id, kind: .hunkHeader, text: row, oldLine: nil, newLine: nil))
                 continue
             }
-            let body = String(row.dropFirst())
-            switch row.first {
+            // 行首記號是一個 scalar:內容以組合字元開頭時不可黏在一起。
+            let body = String(String.UnicodeScalarView(row.unicodeScalars.dropFirst()))
+            switch row.unicodeScalars.first {
             case "+":
                 lines.append(GitDiffLine(id: id, kind: .added, text: body, oldLine: nil, newLine: new))
                 new += 1
@@ -258,7 +263,7 @@ public struct GitReviewComment: Sendable, Equatable, Identifiable {
 
 public enum GitReviewMessage {
     /// 評論組成一則給 Agent 的訊息：依 `fileOrder`(變更清單)與行的順序，每則是「路徑:行號」、引用那一行、評論，以空行分隔。
-    /// 對不上目前差異的評論,位置改用 `originalLocation`(路徑與寫評論當時的行號),不寫成目前的行號;
+    /// 沒有確認過的評論(對不上或讀不到),位置改用 `originalLocation`(路徑與寫評論當時的行號),不寫成目前的行號;
     /// 那句話要翻譯,由呼叫端給。其餘不含要翻譯的文字(Agent 看得懂路徑與引用)。
     public static func compose(
         _ comments: [GitReviewComment], fileOrder: [String], originalLocation: (String, Int) -> String
@@ -269,7 +274,7 @@ public enum GitReviewMessage {
             .sorted { ((rank[$0.path] ?? Int.max), $0.path, $0.line.id) < ((rank[$1.path] ?? Int.max), $1.path, $1.line.id) }
             .map { comment in
                 let location = comment.line.number.map { number in
-                    comment.isOutdated ? originalLocation(comment.path, number) : "\(comment.path):\(number)"
+                    comment.issue != nil ? originalLocation(comment.path, number) : "\(comment.path):\(number)"
                 } ?? comment.path
                 return [location, "> " + comment.line.diffText, comment.body.trimmingCharacters(in: .whitespacesAndNewlines)].joined(separator: "\n")
             }
