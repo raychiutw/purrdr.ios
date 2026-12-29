@@ -82,14 +82,16 @@ public protocol HostConnection: Sendable {
 
     /// 這個 Pane 的 Agent 控制狀態(`agent.controls`,ADR-0037):模型、effort、權限模式的目前值與可選項,判讀都在主機。
     /// 主機服務沒宣告 `agent_controls` 丟 `HostServiceError.hostServiceUpdateRequired`,不退回解析畫面。
-    func agentControls(paneID: String) async throws -> ReportedAgentControls
+    func agentControls(paneID: String, source: AgentControlSource) async throws -> ReportedAgentControls
 
     /// 這個 Pane 畫面上由主機判讀的項目(`pane.screen_state`,ADR-0037):即時預覽與建議提示詞。去重與判讀都在主機;
     /// 主機服務沒宣告 `pane_screen_state` 丟 `HostServiceError.hostServiceUpdateRequired`,不退回讀畫面文字。
     func paneScreenState(paneID: String, want: [ScreenStateItem]) async throws -> ReportedScreenState
     /// 由主機切換一項控制(`agent.controls.switch`,purrdr.ios#1407):主機送按鍵、讀畫面確認,回報結果;app 不送 `/model`、`/effort`、Shift+Tab。
     /// 主機服務沒宣告 `agent_controls_switch` 丟 `HostServiceError.hostServiceUpdateRequired`;唯讀裝置丟 `readOnlyDevice`。
-    func switchAgentControl(paneID: String, control: AgentControlKind, value: String, expecting: SendExpectation) async throws -> AgentControlSwitchResult
+    func switchAgentControl(
+        paneID: String, control: AgentControlKind, value: String, expecting: SendExpectation, source: AgentControlSource
+    ) async throws -> AgentControlSwitchResult
 
     /// 由主機判斷並停止(`agent.stop`,purrdr.ios#1577):主回合,或使用者確認後的背景子代理。
     /// 主機服務沒宣告 `agent_stop` 丟 `HostServiceError.hostServiceUpdateRequired`(呼叫端改用送 Esc 的舊方式)。
@@ -250,12 +252,16 @@ extension ForwardingHostConnection {
     public func reportPresence(paneID: String, model: String?, seq: UInt64) async throws {
         try await base.reportPresence(paneID: paneID, model: model, seq: seq)
     }
-    public func agentControls(paneID: String) async throws -> ReportedAgentControls { try await base.agentControls(paneID: paneID) }
+    public func agentControls(paneID: String, source: AgentControlSource) async throws -> ReportedAgentControls {
+        try await base.agentControls(paneID: paneID, source: source)
+    }
     public func paneScreenState(paneID: String, want: [ScreenStateItem]) async throws -> ReportedScreenState {
         try await base.paneScreenState(paneID: paneID, want: want)
     }
-    public func switchAgentControl(paneID: String, control: AgentControlKind, value: String, expecting: SendExpectation) async throws -> AgentControlSwitchResult {
-        try await base.switchAgentControl(paneID: paneID, control: control, value: value, expecting: expecting)
+    public func switchAgentControl(
+        paneID: String, control: AgentControlKind, value: String, expecting: SendExpectation, source: AgentControlSource
+    ) async throws -> AgentControlSwitchResult {
+        try await base.switchAgentControl(paneID: paneID, control: control, value: value, expecting: expecting, source: source)
     }
     public func stopAgent(paneID: String, target: AgentStopTarget, expecting: SendExpectation) async throws -> AgentStopReport {
         try await base.stopAgent(paneID: paneID, target: target, expecting: expecting)

@@ -22,7 +22,7 @@ struct HTTPSAgentControlsTests {
         let service = try await Self.start(features: ["agent_controls"])
         defer { Task { await service.stop() } }
 
-        let controls = try await Self.connection(service).agentControls(paneID: "w1:p1")
+        let controls = try await Self.connection(service).agentControls(paneID: "w1:p1", source: .herdrPane)
 
         #expect(controls.model == ReportedControl(state: .known, value: "claude-opus-5-5"))
         #expect(controls.effort.knownValue == "medium")
@@ -40,7 +40,7 @@ struct HTTPSAgentControlsTests {
         defer { Task { await service.stop() } }
 
         await #expect(throws: HostServiceError.self) {
-            _ = try await Self.connection(service).agentControls(paneID: "w1:p1")
+            _ = try await Self.connection(service).agentControls(paneID: "w1:p1", source: .herdrPane)
         }
 
         #expect(service.messages(ofType: "agent.controls").isEmpty)
@@ -53,7 +53,7 @@ struct HTTPSAgentControlsTests {
         let service = try await Self.start(features: ["agent_controls"], reply: reply)
         defer { Task { await service.stop() } }
 
-        let controls = try await Self.connection(service).agentControls(paneID: "w1:p1")
+        let controls = try await Self.connection(service).agentControls(paneID: "w1:p1", source: .herdrPane)
 
         #expect(controls.model.state == .unknown)
         #expect(controls.effort.state == .unknown)
@@ -67,7 +67,7 @@ struct HTTPSAgentControlsTests {
         defer { Task { await service.stop() } }
 
         await #expect(throws: (any Error).self) {
-            _ = try await Self.connection(service).agentControls(paneID: "w9:p9")
+            _ = try await Self.connection(service).agentControls(paneID: "w9:p9", source: .herdrPane)
         }
     }
 
@@ -86,7 +86,7 @@ struct HTTPSAgentControlsTests {
         defer { Task { await service.stop() } }
 
         let result = try await Self.connection(service).switchAgentControl(
-            paneID: "w1:p1", control: .model, value: "Sonnet 5.5", expecting: SendExpectation(session: "s1"))
+            paneID: "w1:p1", control: .model, value: "Sonnet 5.5", expecting: SendExpectation(session: "s1"), source: .herdrPane)
 
         #expect(result.outcome == .busy && result.reason == .working && result.control == .model && result.requested == "Sonnet 5.5")
         #expect(result.controls.model.knownValue == "claude-opus-5-5")
@@ -104,7 +104,7 @@ struct HTTPSAgentControlsTests {
         let connection = Self.connection(service)
 
         await #expect(throws: HostServiceError.self) {
-            _ = try await connection.switchAgentControl(paneID: "w1:p1", control: .effort, value: "high", expecting: SendExpectation())
+            _ = try await connection.switchAgentControl(paneID: "w1:p1", control: .effort, value: "high", expecting: SendExpectation(), source: .herdrPane)
         }
 
         #expect(service.messages(ofType: "agent.controls.switch").isEmpty)
@@ -122,11 +122,17 @@ struct HTTPSAgentControlsTests {
         defer { Task { await service.stop() } }
         let connection = Self.connection(service)
 
-        _ = try await connection.switchAgentControl(paneID: "orca:demo-1", control: .effort, value: "high", expecting: SendExpectation())
+        _ = try await connection.switchAgentControl(paneID: "orca:demo-1", control: .effort, value: "high", expecting: SendExpectation(), source: .conversationSource)
         // 假主機沒有設定 agent.controls 的回應:只看請求有沒有送出。
-        _ = try? await connection.agentControls(paneID: "orca:demo-1")
+        _ = try? await connection.agentControls(paneID: "orca:demo-1", source: .conversationSource)
 
         #expect(service.messages(ofType: "agent.controls.switch").count == 1)
+        #expect(service.messages(ofType: "agent.controls").count == 1)
+
+        // herdr 的 Pane 只看 herdr 的旗標,`agent_source_controls` 不算。
+        await #expect(throws: HostServiceError.self) {
+            _ = try await connection.agentControls(paneID: "w1:p1", source: .herdrPane)
+        }
         #expect(service.messages(ofType: "agent.controls").count == 1)
     }
 
@@ -145,7 +151,7 @@ struct HTTPSAgentControlsTests {
         defer { Task { await service.stop() } }
 
         let result = try await Self.connection(service).switchAgentControl(
-            paneID: "w1:p1", control: .ultracode, value: "on", expecting: SendExpectation(session: "s1"))
+            paneID: "w1:p1", control: .ultracode, value: "on", expecting: SendExpectation(session: "s1"), source: .herdrPane)
 
         #expect(result.outcome == .switched && result.control == .ultracode)
         #expect(result.controls.ultracode == ReportedControl(state: .known, value: "on"))
@@ -159,7 +165,7 @@ struct HTTPSAgentControlsTests {
         defer { Task { await service.stop() } }
 
         await #expect(throws: HostServiceError.self) {
-            _ = try await Self.connection(service).switchAgentControl(paneID: "w1:p1", control: .ultracode, value: "on", expecting: SendExpectation())
+            _ = try await Self.connection(service).switchAgentControl(paneID: "w1:p1", control: .ultracode, value: "on", expecting: SendExpectation(), source: .herdrPane)
         }
 
         #expect(service.messages(ofType: "agent.controls.switch").isEmpty)
@@ -169,7 +175,7 @@ struct HTTPSAgentControlsTests {
     func oldHostHasNoUltracode() async throws {
         let service = try await Self.start(features: ["agent_controls"])
         defer { Task { await service.stop() } }
-        #expect(try await Self.connection(service).agentControls(paneID: "w1:p1").ultracode == nil)
+        #expect(try await Self.connection(service).agentControls(paneID: "w1:p1", source: .herdrPane).ultracode == nil)
     }
 }
 

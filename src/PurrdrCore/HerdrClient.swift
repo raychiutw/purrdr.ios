@@ -67,16 +67,18 @@ public struct HerdrClient: Sendable {
     ///
     /// `seq` 必須單調遞增且以時鐘起算:herdr 忽略不大於上次的 seq(即使過了 TTL),從 0 起算會在每次重開後隱形(R-H22)。
     /// 模型未知時省略該 token(空 token 在側欄是空欄)。純裝飾，呼叫端可忽略失敗。
-    public func agentControls(paneID: String) async throws -> ReportedAgentControls {
-        try await connection.agentControls(paneID: paneID)
+    public func agentControls(paneID: String, source: AgentControlSource) async throws -> ReportedAgentControls {
+        try await connection.agentControls(paneID: paneID, source: source)
     }
 
     public func paneScreenState(paneID: String, want: [ScreenStateItem]) async throws -> ReportedScreenState {
         try await connection.paneScreenState(paneID: paneID, want: want)
     }
 
-    public func switchAgentControl(paneID: String, control: AgentControlKind, value: String, expecting: SendExpectation) async throws -> AgentControlSwitchResult {
-        try await connection.switchAgentControl(paneID: paneID, control: control, value: value, expecting: expecting)
+    public func switchAgentControl(
+        paneID: String, control: AgentControlKind, value: String, expecting: SendExpectation, source: AgentControlSource
+    ) async throws -> AgentControlSwitchResult {
+        try await connection.switchAgentControl(paneID: paneID, control: control, value: value, expecting: expecting, source: source)
     }
 
 

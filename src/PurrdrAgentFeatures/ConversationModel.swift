@@ -2704,22 +2704,12 @@ public final class ConversationModel {
             controlSwitcher.clearPending()
             return
         }
-        switch await controlSupport() {
-        case true?: break
-        case false?:
-            hideSourceControls()
-            return
-        case nil:
-            // 還不知道(連不上、還沒握手):下一輪再看。
-            controlsStale = true
-            return
-        }
         controlsStale = false
         controlsReadAt = clock.now()
         controlsReadStatus = agentStatus
         let epoch = controlsSwitchEpoch
         do {
-            let result = try await client.agentControls(paneID: paneID)
+            let result = try await client.agentControls(paneID: paneID, source: controlSource)
             guard !Task.isCancelled else { return }
             // 讀取途中套用了切換結果:這份是切換之前發出的較舊讀取,丟掉,下一輪再讀(主機的下一份才比切換結果新)。
             guard epoch == controlsSwitchEpoch else {
@@ -2755,17 +2745,12 @@ public final class ConversationModel {
             if !controlsNeedHostUpdate { controlsNeedHostUpdate = true }
             if reportedControls != nil { reportedControls = nil }
         } catch {
-            // 沿用上次的值;下一輪再試。
+            // 沿用上次的值;下一輪再試。其他來源下一次輪詢就再讀(連上後才知道支不支援,不能等間隔)。
+            if controlSource == .conversationSource { controlsStale = true }
         }
     }
 
     private var controlSource: AgentControlSource { features.herdrPane ? .herdrPane : .conversationSource }
-
-    /// 這個聊天的控制來源主機支不支援,讀取與切換都只在這裡判斷;`nil` 是還不知道。
-    private func controlSupport() async -> Bool? {
-        guard let feature = controlSource.requiredFeature else { return true }
-        return await client.hostAdvertises(feature)
-    }
 
     /// 主機沒宣告其他來源的控制(目前沒有版本支援時也是):整組控制項不顯示、不提示更新。
     private func hideSourceControls() {
@@ -3373,16 +3358,15 @@ extension ConversationModel {
 
 extension ConversationModel: AgentControlSwitchingHost {
     package func switchControl(_ control: AgentControlKind, to value: String) async throws -> AgentControlSwitchResult {
-        switch await controlSupport() {
-        case true?: break
-        // 能力消失:收起控制項,不當成失敗也不提示更新。
-        case false?:
+        do {
+            return try await client.switchAgentControl(
+                paneID: paneID, control: control, value: value, expecting: SendExpectation(session: boundSessionID ?? knownSessionID),
+                source: controlSource)
+        } catch HostServiceError.hostServiceUpdateRequired(.agentSourceControls, _) {
+            // 其他來源的能力消失:收起控制項,不當成失敗也不提示更新。
             hideSourceControls()
             throw CancellationError()
-        case nil: throw HostServiceError.connectionLost
         }
-        return try await client.switchAgentControl(
-            paneID: paneID, control: control, value: value, expecting: SendExpectation(session: boundSessionID ?? knownSessionID))
     }
 
     /// 主機回報切換後重讀的狀態:直接當作目前的控制狀態(`switched` 一律已由主機確認),不再另外記「剛切到哪個」。
