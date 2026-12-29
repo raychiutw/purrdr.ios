@@ -1012,7 +1012,8 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(screen.wait(timeout: 10) { ($0.value as? String)?.contains("plan-beds") == true }, "畫面沒畫出來")
             XCTAssertFalse(app.element("chat.open").exists, "讀不了對話,不該能切到聊天")
             let panner = app.scrollViews["terminal.panner"]
-            XCTAssertFalse(panner.exists, "照手機寬度排時不該要左右捲")
+            // 剛開啟時格數可能還在量,會短暫照主機的格數排:等它收起,不在那一瞬間斷言。
+            XCTAssertTrue(panner.waitUntilGone(timeout: 10), "照手機寬度排時不該要左右捲")
             // Demo 以 Tab 鍵模擬電腦收回控制。
             app.element("terminal.key.tab").tapWhenReady()
             let takeOver = app.element("terminal.takeOver")
