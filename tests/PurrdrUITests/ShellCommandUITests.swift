@@ -130,9 +130,13 @@ final class ShellCommandUITests: XCTestCase {
         save.tap()
         XCTAssertTrue(sendReview.waitUntilExists(timeout: 5), "沒有送出評論鈕")
         sendReview.tap()
+        let editComment = app.buttons["changes.recheck.edit"].firstMatch
+        XCTAssertTrue(editComment.waitUntilExists(timeout: 10), "那一行變了,應先開確認評論")
+        // 半高 sheet 的清單是 lazy:往上拉成全高才找得到最下面的按鈕。
+        editComment.swipeUp()
         let sendAnyway = app.buttons["changes.recheck.sendAnyway"].firstMatch
-        XCTAssertTrue(sendAnyway.waitUntilExists(timeout: 10), "那一行變了,應先開確認評論")
-        XCTAssertTrue(app.buttons["changes.recheck.edit"].firstMatch.exists, "沒有修改評論")
+        XCTAssertTrue(sendAnyway.waitUntilExists(timeout: 5), "沒有照樣送出")
+        XCTAssertTrue(sendAnyway.waitUntilHittable(timeout: 5), "照樣送出不能點")
         sendAnyway.tap()
         let original = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "originally line")).firstMatch
         XCTAssertTrue(original.waitUntilExists(timeout: 10), "照樣送出的訊息沒有寫原本的行號")

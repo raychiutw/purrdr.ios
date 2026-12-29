@@ -1031,7 +1031,7 @@ actor DemoHostServiceSession: WebSocketSession {
             await host.updateProtocolState { $0.csvDiffReads += 1 }
             if await host.protocolState.csvDiffReads > 1 {
                 diffs[DemoGitChanges.editedAgainPath] = diffs[DemoGitChanges.editedAgainPath]?
-                    .replacingOccurrences(of: "needsQuote", with: "mustQuote")
+                    .replacingOccurrences(of: "func field(", with: "func escaped(")
             }
         }
         let files = DemoGitChanges.status.files
