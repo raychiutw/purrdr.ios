@@ -43,7 +43,7 @@ input,textarea{width:100%;border:0;background:none;color:inherit;font:inherit;pa
 .em{text-align:center;padding:76px 20px 0}.em svg{width:46px;height:46px;stroke-width:1.2;margin:0 auto 14px}.em b{display:block;font-size:20px;margin-bottom:6px}
 .set{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:4px 20px;margin-top:14px}.set div{display:flex;gap:12px;align-items:center;min-height:44px}.set code{display:block;color:#bcc4c0;font-size:13px;overflow-wrap:anywhere}
 button:focus-visible,select:focus-visible{outline:3px solid #9fd0bf;outline-offset:2px}
-</style></head><body><main>
+.mk{min-height:44px;padding:0 4px;background:none;border:0;font:inherit;font-weight:600}.mk:disabled{opacity:.4}.tg{display:inline-block;font-size:12px;line-height:18px;padding:0 6px;border-radius:6px;background:var(--fill);color:var(--sub);margin-left:6px}</style></head><body><main>
 <h1>按「＋」新增</h1>
 <p>「＋」裡只列這台主機真的能新增的東西。哪些能選，由主機回報，app 不預設一定有 herdr。</p>
 <div class="seg" id="hosts"></div><div class="seg" id="views"></div>
@@ -62,8 +62,8 @@ host:'M5 4h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM10 
 down:'M12 3.500a8.500 8.500 0 1 0 0 17 8.500 8.500 0 0 0 0-17zM12 8v8M8.700 12.800L12 16l3.300-3.200',
 link:'M10 14a4 4 0 0 0 5.700 0l3-3A4 4 0 0 0 13 5.300l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3A4 4 0 0 0 11 18.700l1-1',
 copy:'M10 8h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2zM16 5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2',
-filter:'M4 7h16M7 12h10M10 17h4'};
-const SF=[['chat','聊天','bubble.left'],['bot','Bot','person.crop.circle'],['group','Bot 群組','person.3'],['folder','專案、資料夾','folder'],['host','主機','desktopcomputer'],['down','安裝','arrow.down.circle'],['link','連接','link'],['copy','拷貝','doc.on.doc'],['filter','篩選','line.3.horizontal.decrease'],['plus','新增','plus'],['check','已選','checkmark']];
+addf:'M3 8V7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM12 10.5v5M9.500 13h5',filter:'M4 7h16M7 12h10M10 17h4'};
+const SF=[['chat','聊天','bubble.left'],['bot','Bot','person.crop.circle'],['group','Bot 群組','person.3'],['folder','專案、資料夾','folder'],['addf','新增資料夾','folder.badge.plus'],['host','主機','desktopcomputer'],['down','安裝','arrow.down.circle'],['link','連接','link'],['copy','拷貝','doc.on.doc'],['filter','篩選','line.3.horizontal.decrease'],['plus','新增','plus'],['check','已選','checkmark']];
 const ic=(n,c='')=>`<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>`;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 /* 主機回報:每個工具的狀態與能新增的種類。畫面只讀這裡,不問工具名稱。 */
@@ -76,10 +76,11 @@ herdr:['只有 herdr','工作站',[herdr,no('Orca','沒有安裝','site')],'只�
 wait:['Orca 還沒連接','書房 Mac',[no('Orca','還沒連接','pair'),no('herdr','沒有安裝','install')],'裝了但還不能用。按「＋」直接帶到那一個工具的設定步驟，不繞去問要不要裝別的。'],
 none:['都沒有','新電腦',[no('herdr','沒有安裝','install'),no('Orca','沒有安裝','site')],'主機照樣能加入、能看檔案。按「＋」請使用者選一個工具來安裝，兩個地位相同。']};
 const FOLD=['purrdr.ios','purrdr.host','官網'],AG={'Claude Code':[['Opus','Sonnet','Haiku'],['低','中','高']],Codex:[['GPT-5 Codex','GPT-5'],['低','中','高']]};
-const blank=()=>({stack:['list'],menu:0,picked:0,f:{folder:FOLD[0],agent:'Claude Code',model:'',effort:'',perm:'',proj:FOLD[0],bproj:'',ws:'新的工作區',as:'聊天畫面',msg:'',name:'',mode:'新的聊天',open:'Claude Code',old:'修正登入流程',mem:[]}});
+const DIR={'':['Projects','Documents','Sites'],'/Projects':['purrdr.ios','purrdr.host','官網','記帳小工具'],'/Sites':['部落格']};
+const blank=()=>({stack:['list'],menu:0,picked:0,f:{folder:FOLD[0],agent:'Claude Code',model:'',effort:'',perm:'',proj:FOLD[0],bproj:'',ws:'新的工作區',as:'聊天畫面',msg:'',name:'',dir:'',nf:'',mode:'新的聊天',open:'Claude Code',old:'修正登入流程',mem:[]}});
 let st={host:'both',view:'chats',ui:blank(),rows:{}};
 const tools=()=>HOSTS[st.host][2],able=()=>tools().filter(t=>t.makes.length),kinds=()=>able().flatMap(t=>t.makes);
-const old=()=>able().map(t=>t===herdr?['修正登入流程','purrdr.ios','chat','3 分鐘前']:['整理發版說明','purrdr.ios','folder','剛剛']);
+const old=()=>able().map(t=>t===herdr?['修正登入流程','herdr','chat','3 分鐘前']:['整理發版說明','Orca','folder','剛剛']);
 const B=(a,v='')=>`data-a="${a}" data-v="${esc(v)}"`;
 const sec=(b,h,f)=>`${h?`<div class="hd">${h}</div>`:''}<div class="c">${b}</div>${f?`<div class="ft">${f}</div>`:''}`;
 const pick=(k,label,o,def)=>`<label class="r"><span class="m">${label}</span><select data-k="${k}">${def?`<option value="">${def}</option>`:''}${o.map(x=>`<option ${st.ui.f[k]===x?'selected':''}>${x}</option>`).join('')}</select></label>`;
@@ -88,26 +89,29 @@ const text=(k,ph,area)=>area?`<textarea data-k="${k}" placeholder="${ph}">${esc(
 const nav=(t,l,r='')=>`<div class="nav"><span>${l}</span><span>${t}</span><span>${r}</span></div>`;
 const back=()=>st.ui.stack.length>1?`<button class="gb" ${B('back')} aria-label="返回">${ic('back')}</button>`:'';
 const model=()=>{const a=AG[st.ui.f.agent];return sec(pick('model','模型',a[0],'預設')+pick('effort','推理強度',a[1],'預設'),'模型與推理強度')};
-const agents=()=>sec(one('agent',Object.keys(AG)),'Agent'),folder=()=>sec(one('folder',FOLD,'folder')+`<div class="r">${ic('folder','sub')}<span class="m">選擇其他資料夾…</span>${ic('next','sub sm')}</div>`,'資料夾');
+const agents=()=>sec(one('agent',Object.keys(AG)),'Agent'),folder=()=>sec(one('folder',FOLD,'folder')+more('folder','選擇或新增資料夾…'),'資料夾');
+const more=(k,label)=>`<button class="r" ${B('browse',k)}>${ic('addf','sub')}<span class="m">${label}</span>${ic('next','sub sm')}</button>`;
+const browse=k=>{const d=st.ui.f.dir,n=d?d.split('/').at(-1):'家目錄',kids=DIR[d]||[];return nav(k==='proj'?'加入專案':'選擇資料夾',back())+`<div class="sc">${sec((d?`<button class="r" ${B('cd',d.slice(0,d.lastIndexOf('/')))}>${ic('back','sub sm')}<span class="m">上一層</span></button>`:'')+kids.map(x=>`<button class="r" ${B('cd',d+'/'+x)}>${ic('folder','sub')}<span class="m">${esc(x)}</span>${ic('next','sub sm')}</button>`).join('')+(d||kids.length?'':'')||'<div class="r"><span class="m sub">這個資料夾是空的</span></div>',n)}${sec(`<div class="r">${ic('addf','sub')}<input data-k="nf" placeholder="新資料夾名稱" value="${esc(st.ui.f.nf)}" style="flex:1;min-width:0"><button class="mk tint" ${B('mkdir')} data-need="mkdir" ${ok('mkdir')?'':'disabled'}>新增</button></div>`,'新增資料夾')}<button class="go" ${B('use',k)} ${d?'':'disabled'}>${k==='proj'?`加入「${esc(n)}」`:`使用「${esc(n)}」`}</button></div>`};
 const first=()=>sec(text('msg','要 Agent 做什麼？',1),'第一則訊息（選填）');
 const WS={'purrdr.ios':['新的工作區','main','修正登入'],'purrdr.host':['新的工作區','main'],'官網':['新的工作區','main']};
 const MEM=['文件小幫手','GitHub 管家','值班員'];
 const FORM={hchat:['新增聊天',()=>`<div class="sg">${['新的聊天','舊的 session'].map(x=>`<button ${B('set','mode|'+x)} aria-pressed="${st.ui.f.mode===x}">${x}</button>`).join('')}</div>`+(st.ui.f.mode==='新的聊天'?sec(one('open',['Claude Code','Codex','Shell']),'要開什麼')+folder()+(st.ui.f.open==='Shell'?'':model()+first()):sec(one('old',['修正登入流程','更新首頁文案'],'chat'),'舊的 session'))],
-proj:['在專案中新增',()=>sec(one('proj',FOLD,'folder'),'專案')+sec(one('ws',WS[st.ui.f.proj]),'工作區','新的工作區是專案的一份獨立副本，不影響正在做的事。')+agents()+sec(pick('as','打開方式',['聊天畫面','命令列']))+model()+first()],
+proj:['在專案中新增',()=>sec(one('proj',FOLD,'folder')+more('proj','加入其他資料夾…'),'專案')+(WS[st.ui.f.proj]?sec(one('ws',WS[st.ui.f.proj]),'工作區','新的工作區是專案的一份獨立副本，不影響正在做的事。'):'')+agents()+sec(pick('as','打開方式',['聊天畫面','命令列']))+model()+first()],
 bot:['新增 Bot',()=>sec(text('name','幫 Bot 取個名字'),'名字')+sec(pick('bproj','專案',FOLD,'不指定'),'','選了專案，Bot 就能使用那個專案的內容；不選就在自己的資料夾工作。')+agents()+model()+sec(pick('perm','權限模式',['每次都問我','自動接受檔案修改','自動','完整存取'],'預設'))],
 group:['新增 Bot 群組',()=>sec(text('name','群組名稱'),'名稱')+sec(MEM.map(x=>`<button class="r" ${B('mem',x)} aria-pressed="${st.ui.f.mem.includes(x)}">${ic('bot','sub')}<span class="m">${x}</span>${st.ui.f.mem.includes(x)?ic('check','tint sm'):''}</button>`).join(''),'成員')]};
-const ok=k=>k==='bot'?!!st.ui.f.name.trim():k==='group'?!!st.ui.f.name.trim()&&st.ui.f.mem.length>0:true;
+const ok=k=>k==='mkdir'?!!st.ui.f.nf.trim()&&!st.ui.f.nf.includes('/')&&!(DIR[st.ui.f.dir]||[]).includes(st.ui.f.nf.trim()):k==='bot'?!!st.ui.f.name.trim():k==='group'?!!st.ui.f.name.trim()&&st.ui.f.mem.length>0:true;
 const cmd=c=>`<div class="cmd"><span>${c}</span>${ic('copy','tint')}</div>`;
 const FIX={install:n=>[`安裝 ${n}`,'Purrdr 可以幫你安裝，不用到主機上操作。',`<button class="go" ${B('inst')}>${ic('down')}安裝 ${n}</button>`],
 site:n=>[`安裝 ${n}`,'',sec(`<div class="st">1. 在那台主機上，用瀏覽器打開這個網頁，下載並安裝 ${n}。${cmd('github.com/stablyai/orca/releases/latest')}</div><div class="st">2. 打開 ${n}。</div><div class="st">3. 回到這裡，下一頁會帶你連接。</div>`)],
 pair:n=>[`連接 ${n}`,'',sec(`<div class="st">1. 在那台主機上打開 ${n}，開一個新的終端機，貼上這一行，按 Return。${cmd('orca pair --mobile --address 127.0.0.1')}</div><div class="st">2. 拷貝出現的連結。</div><div class="st">3. 在同一個視窗貼上這一行，按 Return，再貼上剛才的連結。${cmd('purrdr orca connect')}</div>`,'','連好後，這一頁會自己更新。')]};
 function screen(){const u=st.ui,h=HOSTS[st.host],s=u.stack.at(-1),[page,arg]=s.split(':');
 if(page==='form'){const F=FORM[arg];return nav(F[0],back(),`<button class="gb" aria-label="主機">${ic('host')}</button>`)+`<div class="sc">${F[1]()}<button class="go" ${B('make',arg)} data-need="${arg}" ${ok(arg)?'':'disabled'}>${arg==='bot'||arg==='group'?'建立':arg==='hchat'&&u.f.mode!=='新的聊天'?'接續':'開始'}</button></div>`}
+if(page==='browse')return browse(arg);
 if(page==='tool'){const t=tools().find(x=>x.name===arg),x=FIX[t.fix](t.name);return nav('',back())+`<div class="sc"><div class="lt">${x[0]}</div>${x[1]?`<div class="ft" style="font-size:16px;margin:0 4px">${x[1]}</div>`:''}${x[2]}</div>`}
 if(page==='choose')return nav('',back())+`<div class="sc"><div class="lt">選一個工具</div><div class="ft" style="font-size:16px;margin:0 4px 16px">這台主機還沒有能開 Agent 的工具。裝一個就能開始，之後隨時可以再加另一個。</div>${sec(tools().map(t=>`<button class="r" ${B('go','tool:'+t.name)}>${ic('down','sub')}<span class="m">${t.name}<span class="s">${t.fix==='install'?'Purrdr 幫你安裝':'在主機上安裝，再連接'}</span></span>${ic('next','sub sm')}</button>`).join(''))}</div>`;
 if(st.view==='host')return nav('',`<button class="gb" aria-label="返回">${ic('back')}</button>`)+`<div class="sc"><div class="lt">${h[1]}</div>${sec(`<div class="r"><span class="m">狀態</span><span class="v">已連線</span></div>`)}${sec(tools().map(t=>`<button class="r" ${t.fix?B('go','tool:'+t.name):''}><span class="m">${t.name}</span><span class="v">${t.version||t.state}</span>${ic('next','sub sm')}</button>`).join(''),'ADE',able().length?'':'裝好並連接一個，才能開 Agent。')}${sec(['連線方式|Tailscale','通知|開','Agent|2 個','檔案管理|開'].map(x=>{const[a,b]=x.split('|');return`<div class="r"><span class="m">${a}</span><span class="v">${b}</span>${ic('next','sub sm')}</div>`}).join(''),'這台主機')}</div>`;
 const rows=[...(st.rows[st.host]||[]),...old()];
-const list=rows.length?sec(rows.map(r=>`<div class="r"><span class="av">${ic(r[2])}</span><span class="m">${esc(r[0])}<span class="s">${h[1]} · ${esc(r[1])}</span></span><span class="v" style="font-size:13px">${r[3]}</span></div>`).join('')):`<div class="em">${ic('chat','sub')}<b>還沒有聊天</b><span class="sub">${tools().some(t=>t.fix==='pair')?'Orca 已經裝好，連接後就看得到裡面的聊天。':'這台主機還沒有能開 Agent 的工具。'}</span><button class="go" ${B('plus')}>${tools().some(t=>t.fix==='pair')?'連接 Orca':'選一個工具'}</button></div>`;
+const list=rows.length?sec(rows.map(r=>`<div class="r"><span class="av">${ic(r[2])}</span><span class="m">${esc(r[0])}<span class="s">${h[1]}${able().length>1?`<span class="tg">${r[1]}</span>`:''}</span></span><span class="v" style="font-size:13px">${r[3]}</span></div>`).join('')):`<div class="em">${ic('chat','sub')}<b>還沒有聊天</b><span class="sub">${tools().some(t=>t.fix==='pair')?'Orca 已經裝好，連接後就看得到裡面的聊天。':'這台主機還沒有能開 Agent 的工具。'}</span><button class="go" ${B('plus')}>${tools().some(t=>t.fix==='pair')?'連接 Orca':'選一個工具'}</button></div>`;
 const a=able(),menu=u.menu?`<button class="scrim" ${B('plus')} aria-label="關閉選單"></button><div class="menu">${a.map(t=>`${a.length>1?`<div class="hd">${t.name}</div>`:''}${t.makes.map(m=>`<button class="r" ${B('go','form:'+m[0])}>${ic(m[2])}<span class="m">${m[1]}</span></button>`).join('')}`).join('')}</div>`:'';
 return nav('','',`<div class="pill"><button class="gb" aria-label="篩選">${ic('filter')}</button><button class="gb" ${B('plus')} aria-label="新增">${ic('plus')}</button></div>`)+`<div class="sc"><div class="lt">聊天</div>${list}</div>${menu}`}
 const $=i=>document.getElementById(i);
@@ -117,13 +121,14 @@ $('views').innerHTML='<span>畫面</span>'+[['chats','聊天與新增'],['host',
 $('why').textContent=HOSTS[st.host][3];$('two').innerHTML=`<div class="ph li">${screen()}</div><div class="ph">${screen()}</div>`;
 if(!top)document.querySelectorAll('.sc').forEach((e,i)=>e.scrollTop=pos[i]||0)}
 function plus(){const u=st.ui,k=kinds(),w=tools().find(t=>t.fix==='pair');if(k.length>1)u.menu=!u.menu;else u.stack.push(k.length?'form:'+k[0][0]:w?'tool:'+w.name:'choose')}
-const act={host:v=>{st.host=v;st.ui=blank()},view:v=>{st.view=v;st.ui=blank()},plus,go:v=>{st.ui.menu=0;st.ui.stack.push(v)},back:()=>st.ui.stack.pop(),set:v=>{const[k,x]=v.split('|');st.ui.f[k]=x;if(k==='proj')st.ui.f.ws='新的工作區';if(k==='agent')st.ui.f.model=st.ui.f.effort=''},mem:v=>{const m=st.ui.f.mem,i=m.indexOf(v);i<0?m.push(v):m.splice(i,1)},
+const act={host:v=>{st.host=v;st.ui=blank()},view:v=>{st.view=v;st.ui=blank()},plus,go:v=>{st.ui.menu=0;st.ui.stack.push(v)},back:()=>st.ui.stack.pop(),browse:k=>{st.ui.f.dir='/Projects';st.ui.f.nf='';st.ui.stack.push('browse:'+k)},cd:d=>{st.ui.f.dir=d;st.ui.f.nf=''},
+mkdir:()=>{const f=st.ui.f,n=f.nf.trim();(DIR[f.dir]??=[]).push(n);f.dir+='/'+n;f.nf=''},use:k=>{const f=st.ui.f,n=f.dir.split('/').at(-1);if(!FOLD.includes(n))FOLD.push(n);f[k]=n;f.ws='新的工作區';st.ui.stack.pop()},set:v=>{const[k,x]=v.split('|');st.ui.f[k]=x;if(k==='proj')st.ui.f.ws='新的工作區';if(k==='agent')st.ui.f.model=st.ui.f.effort=''},mem:v=>{const m=st.ui.f.mem,i=m.indexOf(v);i<0?m.push(v):m.splice(i,1)},
 inst:()=>{const extra=st.host==='orca';st.host=extra?'both':'herdr';st.view='chats';st.ui=blank()},
-make:k=>{const f=st.ui.f,n=kinds().find(x=>x[0]===k);(st.rows[st.host]??=[]).unshift([k==='bot'||k==='group'?f.name:f.msg.trim()||(k==='hchat'&&f.mode!=='新的聊天'?f.old:'新的聊天'),k==='hchat'?f.folder:k==='proj'?f.proj:k==='bot'&&f.bproj?'Bot · '+f.bproj:n[1],n[2],'剛剛']);st.ui=blank();st.view='chats'}};
+make:k=>{const f=st.ui.f,n=kinds().find(x=>x[0]===k);(st.rows[st.host]??=[]).unshift([k==='bot'||k==='group'?f.name:f.msg.trim()||(k==='hchat'&&f.mode!=='新的聊天'?f.old:'新的聊天'),able().find(t=>t.makes.includes(n)).name,n[2],'剛剛']);st.ui=blank();st.view='chats'}};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;act[b.dataset.a](b.dataset.v);draw(!['set','mem'].includes(b.dataset.a))});
 document.addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;st.ui.f[k]=e.target.value;document.querySelectorAll(`[data-k="${k}"]`).forEach(x=>{if(x!==e.target)x.value=e.target.value});document.querySelectorAll('[data-need]').forEach(g=>g.disabled=!ok(g.dataset.need))});
 $('set').innerHTML=SF.map(([i,n,s])=>`<div>${ic(i)}<span>${n}<code>${s}</code></span></div>`).join('');
-const hot=self.claude?.hot;hot?.snapshot?.(()=>st);const boot=d=>{if(d?.ui)st=d;const m=location.hash.slice(1).split('-');if(HOSTS[m[0]]){st.host=m[0];st.ui=blank();if(m[1]==='host')st.view='host';if(m[1]==='new')plus();if(FORM[m[1]])st.ui.stack.push('form:'+m[1])}draw(1)};
+const hot=self.claude?.hot;hot?.snapshot?.(()=>st);const boot=d=>{if(d?.ui)st=d;const m=location.hash.slice(1).split('-');if(HOSTS[m[0]]){st.host=m[0];st.ui=blank();if(m[1]==='host')st.view='host';if(m[1]==='new')plus();if(FORM[m[1]])st.ui.stack.push('form:'+m[1]);if(m[2]==='folder')act.browse('proj')}draw(1)};
 hot?.ready?hot.ready(boot):boot(hot?.data);
 }
 </script></body></html>
