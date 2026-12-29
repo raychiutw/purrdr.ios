@@ -119,9 +119,12 @@ struct TerminalSourceGridTests {
 
         #expect(reported.isEmpty)
         try await waitUntil { !reported.isEmpty }
-        let grid = TerminalGrid(columns: screen.terminalView.getTerminal().cols, rows: screen.terminalView.getTerminal().rows)
-        #expect(reported.count == 1)
-        #expect(reported.first != grid)
+        // 不照來源排了,模擬器的格數就是這個大小放得下的格數。
+        screen.onDeviceGrid = nil
+        screen.sourceGrid = nil
+        screen.layoutIfNeeded()
+        let fitting = TerminalGrid(columns: screen.terminalView.getTerminal().cols, rows: screen.terminalView.getTerminal().rows)
+        #expect(reported == [fitting])
     }
 
     @Test("照來源的欄列數排時,模擬器回報的格數不交給 model", arguments: [true, false])

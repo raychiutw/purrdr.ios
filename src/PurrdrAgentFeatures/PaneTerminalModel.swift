@@ -684,6 +684,7 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
                 }
                 guard let self, self.generation == generation else { return }
                 writer.cancel()
+                self.endSettling()
                 if self.status == .connecting || self.status == .connected {
                     self.status = .disconnected
                 }
