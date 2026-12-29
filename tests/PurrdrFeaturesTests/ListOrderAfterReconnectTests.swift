@@ -116,4 +116,21 @@ struct ListOrderAfterReconnectTests {
 
         #expect(Self.order(merged).first == "w1:p6")
     }
+
+    @Test("斷線期間另一個 pane 關掉、重新訂閱被拒:先讀快照再訂閱,有新訊息的聊天仍排到最前面")
+    func newMessageWhileAnotherPaneClosesMovesChatToTop() async throws {
+        let (host, merged, list, visible) = try await Self.start(thenReplies: [
+            .recorded("error.pane-not-found.ndjson"),
+            Self.idleSnapshot, Preview.started, Self.idleSnapshot, Self.idleSnapshot,
+        ])
+        defer { visible.cancel() }
+
+        try await host.shell.append(Self.reply("斷線時的回覆", at: "00:09:00"), to: Self.gardenPath)
+        await host.bridge.finish(execution: 1)
+        list.retryNow()
+        try await Self.settle(host, executions: 7)
+        try await Self.drainReads(host, subscription: 5)
+
+        #expect(Self.order(merged).first == "w1:p6")
+    }
 }

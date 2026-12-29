@@ -6,7 +6,7 @@ import PurrdrCore
 public struct SnapshotRead: Sendable, Equatable {
     /// 觸發這次讀取的事件指名的 pane。
     public var namedPanes: Set<String>
-    /// 訂閱中斷過、重新訂閱後的第一份:中間的事件沒收到,狀態相同不代表沒變。
+    /// 上一份之後有一段時間沒在收事件:狀態相同不代表沒變。
     public var followsGap: Bool
 }
 
@@ -280,11 +280,13 @@ public final class HostUpdates {
                 } catch HostServiceError.herdrCapabilityMissing {
                     try await sleep(Self.pollingInterval)
                     needsSnapshot = true
+                    hasEventGap = true
                     continue
                 }
                 if streams.isEmpty {
                     try await sleep(Self.pollingInterval)
                     needsSnapshot = true
+                    hasEventGap = true
                     continue
                 }
                 let subscription = Self.merged(streams)
@@ -296,9 +298,8 @@ public final class HostUpdates {
                     endSubscription?()
                     endSubscription = nil
                     isSubscribed = false
+                    hasEventGap = true
                 }
-                // 沒訂閱的期間錯過的事件補不回來;訂閱前剛讀過快照的不算。
-                var followsGap = !readBeforeSubscribing
                 for try await _ in triggers {
                     if subscriptionStarted { failures = 0 }
                     hasQueuedResync = false
@@ -306,8 +307,7 @@ public final class HostUpdates {
                     pendingNamedPanes = []
                     let layoutOnly = !pendingNonLayoutEvent
                     pendingNonLayoutEvent = false
-                    try await refresh(namedPanes: namedPanes, followsGap: followsGap)
-                    followsGap = false
+                    try await refresh(namedPanes: namedPanes)
                     // 拖動分隔線時 layout.updated 每一步都送:讀完後先等最小間隔,期間的事件併成下一次(尾端)讀取。
                     if layoutOnly, !pendingNonLayoutEvent { try await layoutThrottle.wait(atMost: Self.layoutMinimumInterval) }
                     if subscriptionStarted { isSubscribed = true }
@@ -408,7 +408,10 @@ public final class HostUpdates {
     /// herdr 的 Agent 的 Pane:只有它們能訂 herdr 的狀態事件。
     private var agentPaneIDs: [String] { snapshot?.agents.filter { $0.source == nil }.map(\.paneID) ?? [] }
 
-    private func refresh(namedPanes: Set<String> = [], followsGap: Bool = false) async throws {
+    /// 有一段時間沒在收事件,還沒讀快照補上。訂閱一結束(或主機不能訂閱)就成立,讀到快照才清掉。
+    @ObservationIgnored private var hasEventGap = true
+
+    private func refresh(namedPanes: Set<String> = []) async throws {
         isReading = true
         defer { isReading = false }
         let fresh: HostSnapshot
@@ -430,7 +433,8 @@ public final class HostUpdates {
         if isNewConnection { phase = .loaded }
         lastLoadedAt = now()
         for id in paneWatchers.keys { paneWatchers[id]?.publish(from: fresh) }
-        for reader in snapshotReaders.values { reader.yield(SnapshotRead(namedPanes: namedPanes, followsGap: followsGap)) }
+        for reader in snapshotReaders.values { reader.yield(SnapshotRead(namedPanes: namedPanes, followsGap: hasEventGap)) }
+        hasEventGap = false
         onSnapshot?(fresh)
         if isNewConnection {
             onConnected?()

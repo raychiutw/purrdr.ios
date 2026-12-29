@@ -323,6 +323,32 @@ struct HostUpdatesTests {
         #expect(await sleeper.requested == [.seconds(1)])
     }
 
+    @MainActor
+    private final class GapLog {
+        var values: [Bool] = []
+    }
+
+    @Test("主機沒有事件訂閱、改為定期重讀:每一份都標明中間沒收到事件")
+    func pollingReadsFollowAGap() async throws {
+        let connection = FakeHostConnection()
+        await Self.expectSnapshots(connection, count: 2)
+        await connection.expectSubscription(failure: HostServiceError.herdrCapabilityMissing)
+        await connection.expectSubscription(failure: HostServiceError.herdrCapabilityMissing)
+        let updates = HostUpdates(client: HerdrClient(connection: connection), sleep: Sleeper(blockAfter: 2).sleep)
+        let reads = updates.snapshotReads()
+        let gaps = GapLog()
+        let collecting = Task { for await read in reads { gaps.values.append(read.followsGap) } }
+        let task = Task { await updates.run() }
+        defer {
+            collecting.cancel()
+            task.cancel()
+        }
+
+        try await waitUntil { await MainActor.run { gaps.values.count == 2 } }
+
+        #expect(gaps.values == [true, true])
+    }
+
     @Test("連不上時退避 1 秒起倍增、上限 30 秒")
     func failuresBackOff() async throws {
         let connection = FakeHostConnection()
