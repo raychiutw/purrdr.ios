@@ -10030,6 +10030,17 @@
         }
       }
     },
+    "It may already have been created. Check your chats first." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可能已經建立，請先看聊天列表。"
+          }
+        }
+      }
+    },
     "It now shows only the chats you choose, up to 3. Press and hold a chat, then tap “Show in Live Activity”." : {
       "extractionState" : "manual",
       "localizations" : {

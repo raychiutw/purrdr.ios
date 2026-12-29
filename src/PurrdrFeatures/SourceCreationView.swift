@@ -117,7 +117,8 @@ struct SourceCreationView: View {
         self.onCreated = onCreated
     }
 
-    private var interceptsBack: Bool { model.hasUnsentInput || model.isSubmitting }
+    /// 有打了字會遺失才攔返回。
+    private var interceptsBack: Bool { model.hasUnsentInput }
 
     private var title: LocalizedStringKey {
         switch model.kind {
@@ -187,6 +188,10 @@ struct SourceCreationView: View {
                         .confirmationDialog("Discard what you entered?", isPresented: $confirmingLeave, titleVisibility: .visible) {
                             Button("Discard", role: .destructive, action: onLeave)
                             Button("Keep Editing", role: .cancel) {}
+                        } message: {
+                            if model.mayAlreadyBeCreated {
+                                Text("It may already have been created. Check your chats first.")
+                            }
                         }
                 }
             }

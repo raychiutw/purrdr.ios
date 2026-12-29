@@ -10,10 +10,14 @@ private actor FakeCreator: SourceCreating {
     private(set) var requests: [CreationRequest] = []
 
     private let notSent: HostServiceError?
+    private let notSentCalls: Set<Int>
 
-    init(_ replies: [Result<CreationResult, HostServiceError>] = [], notSent: HostServiceError? = nil) {
+    init(
+        _ replies: [Result<CreationResult, HostServiceError>] = [], notSent: HostServiceError? = nil, notSentCalls: Set<Int> = []
+    ) {
         self.replies = replies
         self.notSent = notSent
+        self.notSentCalls = notSentCalls
     }
 
     func creationCatalog() async throws -> CreationCatalog? { nil }
@@ -21,6 +25,9 @@ private actor FakeCreator: SourceCreating {
     func create(_ request: CreationRequest) async throws -> CreationResult {
         requests.append(request)
         if let notSent { throw CreationNotSent(notSent) }
+        // 第幾次呼叫(從 1 起)沒送出;不消耗回覆。
+        if notSentCalls.contains(requests.count) { throw CreationNotSent(.unreachable) }
+        guard !replies.isEmpty else { throw HostServiceError.unreachable }
         return try replies.removeFirst().get()
     }
 }
@@ -208,7 +215,7 @@ struct SourceCreationModelTests {
         #expect(await creator.requests.count == 1)
     }
 
-    @Test("連線前就失敗:說沒有建立,不說「不確定」;再送沿用識別碼")
+    @Test("連線前就失敗:說沒有建立,不說「不確定」;沒有要沿用的識別碼")
     func notSent() async {
         let creator = FakeCreator(notSent: .unreachable)
         let model = model(.bot, creator)
@@ -218,7 +225,7 @@ struct SourceCreationModelTests {
         #expect(model.failure?.descriptor.code == "notSent")
         _ = await model.submit()
 
-        #expect(await creator.requests.map(\.requestID) == ["id-1", "id-1"])
+        #expect(await creator.requests.map(\.requestID) == ["id-1", "id-2"])
     }
 
     @Test("來源斷線再回來:輸入的內容都留著,斷線時不能送")
@@ -520,6 +527,147 @@ struct CreationFormsTests {
         let ids = await creator.requests.map(\.requestID)
         #expect(ids.count == 2 && Set(ids).count == 1)
         #expect(form(forms, creator)?.name == "")
+    }
+}
+
+@MainActor
+private final class Current {
+    var creator: FakeCreator
+    init(_ creator: FakeCreator) { self.creator = creator }
+}
+
+@MainActor
+@Suite("結果不明的請求一直留著,直到主機明確回覆")
+struct CreationPendingTests {
+    private func make(_ forms: CreationForms, _ creator: FakeCreator, kind: CreationKind = .bot) -> SourceCreationModel? {
+        forms.model(kind: kind, source: source()) {
+            SourceCreationModel(kind: kind, source: source(), creator: creator, isReadOnlyDevice: { false })
+        }
+    }
+
+    @Test("重試沒送出:仍留著,識別碼不變")
+    func notSentAfterUnknown() async {
+        let creator = FakeCreator([.success(.unknown), .success(.unknown)], notSentCalls: [2])
+        let forms = CreationForms()
+        let first = make(forms, creator)
+        first?.name = "Keeper"
+        _ = await first?.submit()
+        _ = await first?.submit()
+
+        let again = make(forms, creator)
+        #expect(again?.name == "Keeper")
+        _ = await again?.submit()
+
+        let ids = await creator.requests.map(\.requestID)
+        #expect(ids.count == 3 && Set(ids).count == 1)
+    }
+
+    @Test("重選資料夾:仍留著")
+    func folderAfterUnknown() async {
+        let creator = FakeCreator([.success(.unknown)])
+        let forms = CreationForms()
+        let first = make(forms, creator, kind: .project)
+        first?.message = "Plant."
+        _ = await first?.submit()
+
+        first?.chooseFolder("/srv/beds")
+
+        #expect(make(forms, creator, kind: .project)?.message == "Plant.")
+    }
+
+    @Test("改了內容再改回來:沿用原本的識別碼")
+    func backToOriginal() async {
+        let creator = FakeCreator([.success(.unknown), .success(.unknown), .success(.unknown)])
+        let form = make(CreationForms(), creator)
+        for name in ["Keeper", "Other", "Keeper"] {
+            form?.name = name
+            _ = await form?.submit()
+        }
+
+        let ids = await creator.requests.map(\.requestID)
+        #expect(ids.first == ids.last)
+        #expect(Set(ids).count == 2)
+    }
+
+    @Test("第一次就沒送到:沒有要留的")
+    func neverSent() async {
+        let creator = FakeCreator(notSent: .unreachable)
+        let forms = CreationForms()
+        let first = make(forms, creator)
+        first?.name = "Keeper"
+        _ = await first?.submit()
+
+        #expect(first?.mayAlreadyBeCreated == false)
+        #expect(make(forms, creator)?.name == "")
+    }
+
+    @Test("另一份內容建好了,原本不明的還在:表單清空,不會再建一次剛建好的")
+    func createdClearsInput() async {
+        let creator = FakeCreator([.success(.unknown), .success(.created(paneID: "nimbus:1", firstMessageDelivered: true))])
+        let forms = CreationForms()
+        let first = make(forms, creator)
+        first?.name = "Keeper"
+        _ = await first?.submit()
+        first?.name = "Other"
+        _ = await first?.submit()
+
+        #expect(make(forms, creator)?.name == "")
+    }
+
+    @Test("按捨棄:內容丟掉,下次是新的表單")
+    func discard() async {
+        let creator = FakeCreator([.success(.unknown)])
+        let forms = CreationForms()
+        let first = make(forms, creator)
+        first?.name = "Keeper"
+        _ = await first?.submit()
+        #expect(first?.mayAlreadyBeCreated == true)
+
+        if let first { forms.discard(first) }
+
+        #expect(make(forms, creator)?.name == "")
+    }
+
+    @Test("成員重建後,留著的表單用新的連線、同一個識別碼")
+    func usesCurrentConnections() async {
+        let old = FakeCreator([.success(.unknown)])
+        let new = FakeCreator([.success(.unknown)])
+        let current = Current(old)
+        let form = SourceCreationModel(
+            kind: .bot, source: source(), connect: { .init(creator: current.creator) }, makeID: SequenceID().next)
+        form.name = "Keeper"
+        _ = await form.submit()
+
+        current.creator = new
+        _ = await form.submit()
+
+        let first = await old.requests.map(\.requestID)
+        let second = await new.requests.map(\.requestID)
+        #expect(second.count == 1 && first == second)
+    }
+}
+
+@MainActor
+@Suite("新增表單由 HostsModel 依主機保存")
+struct CreationFormsStoreTests {
+    @Test("成員重建後仍是同一份;刪除主機、結束 Demo 就清掉")
+    func keptByHost() async throws {
+        let model = DemoModeTests.model(saved: [DemoModeTests.studio])
+        let host = HostSelection.host(DemoModeTests.studio.id)
+
+        let forms = model.creationForms(for: host)
+        var moved = DemoModeTests.studio
+        moved.connection = HostsModelTests.httpsStudio.connection
+        // 換連線方式:成員丟掉重建。
+        try await model.applySynced(HostSyncOutcome(saves: [moved]))
+        #expect(model.creationForms(for: host) === forms)
+        try await model.delete(DemoModeTests.studio.id)
+        #expect(model.creationForms(for: host) !== forms)
+
+        model.enterDemoMode()
+        let demo = model.creationForms(for: .demo)
+        _ = model.exitDemoMode()
+        #expect(model.creationForms(for: .demo) !== demo)
     }
 }
 

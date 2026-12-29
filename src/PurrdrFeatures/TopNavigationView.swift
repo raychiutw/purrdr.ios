@@ -491,7 +491,10 @@ private struct NewChatPage: View {
                 if let model = held?.host == host ? held?.source : nil {
                     SourceCreationView(
                         model: model, source: catalog?.source(sourceID), unavailable: unavailable(in: plan), hostPicker: picker,
-                        onLeave: onLeave
+                        onLeave: {
+                            hosts.creationForms(for: host).discard(model)
+                            onLeave()
+                        }
                     ) { created in
                         hosts.member(for: host).createdPaneIDs.insert(created.paneID)
                         onStarted(CreatedWorkspace(workspaceID: "", rootPaneID: created.paneID), host, created.unsentMessage)

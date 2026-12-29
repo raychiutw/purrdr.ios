@@ -75,31 +75,60 @@ public final class SourceCreationModel {
     }
     /// 能不能當場新增資料夾;`loadAccess()` 照檔案管理的閘門查(離線、主機能力、開關)。
     public private(set) var folderCreationState: FileManagementGate.State?
-    private let folderGate: FileManagementGate?
-    private let reload: (@MainActor () async -> CreationSource?)?
+    /// 建立要用的連線;主機成員重建後要拿新的,所以每次用時才取。
+    public struct Connections {
+        var creator: any SourceCreating
+        var isReadOnlyDevice: @Sendable () async -> Bool
+        var folders: (any NewChatFolderBrowsing)?
+        var makeFolder: (@Sendable (String) async throws -> Void)?
+        var folderGate: FileManagementGate?
+        var reload: (@MainActor () async -> CreationSource?)?
 
-    private let creator: any SourceCreating
-    private let isReadOnlyDevice: @Sendable () async -> Bool
-    private let folders: (any NewChatFolderBrowsing)?
-    private let makeFolder: (@Sendable (String) async throws -> Void)?
+        public init(
+            creator: any SourceCreating, isReadOnlyDevice: @escaping @Sendable () async -> Bool = { false },
+            folders: (any NewChatFolderBrowsing)? = nil, makeFolder: (@Sendable (String) async throws -> Void)? = nil,
+            folderGate: FileManagementGate? = nil, reload: (@MainActor () async -> CreationSource?)? = nil
+        ) {
+            self.creator = creator
+            self.isReadOnlyDevice = isReadOnlyDevice
+            self.folders = folders
+            self.makeFolder = makeFolder
+            self.folderGate = folderGate
+            self.reload = reload
+        }
+    }
+
+    private let connect: @MainActor () -> Connections
     private let makeID: @Sendable () -> String
-    /// 送出了、還不知道有沒有建立:離開再回來要沿用同一份(`CreationForms`)。
-    public var isUnresolved: Bool { isSubmitting || failure?.descriptor.code == "unknown" }
+    /// 送出過、主機還沒明確回覆成功或失敗的請求。內容一樣就沿用識別碼,重送不會建立兩份;改了又改回來也一樣。
+    private var pending: [(item: CreationRequest.Item, id: String)] = []
+    /// 使用者按了「捨棄」:還在路上的回覆不再打開對話。
+    private var isDiscarded = false
 
-    /// 上一次送出、還不知道結果的內容與識別碼:內容一樣就沿用,重送不會建立兩份。
-    private var pending: (item: CreationRequest.Item, id: String)?
+    /// 有結果不明的請求(含正在送出的):可能已經建立。離開再回來要留著這一份(`CreationForms`)。
+    public var mayAlreadyBeCreated: Bool { !pending.isEmpty }
 
-    public init(
+    public func discard() { isDiscarded = true }
+
+    public convenience init(
         kind: CreationKind, source: CreationSource, creator: any SourceCreating,
         isReadOnlyDevice: @escaping @Sendable () async -> Bool,
         makeID: @escaping @Sendable () -> String = { UUID().uuidString },
         folders: (any NewChatFolderBrowsing)? = nil, makeFolder: (@Sendable (String) async throws -> Void)? = nil,
         folderGate: FileManagementGate? = nil, reload: (@MainActor () async -> CreationSource?)? = nil
     ) {
-        self.folderGate = folderGate
-        self.reload = reload
-        self.folders = folders
-        self.makeFolder = makeFolder
+        let connections = Connections(
+            creator: creator, isReadOnlyDevice: isReadOnlyDevice, folders: folders, makeFolder: makeFolder, folderGate: folderGate,
+            reload: reload)
+        self.init(kind: kind, source: source, connect: { connections }, makeID: makeID)
+    }
+
+    public init(
+        kind: CreationKind, source: CreationSource, connect: @escaping @MainActor () -> Connections,
+        makeID: @escaping @Sendable () -> String = { UUID().uuidString }
+    ) {
+        self.connect = connect
+        self.makeID = makeID
         self.kind = kind
         sourceID = source.id
         sourceName = source.name
@@ -108,9 +137,6 @@ public final class SourceCreationModel {
         bots = source.bots
         permissionModes = source.permissionModes
         openModes = source.openModes
-        self.creator = creator
-        self.isReadOnlyDevice = isReadOnlyDevice
-        self.makeID = makeID
         agentID = agents.first { $0.unavailable == nil }?.id ?? ""
         location = projects.first.map { .project(id: $0.id) }
         openMode = openModes.first
@@ -208,45 +234,59 @@ public final class SourceCreationModel {
     public var canSubmit: Bool { !isSubmitting && undelivered == nil && readOnlyReason == nil && unavailableReason == nil && item != nil }
 
     public func loadAccess() async {
-        readOnlyReason = await isReadOnlyDevice() ? HostErrorText.message(for: HostServiceError.readOnlyDevice) : nil
-        canBrowseFolders = await folders?.browsingAvailability() == .available
-        await folderGate?.refresh()
-        folderCreationState = folderGate?.state
+        let connections = connect()
+        readOnlyReason = await connections.isReadOnlyDevice() ? HostErrorText.message(for: HostServiceError.readOnlyDevice) : nil
+        canBrowseFolders = await connections.folders?.browsingAvailability() == .available
+        await connections.folderGate?.refresh()
+        folderCreationState = connections.folderGate?.state
     }
 
     /// 「加入其他資料夾…」的資料夾瀏覽;`makeFolder` 有值時可以當場新增資料夾。
     public func makeFolderPicker() -> FolderPickerModel? {
-        guard let folders else { return nil }
-        let canCreate = readOnlyReason == nil && (folderGate == nil || folderCreationState == .available)
-        return FolderPickerModel(folders: folders, start: nil, makeFolder: canCreate ? makeFolder : nil)
+        let connections = connect()
+        guard let folders = connections.folders else { return nil }
+        let canCreate = readOnlyReason == nil && (connections.folderGate == nil || folderCreationState == .available)
+        return FolderPickerModel(folders: folders, start: nil, makeFolder: canCreate ? connections.makeFolder : nil)
     }
 
     /// 送出。成功回傳要打開的對話;其他情況原因放在 `failure`,不自動重試。
     public func submit() async -> Created? {
         guard canSubmit, let item else { return nil }
-        let id = pending?.item == item ? pending!.id : makeID()
-        pending = (item, id)
+        let earlier = pending.first { $0.item == item }?.id
+        let id = earlier ?? makeID()
+        if earlier == nil { pending.append((item, id)) }
         isSubmitting = true
         failure = nil
         defer { isSubmitting = false }
+        let connections = connect()
         let result: CreationResult
         do {
-            result = try await creator.create(.init(requestID: id, sourceID: sourceID, item: item))
+            result = try await connections.creator.create(.init(requestID: id, sourceID: sourceID, item: item))
         } catch HostServiceError.readOnlyDevice {
-            pending = nil
+            // 這次沒送到主機;先前送過而結果不明的仍要留著。
+            if earlier == nil { settle(id) }
             readOnlyReason = HostErrorText.message(for: HostServiceError.readOnlyDevice)
             return nil
         } catch let notSent as CreationNotSent {
-            fail("notSent", String(localized: "This wasn’t sent to your host, so nothing was created.") + " " + HostErrorText.message(for: notSent.cause))
+            let reason = HostErrorText.message(for: notSent.cause)
+            if earlier == nil {
+                settle(id)
+                fail("notSent", String(localized: "This wasn’t sent to your host, so nothing was created.") + " " + reason)
+            } else {
+                fail("unknown", Self.unknownMessage + " " + reason)
+            }
             return nil
         } catch {
             // 分不出主機收了沒:照「不知道」處理,留著識別碼。
             fail("unknown", Self.unknownMessage)
             return nil
         }
-        if result != .unknown { pending = nil }
+        if result != .unknown { settle(id) }
+        if isDiscarded { return nil }
         switch result {
         case .created(let paneID, let delivered):
+            // 這一份之後還留著(另有結果不明的請求):清掉剛建好的內容,才不會再建一次。
+            if mayAlreadyBeCreated { clearInput() }
             var unsent: String?
             if case .project(let project) = item, !delivered {
                 if project.openMode == .terminal, let message = project.firstMessage {
@@ -272,8 +312,18 @@ public final class SourceCreationModel {
         case .unknown:
             fail("unknown", Self.unknownMessage)
         }
-        if result == .featureDisabled || result == .agentNotInstalled, let reload { update(await reload()) }
+        if result == .featureDisabled || result == .agentNotInstalled, let reload = connections.reload { update(await reload()) }
         return nil
+    }
+
+    private func settle(_ id: String) {
+        pending.removeAll { $0.id == id }
+    }
+
+    private func clearInput() {
+        name = ""
+        message = ""
+        members = []
     }
 
     private static var unknownMessage: String {
