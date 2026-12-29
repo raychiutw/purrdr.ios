@@ -63,6 +63,14 @@ public enum NewItemPlan: Equatable, Sendable {
         return .menu(sections)
     }
 
+    /// 這台主機能開原本的新聊天時,那個工具的名稱;不能開(缺工具、只有對話來源)是 `nil`。
+    static func chatToolName(_ overview: HostOverview?) -> String? {
+        guard let overview else { return String(localized: "Chats") }
+        // 只在有來源可新增時用得到;這裡看連線上的狀態,不等工具清單讀完。
+        guard overview.ades.newChat == .available else { return nil }
+        return overview.ades.purrdrManaged?.name ?? String(localized: "Chats")
+    }
+
     public func offers(_ choice: NewItemChoice) -> Bool {
         switch self {
         case .existing: choice == .chat

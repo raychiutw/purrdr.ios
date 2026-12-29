@@ -339,7 +339,7 @@ public struct NewChatView: View {
     }
 
     /// 「預設(值)」;主機沒回報預設值時只寫「預設」。
-    private static func defaultLabel(_ value: String?) -> String {
+    static func defaultLabel(_ value: String?) -> String {
         guard let value else { return String(localized: "Default") }
         return String(localized: "Default (\(value))")
     }
@@ -555,6 +555,9 @@ struct FolderPickerView: View {
     let model: FolderPickerModel
     let onChoose: (String) -> Void
 
+    /// 當場新增的資料夾名稱(只有 `model.canCreateFolders`)。
+    @State private var newFolderName = ""
+
     var body: some View {
         content
             .appPageContentWidth()
@@ -576,6 +579,29 @@ struct FolderPickerView: View {
                 }
             }
             .task { await model.load() }
+    }
+
+    private var newFolderSection: some View {
+        Section {
+            HStack {
+                TextField("New Folder", text: $newFolderName)
+                    .inputFieldTint()
+                    .autocorrectionDisabled()
+                    .accessibilityIdentifier("folderPicker.newName")
+                Button("Add") {
+                    let name = newFolderName
+                    Task { if await model.createFolder(named: name) { newFolderName = "" } }
+                }
+                .buttonStyle(.borderless)
+                .disabled(!model.canCreateFolder(named: newFolderName))
+                .accessibilityIdentifier("folderPicker.create")
+            }
+        } footer: {
+            if let error = model.createFailure {
+                ErrorLabel(error.text, area: "FolderPickerView", error: error.descriptor)
+                    .accessibilityIdentifier("folderPicker.createError")
+            }
+        }
     }
 
     @ViewBuilder
@@ -616,7 +642,7 @@ struct FolderPickerView: View {
             .accessibilityIdentifier("folderPicker.error")
             .scrollableEmptyState()
         case .loaded(let listing):
-            if listing.folders.isEmpty {
+            if listing.folders.isEmpty && !model.canCreateFolders {
                 ContentUnavailableView("No Folders", systemImage: "folder", description: Text("You can still use this folder."))
                     .emptyStateLabels()
                     .accessibilityIdentifier("folderPicker.empty")
@@ -624,6 +650,7 @@ struct FolderPickerView: View {
             } else {
                 List {
                     Group {
+                        if model.canCreateFolders { newFolderSection }
                         Section {
                             ForEach(listing.folders, id: \.self) { name in
                                 folderRow(name)
@@ -641,7 +668,7 @@ struct FolderPickerView: View {
 }
 
 /// 模型或推理強度的選擇頁:第一列「預設(值)」= 不指定、不送,其下是主機回報的清單;點了就選定並退回。
-private struct LaunchChoicePage: View {
+struct LaunchChoicePage: View {
     let title: LocalizedStringKey
     let defaultTitle: String?
     /// (值, 顯示名稱, 標註)

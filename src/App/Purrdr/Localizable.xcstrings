@@ -1257,6 +1257,17 @@
         }
       }
     },
+    "A group can have up to 32 Bots." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "群組最多 32 個 Bot。"
+          }
+        }
+      }
+    },
     "A host needs a name." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1309,6 +1320,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "會在這個 Workspace 裡新增一個 Tab。"
+          }
+        }
+      }
+    },
+    "A new Workspace is a separate copy of the project, so it won’t affect work in progress." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新的工作區是專案的一份獨立副本，不影響正在做的事。"
           }
         }
       }
@@ -1541,6 +1563,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "加入 %lld 個"
+          }
+        }
+      }
+    },
+    "Add Another Folder…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加入其他資料夾…"
           }
         }
       }
@@ -3059,6 +3092,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "被主機上的設定擋住了"
+          }
+        }
+      }
+    },
+    "Bot" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bot"
+          }
+        }
+      }
+    },
+    "Bot Group" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bot 群組"
           }
         }
       }
@@ -4610,6 +4665,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "指令完成通知已開啟"
+          }
+        }
+      }
+    },
+    "Command Line" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "命令列"
           }
         }
       }
@@ -6469,6 +6535,17 @@
         }
       }
     },
+    "Create a Bot first, then you can add it to a group." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先新增 Bot，才能把它加進群組。"
+          }
+        }
+      }
+    },
     "Create a new QR code on the host this connection belongs to, then scan it again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7126,6 +7203,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "要放棄這個新聊天嗎?"
+          }
+        }
+      }
+    },
+    "Discard what you entered?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要捨棄輸入的內容嗎？"
           }
         }
       }
@@ -8417,6 +8505,17 @@
         }
       }
     },
+    "Give your Bot a name" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "幫 Bot 取個名字"
+          }
+        }
+      }
+    },
     "Go Back" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8479,6 +8578,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "了解"
+          }
+        }
+      }
+    },
+    "Group Name" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "群組名稱"
           }
         }
       }
@@ -10897,6 +11007,17 @@
         }
       }
     },
+    "Members" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "成員"
+          }
+        }
+      }
+    },
     "Members Combined" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11359,6 +11480,17 @@
         }
       }
     },
+    "New" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新增"
+          }
+        }
+      }
+    },
     "New Activity" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11366,6 +11498,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "有新動態"
+          }
+        }
+      }
+    },
+    "New Bot" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新增 Bot"
+          }
+        }
+      }
+    },
+    "New Bot Group" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新增 Bot 群組"
           }
         }
       }
@@ -11436,6 +11590,17 @@
         }
       }
     },
+    "New Workspace" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新的工作區"
+          }
+        }
+      }
+    },
     "New Worktree" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11454,6 +11619,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新增 Worktree…"
+          }
+        }
+      }
+    },
+    "New in Project" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在專案中新增"
           }
         }
       }
@@ -11707,6 +11883,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "還沒有流量記錄"
+          }
+        }
+      }
+    },
+    "No agent is installed on your host" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機上沒有安裝 Agent"
           }
         }
       }
@@ -12224,6 +12411,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "沒有偵測到"
+          }
+        }
+      }
+    },
+    "Not installed on your host" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機上沒有安裝"
           }
         }
       }
@@ -13258,6 +13456,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "請在主機上打開 %@ 查看這個聊天。"
+          }
+        }
+      }
+    },
+    "Open As" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打開方式"
           }
         }
       }
@@ -14902,6 +15111,17 @@
         }
       }
     },
+    "Purrdr can’t tell whether this was created. Check your chats before you try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不確定有沒有建立。請先到聊天列表確認，再試一次。"
+          }
+        }
+      }
+    },
     "Purrdr can’t transfer files over 200 MiB." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14909,6 +15129,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Purrdr 無法傳輸超過 200 MiB 的檔案。"
+          }
+        }
+      }
+    },
+    "Purrdr can’t use this folder. Choose another one." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 不能使用這個資料夾，請選別的。"
           }
         }
       }
@@ -19407,6 +19638,17 @@
         }
       }
     },
+    "That agent isn’t installed on your host. Choose another one." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機上沒有安裝這個 Agent，請選別的。"
+          }
+        }
+      }
+    },
     "That chat’s record is no longer on the host, so it can’t be resumed. Pick another chat, or start a new one." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19469,6 +19711,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這個聊天沒有那個模式，所以沒有做任何更動。"
+          }
+        }
+      }
+    },
+    "That name is already used. Choose another one." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個名字已經有人用了，請換一個。"
+          }
+        }
+      }
+    },
+    "That name isn’t allowed. Try a shorter name without special characters." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個名字不能用。請改短一點，不要用特殊符號。"
           }
         }
       }
@@ -21031,6 +21295,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "工作目錄與最後一次 commit 相同。"
+          }
+        }
+      }
+    },
+    "The workspace was created, but the agent didn’t start. Try again to start it there." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "工作區已經建好，但 Agent 沒有啟動。再試一次就會在那個工作區啟動。"
           }
         }
       }
@@ -22994,6 +23269,17 @@
         }
       }
     },
+    "This is turned off on your host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機上已關閉這項功能。"
+          }
+        }
+      }
+    },
     "This isn’t a Purrdr pairing QR code." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -23830,6 +24116,17 @@
         }
       }
     },
+    "To add a new folder here, turn on File Management for this host in Settings." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要在這裡新增資料夾，請到設定開啟這台主機的檔案管理。"
+          }
+        }
+      }
+    },
     "To check it yourself, run this on that host and compare:" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -24475,6 +24772,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開啟後，就能在這支裝置上查看並管理這台主機的檔案。"
+          }
+        }
+      }
+    },
+    "Turned off on your host" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機上已關閉"
           }
         }
       }
@@ -26114,6 +26422,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Windows 用 SSH"
+          }
+        }
+      }
+    },
+    "With a project, your Bot can use what’s in it. Without one, it works in its own folder." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選了專案，Bot 就能使用那個專案的內容；不選就在自己的資料夾工作。"
           }
         }
       }

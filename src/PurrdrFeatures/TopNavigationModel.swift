@@ -43,10 +43,12 @@ public final class TopNavigationModel {
     public var offersPlus = true
     /// 新增聊天是不是推入在聊天 tab 上(#621:push,不是 sheet;左上「<」離開)。
     public var isNewChatOpen = false {
-        didSet { if isNewChatOpen { restoration.navigated() } else { newChatPreselection = nil } }
+        didSet { if isNewChatOpen { restoration.navigated() } else { newChatPreselection = nil; newItemChoice = nil } }
     }
     /// 新增聊天要預先選好的位置(Spaces 的「在此新增聊天」,#537);新增聊天沒開著時為 `nil`。
     public var newChatPreselection: NewChatPreselection?
+    /// 「＋」選單選的那一種(#1712);`nil` 由新增頁決定。
+    public var newItemChoice: NewItemChoice?
     /// 等著匯入的主機配對連結(`purrdr://pair?…`)。設定 tab 出現時帶入新增主機編輯器，之後清掉。
     public var pendingHostImport: URL?
     /// 等著開「主機服務」子頁的主機(點了主機服務通知,#293、#1146)。設定 tab 出現時推入[主機詳細頁, 主機服務]，之後清掉。
@@ -456,14 +458,15 @@ public final class TopNavigationModel {
     }
 
     /// 「＋」與快捷鍵:切到聊天 tab,把新增聊天推進來(#621)。
-    public func openNewChat() {
+    public func openNewChat(_ choice: NewItemChoice? = nil) {
         tab = .chats
+        newItemChoice = choice
         isNewChatOpen = true
     }
 
     /// 列長按選單的「在此新增聊天」:推入新增聊天,預選那台主機與 Workspace。
     public func startNewChat(inWorkspace workspaceID: String, on host: HostSelection) {
-        openNewChat()
+        openNewChat(.chat)
         newChatPreselection = NewChatPreselection(host: host, workspaceID: workspaceID)
     }
 

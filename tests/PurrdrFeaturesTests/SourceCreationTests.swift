@@ -238,3 +238,54 @@ private final class SequenceID: @unchecked Sendable {
         }
     }
 }
+
+@MainActor
+@Suite("加入資料夾時當場新增")
+struct SourceFolderCreationTests {
+    private struct Folders: NewChatFolderBrowsing {
+        let canBrowse = true
+        func browsingAvailability() async -> NewChatFolderBrowsingAvailability { .available }
+        func list(_ path: String?) async throws -> NewChatFolderListing {
+            .init(path: path ?? "/home/demo", folders: path == nil ? ["notes"] : [])
+        }
+        func resolve(_ path: String) async throws -> String { path }
+    }
+
+    private actor Made {
+        private(set) var paths: [String] = []
+        func add(_ path: String) { paths.append(path) }
+    }
+
+    @Test("新增後打開它;同名、含斜線與沒給新增能力時不能新增")
+    func createsFolder() async {
+        let made = Made()
+        let picker = FolderPickerModel(folders: Folders(), start: nil) { await made.add($0) }
+        await picker.load()
+        #expect(!picker.canCreateFolder(named: "notes"))
+        #expect(!picker.canCreateFolder(named: "a/b"))
+        #expect(!picker.canCreateFolder(named: "  "))
+
+        #expect(await picker.createFolder(named: "garden"))
+
+        #expect(await made.paths == ["/home/demo/garden"])
+        #expect(picker.confirmablePath == "/home/demo/garden")
+
+        let plain = FolderPickerModel(folders: Folders(), start: nil)
+        await plain.load()
+        #expect(!plain.canCreateFolder(named: "garden"))
+    }
+}
+
+@MainActor
+@Suite("能不能開原本的新聊天")
+struct NewItemChatToolTests {
+    @Test("只有 herdr、只有其他來源、兩者都有、都沒有", arguments: [
+        (nil, false, "herdr"), (HerdrUnreadiness.notInstalled, true, nil), (nil, true, "herdr"), (.notInstalled, false, nil),
+    ] as [(HerdrUnreadiness?, Bool, String?)])
+    func fourScenarios(_ unreadiness: HerdrUnreadiness?, _ hasSource: Bool, _ expected: String?) async {
+        let sources = hasSource ? [HostAgentSourcesTests.source(.available)] : []
+        let overview = await HostAgentSourcesTests.loaded(HostAgentSourcesTests.snapshot(sources, unreadiness: unreadiness)).overview
+
+        #expect(NewItemPlan.chatToolName(overview) == expected)
+    }
+}

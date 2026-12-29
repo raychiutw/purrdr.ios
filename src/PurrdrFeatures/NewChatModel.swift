@@ -30,7 +30,17 @@ public final class FolderPickerModel {
     /// 家目錄(從家目錄開始時第一次列出的資料夾):麵包屑以「~」代表。
     private var home: String?
 
-    public init(folders: any NewChatFolderBrowsing, start: String?) {
+    /// 在主機上新增資料夾(只有其他來源的「加入其他資料夾…」給,#1712);`nil` 不提供。
+    private let makeFolder: (@Sendable (String) async throws -> Void)?
+    /// 新增資料夾失敗的原因。
+    public private(set) var createFailure: DisplayedError?
+
+    public var canCreateFolders: Bool { makeFolder != nil }
+
+    public init(
+        folders: any NewChatFolderBrowsing, start: String?, makeFolder: (@Sendable (String) async throws -> Void)? = nil
+    ) {
+        self.makeFolder = makeFolder
         self.folders = folders
         startPath = start
         location = start
@@ -69,6 +79,26 @@ public final class FolderPickerModel {
     public func goUp() async {
         guard let parent = navigation.parent else { return }
         await list(parent)
+    }
+
+    /// 能新增這個名稱的資料夾:單一名稱、目前的資料夾已列出而且沒有同名的。
+    public func canCreateFolder(named name: String) -> Bool {
+        guard canCreateFolders, !isLoading, case .loaded(let listing) = state else { return false }
+        return HostFileName.problem(with: name) == nil && !listing.folders.contains(HostFileName.cleaned(name))
+    }
+
+    /// 在目前的資料夾新增,成功後打開它。回傳有沒有成功。
+    public func createFolder(named name: String) async -> Bool {
+        guard canCreateFolder(named: name), let makeFolder, let child = navigation.child(HostFileName.cleaned(name)) else { return false }
+        createFailure = nil
+        do {
+            try await makeFolder(child)
+        } catch {
+            createFailure = DisplayedError(FolderBrowserModel.message(for: error), error: error)
+            return false
+        }
+        await list(child)
+        return true
     }
 
     /// 路徑麵包屑(比照檔案頁，實機回報 2026-11-20)。

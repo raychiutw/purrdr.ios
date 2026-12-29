@@ -166,6 +166,7 @@ actor DemoHostServiceSession: WebSocketSession {
                 if let state = host.agentSource {
                     var result = Self.agentsList(from: [:], requestID: request.requestId)
                     Self.appendOrca(to: &result, state: state, isWorking: false, isWaiting: false)
+                    Self.appendCreated(to: &result, chats: await host.creations.chats, state: state)
                     result.herdrState = readiness
                     return reply(.agentsListResult(result))
                 }
@@ -174,10 +175,14 @@ actor DemoHostServiceSession: WebSocketSession {
             }
             let isOrcaWorking = await host.isOrcaWorking
             let isOrcaWaiting = await host.agentRequests.isWaiting(paneID: DemoTranscripts.orca.paneID)
+            let created = await host.creations.chats
             await answer(request.requestId, method: "session.snapshot", params: [:]) { result in
                 guard let snapshot = result["snapshot"] as? [String: Any] else { return nil }
                 var result = Self.agentsList(from: snapshot, requestID: request.requestId)
-                if let state = host.agentSource { Self.appendOrca(to: &result, state: state, isWorking: isOrcaWorking, isWaiting: isOrcaWaiting) }
+                if let state = host.agentSource {
+                    Self.appendOrca(to: &result, state: state, isWorking: isOrcaWorking, isWaiting: isOrcaWaiting)
+                    Self.appendCreated(to: &result, chats: created, state: state)
+                }
                 return .agentsListResult(result)
             }
         case .paneSendKeys(let request):
@@ -191,6 +196,12 @@ actor DemoHostServiceSession: WebSocketSession {
         case .agentPrompt(let request) where [DemoTranscripts.orca.paneID, DemoTranscripts.groupMember.paneID].contains(request.paneId):
             await serve(request.requestId) {
                 await (request.paneId == DemoTranscripts.orca.paneID ? host.promptOrca(request.text) : host.postToGroup(request.text))
+                    ? .agentPromptResult(.init(requestId: request.requestId, outcome: .accepted))
+                    : .errorMessage(.init(requestId: request.requestId, code: .agentSourceUnavailable, message: "demo source not running"))
+            }
+        case .agentPrompt(let request) where request.paneId.hasPrefix(DemoCreations.paneIDPrefix):
+            await serve(request.requestId) {
+                await host.promptCreated(request.text, paneID: request.paneId)
                     ? .agentPromptResult(.init(requestId: request.requestId, outcome: .accepted))
                     : .errorMessage(.init(requestId: request.requestId, code: .agentSourceUnavailable, message: "demo source not running"))
             }
@@ -731,7 +742,7 @@ actor DemoHostServiceSession: WebSocketSession {
         return switch reference {
         case DemoTranscripts.orcaReference: DemoTranscripts.orca.path
         case DemoTranscripts.groupReference: DemoTranscripts.groupMember.path
-        default: nil
+        default: reference.flatMap { DemoCreations.session(reference: $0)?.path }
         }
     }
 
@@ -1497,6 +1508,23 @@ actor DemoHostServiceSession: WebSocketSession {
             source: "orca", sourceName: "Orca", capabilities: isAvailable ? [.read, .postToGroup] : [],
             groupName: DemoTranscripts.groupName, conversation: isAvailable ? DemoTranscripts.groupReference : nil))
         result.agentSources = [.init(id: "orca", name: "Orca", state: state)]
+    }
+
+    /// 從手機新增的聊天(#1712)。
+    private static func appendCreated(
+        to result: inout HostServiceProtocol.AgentsListResult, chats: [DemoCreations.Chat], state: HostServiceProtocol.AgentSourceState
+    ) {
+        let isAvailable = state == .available
+        for chat in chats {
+            let session = DemoCreations.session(chat.number)
+            result.agents.append(.init(
+                paneId: session.paneID, workspaceId: "", tabId: "", agent: chat.agent, status: isAvailable ? .idle : .unknown,
+                titleIsDefault: false, sessionTitle: chat.title, cwd: session.cwd,
+                session: .init(source: "orca", agent: chat.agent, kind: "id", value: session.sessionID),
+                source: "orca", sourceName: "Orca",
+                capabilities: isAvailable ? [.read, chat.groupName == nil ? .send : .postToGroup] : [],
+                groupName: chat.groupName, conversation: isAvailable ? DemoCreations.referencePrefix + String(chat.number) : nil))
+        }
     }
 
     private static func session(from entry: [String: Any]) -> HostServiceProtocol.AgentSession? {

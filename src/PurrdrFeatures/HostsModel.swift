@@ -260,7 +260,7 @@ public final class HostsModel {
     package init(
         store: any HostStore, demoChannel: any HostChannel, demoFiles: any HostFileFetching = UnsupportedHostFileFetcher(),
         demoCompanions: [DemoCompanionHost] = [], demoReset: (@Sendable () async -> Void)? = nil,
-        demoHostService: (any HostServiceTransport)? = nil,
+        demoHostService: (any HostServiceTransport)? = nil, demoCreator: (any SourceCreating)? = nil,
         conversationCache: any ConversationCache = InMemoryConversationCache(),
         preferences: any HostChatPreferencesStore = InMemoryHostChatPreferencesStore(),
         hostIcons: any HostIconStore = InMemoryHostIconStore(),
@@ -349,7 +349,7 @@ public final class HostsModel {
             dialEvents: { [weak self] slot in self?.makeDialEventSink(for: slot) })
         connections = HostConnectionManager(
             environment: environment, demoChannel: demoChannel, demoFiles: demoFiles, demoConsent: demoConsent, agentList: agentList,
-            pushService: pushService, diagnostics: diagnostics, demoHostService: demoHostService)
+            pushService: pushService, diagnostics: diagnostics, demoHostService: demoHostService, demoCreator: demoCreator)
         self.offlineQueues.diagnosticEvents = { [weak self] in self?.diagnosticEvents ?? .discarding }
         self.offlineQueues.client = { [weak self] host in self?.member(for: host).client }
         memberEnvironment = HostMemberEnvironment(

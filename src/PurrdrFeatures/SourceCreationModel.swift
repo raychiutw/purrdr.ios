@@ -56,9 +56,15 @@ public final class SourceCreationModel {
     public private(set) var isSubmitting = false
     public private(set) var readOnlyReason: String?
     public private(set) var failure: DisplayedError?
+    /// 能不能瀏覽主機資料夾(「加入其他資料夾…」);`loadAccess()` 查過才開。
+    public private(set) var canBrowseFolders = false
 
     private let creator: any SourceCreating
     private let isReadOnlyDevice: @Sendable () async -> Bool
+    private let folders: (any NewChatFolderBrowsing)?
+    private let makeFolder: (@Sendable (String) async throws -> Void)?
+    /// 主機能新增資料夾,但這台主機的檔案管理還沒開。
+    public let folderCreationNeedsFileManagement: Bool
     private let makeID: @Sendable () -> String
     /// 上一次送出、還不知道結果的內容與識別碼:內容一樣就沿用,重送不會建立兩份。
     private var pending: (item: CreationRequest.Item, id: String)?
@@ -66,8 +72,13 @@ public final class SourceCreationModel {
     public init(
         kind: CreationKind, source: CreationSource, creator: any SourceCreating,
         isReadOnlyDevice: @escaping @Sendable () async -> Bool = { false },
-        makeID: @escaping @Sendable () -> String = { UUID().uuidString }
+        makeID: @escaping @Sendable () -> String = { UUID().uuidString },
+        folders: (any NewChatFolderBrowsing)? = nil, makeFolder: (@Sendable (String) async throws -> Void)? = nil,
+        folderCreationNeedsFileManagement: Bool = false
     ) {
+        self.folderCreationNeedsFileManagement = folderCreationNeedsFileManagement
+        self.folders = folders
+        self.makeFolder = makeFolder
         self.kind = kind
         sourceID = source.id
         sourceName = source.name
@@ -162,6 +173,13 @@ public final class SourceCreationModel {
 
     public func loadAccess() async {
         readOnlyReason = await isReadOnlyDevice() ? HostErrorText.message(for: HostServiceError.readOnlyDevice) : nil
+        canBrowseFolders = await folders?.browsingAvailability() == .available
+    }
+
+    /// 「加入其他資料夾…」的資料夾瀏覽;`makeFolder` 有值時可以當場新增資料夾。
+    public func makeFolderPicker() -> FolderPickerModel? {
+        guard let folders else { return nil }
+        return FolderPickerModel(folders: folders, start: nil, makeFolder: readOnlyReason == nil ? makeFolder : nil)
     }
 
     /// 送出。成功回傳要打開的對話;其他情況原因放在 `failure`,不自動重試。

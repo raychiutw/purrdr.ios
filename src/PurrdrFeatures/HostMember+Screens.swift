@@ -133,6 +133,30 @@ extension HostMember {
         return model
     }
 
+    /// 這台主機的對話來源能新增什麼(#1712):每台主機只建一次;沒有主機服務連線時沒有。
+    package func creationCatalogModel() -> CreationCatalogModel? {
+        if let creationCatalog { return creationCatalog }
+        guard let creator = capabilities.creator ?? capabilities.hostServiceConnection.value else { return nil }
+        let model = CreationCatalogModel(creator: creator)
+        creationCatalog = model
+        return model
+    }
+
+    /// 在對話來源新增專案、Bot 或群組的表單。
+    package func sourceCreation(kind: CreationKind, source: CreationSource) -> SourceCreationModel? {
+        guard let creator = creationCatalogModel()?.creator else { return nil }
+        let connection = capabilities.connection
+        // 當場新增資料夾走檔案管理(`files.mkdir`):開關沒開就不提供。
+        let files = capabilities.hostServiceConnection.value
+        let canManageFiles = environment.fileManagementSettings.isOn(hostKey: host.storedValue)
+        let makeFolder: (@Sendable (String) async throws -> Void)? = canManageFiles
+            ? files.map { files in { @Sendable path in _ = try await files.filesMkdir(path: path) } } : nil
+        return SourceCreationModel(
+            kind: kind, source: source, creator: creator, isReadOnlyDevice: { (try? await connection.isReadOnlyDevice()) == true },
+            folders: capabilities.folders, makeFolder: makeFolder,
+            folderCreationNeedsFileManagement: files != nil && !canManageFiles)
+    }
+
     /// 用量區(#389):面板(單一 Agent)與主機 tab(Claude 與 Codex)共用。HTTPS 主機沒有來源,整區是「等主機服務支援」。
     /// `detectsInstallation`:主機 tab 只列主機上偵測到的 Agent(Antigravity,#465);面板的 Agent 是聊天正在跑的,不偵測。
     package func usageSection(agents: [AgentID], detectsInstallation: Bool = false, paneID: String? = nil) -> UsageSectionModel {
