@@ -331,7 +331,7 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
             String(localized: "This device is paired read-only. You can watch this screen but not type.")
         case .connected where isViewOnly: String(localized: "This device is paired read-only. You can watch this pane but not type.")
         case .connected where isResizedElsewhere:
-            String(localized: "This terminal was resized on your computer or another phone. Tap Take Over to fit it to this phone again.")
+            String(localized: "This terminal was resized on your host or another phone. Tap Take Over to fit it to this phone again.")
         case .waitingForSize, .connecting, .connected: nil
         // 自己放開、等 resume() 接回的空檔不是連線中斷:不顯示橫幅(回前景到接回之間不閃出「重新連線」)。
         case .disconnected where isSuspended: nil

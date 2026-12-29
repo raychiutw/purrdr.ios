@@ -552,7 +552,7 @@ struct SourceTerminalResizedElsewhereTests {
     typealias Base = SourceTerminalTests
     typealias Fit = SourceTerminalFitTests
 
-    nonisolated static let banner = "This terminal was resized on your computer or another phone. Tap Take Over to fit it to this phone again."
+    nonisolated static let banner = "This terminal was resized on your host or another phone. Tap Take Over to fit it to this phone again."
     nonisolated static let computer = TerminalGrid(columns: 132, rows: 30)
 
     /// 送一個指定格數的畫面,等畫面收到那批輸出。
@@ -609,16 +609,19 @@ struct SourceTerminalResizedElsewhereTests {
 
     @Test("剛改尺寸、畫面還沒跟上:不切換", arguments: [
         // 手機依序要過的格數,與之後依序到的畫面格數
-        ([[60, 20]], [[40, 12], [60, 20]]),
-        ([[60, 20], [40, 12]], [[40, 12], [60, 20], [40, 12]]),
-        ([[60, 20], [70, 25]], [[70, 25]]),
+        ([TerminalGrid(columns: 60, rows: 20)],
+         [TerminalGrid(columns: 40, rows: 12), TerminalGrid(columns: 60, rows: 20)]),
+        ([TerminalGrid(columns: 60, rows: 20), TerminalGrid(columns: 40, rows: 12)],
+         [TerminalGrid(columns: 40, rows: 12), TerminalGrid(columns: 60, rows: 20), TerminalGrid(columns: 40, rows: 12)]),
+        ([TerminalGrid(columns: 60, rows: 20), TerminalGrid(columns: 70, rows: 25)],
+         [TerminalGrid(columns: 70, rows: 25)]),
     ])
-    func transition(asked: [[Int]], frames: [[Int]]) async throws {
+    func transition(asked: [TerminalGrid], frames: [TerminalGrid]) async throws {
         let (connection, model, recorder) = try await Self.connected()
-        for size in asked { await Self.resize(model, size[0], size[1]) }
+        for size in asked { await Self.resize(model, size.columns, size.rows) }
 
         for size in frames {
-            try await Self.frame(size[0], size[1], connection, recorder)
+            try await Self.frame(size.columns, size.rows, connection, recorder)
             #expect(!model.canTakeOver)
         }
 
