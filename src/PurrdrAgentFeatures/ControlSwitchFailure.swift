@@ -68,9 +68,9 @@ public struct ControlSwitchFailure: Error, Equatable, Sendable {
         }
     }
 
-    /// 主機回報的結果對到失敗;`switched` 沒有失敗。
+    /// 主機回報的結果對到失敗;`switched` 與 `nextTurn`(下一輪生效)沒有失敗。
     public init?(result: AgentControlSwitchResult) {
-        guard result.outcome != .switched else { return nil }
+        guard result.outcome != .switched, result.outcome != .nextTurn else { return nil }
         self.init(control: result.control, target: result.requested, kind: Self.kind(of: result))
     }
 
@@ -89,7 +89,7 @@ public struct ControlSwitchFailure: Error, Equatable, Sendable {
         // 沒有原因(或不認得的原因)照 outcome 處理。
         case (.busy, nil): .working
         case (.unsupported, nil): .valueNotOffered
-        case (.notApplied, nil), (.switched, nil): .notApplied
+        case (.notApplied, nil), (.switched, nil), (.nextTurn, nil): .notApplied
         }
     }
 }

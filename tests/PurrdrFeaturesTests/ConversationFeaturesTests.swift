@@ -46,7 +46,7 @@ struct ConversationFeaturesTests {
         Case(testDescription: "還不知道、唯讀", origin: nil, readOnly: true, expected: entries()),
         Case(testDescription: "來源斷線(沒有能力)", origin: source([]), expected: entries(usage: true, answerAtSource: true)),
         Case(testDescription: "只能讀", origin: source([.read]), expected: entries(usage: true, answerAtSource: true)),
-        Case(testDescription: "可送出", origin: source([.read, .send]), expected: entries(composer: true, skills: true, usage: true, sendWhenDone: true, answerAtSource: true)),
+        Case(testDescription: "可送出", origin: source([.read, .send]), expected: entries(composer: true, skills: true, usage: true, modelAndPermission: true, sendWhenDone: true, answerAtSource: true)),
         Case(testDescription: "可在群組發言:有輸入列,沒有附件與 skill 選單", origin: source([.read, .postToGroup, .stop, .answer]),
              expected: entries(composer: true, stop: true, usage: true, sendWhenDone: true, answer: true, postsToGroup: true)),
         Case(testDescription: "同時能送出與在群組發言:文字會貼到群組,沒有 skill 選單", origin: source([.send, .postToGroup]),
@@ -56,13 +56,13 @@ struct ConversationFeaturesTests {
         Case(testDescription: "可停止:沒有強制結束", origin: source([.read, .stop]), expected: entries(stop: true, usage: true, answerAtSource: true)),
         Case(testDescription: "有終端機", origin: source([.read, .terminal]), expected: entries(terminal: true, usage: true, answerAtSource: true)),
         Case(testDescription: "唯讀裝置沒有輸入列與停止", origin: source([.read, .send, .stop, .terminal]), readOnly: true,
-             expected: entries(terminal: true, skills: true, usage: true, sendWhenDone: true, answerAtSource: true)),
-        Case(testDescription: "全部能力仍沒有附件、shell 模式、模型與權限模式、Git",
+             expected: entries(terminal: true, skills: true, usage: true, modelAndPermission: true, sendWhenDone: true, answerAtSource: true)),
+        Case(testDescription: "全部能力仍沒有附件、shell 模式、Git",
              origin: source([.read, .send, .answer, .stop, .terminal]),
-             expected: entries(composer: true, stop: true, terminal: true, skills: true, usage: true, sendWhenDone: true, answer: true)),
+             expected: entries(composer: true, stop: true, terminal: true, skills: true, usage: true, modelAndPermission: true, sendWhenDone: true, answer: true)),
         Case(testDescription: "可回答、唯讀:不能答,也不叫人去別處", origin: source([.read, .answer]), readOnly: true, expected: entries(usage: true)),
         Case(testDescription: "可送出但沒有 session:不能排「做完再送」", origin: source([.read, .send]), hasSession: false,
-             expected: entries(composer: true, skills: true, usage: true, answerAtSource: true)),
+             expected: entries(composer: true, skills: true, usage: true, modelAndPermission: true, answerAtSource: true)),
     ]
 
     static func source(_ capabilities: Set<ConversationCapability>) -> ConversationOrigin {

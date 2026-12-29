@@ -40,6 +40,23 @@ package final class AgentControlSwitcher {
     /// 最近一次切換失敗的原因(#306);切換成功、再試或換 Agent 時清掉。
     package private(set) var failure: ControlSwitchFailure?
 
+    /// 主機回「下一輪開始生效」、還沒回報新值的切換(只在其他對話來源)。
+    package struct PendingNextTurn: Equatable, Sendable {
+        package var target: String
+        /// 回覆當下的實際值;之後回報的值變了(或等於目標)就不再提示。
+        var previous: String?
+    }
+
+    package private(set) var pendingNextTurn: [AgentControlKind: PendingNextTurn] = [:]
+
+    /// 主機回報了新的控制狀態:已經生效(或被改成別的值)的待生效提示收掉。
+    package func reconcile(_ controls: ReportedAgentControls) {
+        for (control, pending) in pendingNextTurn {
+            let value = controls.value(of: control)
+            if let value, value == pending.target || value != pending.previous { pendingNextTurn[control] = nil }
+        }
+    }
+
     package var isSwitching: Bool { active != nil }
     package var switchingPermissionMode: AgentPermissionMode? {
         guard let active, active.control == .permissionMode else { return nil }
@@ -93,6 +110,11 @@ package final class AgentControlSwitcher {
             guard !Task.isCancelled else { return }
             // 主機重讀的狀態一律是最新的答案(不論成功與否):直接更新顯示。
             host.applySwitched(controls: result.controls)
+            // 新的切換有了結果,舊的待生效提示就不算數;「下一輪生效」另外記下目標,目前值照主機回報。
+            if result.outcome == .switched || result.outcome == .nextTurn { pendingNextTurn[control] = nil }
+            if result.outcome == .nextTurn, result.controls.value(of: control) != value {
+                pendingNextTurn[control] = PendingNextTurn(target: value, previous: result.controls.value(of: control))
+            }
             if let failed = ControlSwitchFailure(result: result) {
                 failure = failed
                 if failed.kind == .agentUnsupported, control == .model { host.noteModelSwitchUnsupported() }

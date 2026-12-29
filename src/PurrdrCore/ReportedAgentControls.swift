@@ -37,6 +37,17 @@ public struct ReportedControl: Equatable, Sendable {
     public var knownValue: String? { state == .known ? value.flatMap { $0.isEmpty ? nil : $0 } : nil }
 }
 
+/// 來源回報的一個可選模型(`controls.model_options`,raychiutw/purrdr.host#523)。
+public struct ReportedModelOption: Equatable, Sendable {
+    public var value: String
+    public var display: String
+
+    public init(value: String, display: String) {
+        self.value = value
+        self.display = display
+    }
+}
+
 /// 一個 Pane 的 Agent 控制狀態(`agent.controls.result`):目前值與主機確定的可選項。
 public struct ReportedAgentControls: Equatable, Sendable {
     public var model: ReportedControl
@@ -51,11 +62,14 @@ public struct ReportedAgentControls: Equatable, Sendable {
     public var ultracode: ReportedControl?
     /// `catalog`:模型目錄確定;`default`:預設五級,不是確定的。
     public var effortOptionsSource: String?
+    /// 其他對話來源可選的模型;`nil` 是主機沒給,只顯示目前的模型、不能切換(不拿內建模型目錄代替)。
+    public var modelOptions: [ReportedModelOption]?
 
     public init(
         model: ReportedControl, effort: ReportedControl,
         permissionMode: ReportedControl, approvalPolicy: String? = nil, permissionModeOptions: [String] = [],
-        effortOptions: [String] = [], effortOptionsSource: String? = nil, ultracode: ReportedControl? = nil
+        effortOptions: [String] = [], effortOptionsSource: String? = nil, ultracode: ReportedControl? = nil,
+        modelOptions: [ReportedModelOption]? = nil
     ) {
         self.model = model
         self.effort = effort
@@ -65,6 +79,7 @@ public struct ReportedAgentControls: Equatable, Sendable {
         self.effortOptions = effortOptions
         self.effortOptionsSource = effortOptionsSource
         self.ultracode = ultracode
+        self.modelOptions = modelOptions
     }
 
     public init(_ result: HostServiceProtocol.AgentControlsResult) {
@@ -84,6 +99,16 @@ public struct ReportedAgentControls: Equatable, Sendable {
             approvalPolicy: state.approvalPolicy, permissionModeOptions: state.permissionModeOptions,
             effortOptions: state.effortOptions, effortOptionsSource: state.effortOptionsSource,
             ultracode: state.ultracode.map(ReportedControl.init))
+    }
+
+    /// 某一項控制目前讀到的值。
+    public func value(of control: AgentControlKind) -> String? {
+        switch control {
+        case .model: model.knownValue
+        case .effort: effort.knownValue
+        case .permissionMode: permissionMode.knownValue
+        case .ultracode: ultracode?.knownValue
+        }
     }
 
     /// 三項控制裡有沒有主機讀不出來的(`unknown`):app 收到時記診斷類別事件。

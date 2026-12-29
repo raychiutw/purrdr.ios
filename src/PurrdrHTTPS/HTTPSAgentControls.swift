@@ -3,6 +3,11 @@ import PurrdrCore
 
 /// 讀 Pane 的 Agent 控制狀態(`agent.controls`,raychiutw/purrdr.host#344、purrdr.ios#1401):
 /// SSH 主機經橋接與 HTTPS、中繼共用。優先序與畫面判讀都在主機,app 只讀結構化欄位。
+///
+/// 其他對話來源(raychiutw/purrdr.host#523):能不能對那個 Pane 送由呼叫端看 `agent_source_controls`。
+/// vendored 協定還沒有 `next_turn` 與 `controls.model_options`:`next_turn` 目前解成 `unrecognized`(當沒切到),
+/// `model_options` 被略過(只顯示目前模型)。主機協定同步後改用產生的型別,在 `AgentControlSwitchResult(wire)` 與
+/// `ReportedAgentControls` 的兩個 wire 建構式補上。
 extension HTTPSHostConnection {
     public func agentControls(paneID: String) async throws -> ReportedAgentControls {
         let welcome = try await withDeadline(HostCommandDeadline.standard) { try await self.hostServiceInfo() }

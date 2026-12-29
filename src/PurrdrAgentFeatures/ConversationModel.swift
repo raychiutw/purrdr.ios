@@ -730,6 +730,8 @@ public final class ConversationModel {
     /// 這段聊天從哪裡來,依序:快照、列表看到的 Agent、快取;都沒有是 `nil`。
     private var origin: ConversationOrigin? { currentAgent.map(ConversationOrigin.init) ?? knownOrigin ?? cachedOrigin }
     public var isOriginKnown: Bool { origin != nil }
+    /// herdr 的 Pane(其他對話來源與還不知道是哪一種是 `false`)。
+    public var isHerdrPane: Bool { features.herdrPane }
     /// 這段對話能用哪些入口。
     public var features: ConversationFeatures {
         ConversationFeatures(
@@ -2000,7 +2002,9 @@ public final class ConversationModel {
 
     /// 這段文字是不是要開控制項 sheet 的指令:恰好是 `/model` 或 `/effort`、Claude Code 聊天、主機沒有被判定缺 `agent.controls`。
     private func opensControlsSheet(for text: String) -> Bool {
-        guard text == "/model" || text == "/effort", features.modelAndPermission, isClaudeChat, !controlsNeedHostUpdate else { return false }
+        guard text == "/model" || text == "/effort", features.modelAndPermission, isClaudeChat, !controlsNeedHostUpdate,
+              // 其他來源要主機真的回過控制狀態才開(能力有才開)。
+              features.herdrPane || reportedControls != nil else { return false }
         return true
     }
 
@@ -2492,7 +2496,8 @@ public final class ConversationModel {
         AgentControls(
             reported: reportedControls, needsHostUpdate: controlsNeedHostUpdate, switchNeedsHostUpdate: controlSwitchNeedsHostUpdate,
             modelSwitchUnsupported: modelSwitchUnsupported, ultracodeUnadvertised: controlsLackUltracode,
-            switchesWhileWorking: controlsSwitchWhileWorking,
+            // 其他來源工作中能不能切由主機回報,不預先停用。
+            switchesWhileWorking: !features.herdrPane || controlsSwitchWhileWorking,
             link: AgentControls.Link(
                 isReadOnly: isReadOnly, isOffline: isOffline, hasAgent: currentAgent != nil, hasPrompt: hasAwaitingRequest,
                 agentStatus: agentStatus ?? .unknown))
@@ -2533,7 +2538,16 @@ public final class ConversationModel {
     /// 向主機讀一次這個 Pane 的控制狀態。主機服務太舊(沒宣告 `agent_controls`)時記下、顯示更新提示;
     /// 其他失敗(連線、Pane 不見)沿用上次的值。
     public func refreshControls() async {
-        guard features.herdrPane else { return }
+        guard features.modelAndPermission else { return }
+        if !features.herdrPane {
+            // 其他來源另看 `agent_source_controls`(herdr 的旗標不算):沒宣告就一個請求都不送;還不知道就下一輪再看。
+            guard let advertised = await client.hostAdvertises(.agentSourceControls) else { return }
+            guard advertised else {
+                if !controlsNeedHostUpdate { controlsNeedHostUpdate = true }
+                if reportedControls != nil { reportedControls = nil }
+                return
+            }
+        }
         controlsStale = false
         controlsReadAt = clock.now()
         controlsReadStatus = agentStatus
@@ -2548,14 +2562,17 @@ public final class ConversationModel {
             }
             if controlsNeedHostUpdate { controlsNeedHostUpdate = false }
             if result != reportedControls { reportedControls = result }
+            controlSwitcher.reconcile(result)
             unknownInterpretations.note(result, agent: agentKind, to: diagnosticEvents)
             readModelCatalogIfNeeded()
             // 只有主機明確沒宣告(false)才提示更新;還不知道(nil:連不上、還沒握手)不提示,維持原狀。
-            if let advertises = await client.hostAdvertises(.agentControlsSwitch), controlSwitchNeedsHostUpdate == advertises {
-                controlSwitchNeedsHostUpdate = !advertises
-            }
-            if let advertises = await client.hostAdvertises(.agentControlsSwitchWorking), controlsSwitchWhileWorking != advertises {
-                controlsSwitchWhileWorking = advertises
+            if features.herdrPane {
+                if let advertises = await client.hostAdvertises(.agentControlsSwitch), controlSwitchNeedsHostUpdate == advertises {
+                    controlSwitchNeedsHostUpdate = !advertises
+                }
+                if let advertises = await client.hostAdvertises(.agentControlsSwitchWorking), controlsSwitchWhileWorking != advertises {
+                    controlsSwitchWhileWorking = advertises
+                }
             }
             if let advertises = await client.hostAdvertises(.agentControlsUltracode), controlsLackUltracode == advertises {
                 controlsLackUltracode = !advertises
@@ -2603,6 +2620,10 @@ public final class ConversationModel {
     public var isSwitchingUltracode: Bool { controlSwitcher.isSwitchingUltracode }
     /// 進行中的模型切換要切到的目錄項目名稱(sheet 的勾選列先顯示目標)。
     public var switchingModelName: String? { controlSwitcher.switchingTarget(of: .model) }
+    /// 進行中的模型切換要勾選的項目 id。
+    public var switchingModelID: String? {
+        switchingModelName.flatMap { target in features.herdrPane ? modelCatalog.catalog.entry(named: target)?.id : target }
+    }
     /// 進行中的 effort 切換要切到的層級。
     public var switchingEffortLevel: String? { controlSwitcher.switchingTarget(of: .effort) }
 
@@ -2628,7 +2649,8 @@ public final class ConversationModel {
 
     /// 控制狀態每次更新後呼叫(輪詢迴圈與切換結果),不靠畫面記得呼叫。
     private func readModelCatalogIfNeeded() {
-        guard let provider = modelCatalogProvider, agentOffersModelChoice, catalogTask == nil else { return }
+        // 其他來源的可選模型只來自來源回報,不讀模型目錄。
+        guard features.herdrPane, let provider = modelCatalogProvider, agentOffersModelChoice, catalogTask == nil else { return }
         if let catalogFailedAt, clock.now().timeIntervalSince(catalogFailedAt) < Self.catalogRetryInterval { return }
         let missing = currentModelEntry == nil ? controls.modelID : nil
         guard !catalogWasRead || missing.map({ !catalogMissesRead.contains($0) }) == true else { return }
@@ -2657,11 +2679,13 @@ public final class ConversationModel {
     }
 
     /// 已知這個聊天的 Agent 沒有在 app 內換模型的功能(畫面據此說明;還不知道種類時不說)。
-    public var agentLacksModelChoice: Bool { agentKind != nil && !agentOffersModelChoice }
+    public var agentLacksModelChoice: Bool { features.herdrPane && agentKind != nil && !agentOffersModelChoice }
 
     /// 目前模型在目錄裡的項目(依對話紀錄的模型 id);推理強度子頁的徽章取自它。
     public var currentModelEntry: ModelCatalogEntry? {
-        controls.modelID.flatMap { modelCatalog.catalog.entry(id: $0) }
+        controls.modelID.flatMap { id in
+            features.herdrPane ? modelCatalog.catalog.entry(id: id) : modelChoices.first { $0.id == id }
+        }
     }
 
     /// 目前模型的某個 effort 層級在目錄裡的選項(名稱與徽章);目錄沒有就是 `nil`。
@@ -2673,16 +2697,26 @@ public final class ConversationModel {
 
     /// sheet 可選的模型:模型目錄(主機快取、公開目錄、內建對照表依序退回)。只有能挑模型的 Agent 有清單——
     /// 不拿 Claude 的清單給 Codex、Antigravity 選。
-    public var modelChoices: [ModelCatalogEntry] { agentOffersModelChoice ? modelCatalog.catalog.models : [] }
+    /// 其他來源只列來源回報的(沒回報就是空的,不能切模型)。
+    public var modelChoices: [ModelCatalogEntry] {
+        guard features.herdrPane else {
+            return (reportedControls?.modelOptions ?? []).map { ModelCatalogEntry(id: $0.value, name: $0.display) }
+        }
+        return agentOffersModelChoice ? modelCatalog.catalog.models : []
+    }
 
     /// 目前模型不在目錄裡時(目錄比主機舊),sheet 另外列出它並標為目前;它不能拿來切換。
     public var unlistedModel: ModelCatalogEntry? {
-        guard agentOffersModelChoice, currentModelEntry == nil, let id = controls.modelID else { return nil }
+        guard features.herdrPane ? agentOffersModelChoice : !modelChoices.isEmpty, currentModelEntry == nil,
+              let id = controls.modelID else { return nil }
         return ModelCatalogEntry(id: id, name: controls.modelName ?? id)
     }
 
     /// 點選一個模型:請主機切換(只用在這個 session),依主機回報的結果顯示;成功或失敗都由 `controlSwitchFailure` 與 `controls` 反映。
-    public func chooseModel(_ entry: ModelCatalogEntry) async { await controlSwitcher.switchModel(named: entry.name) }
+    public func chooseModel(_ entry: ModelCatalogEntry) async {
+        // herdr 送目錄名稱(主機也認 id);其他來源送來源回報的原值。
+        await controlSwitcher.switchModel(named: features.herdrPane ? entry.name : entry.id)
+    }
 
     /// effort 子頁列出的層級:只有主機依模型給的選項(`agent.controls` 的 `effort_options`);主機沒給就沒有選項。
     public var effortChoices: [String] { controls.effortOptions }
@@ -2704,6 +2738,22 @@ public final class ConversationModel {
         case .off: return false
         case .unknown, nil: return nil
         }
+    }
+
+    /// 主機回「下一輪開始生效」、還沒回報新值的目標(給人看的名稱);沒有是 `nil`。
+    public func nextTurnTarget(of control: AgentControlKind) -> String? {
+        guard let target = controlSwitcher.pendingNextTurn[control]?.target else { return nil }
+        switch control {
+        case .model: return modelChoices.first { $0.id == target }?.name ?? target
+        case .effort: return AgentControls.effortName(of: target) ?? target
+        case .permissionMode: return AgentPermissionMode(transcriptValue: target)?.displayName ?? target
+        case .ultracode: return target
+        }
+    }
+
+    /// 其他來源沒有可選模型時,推理強度仍可單獨切(herdr 的推理強度列跟著模型清單)。
+    public var canChooseEffort: Bool {
+        !features.herdrPane && controls.canChooseModel(isSending: isSending, hasTarget: hasTarget) && !effortChoices.isEmpty
     }
 
     // MARK: - 權限模式(#306、#383)
@@ -3094,7 +3144,10 @@ extension ConversationModel {
 
 extension ConversationModel: AgentControlSwitchingHost {
     package func switchControl(_ control: AgentControlKind, to value: String) async throws -> AgentControlSwitchResult {
-        try await client.switchAgentControl(
+        if !features.herdrPane, await client.hostAdvertises(.agentSourceControls) != true {
+            throw HostServiceError.hostServiceUpdateRequired(.agentSourceControls, installedVersion: nil)
+        }
+        return try await client.switchAgentControl(
             paneID: paneID, control: control, value: value, expecting: SendExpectation(session: boundSessionID ?? knownSessionID))
     }
 
@@ -3104,6 +3157,7 @@ extension ConversationModel: AgentControlSwitchingHost {
         controlsReadAt = clock.now()
         controlsReadStatus = agentStatus
         if result != reportedControls { reportedControls = result }
+        controlSwitcher.reconcile(result)
         unknownInterpretations.note(result, agent: agentKind, to: diagnosticEvents)
         readModelCatalogIfNeeded()
     }

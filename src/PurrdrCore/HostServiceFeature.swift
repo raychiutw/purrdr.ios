@@ -142,6 +142,9 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
     case agentSources
     /// 帶 `pane_id` 的 `usage.claude`／`usage.codex`:其他對話來源的聊天用的帳號(raychiutw/purrdr.host#522;`welcome.features` 的 `agent_source_usage`)。
     case agentSourceUsage
+    /// 對其他對話來源的 Pane 送 `agent.controls` 與 `agent.controls.switch`(raychiutw/purrdr.host#523;`welcome.features` 的 `agent_source_controls`)。
+    /// 只有 herdr 的 `agent_controls*` 旗標不代表其他來源也支援。
+    case agentSourceControls
     /// 每個 ADE 的狀態與版本 `ade.status`(raychiutw/purrdr.host#509;`welcome.features` 的 `ade_status`)。
     case adeStatus
     /// 啟用 Agent `agent_activation.status`／`enable`／`disable`／`register`(raychiutw/purrdr.host#378、ADR-0033;`welcome.features` 的 `agent_activation`)。
@@ -186,6 +189,7 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
         case .agentActivation: "agent_activation"
         case .agentSources: "agent_sources"
         case .agentSourceUsage: "agent_source_usage"
+        case .agentSourceControls: "agent_source_controls"
         case .adeStatus: "ade_status"
         case .herdrSetup: "herdr_setup"
         case .pairedDeviceDetails: "paired_device_details"
