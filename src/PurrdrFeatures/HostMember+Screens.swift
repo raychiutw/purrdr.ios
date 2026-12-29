@@ -135,14 +135,14 @@ extension HostMember {
 
     /// 用量區(#389):面板(單一 Agent)與主機 tab(Claude 與 Codex)共用。HTTPS 主機沒有來源,整區是「等主機服務支援」。
     /// `detectsInstallation`:主機 tab 只列主機上偵測到的 Agent(Antigravity,#465);面板的 Agent 是聊天正在跑的,不偵測。
-    package func usageSection(agents: [AgentID], detectsInstallation: Bool = false) -> UsageSectionModel {
+    package func usageSection(agents: [AgentID], detectsInstallation: Bool = false, paneID: String? = nil) -> UsageSectionModel {
         // 只查、只列這台主機啟用的 Agent(#477)。
         let enabled = environment.roster.enabledAgents(on: host)
         let shown = agents.filter { HostAgentSettings.showsUsage(of: $0, enabled: enabled) }
         return UsageSectionModel(
             hostName: environment.roster.name(of: host), agents: shown, display: environment.usageDisplay, detectsInstallation: detectsInstallation
         ) { [self] agent in
-            planUsageSource(for: agent)
+            planUsageSource(for: agent, paneID: paneID)
         }
     }
 
@@ -241,18 +241,20 @@ extension HostMember {
 
     /// 方案用量的來源:一律經主機服務讀(ADR-0023;Demo 主機的主機服務是記憶體裡的假資料,#775),
     /// 主機服務沒裝、太舊或連不上就顯示錯誤,不退回舊的 SSH 腳本(#783)。還沒配對或不是真的主機服務連線(UI 測試)沒有來源。
-    func planUsageSource(for agent: AgentID) -> PlanUsageSource? {
+    func planUsageSource(for agent: AgentID, paneID: String? = nil) -> PlanUsageSource? {
         switch host {
         case .demo:
             guard let connection = capabilities.hostServiceConnection.value else { return nil }
-            return .hostService(connection, agent: agent, hostID: HostsModel.demoID, hostName: "Demo", consent: capabilities.consent)
+            return .hostService(
+                connection, agent: agent, hostID: HostsModel.demoID, hostName: "Demo", paneID: paneID, consent: capabilities.consent)
         case .host(let id):
             guard let configuration = environment.roster.configuration(for: id),
                 AgentHostCapabilities.resolve(agent, over: .https).planUsage, state.isPaired, !configuration.needsReconfirmation,
                 let connection = capabilities.hostServiceConnection.value
             else { return nil }
             return .hostService(
-                connection, agent: agent, hostID: id.uuidString, hostName: configuration.name, consent: environment.hostConsent)
+                connection, agent: agent, hostID: id.uuidString, hostName: configuration.name, paneID: paneID,
+                consent: environment.hostConsent)
         }
     }
 

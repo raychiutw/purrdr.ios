@@ -10963,6 +10963,17 @@
         }
       }
     },
+    "Monthly" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每月"
+          }
+        }
+      }
+    },
     "More" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11762,6 +11773,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "沒有記錄輸出"
+          }
+        }
+      }
+    },
+    "No plan usage for this chat. The host may not be able to tell which account it uses." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個聊天沒有方案用量。主機可能判斷不出它用哪個帳號。"
           }
         }
       }
@@ -24827,6 +24849,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "請更新這台主機上的主機服務，才看得到 Claude 方案用量。更新也會把舊版 Purrdr 改過的 Claude Code 設定還原。"
+          }
+        }
+      }
+    },
+    "Update the host service on this host to see plan usage for this chat." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請更新這台主機的主機服務，才能看這個聊天的方案用量。"
           }
         }
       }

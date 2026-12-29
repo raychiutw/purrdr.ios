@@ -574,7 +574,7 @@ private struct ConversationContent: View {
                     }
                 }
             }
-            .task(id: UsageLifecycleKey(active: scenePhase == .active, agentKind: model.agentKind)) { startUsage() }
+            .task(id: UsageLifecycleKey(active: scenePhase == .active, agentKind: model.agentKind, available: model.features.usage)) { startUsage() }
             .onChange(of: model.modelName) { _, name in usageSection?.activeGroup = name.flatMap(PlanUsage.Group.init(modelName:)) }
             .conversationPanelSheet(
                 isPresented: panelBinding(compact: true), model: model, usageSection: usageSection,
@@ -652,9 +652,10 @@ private struct ConversationContent: View {
     private struct UsageLifecycleKey: Hashable {
         var active: Bool
         var agentKind: String?
+        var available: Bool
     }
 
-    /// 用量只有 herdr 的對話有。
+    /// 用量:herdr 與其他對話來源的聊天都有。
     @ViewBuilder
     private var usageRing: some View {
         if model.features.usage {
@@ -708,8 +709,10 @@ private struct ConversationContent: View {
             usageSection?.disappeared()
             return
         }
-        if usageSection == nil, let usageContext, let usageHost, let agent = AgentID.planUsageAgent(agentKind: model.agentKind) {
-            let section = usageContext.section(usageHost, [agent], false)
+        let paneID = model.sourceUsagePaneID
+        if usageSection == nil, let usageContext, let usageHost,
+            let agent = AgentID.planUsageAgent(agentKind: model.agentKind, fromSource: paneID != nil) {
+            let section = usageContext.section(usageHost, [agent], false, paneID)
             section.activeGroup = model.modelName.flatMap(PlanUsage.Group.init(modelName:))
             // 這台主機沒有啟用這個 Agent 的用量(#477):當作沒有來源。
             if !section.agents.isEmpty { usageSection = section }
