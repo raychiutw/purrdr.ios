@@ -144,20 +144,25 @@ public struct GitDiffLine: Sendable, Hashable, Identifiable {
 
 public enum GitDiffLines {
     /// 把 unified diff 的 hunk 拆成行，依 `@@ -舊起始,數 +新起始,數 @@` 算出每行的行號。
+    /// 第一個 `@@` 之前的列(檔頭)不算。逐 unicode scalar 切行並去掉行尾的 `\r`:Swift 把 `\r\n` 當成一個字元,
+    /// CRLF 的檔案以字元切會黏成一行。
     public static func parse(_ hunks: String) -> [GitDiffLine] {
-        var rows = hunks.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+        var rows = hunks.unicodeScalars.split(separator: "\n", omittingEmptySubsequences: false).map { row in
+            String(String.UnicodeScalarView(row.last == "\r" ? row.dropLast() : row))
+        }
         if rows.last == "" { rows.removeLast() }
         var lines: [GitDiffLine] = []
         var old = 0, new = 0
-        for row in rows {
+        for row in rows.drop(while: { !$0.hasPrefix("@@") }) {
             let id = lines.count
             if row.hasPrefix("@@") {
                 (old, new) = starts(ofHunkHeader: row)
                 lines.append(GitDiffLine(id: id, kind: .hunkHeader, text: row, oldLine: nil, newLine: nil))
                 continue
             }
-            let body = String(row.dropFirst())
-            switch row.first {
+            // 行首記號是一個 scalar:內容以組合字元開頭時不可黏在一起。
+            let body = String(String.UnicodeScalarView(row.unicodeScalars.dropFirst()))
+            switch row.unicodeScalars.first {
             case "+":
                 lines.append(GitDiffLine(id: id, kind: .added, text: body, oldLine: nil, newLine: new))
                 new += 1
@@ -207,31 +212,70 @@ public struct GitDiffStats: Sendable, Equatable {
 
 // MARK: - 行內評論
 
+/// 送出前重新確認差異後，這則評論要使用者決定的原因(#1723)。
+public enum GitReviewIssue: Sendable, Equatable {
+    /// 那一行改了、不見了，或同樣的行有好幾處、分不出是哪一處。
+    case lineChanged
+    /// 檔案已經不在變更裡、被刪除或改名。
+    case fileGone
+    /// 重新讀不到這個檔案的差異(連線失敗、差異過大…):無法確認。
+    case unreadable
+}
+
+/// 評論寫下(或上次確認)時的檔案:變更種類與整份差異,重新確認時用來找回那一行。
+public struct GitReviewFile: Sendable, Equatable {
+    public var kind: GitChangeKind
+    public var lines: [GitDiffLine]
+
+    public init(kind: GitChangeKind, lines: [GitDiffLine]) {
+        self.kind = kind
+        self.lines = lines
+    }
+}
+
 /// diff 某一行上的評論。
 public struct GitReviewComment: Sendable, Equatable, Identifiable {
+    public var id = UUID()
     public var path: String
     public var line: GitDiffLine
     public var body: String
+    public var file: GitReviewFile
+    /// 最近一次重新確認的結果;`nil` 是沒有問題(或還沒確認過)。
+    public var issue: GitReviewIssue?
+    /// 標成對不上時看到的那份差異(檔案不在變更裡是 `nil`)。
+    public var flaggedDiff: GitFileDiff?
+    /// 使用者看過「對不上」後改寫了這則:已經決定照這樣送,差異沒有再變就不再擋。
+    public var isDecided = false
 
-    public init(path: String, line: GitDiffLine, body: String) {
+    public init(path: String, line: GitDiffLine, body: String, file: GitReviewFile) {
         self.path = path
         self.line = line
         self.body = body
+        self.file = file
     }
 
-    public var id: String { "\(path)#\(line.id)" }
+    /// 那一行已經對不上目前的差異:不再插在行下面,送出時寫「原本的第幾行」。
+    public var isOutdated: Bool { issue == .lineChanged || issue == .fileGone }
+
+    /// 送出前要使用者決定。
+    public var needsDecision: Bool { issue != nil && !(isOutdated && isDecided) }
 }
 
 public enum GitReviewMessage {
     /// 評論組成一則給 Agent 的訊息：依 `fileOrder`(變更清單)與行的順序，每則是「路徑:行號」、引用那一行、評論，以空行分隔。
-    /// 不含要翻譯的文字(Agent 看得懂路徑與引用)。
-    public static func compose(_ comments: [GitReviewComment], fileOrder: [String]) -> String {
+    /// 沒有確認過的評論(對不上或讀不到),位置改用 `originalLocation`(路徑與寫評論當時的行號),不寫成目前的行號;
+    /// 那句話要翻譯,由呼叫端給。其餘不含要翻譯的文字(Agent 看得懂路徑與引用)。
+    public static func compose(
+        _ comments: [GitReviewComment], fileOrder: [String], originalLocation: (String, Int) -> String
+    ) -> String {
         let rank = Dictionary(fileOrder.enumerated().map { ($1, $0) }) { first, _ in first }
         return comments
             .filter { !$0.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
             .sorted { ((rank[$0.path] ?? Int.max), $0.path, $0.line.id) < ((rank[$1.path] ?? Int.max), $1.path, $1.line.id) }
             .map { comment in
-                let location = comment.line.number.map { "\(comment.path):\($0)" } ?? comment.path
+                let location = comment.line.number.map { number in
+                    comment.issue != nil ? originalLocation(comment.path, number) : "\(comment.path):\(number)"
+                } ?? comment.path
                 return [location, "> " + comment.line.diffText, comment.body.trimmingCharacters(in: .whitespacesAndNewlines)].joined(separator: "\n")
             }
             .joined(separator: "\n\n")

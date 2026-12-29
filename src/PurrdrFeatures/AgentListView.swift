@@ -14,11 +14,18 @@ package struct ChatTopBarActions {
     /// 這台主機有沒有「在此新增聊天」(HTTPS 主機服務還沒有 tab.create)。
     var canNewChatInWorkspace: (HostSelection) -> Bool
     var addHost: () -> Void
+    /// 這台主機能新增不只一種時,「＋」選單的內容;`nil` 按下去直接新增(#1712)。
+    var newItems: (HostSelection?) -> [NewItemSection]?
+    var newItem: (NewItemChoice) -> Void
 
     package init(
         newChat: @escaping () -> Void, newChatInWorkspace: @escaping (HostSelection, String) -> Void,
-        canNewChatInWorkspace: @escaping (HostSelection) -> Bool, addHost: @escaping () -> Void
+        canNewChatInWorkspace: @escaping (HostSelection) -> Bool, addHost: @escaping () -> Void,
+        newItems: @escaping (HostSelection?) -> [NewItemSection]? = { _ in nil },
+        newItem: @escaping (NewItemChoice) -> Void = { _ in }
     ) {
+        self.newItems = newItems
+        self.newItem = newItem
         self.newChat = newChat
         self.newChatInWorkspace = newChatInWorkspace
         self.canNewChatInWorkspace = canNewChatInWorkspace
@@ -155,7 +162,9 @@ public struct AgentListView: View {
             tab: .chats, title: "Chats",
             hostScope: TopBarHostScope(filteredHostName: filtered?.name),
             hostMenu: AnyView(CurrentHostMenu(list: model, addHost: topBarActions.addHost)),
-            plus: AnyView(TopBarPlusButton(title: "New Chat", identifier: "toolbar.newChat", action: topBarActions.newChat)),
+            plus: AnyView(NewItemPlusButton(
+                title: "New Chat", identifier: "toolbar.newChat", sections: topBarActions.newItems(model.currentHost),
+                choose: topBarActions.newItem, action: topBarActions.newChat)),
             search: TopBarContent.Search(text: $model.query, focus: $searchFocused, identifier: "agentList.search", prompt: "Search Tabs, Workspaces, Hosts"))
     }
 
@@ -608,10 +617,9 @@ private struct ConversationContent: View {
             }
             .navigationDestination(isPresented: Binding(get: { changes != nil }, set: { if !$0 { changes = nil } })) {
                 if let changes {
-                    ChangesView(model: changes) { message in
-                        // 先回到聊天再送：機密偵測的確認在聊天畫面。
-                        self.changes = nil
-                        Task { await model.sendReview(message) }
+                    ChangesView(model: changes) { review in
+                        // 聊天收下了才清評論並回到聊天(機密偵測的確認在聊天畫面);沒收下就留在原頁。
+                        if changes.handOff(review, to: { model.sendReview($0, sessionID: $1) != nil }) { self.changes = nil }
                     }
                 }
             }

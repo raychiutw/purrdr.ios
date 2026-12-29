@@ -50,6 +50,21 @@ struct ConversationHostUpdatesTests {
         return (updates, task)
     }
 
+    @Test("剛建立、列表還沒出現:先顯示載入中,重讀後仍沒有才說明")
+    func newAgentNotListedYet() async throws {
+        let connection = FakeHostConnection()
+        await connection.expect(.snapshot, wire: Self.snapshot("idle"))
+        await connection.expect(.snapshot, wire: Self.snapshot("idle"))
+        let model = ConversationModel(
+            client: HerdrClient(connection: connection), transcripts: TranscriptReader(connection: connection), paneID: "nimbus:new",
+            knownSessionID: nil, awaitsNewAgent: true, cache: InMemoryConversationCache(), clock: TestClock().clock)
+
+        await model.poll()
+        #expect(model.phase == .loading)
+        await model.poll()
+        #expect(model.phase == .agentGone)
+    }
+
     static func conversation(_ connection: FakeHostConnection, updates: HostUpdates) -> ConversationModel {
         ConversationModel(
             client: HerdrClient(connection: connection), transcripts: TranscriptReader(connection: connection), paneID: paneID,

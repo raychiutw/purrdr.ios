@@ -74,13 +74,15 @@ public actor DemoHost: HostChannel {
     private let previewColors: DemoPreviewColors?
 
     /// 送出 prompt 後各 session 接上的對話紀錄行(只在記憶體)。
-    private var appended: [String: [TranscriptMessage]] = [:]
-    private var prompts = 0
+    var appended: [String: [TranscriptMessage]] = [:]
+    var prompts = 0
 
     /// 這次 Demo 有沒有送過訊息給其他來源的那段對話(建議的下一句只在送出前有,#1728)。
     var hasPromptedOrca: Bool { appended[DemoTranscripts.orca.sessionID] != nil }
     /// Orca 的示範對話(#1605)收到訊息後在工作,停止後回到閒置。
     private(set) var isOrcaWorking = false
+    /// 從手機新增的專案、Bot 與群組(#1712)。
+    var creations = DemoCreations()
     /// 大量輸出情境：寫出的時間(第一次定位 ledger 後才定)與是否已寫出。
     private var largeOutputAt: ContinuousClock.Instant?
     private var largeOutputWritten = false
@@ -183,6 +185,7 @@ public actor DemoHost: HostChannel {
         state = initial.state
         prompts = 0
         isOrcaWorking = false
+        creations = DemoCreations()
         largeOutputAt = nil
         largeOutputWritten = false
         answers = DemoAnswers()
@@ -262,6 +265,8 @@ public actor DemoHost: HostChannel {
         var deviceApprovalMismatches = 0
         var deviceApprovalSubscriptions = 0
         var uploads = 0
+        /// 單獨讀 CSV 匯出差異的次數(變更頁送出評論前的重新確認)。
+        var csvDiffReads = 0
         /// 推播外掛是否已安裝(主頁開通知的 UI 測試,#246)。
         var pushPluginInstalled = false
         /// 已配對的裝置 id → 靜音清單。
@@ -307,7 +312,9 @@ public actor DemoHost: HostChannel {
             sessions.append(DemoTranscripts.Session(
                 sessionID: Self.branchSessionID, cwd: ledger.cwd, paneID: ledger.paneID, messages: ledger.messages, metadata: ledger.metadata))
         }
-        if agentSource == .available { sessions += [DemoTranscripts.orca, DemoTranscripts.groupMember] }
+        if agentSource == .available {
+            sessions += [DemoTranscripts.orca, DemoTranscripts.groupMember] + creations.chats.map { DemoCreations.session($0.number) }
+        }
         return sessions.map { $0.appending(appended[$0.sessionID] ?? []) }
     }
 
@@ -473,6 +480,7 @@ public actor DemoHost: HostChannel {
             await notifyAgentSourcesChanged()
             return result(.accepted)
         }
+        if await stopCreated(paneID: request.paneId) { return result(.accepted) }
         let ledger = DemoTranscripts.ledger.paneID, weather = DemoTranscripts.weather.paneID
         guard request.paneId == ledger || request.paneId == weather else { return result(.unsupported) }
         if currentStatuses()[request.paneId] == "blocked" { return result(.blocked) }
