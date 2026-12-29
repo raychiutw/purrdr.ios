@@ -76,7 +76,7 @@ extension DemoHost {
                     .init(id: "codex", name: "Codex"),
                 ],
                 bots: creations.bots,
-                permissionModes: [.init(id: "ask", name: "Ask Every Time"), .init(id: "edits", name: "Accept Edits")],
+                permissionModes: [.init(id: "manual", name: "Ask Every Time"), .init(id: "acceptEdits", name: "Accept Edits")],
                 openModes: [.chat, .terminal]),
         ])
     }

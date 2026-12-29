@@ -691,3 +691,14 @@ struct CreationFormsStoreTests {
     }
 }
 
+
+@Suite("新增表單:權限模式名稱")
+struct CreationPermissionNameTests {
+    @Test("認得的權限模式用 app 既有的名稱,不認得的照主機給的")
+    func names() {
+        let ids = ["manual", "acceptEdits", "plan", "careful"]
+        let names = ids.map { SourceCreationView.permissionName(of: .init(id: $0, name: "host \($0)")) }
+
+        #expect(names == [String(localized: "Ask Every Time"), String(localized: "Accept Edits"), String(localized: "Plan"), "host careful"])
+    }
+}
