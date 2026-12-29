@@ -44,6 +44,7 @@ struct SettingsRouteDepthTests {
             ("ade", [.host(h), .ade(h, "nimbus")]),
             ("liveActivity", [.liveActivity]),
             ("relayServices", [.relayServices]),
+            ("offlineContent", [.offlineContent]),
             ("relayUsage", [.relayServices, .relayUsage(id)]),
             ("demoMode", [.demoMode]),
             ("support", [.support]),

@@ -25,6 +25,8 @@ public enum ChatActivity: String, Codable, Equatable, Sendable {
         guard case .agent(_, let status) = tab.avatar else { return nil }
         switch status {
         case .blocked: self = .needsYou
+        // 使用者自己標的未讀不是 Agent 的新動態(#1721):不寫進「未看過的動態」的記錄。
+        case .done where tab.isMarkedUnread && !tab.hasNewReply: return nil
         case .done: self = .done
         case .working, .idle, .unknown: return nil
         }

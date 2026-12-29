@@ -33,6 +33,7 @@ public struct TopNavigationView: View {
     let appLock: AppLock?
     /// 即時動態(#987);`nil` 時設定沒有那一列。
     let liveActivity: LiveActivityModel?
+    let offlineContent: OfflineContentModel?
     /// 啟動提示「上次 Purrdr 意外關閉」(#632);`nil` 時不提示。
     let crashNotice: CrashNoticeModel?
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -44,7 +45,7 @@ public struct TopNavigationView: View {
     public init(
         hosts: HostsModel, member: MemberModel, settings: SettingsModel, plus: SubscriptionModel? = nil,
         hostSync: HostSyncModel? = nil, notifications: PushNotificationRouter? = nil, welcome: WelcomeModel? = nil,
-        appLock: AppLock? = nil, liveActivity: LiveActivityModel? = nil,
+        appLock: AppLock? = nil, liveActivity: LiveActivityModel? = nil, offlineContent: OfflineContentModel? = nil,
         crashNotice: CrashNoticeModel? = nil,
         allowsTestingLinks: Bool = false
     ) {
@@ -62,6 +63,7 @@ public struct TopNavigationView: View {
         self.welcome = welcome
         self.appLock = appLock
         self.liveActivity = liveActivity
+        self.offlineContent = offlineContent
         self.hostSync = hostSync
         self.hosts = hosts
         self.member = member
@@ -276,7 +278,7 @@ public struct TopNavigationView: View {
             demo: DemoModeActions(
                 hosts: hosts, start: { navigation.startDemoMode(hosts: hosts) },
                 end: { endDemoMode() }),
-            liveActivity: liveActivity)
+            liveActivity: liveActivity, offlineContent: offlineContent)
     }
 }
 

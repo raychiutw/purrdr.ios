@@ -102,6 +102,17 @@ public final class WorkspaceActionsModel {
         store.save(preferences)
     }
 
+    /// 標成未讀或清掉標記(#1721):只存這支裝置,不通知主機。
+    public func setMarkedUnread(_ marked: Bool, sessionIDs: [String]) {
+        let before = preferences.markedUnread
+        if marked {
+            preferences.markedUnread.formUnion(sessionIDs)
+        } else {
+            preferences.markedUnread.subtract(sessionIDs)
+        }
+        if preferences.markedUnread != before { store.save(preferences) }
+    }
+
     public func toggleMute(sessionID: String) {
         if preferences.muted.remove(sessionID) == nil { preferences.muted.insert(sessionID) }
         store.save(preferences)
@@ -162,6 +173,7 @@ public final class WorkspaceActionsModel {
             preferences.pinned[sessionID] = nil
             preferences.muted.remove(sessionID)
             preferences.opened[sessionID] = nil
+            preferences.markedUnread.remove(sessionID)
         }
         store.save(preferences)
     }
