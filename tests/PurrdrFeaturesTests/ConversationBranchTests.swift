@@ -152,13 +152,12 @@ struct ConversationBranchTests {
         try shell.write(ConversationModelTests.fixture, to: ConversationModelTests.transcriptPath)
         let host = RoutingHost(shell: shell)
         let drafts = DraftStore()
-        var stages = offlineQueue
+        let stages = offlineQueue
             ? SendStages(offlineQueue: OfflineQueueStep(queue: OfflineQueueTests.queue())) : SendStages()
-        stages.sendWhenDone = sendWhenDone.map { SendWhenDoneStep(model: $0) }
         let model = ConversationModel(
             client: HerdrClient(channel: host), transcripts: TranscriptReader(connection: ShellConversationConnection(host: host)),
             paneID: paneID, knownSessionID: ConversationModelTests.sessionID, cache: InMemoryConversationCache(), clock: TestClock().clock,
-            drafts: drafts, sendStages: stages)
+            drafts: drafts, sendStages: stages, links: ConversationModel.HostLinks(sendWhenDoneQueue: sendWhenDone))
         await host.bridge.expect(HerdrCommand.bridge(), reply: ConversationModelTests.snapshot { $0["agent_status"] = "idle" })
         await model.poll()
         return Chat(host: host, shell: shell, model: model, drafts: drafts)

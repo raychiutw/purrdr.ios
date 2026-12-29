@@ -18,11 +18,6 @@ package enum HostServiceUpdateHint {
         String(localized: "To choose folders here, open this host in Settings > Hosts and update the Purrdr host service. For now, type the folder’s location.")
     }
 
-    /// Send When Done 需要主機服務。
-    package static var sendWhenDone: String {
-        String(localized: "Send When Done needs a newer Purrdr host service. In Settings > Hosts, open this host to install or update it.")
-    }
-
     // 「請在主機上執行更新指令」那一類提示(附可拷貝的指令,元件是 `HostServiceCommandRows`):
     // 全 app 同一句型「Update … Run this on the host:」,文字只在這裡(D10、#1150 補完)。
 

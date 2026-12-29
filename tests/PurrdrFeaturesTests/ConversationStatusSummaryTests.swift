@@ -15,15 +15,14 @@ struct ConversationStatusSummaryTests {
     static func summary(
         agentStatus: AgentStatus? = .idle, isOffline: Bool = false, banner: ConversationModel.Banner? = nil, isReadOnly: Bool = false,
         hostServiceUpdateMessage: String? = nil, workingSince: Date? = nil,
-        stopPhase: StopPhase? = nil, isWritingLive: Bool = false, progress: AgentProgress = AgentProgress(), agentsPane: ReportedAgentsPane? = nil,
-        hasSendWhenDone: Bool = false
+        stopPhase: StopPhase? = nil, isWritingLive: Bool = false, progress: AgentProgress = AgentProgress(), agentsPane: ReportedAgentsPane? = nil
     ) -> ConversationStatusSummary {
         ConversationStatusSummary(
             header: ConversationHeader(agent: nil, title: "ledger", status: agentStatus, isOffline: isOffline, hostName: "studio", progress: progress),
             banner: banner, isOffline: isOffline, isReadOnly: isReadOnly,
             hostServiceUpdateMessage: hostServiceUpdateMessage, workingSince: workingSince,
             stopPhase: stopPhase, isWritingLive: isWritingLive, progress: progress,
-            agentsPane: agentsPane, hasSendWhenDone: hasSendWhenDone)
+            agentsPane: agentsPane)
     }
 
     static func row(_ id: Int, _ state: DelegationStatus) -> ReportedAgentsPane.Row {
@@ -98,13 +97,6 @@ struct ConversationStatusSummaryTests {
 
         #expect(summary.header.progressText == "62%")
         #expect(summary.sheet.progress.todos.count == 2)
-    }
-
-    @Test("狀態 sheet 含做完再送開關(只有支援的對話)，並且永遠可開")
-    func sheetCarriesSendWhenDoneToggle() {
-        #expect(Self.summary(hasSendWhenDone: true).sheet.hasSendWhenDone)
-        #expect(!Self.summary().sheet.hasSendWhenDone)
-        #expect(Self.summary().sheet.isOpenable)
     }
 
     @Test("背景子 Agent 清單只在狀態 sheet，膠囊只帶數量;沒在工作時清單仍在 sheet")

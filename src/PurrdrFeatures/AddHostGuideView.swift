@@ -823,7 +823,7 @@ struct AddHostGuideView: View {
             }
             if model.suggestsHostService {
                 Label(
-                    "Want send-when-done and stuck alerts? You can also install the host service on that host.",
+                    "Want stuck alerts? You can also install the host service on that host.",
                     systemImage: "lock.shield")
                     .font(.footnote)
                     .foregroundStyle(.palette(.inkSecondary))
@@ -889,8 +889,8 @@ struct AddHostGuideView: View {
 
     private var httpsOption: some View {
         let detail: LocalizedStringKey = model.recommendedKind == .https
-            ? "Recommended · Install the Purrdr host service for send-when-done and stuck alerts"
-            : "Install the Purrdr host service for send-when-done and stuck alerts"
+            ? "Recommended · Install the Purrdr host service for stuck alerts"
+            : "Install the Purrdr host service for stuck alerts"
         return option("https", "HTTPS (Host Service)", detail: detail, symbol: "lock.shield") { model.choose(.https) }
     }
 

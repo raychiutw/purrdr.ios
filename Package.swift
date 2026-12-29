@@ -158,7 +158,8 @@ let package = Package(
             name: "PurrdrFeaturesTests",
             dependencies: [
                 "PurrdrFeatures", "PurrdrDesign", "PurrdrAgentFeatures", "PurrdrCore", "PurrdrNotificationContent", "PurrdrSSH", "PurrdrHTTPS",
-                "PurrdrTestSupport",
+                // 其他來源聊天的用量測試以 Demo 主機走正式的主機服務路徑(#1712)。
+                "PurrdrDemo", "PurrdrTestSupport",
                 .product(name: "SwiftTerm", package: "SwiftTerm"),
                 .product(name: "Crypto", package: "swift-crypto"),
             ],
