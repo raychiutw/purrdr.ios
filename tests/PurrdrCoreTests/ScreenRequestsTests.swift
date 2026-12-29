@@ -211,7 +211,9 @@ struct ScreenRequestsTests {
     private static func screenPermission(options: [HostServiceProtocol.PermissionOption]) -> HostServiceProtocol.AgentRequest {
         .init(
             agentRequestId: "p1", kind: .permission, paneId: "w1:p6", sessionId: "s", openedAt: 1,
-            permission: .init(toolName: "Screen", toolInputJson: "{}", options: options, completeness: .complete), source: .screen)
+            permission: .init(
+                toolName: "Screen", toolInputJson: "{}", options: options, completeness: .complete, screenDetails: .init(question: "Proceed?")),
+            source: .screen)
     }
 
     @Test("畫面已變(pane_changed):核准不落成一般失敗,卡片保持開著等主機送新請求")

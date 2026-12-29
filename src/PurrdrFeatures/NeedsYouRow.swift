@@ -13,7 +13,7 @@ struct NeedsYouRow: View {
         VStack(spacing: ComposerKeyboardLayout.spacing) {
             let elsewhere = model.answerAtSourceName
             // 手機核准卡(#762)與提問卡:主機服務推來的請求。
-            if let requests = model.agentRequests, let card = requests.awaitingQuestionCard(forPane: model.paneID) ?? model.approvalCard {
+            if let requests = model.agentRequests, let card = requests.frontCard(forPane: model.paneID) {
                 // 畫面的身分就是請求:換了請求不沿用上一張卡的任何畫面狀態。
                 Group {
                     if card.request.question != nil {

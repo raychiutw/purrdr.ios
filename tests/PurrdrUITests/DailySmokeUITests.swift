@@ -385,6 +385,19 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertFalse(allow.exists || app.element("approval.deny").exists, "回答後選項按鈕應該收掉")
             XCTAssertFalse(app.element("prompt.answered").exists || app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "You chose")).firstMatch.exists, "回答後最底不該留「你選了…」回音")
         }
+        step("內容不完整的核准卡沒有允許、可以拒絕(#1703)") {
+            let text = app.element("composer.text")
+            text.tapWhenReady()
+            text.typeEnglish("ask partial")
+            app.element("composer.send").tap()
+            app.dismissKeyboard()
+            let deny = app.element("approval.deny")
+            XCTAssertTrue(app.revealInConversation(deny), "捲不到不完整核准卡的「拒絕」")
+            XCTAssertTrue(app.element("approval.warning").exists, "沒有說明看到的不是全部")
+            XCTAssertFalse(app.element("approval.allowOnce").exists, "內容不完整不該能允許")
+            deny.tap()
+            XCTAssertTrue(app.element("approval.card").waitUntilGone(timeout: 10), "拒絕後核准卡還在")
+        }
     }
 
     /// 5 個 tab(#390):設定、主機、檔案、流量各自是 tab;新增聊天在聊天 tab 右上;帳號(未登入是登入頁)四個以上的 tab 都有;

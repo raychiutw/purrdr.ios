@@ -151,7 +151,7 @@ struct AgentRequestWarning: View {
     let identifier: String
 
     var body: some View {
-        RelayWarningLabel {
+        CautionLabel {
             Text(verbatim: text)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -190,7 +190,7 @@ struct PermissionApprovalCard: View {
                     ForEach(restriction.reasons, id: \.self) { reason in
                         AgentRequestWarning(text: ApprovalText.notice(for: reason), identifier: "approval.warning")
                     }
-                    if restriction.reasons.contains(.hostOutdated), let link = model.hostSettingsURL {
+                    if let link = model.warningUpdateLink(for: restriction) {
                         hostServiceUpdateLink(link, identifier: "approval.warning.updateLink")
                     }
                 }
@@ -353,7 +353,7 @@ struct PermissionApprovalCard: View {
                     } else if model.showsDenyReasonUpdateHint {
                         AgentRequestNote(
                             text: String(localized: "Update the host service to explain why you’re denying."), identifier: "approval.denyReason.updateHint")
-                        if let link = model.denyReasonUpdateLink {
+                        if let link = model.denyReasonUpdateLink(for: restriction) {
                             hostServiceUpdateLink(link, identifier: "approval.denyReason.updateLink")
                         }
                     }

@@ -19,9 +19,16 @@ struct LastChatRestoreTests {
         return snapshot
     }
 
+    nonisolated private static func sourceSnapshot(_ state: AgentSourceStatus.State) -> HostSnapshot {
+        var snapshot = snapshot(agents: false)
+        snapshot.agentSources = [AgentSourceStatus(id: "orca", name: "Orca", state: state)]
+        return snapshot
+    }
+
     /// 一次啟動:存放處裡已有 `saved`,快照依序回 `replies`(`nil` 是讀不到)。
     private static func launch(
-        saved: ChatRoute?, replies: [HostSnapshot?] = [snapshot()], store: InMemoryLastChatStore? = nil
+        saved: ChatRoute?, replies: [HostSnapshot?] = [snapshot()], store: InMemoryLastChatStore? = nil,
+        subscribes: Bool = false
     ) async -> (navigation: TopNavigationModel, hosts: HostsModel, store: InMemoryLastChatStore) {
         let host = FakeHostConnection()
         for reply in replies {
@@ -31,6 +38,7 @@ struct LastChatRestoreTests {
                 await host.stub(.snapshot, failure: SSHConnectionError.timedOut)
             }
         }
+        if subscribes { await host.expectSubscription() }
         let store = store ?? InMemoryLastChatStore(saved)
         let hostStore = MemoryHostStore()
         hostStore.hosts = [HostsModelTests.studio]
@@ -208,6 +216,37 @@ struct LastChatRestoreTests {
 
         #expect(app.navigation.selectedChat == nil)
         #expect(app.navigation.chatsPath.isEmpty)
+    }
+
+    @Test("啟動階段已經過了(進過背景、或使用者自己操作過):之後的「聊天列表」連結不收起聊天", arguments: ["background", "tab"])
+    func chatsLinkLongAfterLaunchKeepsChat(event: String) async throws {
+        let app = await Self.launch(saved: Self.chat)
+        app.navigation.restoreLastChat()
+        if event == "background" {
+            app.navigation.enteredBackground()
+        } else {
+            app.navigation.tab = .files
+        }
+
+        app.navigation.openExternal(try #require(URL(string: "purrdr://chats")))
+
+        #expect(app.navigation.selectedChat == Self.chat)
+        #expect(app.store.load() == Self.chat)
+        app.navigation.back()
+    }
+
+    @Test("第一份快照還下不了結論(herdr 或來源沒就緒):繼續看,能確定已關閉才回列表", arguments: [
+        (paneID, snapshot(agents: false, herdrReady: false), snapshot(agents: false)),
+        ("orca:1", sourceSnapshot(.notRunning), sourceSnapshot(.available)),
+    ])
+    func keepsCheckingUntilConclusive(pane: String, first: HostSnapshot, later: HostSnapshot) async {
+        let chat = ChatRoute(host: Self.chat.host, paneID: pane)
+        let app = await Self.launch(saved: chat, replies: [first, later], subscribes: true)
+
+        app.navigation.restoreLastChat()
+        await app.navigation.restoredChatCheck?.value
+
+        #expect(app.navigation.selectedChat == nil)
     }
 
     @Test("通知先到、只開 app(測試通知):不還原")
