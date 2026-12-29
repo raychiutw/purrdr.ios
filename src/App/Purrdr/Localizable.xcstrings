@@ -9577,13 +9577,13 @@
         }
       }
     },
-    "Install the Purrdr host service for send-when-done and stuck alerts" : {
+    "Install the Purrdr host service for stuck alerts" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在主機裝主機服務，可用「做完再送」與卡住提醒"
+            "value" : "在主機裝主機服務，可用卡住提醒"
           }
         }
       }
@@ -15520,13 +15520,13 @@
         }
       }
     },
-    "Recommended · Install the Purrdr host service for send-when-done and stuck alerts" : {
+    "Recommended · Install the Purrdr host service for stuck alerts" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "建議 · 在主機裝主機服務，可用「做完再送」與卡住提醒"
+            "value" : "建議 · 在主機裝主機服務，可用卡住提醒"
           }
         }
       }
@@ -16821,28 +16821,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "傳送測試通知"
-          }
-        }
-      }
-    },
-    "Send When Done" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "做完再送"
-          }
-        }
-      }
-    },
-    "Send When Done needs a newer Purrdr host service. In Settings > Hosts, open this host to install or update it." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「做完再送」需要較新的主機服務。在「設定 > 主機」打開這台主機，安裝或更新。"
           }
         }
       }
@@ -19484,17 +19462,6 @@
         }
       }
     },
-    "The Send When Done queue is full (20 messages). Wait for some to send or delete one." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「做完再送」佇列已滿(20 則)。等部分送出或刪除一則。"
-          }
-        }
-      }
-    },
     "The Tailscale sign-in wasn’t finished in time. Try again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -21607,17 +21574,6 @@
         }
       }
     },
-    "This chat isn’t ready yet, so the message can’t be queued. Try again in a moment." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這個聊天還沒準備好,暫時無法排入佇列。請稍後再試。"
-          }
-        }
-      }
-    },
     "This clears all traffic recorded on this device." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -21889,17 +21845,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這支裝置配對成唯讀，不能清除裝置授權。"
-          }
-        }
-      }
-    },
-    "This device is paired read-only, so it can’t queue messages." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這支裝置配對為唯讀,無法排入訊息。"
           }
         }
       }
@@ -25623,13 +25568,13 @@
         }
       }
     },
-    "Want send-when-done and stuck alerts? You can also install the host service on that host." : {
+    "Want stuck alerts? You can also install the host service on that host." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "想用「做完再送」和卡住提醒？也可以在那台主機裝主機服務。"
+            "value" : "想用卡住提醒？也可以在那台主機裝主機服務。"
           }
         }
       }

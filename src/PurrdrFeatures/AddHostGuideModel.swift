@@ -1109,7 +1109,7 @@ public final class AddHostGuideModel {
         notificationOffer = await isSignedIn() ? .toggle : .signIn
     }
 
-    /// 最後一頁:用 SSH 連的主機,提示可以再裝主機服務(做完再送、卡住提醒)。
+    /// 最後一頁:用 SSH 連的主機,提示可以再裝主機服務(卡住提醒)。
     public var suggestsHostService: Bool {
         step == .finished && savedHost?.ssh != nil && hostServiceInstall == nil
     }

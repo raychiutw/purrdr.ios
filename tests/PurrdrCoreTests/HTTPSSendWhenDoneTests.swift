@@ -51,30 +51,6 @@ struct HTTPSSendWhenDoneTests {
         ])
     }
 
-    @Test("排入送出 queue.add 帶 pane、文字與 expected_session,回傳 item_id")
-    func addSendsFields() async throws {
-        let service = try await Self.start(["queue.add": [#"{"type":"queue.add.result","item_id":"q9"}"#]])
-        defer { Task { await service.stop() } }
-
-        let id = try await Self.connection(service).sendWhenDoneAdd(paneID: "w1:p1", text: "接著寫文件", expectedSession: "sess-1")
-
-        #expect(id == "q9")
-        let sent = try #require(service.messages(ofType: "queue.add").first)
-        #expect(sent["pane_id"] as? String == "w1:p1")
-        #expect(sent["text"] as? String == "接著寫文件")
-        #expect(sent["expected_session"] as? String == "sess-1")
-    }
-
-    @Test("佇列滿了：queueFull")
-    func fullQueueThrowsQueueFull() async throws {
-        let service = try await Self.start(["queue.add": [#"{"type":"error","code":"queue_full","message":"20 items"}"#]])
-        defer { Task { await service.stop() } }
-
-        await #expect(throws: HostServiceError.queueFull) {
-            try await Self.connection(service).sendWhenDoneAdd(paneID: "w1:p1", text: "x", expectedSession: "s")
-        }
-    }
-
     @Test("刪除送出 queue.remove;已不在佇列：queueItemUnknown")
     func removeSendsItemAndMapsUnknown() async throws {
         let service = try await Self.start([
@@ -146,9 +122,9 @@ struct HTTPSSendWhenDoneTests {
 
         #expect(await connection.sendWhenDoneAvailability() == .needsHostService)
         await #expect(throws: HostServiceError.hostServiceUpdateRequired(.agentObserver, installedVersion: "0.6.0")) {
-            try await connection.sendWhenDoneAdd(paneID: "w1:p1", text: "x", expectedSession: "s")
+            try await connection.sendWhenDoneRemove(paneID: "w1:p1", itemID: "q1")
         }
-        #expect(service.messages(ofType: "queue.add").isEmpty)
+        #expect(service.messages(ofType: "queue.remove").isEmpty)
     }
 
     @Test("可用性:0.7.0 可寫入的裝置可用;唯讀裝置停用")
