@@ -37,6 +37,8 @@ public enum LaunchFlag: String, CaseIterable, Sendable {
     case demoToolBurst = "-demoToolBurst"
     case demoTranscriptPending = "-demoTranscriptPending"
     case seedDataUsage = "-seedDataUsage"
+    /// 上次開著的聊天在連不上的 Build Box(配 `seedUnreachableHost`):冷啟動直接回到它。
+    case seedLastChat = "-seedLastChat"
     case seedHost = "-seedHost"
     case seedPairedHTTPSHost = "-seedPairedHTTPSHost"
     case seedUnpairedHTTPSHost = "-seedUnpairedHTTPSHost"

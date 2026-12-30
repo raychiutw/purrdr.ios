@@ -203,8 +203,25 @@ public struct AgentListView: View {
         }
     }
 
-    @ViewBuilder
+    /// 目的地登記在所有列表狀態的外層:列表還在載入、離線或讀取失敗時也能推入聊天(冷啟動回到上次的聊天)。
+    /// 只登記在 `list` 上的話,系統找不到目的地,會先顯示黃色警告符號。
     private var content: some View {
+        Group { listState }
+        // 版面圖選的 Pane:聊天推入對話(或在對話欄打開);Pane 終端機畫面還沒有(Pane 終端機那張票接上)。
+        .workspaceActionsPresentation(
+            actions: { model.actions(for: $0) }, snapshot: { model.snapshot(for: $0) }, presentation: presentation,
+            path: Binding { window?.chatsPath ?? [] } set: { window?.chatsPath = $0 },
+            showLayoutInDetail: window != nil && !pushesChats ? { [weak window] route in window?.selectedLayout = route } : nil,
+            chatDestination: chatDestination) { host, target in
+            // 版面圖選的 Pane:Agent 開對話，終端機方塊開它的 Pane 終端機(兩者都以 pane 指定，見 `conversationScreen`)。
+            switch target {
+            case .chat(let paneID), .terminal(let paneID): window?.openChat(ChatRoute(host: host, paneID: paneID))
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var listState: some View {
         switch model.content {
         case .loading:
             loadingList
@@ -396,17 +413,6 @@ public struct AgentListView: View {
                 ContentUnavailableView.search(text: model.query)
                     .emptyStateLabels()
                     .accessibilityIdentifier("agentList.noMatches")
-            }
-        }
-        // 版面圖選的 Pane:聊天推入對話(或在對話欄打開);Pane 終端機畫面還沒有(Pane 終端機那張票接上)。
-        .workspaceActionsPresentation(
-            actions: { model.actions(for: $0) }, snapshot: { model.snapshot(for: $0) }, presentation: presentation,
-            path: Binding { window?.chatsPath ?? [] } set: { window?.chatsPath = $0 },
-            showLayoutInDetail: window != nil && !pushesChats ? { [weak window] route in window?.selectedLayout = route } : nil,
-            chatDestination: chatDestination) { host, target in
-            // 版面圖選的 Pane:Agent 開對話，終端機方塊開它的 Pane 終端機(兩者都以 pane 指定，見 `conversationScreen`)。
-            switch target {
-            case .chat(let paneID), .terminal(let paneID): window?.openChat(ChatRoute(host: host, paneID: paneID))
             }
         }
         // Command-F(#31):視窗的導覽狀態要求搜尋欄取得焦點(#391)。
