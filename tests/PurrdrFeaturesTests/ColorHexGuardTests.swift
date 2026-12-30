@@ -22,8 +22,8 @@ struct ColorHexGuardTests {
     /// 允許清單由色票表格推出(#1595),改主色或 `accent-text` 不用跟著改這裡。
     /// 主色:`accent` 與 `accent-text` 的值(任何檔案都可以寫)。
     static let allowed = greens([.accent, .accentText])
-    /// 其他綠只准寫在色票單一來源:`avatar-3`。
-    static let paletteOnly = greens([.avatar3]).subtracting(allowed)
+    /// 其他綠只准寫在色票單一來源:`avatar-3`、差異新增行的底色 `diff-added`(#1730)。
+    static let paletteOnly = greens([.avatar3, .diffAdded]).subtracting(allowed)
 
     static func greens(_ tokens: [Token]) -> Set<String> {
         var result: Set<String> = []
