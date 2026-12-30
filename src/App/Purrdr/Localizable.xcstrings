@@ -1552,6 +1552,17 @@
         }
       }
     },
+    "Another app on the host is using this, so this wasn’t done. Close that app, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機上有別的程式正在使用，這一項沒有做。請關掉那個程式再試一次。"
+          }
+        }
+      }
+    },
     "AWS key" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -22332,6 +22343,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這個資料夾是空的"
+          }
+        }
+      }
+    },
+    "This host is out of disk space, so this wasn’t done. Free up some space on the host first." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機的空間不足，這一項沒有做。請先在主機上清出空間。"
           }
         }
       }

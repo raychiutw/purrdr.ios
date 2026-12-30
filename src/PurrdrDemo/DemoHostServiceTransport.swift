@@ -1123,6 +1123,9 @@ actor DemoHostServiceSession: WebSocketSession {
             guard request.size <= HostServiceProtocol.maximumFileSize else {
                 return .errorMessage(.init(requestId: request.requestId, code: .uploadTooLarge, message: "too large"))
             }
+            guard await host.withFolders({ !$0.isDiskFull(folder: request.folder) }) else {
+                return .errorMessage(.init(requestId: request.requestId, code: .filesDiskFull, message: "disk full"))
+            }
             guard folderUploads.count < 8 else {
                 return .errorMessage(.init(requestId: request.requestId, code: .invalidMessage, message: "too many uploads"))
             }

@@ -113,3 +113,47 @@ struct DemoHostFilesTests {
         #expect(createdSize == 2)
     }
 }
+
+extension DemoHostFilesTests {
+    @Test("Demo 演得出磁碟滿了:寫進 full-disk 資料夾的動作都被拒,刪除不受影響")
+    func diskFull() async throws {
+        let connection = Self.connection()
+        let full = "/Users/demo/weather-app/full-disk"
+
+        await #expect(throws: HostFileManagementError.diskFull) { _ = try await connection.filesMkdir(path: "\(full)/new") }
+        await #expect(throws: HostFileManagementError.diskFull) {
+            _ = try await connection.filesRename(path: "\(full)/draft.md", newName: "other.md")
+        }
+        let file = try await connection.filesTextRead(path: "\(full)/draft.md")
+        await #expect(throws: HostFileManagementError.diskFull) {
+            _ = try await connection.filesTextWrite(path: "\(full)/draft.md", text: "edited", expectedVersion: file.version)
+        }
+        let copied = try await connection.filesCopy(paths: ["/Users/demo/README.md"], destinationDirectory: full)
+        #expect(copied.map(\.errorCode) == [.filesDiskFull])
+        let moved = try await connection.filesMove(paths: ["/Users/demo/README.md"], destinationDirectory: full)
+        #expect(moved.map(\.errorCode) == [.filesDiskFull])
+        await #expect(throws: HostFileManagementError.diskFull) {
+            _ = try await connection.uploadToFolder(
+                FolderUpload(folder: full, name: "a.txt", originalSize: 1, encoding: .identity, transferSize: 1), payload: Data([1]))
+        }
+        let deleted = try await connection.filesDelete(paths: ["\(full)/draft.md"], dryRun: false)
+        #expect(deleted.map(\.ok) == [true])
+    }
+
+    @Test("Demo 演得出檔案正在使用:in-use.log 不能刪除、改名、移動、覆寫;同批其他項照做")
+    func inUse() async throws {
+        let connection = Self.connection()
+        let locked = "/Users/demo/weather-app/in-use.log"
+
+        let deleted = try await connection.filesDelete(
+            paths: [locked, "/Users/demo/weather-app/forecast.swift"], dryRun: false)
+        #expect(deleted.map(\.errorCode) == [.filesInUse, nil])
+        await #expect(throws: HostFileManagementError.inUse) { _ = try await connection.filesRename(path: locked, newName: "x.log") }
+        let moved = try await connection.filesMove(paths: [locked], destinationDirectory: "/Users/demo/notes")
+        #expect(moved.map(\.errorCode) == [.filesInUse])
+        let file = try await connection.filesTextRead(path: locked)
+        await #expect(throws: HostFileManagementError.inUse) {
+            _ = try await connection.filesTextWrite(path: locked, text: "edited", expectedVersion: file.version)
+        }
+    }
+}

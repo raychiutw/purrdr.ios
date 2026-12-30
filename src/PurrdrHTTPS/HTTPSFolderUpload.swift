@@ -72,6 +72,8 @@ extension HTTPSHostConnection: FolderUploading {
         case .directoryNotFound: throw HostFolderError.cannotOpen("")
         case .directoryNotAllowed: throw HostFolderError.notAllowed
         case .uploadTooLarge: throw HostFolderError.tooLarge
+        // 磁碟滿了、檔案正在使用:與 `files.*` 共用錯誤碼對應(`filesError`)。
+        case .filesDiskFull, .filesInUse: throw Self.filesError(message)
         // 開始時是檔名不合格或同時上傳太多;分塊途中是主機端已作廢這個上傳。
         case .invalidMessage: throw HostFolderError.invalidName
         default: throw Self.error(for: message)

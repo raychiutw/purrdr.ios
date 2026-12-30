@@ -343,7 +343,11 @@ public final class FileOperationsModel {
 
     /// 逐項失敗的原因(主機的 `files_*` 錯誤碼)。
     static func message(forItemCode code: String?) -> String {
-        switch code ?? "" {
+        // 磁碟滿了、檔案正在使用:與整個操作失敗時同一句。
+        if let failure = HostFileManagementError(code: code ?? "", message: ""), failure == .diskFull || failure == .inUse {
+            return FolderBrowserModel.message(for: failure)
+        }
+        return switch code ?? "" {
         case HostFileManagementError.alreadyExistsCode: String(localized: "Something with this name is already in the destination.")
         case "files_not_found": String(localized: "It isn’t on the host anymore.")
         case "files_out_of_scope": String(localized: "Purrdr can’t manage this location.")
