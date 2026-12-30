@@ -120,7 +120,7 @@ struct PairingCodeScannerView: View {
     private var content: some View {
         switch permission {
         case .checking:
-            ProgressView()
+            PageSkeleton(identifier: "scanner.loading")
         case .denied:
             deniedView
         case .granted:

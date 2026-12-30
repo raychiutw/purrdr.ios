@@ -50,16 +50,14 @@ struct PurrdrApp: App {
     var body: some Scene {
         // 主視窗(三欄)。iPad 可以開好幾個，每個視窗有自己的導覽狀態;主機與 Agent 列表共用。
         WindowGroup(id: PurrdrCommands.mainWindowID) {
-            // 主機清單在第一個 frame 之後於背景讀 Keychain(#590);讀完前顯示系統進度指示,不顯示「沒有主機」。
+            // 主機清單在第一個 frame 之後於背景讀 Keychain(#590);讀完前顯示骨架,不顯示「沒有主機」。
             Group {
                 if hosts.isLoaded {                    TopNavigationView(
                         hosts: hosts, member: root.member, settings: root.settings, plus: root.plus, hostSync: root.hostSync, notifications: PushAppDelegate.router,
                         welcome: root.welcome, appLock: root.appLock, liveActivity: root.liveActivity.activityModel, offlineContent: root.offlineContent, crashNotice: root.crashNotice,
                         allowsTestingLinks: root.viewFlags.allowsTestingLinks)
                 } else {
-                    ProgressView()
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .accessibilityIdentifier("app.loadingHosts")
+                    PageSkeleton(identifier: "app.loadingHosts")
                 }
             }
             .task { await hosts.loadInBackground() }

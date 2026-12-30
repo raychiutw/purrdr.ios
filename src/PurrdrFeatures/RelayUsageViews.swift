@@ -171,7 +171,7 @@ struct RelayHostUsagePage: View {
         }
         .appGroupedList()
         .monospacedDigit()
-        .overlay { if row == nil && model.isLoading { ProgressView() } }
+        .overlay { if row == nil && model.isLoading { PageSkeleton(identifier: "relayUsage.loading") } }
         .loadsRelayUsage(model)
         .navigationTitle(hostName)
         #if os(iOS)

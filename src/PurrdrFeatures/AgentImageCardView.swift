@@ -210,9 +210,8 @@ struct AgentImageCardView: View {
             }
             .padding(.horizontal, 12)
         } else {
-            ProgressView()
-                .accessibilityLabel(Text("Loading image"))
-                .accessibilityIdentifier("conversation.agentImage.loading")
+            SkeletonBlock(height: nil, cornerRadius: 0)
+                .skeleton(identifier: "conversation.agentImage.loading", label: "Loading image")
         }
     }
 

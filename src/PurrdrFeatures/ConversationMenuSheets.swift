@@ -111,7 +111,7 @@ struct BackgroundAgentsContentView: View {
         if let pane = model.statusSummary.sheet.backgroundAgents, !pane.rows.isEmpty {
             Section { BackgroundAgentRows(model: model, pane: pane) }.listRow()
         } else if model.backgroundReading == .loading {
-            Section { ProgressView().frame(maxWidth: .infinity) }.listRow()
+            Section { RowsSkeleton(identifier: "subagent.list.loading") }.listRow()
         } else if case .loaded = model.backgroundReading {
             Section { note("This chat can’t list its background agents. Check the terminal.", id: "subagent.list.unavailable") }.listRow()
         }

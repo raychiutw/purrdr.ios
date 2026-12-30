@@ -446,8 +446,7 @@ struct AddHostGuideView: View {
                 if let herdr = model.herdrSetup {
                     HerdrSetupContent(model: herdr)
                 } else {
-                    ProgressView()
-                        .controlSize(.large)
+                    RowsSkeleton(identifier: "guide.tool.loading")
                 }
                 chooseAnotherButton
             }
@@ -630,8 +629,7 @@ struct AddHostGuideView: View {
                 .padding(.top, 24)
                 .accessibilityIdentifier("guide.deviceKeyProblem")
         } else if model.devicePublicKey == nil {
-            ProgressView()
-                .controlSize(.large)
+            RowsSkeleton(identifier: "guide.deviceKey.loading")
                 .padding(.top, 24)
         } else {
             instructions(

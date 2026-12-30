@@ -150,9 +150,7 @@ struct SourceCreationView: View {
                 }
                 if model.isLoading {
                     Section {
-                        ProgressView()
-                            .frame(maxWidth: .infinity)
-                            .accessibilityIdentifier("newItem.loading")
+                        RowsSkeleton(identifier: "newItem.loading")
                     }
                 }
                 switch model.kind {

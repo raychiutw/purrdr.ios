@@ -30,7 +30,7 @@ struct RelayImportScreen: View {
             // 這個組合沒有中繼執行設定。
             RelayImportBlockedView(problem: .qrLacksRelay, onOtherMethods: onOtherMethods)
         } else {
-            ProgressView()
+            PageSkeleton(identifier: "relayImport.loading")
                 .task {
                     guard !started else { return }
                     started = true

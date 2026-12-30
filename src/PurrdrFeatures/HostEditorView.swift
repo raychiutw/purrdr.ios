@@ -440,7 +440,7 @@ struct HostEditorView<Bottom: View>: View {
         } else if let problem = model.deviceKeyProblem {
             ErrorLabel(problem.text, area: "HostEditorView", error: problem.descriptor)
         } else {
-            ProgressView()
+            RowsSkeleton(count: 1, identifier: "hostEditor.devicePublicKey.loading")
                 .task { await model.loadDeviceKey() }
         }
     }

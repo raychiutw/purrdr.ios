@@ -493,8 +493,7 @@ private struct NewChatPage: View {
         Group {
             switch route {
             case .loading:
-                ProgressView()
-                    .accessibilityIdentifier("newItem.loading")
+                PageSkeleton(identifier: "newItem.loading")
             case .chat: chatPage(host, preselected: preselected)
             case .source(let sourceID, _):
                 if let model = held?.host == host ? held?.source : nil {

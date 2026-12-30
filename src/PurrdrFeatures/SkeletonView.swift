@@ -60,7 +60,8 @@ private struct SkeletonStyle: ViewModifier {
 /// 一個佔位塊(設計稿的 `.sk`):沒有真實列元件可套時(例如進度條、頭像)用它拼出版型。
 struct SkeletonBlock: View {
     var width: CGFloat?
-    var height: CGFloat = 14
+    /// `nil` 是填滿給的高度(圖片、影片的位置)。
+    var height: CGFloat? = 14
     var cornerRadius: CGFloat = 7
 
     var body: some View {
@@ -123,6 +124,19 @@ struct RowsSkeleton: View {
         }
         .padding(.vertical, 4)
         .skeleton(identifier: identifier, label: label)
+    }
+}
+
+/// 整頁第一次載入的骨架:列佔位從頁面頂端排下來,撐滿整頁。
+public struct PageSkeleton: View {
+    let identifier: String
+
+    public init(identifier: String) { self.identifier = identifier }
+
+    public var body: some View {
+        RowsSkeleton(count: 6, identifier: identifier)
+            .padding(20)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 }
 

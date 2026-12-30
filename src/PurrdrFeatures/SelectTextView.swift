@@ -35,7 +35,7 @@ struct SelectTextView: View {
             .emptyStateLabels()
             .scrollableEmptyState()
         } else {
-            ProgressView()
+            PageSkeleton(identifier: "terminal.selectText.loading")
         }
     }
 }

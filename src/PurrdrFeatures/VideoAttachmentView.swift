@@ -80,7 +80,7 @@ struct VideoAttachmentView: View {
             .accessibilityLabel(Text("Play video"))
             .accessibilityIdentifier("conversation.video.play")
         case .loading:
-            ProgressView().accessibilityLabel(Text("Loading video…"))
+            SkeletonBlock(height: nil, cornerRadius: 0).skeleton(identifier: "conversation.video.loading", label: "Loading video…")
         case .playing, .paused:
             if let player {
                 VideoPlayer(player: player)

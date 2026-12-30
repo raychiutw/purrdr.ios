@@ -31,10 +31,8 @@ struct HerdrSetupContent: View {
         VStack(spacing: GuideMetrics.cardSpacing) {
             switch model.status {
             case .checking:
-                ProgressView()
-                    .controlSize(.large)
+                RowsSkeleton(identifier: "herdrSetup.checking")
                     .padding(.top, 24)
-                    .accessibilityIdentifier("herdrSetup.checking")
             case .notReady(let reason, let guide):
                 notReady(reason, guide)
             case .ready(let suggestsAgent):

@@ -438,13 +438,8 @@ public struct ConversationView: View {
         switch model.phase {
         case .loading:
             VStack(spacing: 20) {
-                // 沒命中快取時先留白約 300 毫秒,一般讀取在這段內完成,不會看到骨架換成列表。
-                if model.showsLoadingSkeleton { loadingSkeleton }
-                // 等超過約 1.5 秒才出現，用系統的 ProgressView(HIG〈Progress indicators〉);
-                // 骨架已經在(它本身在脈動)就不再疊第二個載入指示。
-                if model.showsLoadingIndicator, !model.showsLoadingSkeleton {
-                    ProgressView().accessibilityIdentifier("conversation.loadingIndicator")
-                }
+                // 沒命中快取時先留白約 300 毫秒,一般讀取在這段內完成,不會看到骨架換成列表。載入中只用骨架,不轉圈。
+                if model.showsLoadingSkeleton || model.showsLoadingIndicator { loadingSkeleton }
             }
         case .waitingForSession:
             ContentUnavailableView {
