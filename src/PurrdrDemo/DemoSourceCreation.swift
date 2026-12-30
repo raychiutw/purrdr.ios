@@ -54,7 +54,7 @@ extension DemoHost {
         let chats: [HostServiceProtocol.AgentSourceOpening] = request.kind == .bot ? [.chat] : [.chat, .terminal]
         let choices = request.agent.map { agent in
             HostServiceProtocol.AgentSourceAgentChoices(
-                models: agent == "claude"
+                models: AgentID(herdrName: agent) == .claude
                     ? [
                         .init(value: "opus", display: "Opus", isDefault: true, defaultEffort: "low", effortOptions: ["low", "high"]),
                         .init(value: "haiku", display: "Haiku", isDefault: false, effortOptions: []),
