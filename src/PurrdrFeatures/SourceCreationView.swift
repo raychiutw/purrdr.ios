@@ -95,6 +95,12 @@ struct NewItemChooserView: View {
 
 /// 專案、Bot、Bot 群組的表單(#1712)。和新增聊天一樣是推入的一頁;有未送出的輸入時離開先確認。
 struct SourceCreationView: View {
+    /// 認得的權限模式(id 是 Claude Code 的模式代號)用 app 既有的名稱,其餘照主機給的。
+    nonisolated static func permissionName(of mode: CreationChoice) -> String {
+        if mode.id == "manual" { return String(localized: "Ask Every Time") }
+        return AgentPermissionMode(rawValue: mode.id)?.displayName ?? mode.name
+    }
+
     @Bindable var model: SourceCreationModel
     /// 主機現在回報的這個來源;變了就更新 model。
     let source: CreationSource?
@@ -102,18 +108,21 @@ struct SourceCreationView: View {
     let unavailable: [NewItemEntry]
     let hostPicker: HostPickerModel
     let onLeave: () -> Void
+    /// 換主機、確認捨棄:丟掉這一份表單。
+    let onDiscard: () -> Void
     let onCreated: (SourceCreationModel.Created) -> Void
     @State private var confirmingLeave = false
 
     init(
         model: SourceCreationModel, source: CreationSource?, unavailable: [NewItemEntry], hostPicker: HostPickerModel,
-        onLeave: @escaping () -> Void, onCreated: @escaping (SourceCreationModel.Created) -> Void
+        onLeave: @escaping () -> Void, onDiscard: @escaping () -> Void, onCreated: @escaping (SourceCreationModel.Created) -> Void
     ) {
         self.model = model
         self.source = source
         self.unavailable = unavailable
         self.hostPicker = hostPicker
         self.onLeave = onLeave
+        self.onDiscard = onDiscard
         self.onCreated = onCreated
     }
 
@@ -196,7 +205,12 @@ struct SourceCreationView: View {
                 }
             }
             ToolbarItem(placement: .primaryAction) {
-                HostMenuButton(model: hostPicker, identifier: "newChat.host")
+                HostMenuButton(
+                    model: hostPicker, identifier: "newChat.host",
+                    discard: .init(
+                        hasInput: model.hasUnsentInput, title: "Discard what you entered?",
+                        warning: model.mayAlreadyBeCreated ? "It may already have been created. Check your chats first." : nil,
+                        action: onDiscard))
                     .disabled(model.isSubmitting)
             }
         }
@@ -248,7 +262,7 @@ struct SourceCreationView: View {
         if let project = model.selectedProject {
             Section {
                 Picker(String(localized: "Project Workspace Header"), selection: $model.workspaceID) {
-                    Text("New Workspace").tag(String?.none)
+                    Text("New Project Workspace").tag(String?.none)
                     ForEach(project.workspaces) { workspace in
                         Text(verbatim: workspace.name).tag(Optional(workspace.id))
                     }
@@ -347,7 +361,7 @@ struct SourceCreationView: View {
                 Picker("Permissions", selection: $model.permissionMode) {
                     Text("Default").tag(String?.none)
                     ForEach(model.permissionModes) { mode in
-                        Text(verbatim: mode.name).tag(Optional(mode.id))
+                        Text(verbatim: Self.permissionName(of: mode)).tag(Optional(mode.id))
                     }
                 }
                 .pickerStyle(.inline)

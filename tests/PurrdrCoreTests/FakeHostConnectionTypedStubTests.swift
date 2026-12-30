@@ -28,9 +28,9 @@ struct FakeHostConnectionTypedStubTests {
         await connection.stub(.agentControls, ReportedAgentControls.claude(mode: "plan"))
         await connection.stub(.agentControls, failure: HostServiceError.hostServiceUpdateRequired(.agentControls, installedVersion: "0.24.0"))
 
-        let controls = try await HerdrClient(connection: connection).agentControls(paneID: "w1:p1")
+        let controls = try await HerdrClient(connection: connection).agentControls(paneID: "w1:p1", source: .herdrPane)
         #expect(controls.permissionMode.knownValue == "plan")
-        await #expect(throws: HostServiceError.self) { try await connection.agentControls(paneID: "w1:p1") }
+        await #expect(throws: HostServiceError.self) { try await connection.agentControls(paneID: "w1:p1", source: .herdrPane) }
         #expect(await connection.typedCalls == ["agentControls w1:p1", "agentControls w1:p1"])
         #expect(await connection.requests.first?.contains(#""method":"agent.controls""#) == true)
     }
@@ -40,12 +40,12 @@ struct FakeHostConnectionTypedStubTests {
         let connection = FakeHostConnection()
         await connection.setAgentControls(.claude(mode: "auto"))
 
-        #expect(try await connection.agentControls(paneID: "w1:p1").permissionMode.knownValue == "auto")
-        #expect(try await connection.agentControls(paneID: "w1:p2").permissionMode.knownValue == "auto")
+        #expect(try await connection.agentControls(paneID: "w1:p1", source: .herdrPane).permissionMode.knownValue == "auto")
+        #expect(try await connection.agentControls(paneID: "w1:p2", source: .herdrPane).permissionMode.knownValue == "auto")
         #expect(await connection.agentControlsReads == ["w1:p1", "w1:p2"])
 
         await connection.setAgentControls(.updateRequired)
-        await #expect(throws: HostServiceError.self) { try await connection.agentControls(paneID: "w1:p1") }
+        await #expect(throws: HostServiceError.self) { try await connection.agentControls(paneID: "w1:p1", source: .herdrPane) }
     }
 
     @Test("沒用到的 stub 列在 unmetExpectations")

@@ -43,7 +43,20 @@ public final class TopNavigationModel {
     public var offersPlus = true
     /// 新增聊天是不是推入在聊天 tab 上(#621:push,不是 sheet;左上「<」離開)。
     public var isNewChatOpen = false {
-        didSet { if isNewChatOpen { restoration.navigated() } else { newChatPreselection = nil; newItemChoice = nil } }
+        didSet {
+            if isNewChatOpen { restoration.navigated() } else { newChatPreselection = nil; newItemChoice = nil }
+            if oldValue, !isNewChatOpen { newChatVisit &+= 1 }
+        }
+    }
+    /// 新增頁每離開一次加一:建立中的頁面記下當時的值,結果回來時比對。
+    public private(set) var newChatVisit = 0
+
+    /// 建立成功回來:還在同一次開著的新增頁才收掉它並回傳 `true`(呼叫端打開新聊天);
+    /// 使用者已經離開就留在目前的畫面。
+    public func finishNewChat(startedIn visit: Int) -> Bool {
+        guard visit == newChatVisit else { return false }
+        isNewChatOpen = false
+        return true
     }
     /// 新增聊天要預先選好的位置(Spaces 的「在此新增聊天」,#537);新增聊天沒開著時為 `nil`。
     public var newChatPreselection: NewChatPreselection?

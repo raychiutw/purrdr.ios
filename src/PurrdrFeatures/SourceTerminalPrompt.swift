@@ -9,7 +9,7 @@ struct SourceTerminalPrompt: ViewModifier {
     @Environment(\.scenePhase) private var scenePhase
     @State private var isAnswering = false
 
-    private var follows: Bool { model.features.isSourceTerminal }
+    private var follows: Bool { model.features.isFromConversationSource }
 
     func body(content: Content) -> some View {
         content

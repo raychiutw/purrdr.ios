@@ -64,7 +64,7 @@ package final class AgentControlSwitcher {
         /// 依 Agent 狀態推進;下一輪跑完回傳 `true`。讀不出狀態不推進。
         mutating func turnEnded(at status: AgentStatus?) -> Bool {
             guard let status, status != .unknown else { return false }
-            let isBusy = status == .working || status == .blocked
+            let isBusy = status.isBusy
             switch turn {
             case .current where !isBusy: turn = .waiting
             case .waiting where isBusy: turn = .running
@@ -154,7 +154,7 @@ package final class AgentControlSwitcher {
             // 「下一輪生效」另外記下目標,目前值照主機回報。
             let current = result.controls.value(of: control)
             if result.outcome == .nextTurn, current != nil, current != value {
-                let isBusy = host.agentStatus == .working || host.agentStatus == .blocked
+                let isBusy = host.agentStatus?.isBusy == true
                 pendingNextTurn[control] = PendingNextTurn(
                     target: value, previous: current, session: host.controlSessionKey, turn: isBusy ? .current : .waiting)
             }

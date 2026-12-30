@@ -1,14 +1,7 @@
 import PurrdrCore
 
-/// 模型、推理強度與權限模式由誰控制:herdr 的 Pane,或其他對話來源(#1712)。兩者不同的地方都收在這裡,
-/// 聊天 model 與畫面只讀結果,不各自判斷。
-public enum AgentControlSource: Equatable, Sendable {
-    case herdrPane
-    case conversationSource
-
-    /// 主機要另外宣告的能力;herdr 的 `agent_controls*` 旗標不代表其他來源也支援。
-    var requiredFeature: HostServiceFeature? { self == .herdrPane ? nil : .agentSourceControls }
-
+/// 兩種控制來源不同的地方都收在這裡,聊天 model 與畫面只讀結果,不各自判斷。
+extension AgentControlSource {
     /// herdr 另看 `agent_controls_switch`、`agent_controls_switch_working`,缺少時提示更新主機服務。
     var usesHerdrSwitchFlags: Bool { self == .herdrPane }
 

@@ -195,6 +195,30 @@ struct OfflineContentTests {
         #expect(settings.pendingRemovalPrefixes.isEmpty)
     }
 
+    private static func storage(_ layers: String) -> any ConversationStorage {
+        let memory = InMemoryConversationCache()
+        return switch layers {
+        case "memory": memory
+        case "sqlite": SQLiteConversationCache(file: SQLiteConversationCacheTests.temporaryFile())
+        case "offline": OfflineContentCache(base: memory, settings: InMemoryOfflineContentSettings())
+        case "fronted(offline)": MemoryFrontedConversationCache(base: OfflineContentCache(base: memory, settings: InMemoryOfflineContentSettings()))
+        default: OfflineContentCache(base: MemoryFrontedConversationCache(base: memory), settings: InMemoryOfflineContentSettings())
+        }
+    }
+
+    @Test("清除次數不靠包裝順序:每一種包法清除後都增加;移除主機不算",
+          arguments: ["memory", "sqlite", "offline", "fronted(offline)", "offline(fronted)"])
+    func eraseGenerationForwards(layers: String) async {
+        let cache = Self.storage(layers)
+        let before = cache.eraseGeneration
+
+        _ = await cache.removeAll(chatKeyPrefix: "host-1/")
+        #expect(cache.eraseGeneration == before)
+
+        _ = await cache.eraseAll()
+        #expect(cache.eraseGeneration > before)
+    }
+
     @Test("SQLite:刪某台主機的內容刪不掉就回報失敗")
     func purgeReportsFailure() async throws {
         let file = SQLiteConversationCacheTests.temporaryFile()
@@ -206,10 +230,10 @@ struct OfflineContentTests {
         defer { sqlite3_close(other) }
         #expect(sqlite3_exec(other, "BEGIN EXCLUSIVE", nil, nil, nil) == SQLITE_OK)
 
-        #expect(await cache.purge(chatKeyPrefix: "host-1/") == false)
+        #expect(await cache.removeAll(chatKeyPrefix: "host-1/") == false)
 
         #expect(sqlite3_exec(other, "ROLLBACK", nil, nil, nil) == SQLITE_OK)
-        #expect(await cache.purge(chatKeyPrefix: "host-1/"))
+        #expect(await cache.removeAll(chatKeyPrefix: "host-1/"))
         #expect(await cache.usage()?.chats == 0)
     }
 
@@ -289,8 +313,8 @@ private final class HeldStorage: ConversationStorage {
         await state.save(conversation, chatKey)
     }
     func remove(chatKey: String) async { await state.remove(chatKey) }
-    func removeAll(chatKeyPrefix prefix: String) async {}
-    func purge(chatKeyPrefix prefix: String) async -> Bool { !failsErase }
+    func removeAll(chatKeyPrefix prefix: String) async -> Bool { !failsErase }
+    var eraseGeneration: Int { 0 }
     func usage() async -> ConversationCacheUsage? { ConversationCacheUsage(chats: await state.chats.count, bytes: 0) }
     func eraseAll() async -> Bool { await state.erase(failsErase) }
 }

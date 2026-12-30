@@ -269,6 +269,7 @@ struct ChangesFileView: View {
                     DiffLineRow(line: line, isSelected: editing?.line.id == line.id || model.comment(on: line, in: path) != nil) {
                         editing = EditingComment(path: path, line: line)
                     }
+                    .disabled(model.isConversationChanged)
                     if let comment = model.comment(on: line, in: path) {
                         ReviewCommentCard(comment: comment) { editing = EditingComment(comment) }
                     }
@@ -508,7 +509,15 @@ private struct ChangesReviewBar: View {
     let send: () -> Void
 
     var body: some View {
-        if !model.comments.isEmpty {
+        if model.comments.isEmpty, model.isConversationChanged {
+            Text("The conversation has changed. Go back and open the changes again to comment.")
+                .font(.footnote)
+                .foregroundStyle(.palette(.inkSecondary))
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+                .accessibilityIdentifier("changes.review.conversationChanged")
+        } else if !model.comments.isEmpty {
             VStack(spacing: 8) {
                 Text("\(model.comments.count) comments in \(model.commentedFileCount) files")
                     .font(.subheadline)
@@ -526,7 +535,11 @@ private struct ChangesReviewBar: View {
                 .primaryInlineButton()
                 .disabled(!model.isConversationChanged && (!model.canSendReview || model.isCheckingReview))
                 .accessibilityIdentifier("changes.review.send")
-                if !model.canSendReview, !model.isConversationChanged {
+                if model.isConversationChanged {
+                    Text("The conversation has changed, so these comments can’t be sent to it. Copy what you need, or delete them.")
+                        .font(.footnote)
+                        .foregroundStyle(.palette(.inkSecondary))
+                } else if !model.canSendReview {
                     Text("You can’t send to this agent right now.")
                         .font(.footnote)
                         .foregroundStyle(.palette(.inkSecondary))

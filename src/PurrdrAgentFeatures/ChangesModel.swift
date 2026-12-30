@@ -116,17 +116,21 @@ public final class ChangesModel {
     private let currentSessionID: @MainActor () -> String?
     /// 向主機重讀的 session:變更頁蓋住聊天時聊天不輪詢,目前知道的可能是舊的。
     private let latestSessionID: @MainActor () async -> String?
+    /// Agent 現在的工作目錄;不知道是 `nil`(不當成換了)。
+    private let currentWorkingDirectory: @MainActor () -> String?
 
     /// - Parameter canSend: 聊天現在能不能送出(唯讀裝置、離線、Agent 不在時不能)。
     public init(
         reader: any GitChangesReading, cwd: String, sessionID: String?, canSend: @escaping @MainActor () -> Bool,
-        currentSessionID: @escaping @MainActor () -> String?, latestSessionID: @escaping @MainActor () async -> String?
+        currentSessionID: @escaping @MainActor () -> String?, latestSessionID: @escaping @MainActor () async -> String?,
+        currentWorkingDirectory: @escaping @MainActor () -> String? = { nil }
     ) {
         self.reader = reader
         self.cwd = cwd
         self.sessionID = sessionID
         self.currentSessionID = currentSessionID
         self.latestSessionID = latestSessionID
+        self.currentWorkingDirectory = currentWorkingDirectory
         self.canSend = canSend
     }
 
@@ -205,12 +209,12 @@ public final class ChangesModel {
         !comments.isEmpty && cwd == self.cwd && sessionID == self.sessionID
     }
 
-    /// 寫下或改寫某一行的評論;空白是刪除。標頭與附註不能評論。
+    /// 寫下或改寫某一行的評論;空白是刪除。標頭與附註不能評論;對話換了之後不收新的(寫了也送不出去)。
     public func setComment(_ body: String, on line: GitDiffLine, in path: String) {
         guard line.isCommentable else { return }
         if let existing = comment(on: line, in: path) {
             updateComment(id: existing.id, body: body)
-        } else if !Self.isBlank(body) {
+        } else if !Self.isBlank(body), !isConversationChanged {
             var lines: [GitDiffLine] = []
             if case .lines(let current)? = diffs[path] { lines = current }
             comments.append(GitReviewComment(
@@ -238,7 +242,9 @@ public final class ChangesModel {
     public var canSendReview: Bool { !isConversationChanged && canSend() }
 
     /// 評論所屬的對話已經換了:不送,讓使用者拷貝或刪除。
-    public var isConversationChanged: Bool { foundSessionReplaced || currentSessionID() != sessionID }
+    public var isConversationChanged: Bool {
+        foundSessionReplaced || currentSessionID() != sessionID || currentWorkingDirectory().map { $0 != cwd } == true
+    }
 
     /// 拷貝一則評論用的文字(位置、引用的行、內容)。
     public func copyText(of comment: GitReviewComment) -> String { message(of: [comment]) }

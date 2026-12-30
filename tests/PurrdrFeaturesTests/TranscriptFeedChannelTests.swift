@@ -123,10 +123,10 @@ struct TranscriptFeedChannelTests {
         let feed: TranscriptFeed
         let channel: ScriptedChannel
         let recorder: Recorder
-        let cache: InMemoryConversationCache
+        let cache: any ConversationStorage
     }
 
-    static func setup(openPage: Page) async -> Setup {
+    static func setup(openPage: Page, cache: any ConversationStorage = InMemoryConversationCache()) async -> Setup {
         let fake = FakeHostConnection()
         await fake.serveTranscript(.init(
             locate: { _ in TranscriptFile(path: path, size: 1) },
@@ -134,7 +134,6 @@ struct TranscriptFeedChannelTests {
             tail: { _, _, _, _ in throw FakeHostConnectionError.unsupported }))
         let channel = ScriptedChannel(base: fake, openPage: openPage)
         let recorder = Recorder()
-        let cache = InMemoryConversationCache()
         let feed = TranscriptFeed(
             reader: TranscriptReader(connection: channel), cache: cache, chatKey: "w1:p6", knownKey: .session(sessionID),
             clock: TestClock().clock, readLimits: { TranscriptReadLimits(openLines: 40, maxBytes: 0, emptyWindowBackfillPages: 25) },
@@ -208,6 +207,23 @@ struct TranscriptFeedChannelTests {
         #expect(await cache.load(chatKey: "w1:p6") != nil)
         feed.stopFollowing()
         after.stopFollowing()
+    }
+
+    @Test("開著聊天清除離線內容:之後收到的新訊息照常存,清除前讀到的不存回")
+    func messagesReceivedAfterEraseAreSaved() async throws {
+        let setup = await Self.setup(
+            openPage: Page(reset: true, messages: [Self.json("a", "user", "hi"), Self.json("b")], cursor: "c1"),
+            cache: MemoryFrontedConversationCache(base: InMemoryConversationCache()))
+        _ = await Self.opened(setup)
+        _ = await setup.cache.eraseAll()
+
+        await setup.channel.push(Page(reset: false, messages: [Self.json("c")], cursor: "c2"))
+        try await waitUntil { await MainActor.run { setup.feed.messages.count == 3 } }
+        await setup.feed.saveCache()
+
+        let saved = await setup.cache.load(chatKey: "w1:p6")
+        #expect(saved?.messages.map(\.id) == ["c"])
+        setup.feed.stopFollowing()
     }
 
     @Test("增量:新訊息接在後面;同 id 的更正以整份原地更新交出")

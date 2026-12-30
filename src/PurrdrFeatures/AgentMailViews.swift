@@ -53,13 +53,14 @@ struct AgentMailCardView: View {
     private var display: AgentMailDisplay { AgentMailDisplay(card: card) }
 
     var body: some View {
+        // 最大字級圖示放在文字上方(DESIGN:連線方式標示同一做法),名稱與主旨用整寬。
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .top, spacing: 10))
         Button { showsFullText = true } label: {
-            HStack(alignment: .top, spacing: 10) {
-                Image(systemName: card.entries.count > 1 ? "person.2" : "person")
-                    .foregroundStyle(.palette(.inkSecondary))
-                    .frame(width: 32, height: 32)
-                    .surfaceMark(.chip, in: Circle())
-                    .accessibilityHidden(true)
+            layout {
+                AgentMailIcon(symbol: card.entries.count > 1 ? "person.2" : "person")
+                    // 圖示和聊天列頭像一樣有放大上限。
+                    .dynamicTypeSize(...AgentStatusAvatar.largestTypeSize)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: display.title)
                         .font(.subheadline.weight(.semibold))
@@ -92,6 +93,21 @@ struct AgentMailCardView: View {
                 .font(.caption)
                 .foregroundStyle(.palette(.inkSecondary))
         }
+    }
+}
+
+/// 訊息卡的圖示:圖示與淡主色圓底一起跟著字級縮放(和主機圖示同一組色)。
+private struct AgentMailIcon: View {
+    let symbol: String
+    @ScaledMetric(relativeTo: .body) private var diameter: CGFloat = 32
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.system(size: diameter * 0.45))
+            .foregroundStyle(.palette(.ink))
+            .frame(width: diameter, height: diameter)
+            .background(.palette(.accentWashStrong), in: Circle())
+            .accessibilityHidden(true)
     }
 }
 

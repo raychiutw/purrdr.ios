@@ -256,14 +256,20 @@ public struct TopNavigationView: View {
         NewChatPage(
             hosts: hosts, picker: hosts.screens.newChatHostPicker(preferring: navigation.newChatPreselection?.host),
             preselection: navigation.newChatPreselection, choice: navigation.newItemChoice,
-            choose: { navigation.newItemChoice = $0 }
+            choose: { navigation.newItemChoice = $0 },
+            currentVisit: { navigation.newChatVisit }
         ) {
             navigation.isNewChatOpen = false
-        } onStarted: { workspace, host, unsentMessage in
-            navigation.isNewChatOpen = false
+        } onStarted: { workspace, host, unsentMessage, visit in
             // agent 停在啟動問題時沒送的第一則訊息：放進聊天的輸入框，回答後自己送(#272)。
             if let unsentMessage { hosts.member(for: host).keepDraft(unsentMessage, paneID: workspace.rootPaneID) }
-            Task { navigation.openChat(await hosts.startedChat(workspace, on: host)) }
+            // 建立中就離開的:留在目前的畫面,新聊天出現在列表就好。
+            let stayed = navigation.finishNewChat(startedIn: visit)
+            Task {
+                let route = await hosts.startedChat(workspace, on: host)
+                if stayed { navigation.openChat(route) }
+            }
+            return stayed
         } setUpTool: { tool, host in
             guard case .host(let id) = host, hosts.canOpenInSettings(id) else { return }
             navigation.isNewChatOpen = false
@@ -445,17 +451,20 @@ private struct NewChatPage: View {
     let choice: NewItemChoice?
     let choose: (NewItemChoice) -> Void
     let onLeave: () -> Void
-    let onStarted: (CreatedWorkspace, HostSelection, String?) -> Void
+    /// 結果回傳有沒有打開新聊天;`Int` 是這一頁開著的那一次。
+    let onStarted: (CreatedWorkspace, HostSelection, String?, Int) -> Bool
     let setUpTool: (HostADEs.Tool, HostSelection) -> Void
     @Environment(\.scenePhase) private var scenePhase
+    @State private var visit: Int
 
     init(
         hosts: HostsModel, picker: @autoclosure () -> HostPickerModel, preselection: NewChatPreselection?, choice: NewItemChoice?,
-        choose: @escaping (NewItemChoice) -> Void, onLeave: @escaping () -> Void,
-        onStarted: @escaping (CreatedWorkspace, HostSelection, String?) -> Void,
+        choose: @escaping (NewItemChoice) -> Void, currentVisit: () -> Int, onLeave: @escaping () -> Void,
+        onStarted: @escaping (CreatedWorkspace, HostSelection, String?, Int) -> Bool,
         setUpTool: @escaping (HostADEs.Tool, HostSelection) -> Void
     ) {
         self.setUpTool = setUpTool
+        _visit = State(initialValue: currentVisit())
         self.hosts = hosts
         _picker = State(wrappedValue: picker())
         self.preselection = preselection
@@ -494,10 +503,14 @@ private struct NewChatPage: View {
                         onLeave: {
                             hosts.creationForms(for: host).discard(model)
                             onLeave()
-                        }
+                        },
+                        onDiscard: { hosts.creationForms(for: host).discard(model) }
                     ) { created in
                         hosts.member(for: host).createdPaneIDs.insert(created.paneID)
-                        onStarted(CreatedWorkspace(workspaceID: "", rootPaneID: created.paneID), host, created.unsentMessage)
+                        // 使用者已經離開:建好了,這一份不再留著。
+                        if !onStarted(CreatedWorkspace(workspaceID: "", rootPaneID: created.paneID), host, created.unsentMessage, visit) {
+                            hosts.creationForms(for: host).discard(model)
+                        }
                     }
                     .id(ObjectIdentifier(model))
                 }
@@ -538,7 +551,7 @@ private struct NewChatPage: View {
                 blocker: blocker, hostPicker: picker,
                 setUp: canSetUp(host) ? { setUpTool($0, host) } : nil)
         } else {
-            NewChatForm(model: hosts.member(for: host).newChat(preselectingWorkspace: preselected), picker: picker, onLeave: onLeave) { onStarted($0, host, $1) }
+            NewChatForm(model: hosts.member(for: host).newChat(preselectingWorkspace: preselected), picker: picker, onLeave: onLeave) { _ = onStarted($0, host, $1, visit) }
                 .id(host)
                 .onAppear { held = HeldForm(host: host, choice: .chat, source: nil) }
         }

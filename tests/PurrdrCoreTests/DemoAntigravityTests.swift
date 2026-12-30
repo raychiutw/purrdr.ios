@@ -78,21 +78,21 @@ struct DemoAgentControlsTests {
         let host = DemoHost()
         let connection = Self.connection(host)
 
-        let first = try await connection.agentControls(paneID: "w1:p1")
+        let first = try await connection.agentControls(paneID: "w1:p1", source: .herdrPane)
         #expect(first.model.knownValue == "claude-opus-5-5")
         #expect(first.effort.knownValue == "medium")
         #expect(first.permissionMode.knownValue == "normal")
         #expect(first.permissionModeOptions == ["normal", "acceptEdits", "plan"])
 
         let expecting = SendExpectation()
-        let mode = try await connection.switchAgentControl(paneID: "w1:p1", control: .permissionMode, value: "plan", expecting: expecting)
+        let mode = try await connection.switchAgentControl(paneID: "w1:p1", control: .permissionMode, value: "plan", expecting: expecting, source: .herdrPane)
         #expect(mode.outcome == .switched && mode.controls.permissionMode.knownValue == "plan")
-        let effort = try await connection.switchAgentControl(paneID: "w1:p1", control: .effort, value: "high", expecting: expecting)
+        let effort = try await connection.switchAgentControl(paneID: "w1:p1", control: .effort, value: "high", expecting: expecting, source: .herdrPane)
         #expect(effort.outcome == .switched && effort.controls.effort.knownValue == "high")
-        let model = try await connection.switchAgentControl(paneID: "w1:p1", control: .model, value: "claude-sonnet-5-5", expecting: expecting)
+        let model = try await connection.switchAgentControl(paneID: "w1:p1", control: .model, value: "claude-sonnet-5-5", expecting: expecting, source: .herdrPane)
         #expect(model.outcome == .switched)
 
-        let after = try await connection.agentControls(paneID: "w1:p1")
+        let after = try await connection.agentControls(paneID: "w1:p1", source: .herdrPane)
         #expect(after.permissionMode.knownValue == "plan" && after.effort.knownValue == "high" && after.model.knownValue == "claude-sonnet-5-5")
         // 沒有按鍵、沒有畫面:Demo 不收任何 pane.send_keys。
     }
@@ -101,17 +101,17 @@ struct DemoAgentControlsTests {
     func demoSwitchOutcomes() async throws {
         let connection = Self.connection(DemoHost())
         let expecting = SendExpectation()
-        let notOffered = try await connection.switchAgentControl(paneID: "w1:p1", control: .effort, value: "ultra", expecting: expecting)
+        let notOffered = try await connection.switchAgentControl(paneID: "w1:p1", control: .effort, value: "ultra", expecting: expecting, source: .herdrPane)
         #expect(notOffered.outcome == .unsupported && notOffered.reason == .valueNotOffered)
-        let codex = try await connection.switchAgentControl(paneID: "w3:p1", control: .permissionMode, value: "plan", expecting: expecting)
+        let codex = try await connection.switchAgentControl(paneID: "w3:p1", control: .permissionMode, value: "plan", expecting: expecting, source: .herdrPane)
         #expect(codex.outcome == .unsupported && codex.reason == .agentUnsupported)
-        let blocked = try await connection.switchAgentControl(paneID: "w2:p1", control: .permissionMode, value: "plan", expecting: expecting)
+        let blocked = try await connection.switchAgentControl(paneID: "w2:p1", control: .permissionMode, value: "plan", expecting: expecting, source: .herdrPane)
         #expect(blocked.outcome == .busy && blocked.reason == .waitingForAnswer)
     }
 
     @Test("Codex:沒有權限模式(unsupported),沒有對話紀錄時模型與 effort 是 unknown")
     func codexHasNoPermissionMode() async throws {
-        let controls = try await Self.connection(DemoHost()).agentControls(paneID: "w3:p1")
+        let controls = try await Self.connection(DemoHost()).agentControls(paneID: "w3:p1", source: .herdrPane)
 
         #expect(controls.permissionMode.state == .unsupported)
         #expect(controls.model.state == .unknown)
@@ -120,7 +120,7 @@ struct DemoAgentControlsTests {
 
     @Test("Antigravity 情境:狀態列給的模式、模型與 effort,輪替四種")
     func antigravityScenario() async throws {
-        let controls = try await Self.connection(DemoHost(scenario: .antigravity)).agentControls(paneID: "w4:p1")
+        let controls = try await Self.connection(DemoHost(scenario: .antigravity)).agentControls(paneID: "w4:p1", source: .herdrPane)
 
         #expect(controls.model.display == "Gemini 4 Neon")
         #expect(controls.permissionMode.knownValue == "acceptEdits")

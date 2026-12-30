@@ -512,6 +512,26 @@ struct CreationFormsTests {
         }
     }
 
+    @Test("建好但第一則訊息沒送到(命令列):離開再回來還看得到那則訊息;開過聊天後換新的表單")
+    func keepsUndeliveredMessage() async {
+        let creator = FakeCreator([.success(.created(paneID: "nimbus:1", firstMessageDelivered: false))])
+        let forms = CreationForms()
+        func form() -> SourceCreationModel? {
+            forms.model(kind: .project, source: source()) {
+                SourceCreationModel(kind: .project, source: source(), creator: creator, isReadOnlyDevice: { false })
+            }
+        }
+        let first = form()
+        first?.openMode = .terminal
+        first?.message = "澆水"
+        _ = await first?.submit()
+
+        #expect(form()?.undelivered?.message == "澆水")
+
+        _ = form()?.openUndelivered()
+        #expect(form()?.undelivered == nil)
+    }
+
     @Test("結果不明:同一份輸入與識別碼;有結果後換新的表單")
     func keepsUnresolved() async {
         let creator = FakeCreator([.success(.unknown), .success(.created(paneID: "nimbus:1", firstMessageDelivered: true))])
@@ -671,3 +691,14 @@ struct CreationFormsStoreTests {
     }
 }
 
+
+@Suite("新增表單:權限模式名稱")
+struct CreationPermissionNameTests {
+    @Test("認得的權限模式用 app 既有的名稱,不認得的照主機給的")
+    func names() {
+        let ids = ["manual", "acceptEdits", "plan", "careful"]
+        let names = ids.map { SourceCreationView.permissionName(of: .init(id: $0, name: "host \($0)")) }
+
+        #expect(names == [String(localized: "Ask Every Time"), String(localized: "Accept Edits"), String(localized: "Plan"), "host careful"])
+    }
+}

@@ -187,7 +187,7 @@ public final class ConversationModel {
         return result
     }
     /// 查方案用量要帶的 Pane:其他來源的聊天用的帳號可能和主機登入的不同;herdr 的 Pane 與省略一樣,不帶。
-    public var sourceUsagePaneID: String? { features.isSourceTerminal ? paneID : nil }
+    public var sourceUsagePaneID: String? { features.isFromConversationSource ? paneID : nil }
     /// context 用量(用量 sheet):有上限時有百分比,查不到上限只給 token 數;什麼都沒讀到是 `nil`。
     public var contextUsage: ContextUsage? { ContextUsage(progress: progress, status: sessionStatus) }
     /// context 的已用 token 數與視窗上限(用量 sheet 的「已用／總 token」);讀不到上限時是 `nil`。
@@ -213,7 +213,7 @@ public final class ConversationModel {
     /// 都沒有狀態事件，靠這個 2 秒讀畫面確認。工作中讀畫面另有節奏，約每 6 秒一次(#204,`WorkingScreenReads`)。
     public var pollInterval: Duration {
         let paneRunning = agentsPane?.rows.contains { $0.state == .running } ?? false
-        return agentStatus == .working || agentStatus == .blocked || paneRunning ? .seconds(2) : .seconds(4)
+        return agentStatus?.isBusy == true || paneRunning ? .seconds(2) : .seconds(4)
     }
 
     /// Subagent 卡的畫面 model。還沒有 session 資料夾(對話紀錄未定位)或卡片沒有呼叫 id 時沒有(箭頭停用)。
@@ -354,17 +354,23 @@ public final class ConversationModel {
     public let gitChanges: (any GitChangesReading)?
 
     /// 這個 Agent 工作目錄的變更頁;沒有 git 讀取或還不知道工作目錄時是 `nil`。
-    /// 同一個工作目錄與 session 還有沒送出的評論時沿用同一份:離開變更頁再進來,評論還在(只在記憶體,離開聊天就沒了,#1723)。
+    /// 還有沒送出的評論時沿用同一份:離開變更頁再進來,評論還在(只在記憶體,離開聊天就沒了,#1723)。
+    /// Agent 換了 session 或工作目錄時也沿用(不重讀):那一份顯示「對話已經換了」,讓使用者拷貝或刪除,不能送。
     public func makeChanges() -> ChangesModel? {
         guard let gitChanges, let cwd = currentAgent?.cwd else { return nil }
         let sessionID = boundSessionID ?? knownSessionID
-        if let openedChanges, openedChanges.canReopen(cwd: cwd, sessionID: sessionID) {
-            openedChanges.reopen()
+        if let openedChanges, !openedChanges.comments.isEmpty {
+            if openedChanges.canReopen(cwd: cwd, sessionID: sessionID) {
+                openedChanges.reopen()
+            } else {
+                openedChanges.cancelReview()
+            }
             return openedChanges
         }
         let changes = ChangesModel(
             reader: gitChanges, cwd: cwd, sessionID: sessionID, canSend: { [weak self] in self?.canSendReview ?? false },
-            currentSessionID: { [weak self] in self?.reviewSessionID }, latestSessionID: { [weak self] in await self?.latestSessionID() })
+            currentSessionID: { [weak self] in self?.reviewSessionID }, latestSessionID: { [weak self] in await self?.latestSessionID() },
+            currentWorkingDirectory: { [weak self] in self?.currentAgent?.cwd })
         openedChanges = changes
         return changes
     }
@@ -675,7 +681,7 @@ public final class ConversationModel {
     /// 來源持有尺寸的終端機開著時,「在等你」要說什麼。
     public enum TerminalPrompt: Equatable, Sendable { case card, answerInTerminal, answerOnHost }
     public var terminalPrompt: TerminalPrompt? {
-        guard features.isSourceTerminal, !isOffline, agentStatus == .blocked || hasAwaitingRequest else { return nil }
+        guard features.isFromConversationSource, !isOffline, agentStatus == .blocked || hasAwaitingRequest else { return nil }
         if features.answer, hasAwaitingRequest || isReadingSourceRequest { return .card }
         return isReadOnly ? .answerOnHost : .answerInTerminal
     }
@@ -1523,13 +1529,18 @@ public final class ConversationModel {
     }
 
     /// 換了 session:舊清單、停止識別碼與上一次的結果都不再適用;確認還開著就說明對象已變、不送。
+    /// 那句說明留到使用者收掉:清單丟掉後每一輪輪詢都會再進來一次,不能把它清掉。
     private func dropSubagentList() {
         agentsPane = nil
         agentsPaneReadAt = nil
         agentsPaneUnreadable = false
         agentsPaneSession = nil
-        subagentStop = subagentStopRequest.map { SubagentStop(request: $0, outcome: .targetChanged) }
-        subagentStopRequest = nil
+        if let request = subagentStopRequest {
+            subagentStop = SubagentStop(request: request, outcome: .targetChanged)
+            subagentStopRequest = nil
+        } else if subagentStop?.outcome != .targetChanged {
+            subagentStop = nil
+        }
     }
 
     /// 有 agent 但沒有 session id:等待;80 秒後變缺少。agent 在等回答時 id 要等回答後才來，計時歸零(R-I08)。
@@ -1743,7 +1754,9 @@ public final class ConversationModel {
     private func handle(_ event: TranscriptFeed.Event) {
         switch event {
         case .delta(let delta): apply(delta)
-        case .suggestion(let text): hostSuggestion = text
+        case .suggestion(let text):
+            hostSuggestion = text
+            hostSuggestionRevision &+= 1
         case .readFailed(let error): showReadFailure(error)
         case .recovered: if banner == .readFailed || banner == .refreshFailed { banner = nil }
         }
@@ -2181,7 +2194,9 @@ public final class ConversationModel {
     private func deliver(_ outgoing: OutgoingPrompt, source: SendSource) async {
         let text = outgoing.text
         // 送出後舊建議已不適用;下次完成時重讀(herdr 可能來不及回報工作中,#123)。
+        let heldSuggestion = hostSuggestion
         clearSuggestions()
+        let suggestionRevision = hostSuggestionRevision
         let sentImages = attachments
         let echo = PromptEcho(
             id: UUID().uuidString, text: text, date: clock.now(), knownUserIDs: userMessageIDs,
@@ -2192,10 +2207,13 @@ public final class ConversationModel {
         echoes.append(echo)
         rebuildEntries()
         // 同一個對話依序送出:前一則(重試、離線佇列補送)還沒結束就先等,回音顯示「傳送中」。
-        await sendLane.run(pane: paneID, attempt: SendAttempt(source: source, idempotencyKey: outgoing.idempotencyKey, text: text)) { await self.uploadAndSend(outgoing, echo: echo, attachments: sentImages) }
+        let nothingSent = await sendLane.run(pane: paneID, attempt: SendAttempt(source: source, idempotencyKey: outgoing.idempotencyKey, text: text)) { await self.uploadAndSend(outgoing, echo: echo, attachments: sentImages) }
+        // 什麼都沒送到:主機不會重送沒改的建議,自己放回去;期間主機推了新的(或又清過)就以新的為準。
+        if nothingSent, suggestionRevision == hostSuggestionRevision { hostSuggestion = heldSuggestion }
     }
 
-    private func uploadAndSend(_ outgoing: OutgoingPrompt, echo: PromptEcho, attachments sentImages: [ComposerAttachment]) async {
+    /// 回傳 `true` 表示主機什麼都沒收到,而且對象還是原來那段對話。
+    private func uploadAndSend(_ outgoing: OutgoingPrompt, echo: PromptEcho, attachments sentImages: [ComposerAttachment]) async -> Bool {
         let text = outgoing.text
         // 圖片先逐張上傳;任何一張失敗 → 整則不送，草稿與圖片保留(F6.5、F7)。
         let paths: [String]
@@ -2205,12 +2223,12 @@ public final class ConversationModel {
             // 使用者取消上傳:什麼都沒送出,草稿與附件留著,不提示。
             removeEcho(echo.id)
             putBackInDraft(text)
-            return
+            return true
         } catch {
             removeEcho(echo.id)
             putBackInDraft(text)
             notice = ComposerAttachments.notice(forUploadError: error)
-            return
+            return true
         }
         if let index = echoes.firstIndex(where: { $0.id == echo.id }) {
             echoes[index].imagePaths = paths
@@ -2223,6 +2241,10 @@ public final class ConversationModel {
         apply(result, toEcho: echo.id, text: text, isRetry: false)
         // 附件收尾由附件 module 依安全送出的結果決定(沒送出就留著,已上傳的不重傳)。
         composerAttachments.settle(sent: sentImages, after: result)
+        switch result {
+        case .notSent(.agentGone), .notSent(.conversationChanged): return false
+        default: return result.sentNothing
+        }
     }
 
     /// 重試失敗的回音：送同樣的文字。同一則同時最多一個重試在途(連點曾送兩次,#100)。
@@ -2607,7 +2629,7 @@ public final class ConversationModel {
         guard let source = currentAgent?.source else { return detectedSuggestion }
         // 其他對話來源:主機推送的那一句,只有能送、連得上、不在工作或等回覆時給看(#1728)。
         guard source.capabilities.contains(.send), !isOffline, !hasAwaitingRequest,
-              agentStatus != .working, agentStatus != .blocked, !isSourceUnavailable else { return nil }
+              agentStatus?.isBusy != true, !isSourceUnavailable else { return nil }
         return hostSuggestion
     }
 
@@ -2682,22 +2704,12 @@ public final class ConversationModel {
             controlSwitcher.clearPending()
             return
         }
-        switch await controlSupport() {
-        case true?: break
-        case false?:
-            hideSourceControls()
-            return
-        case nil:
-            // 還不知道(連不上、還沒握手):下一輪再看。
-            controlsStale = true
-            return
-        }
         controlsStale = false
         controlsReadAt = clock.now()
         controlsReadStatus = agentStatus
         let epoch = controlsSwitchEpoch
         do {
-            let result = try await client.agentControls(paneID: paneID)
+            let result = try await client.agentControls(paneID: paneID, source: controlSource)
             guard !Task.isCancelled else { return }
             // 讀取途中套用了切換結果:這份是切換之前發出的較舊讀取,丟掉,下一輪再讀(主機的下一份才比切換結果新)。
             guard epoch == controlsSwitchEpoch else {
@@ -2733,17 +2745,12 @@ public final class ConversationModel {
             if !controlsNeedHostUpdate { controlsNeedHostUpdate = true }
             if reportedControls != nil { reportedControls = nil }
         } catch {
-            // 沿用上次的值;下一輪再試。
+            // 沿用上次的值;下一輪再試。其他來源下一次輪詢就再讀(連上後才知道支不支援,不能等間隔)。
+            if controlSource == .conversationSource { controlsStale = true }
         }
     }
 
     private var controlSource: AgentControlSource { features.herdrPane ? .herdrPane : .conversationSource }
-
-    /// 這個聊天的控制來源主機支不支援,讀取與切換都只在這裡判斷;`nil` 是還不知道。
-    private func controlSupport() async -> Bool? {
-        guard let feature = controlSource.requiredFeature else { return true }
-        return await client.hostAdvertises(feature)
-    }
 
     /// 主機沒宣告其他來源的控制(目前沒有版本支援時也是):整組控制項不顯示、不提示更新。
     private func hideSourceControls() {
@@ -2974,6 +2981,8 @@ public final class ConversationModel {
     private var detectedSuggestion: String?
     /// 其他對話來源:主機隨對話推送的建議(`ConversationPage.suggestion`);herdr 聊天不用它。
     private var hostSuggestion: String?
+    /// 主機推送或清掉建議就加一。
+    @ObservationIgnored private var hostSuggestionRevision = 0
     /// 這段完成期間還能讀幾次畫面找建議。Claude Code 回完之後才另外產生建議，第一次讀常常還沒有，
     /// 所以沒讀到時之後的輪詢再讀，讀到就停;次數有上限(指令預算 R-F01)。離開完成、送出、離線時重來。
     @ObservationIgnored private var suggestionReadsLeft = ConversationModel.suggestionReadLimit
@@ -3044,6 +3053,7 @@ public final class ConversationModel {
     private func clearSuggestions() {
         clearSuggestion()
         hostSuggestion = nil
+        hostSuggestionRevision &+= 1
     }
 
     private func clearSuggestion() {
@@ -3348,16 +3358,15 @@ extension ConversationModel {
 
 extension ConversationModel: AgentControlSwitchingHost {
     package func switchControl(_ control: AgentControlKind, to value: String) async throws -> AgentControlSwitchResult {
-        switch await controlSupport() {
-        case true?: break
-        // 能力消失:收起控制項,不當成失敗也不提示更新。
-        case false?:
+        do {
+            return try await client.switchAgentControl(
+                paneID: paneID, control: control, value: value, expecting: SendExpectation(session: boundSessionID ?? knownSessionID),
+                source: controlSource)
+        } catch HostServiceError.hostServiceUpdateRequired(.agentSourceControls, _) {
+            // 其他來源的能力消失:收起控制項,不當成失敗也不提示更新。
             hideSourceControls()
             throw CancellationError()
-        case nil: throw HostServiceError.connectionLost
         }
-        return try await client.switchAgentControl(
-            paneID: paneID, control: control, value: value, expecting: SendExpectation(session: boundSessionID ?? knownSessionID))
     }
 
     /// 主機回報切換後重讀的狀態:直接當作目前的控制狀態(`switched` 一律已由主機確認),不再另外記「剛切到哪個」。

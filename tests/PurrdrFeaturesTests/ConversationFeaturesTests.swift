@@ -75,7 +75,7 @@ struct ConversationFeaturesTests {
             origin: row.origin, isReadOnly: row.readOnly, supportsAttachments: row.attachable, hasSession: row.hasSession)
 
         var expected = row.expected
-        (expected.chat, expected.opensInTerminal, expected.isSourceTerminal) = (features.chat, features.opensInTerminal, features.isSourceTerminal)
+        (expected.chat, expected.opensInTerminal, expected.isFromConversationSource) = (features.chat, features.opensInTerminal, features.isFromConversationSource)
         #expect(features == expected)
     }
 
@@ -103,7 +103,7 @@ struct ConversationFeaturesTests {
 
         #expect(features.chat == row.chat)
         #expect(features.opensInTerminal == row.opensInTerminal)
-        #expect(features.isSourceTerminal == row.isSource)
+        #expect(features.isFromConversationSource == row.isSource)
     }
 
     @Test("沒有 Git 變更的對話,「⋯」沒有那一項")
