@@ -93,7 +93,7 @@ struct HerdrUpdatePage: View {
                 .listRow()
             }
             .appGroupedList()
-            .refreshable { await remote.refresh() }
+            .pullToReload { await remote.refresh() }
             .accessibilityIdentifier("herdrUpdate.page")
         } else if let model {
             list(model)

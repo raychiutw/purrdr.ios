@@ -1998,7 +1998,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "更新之後,重新啟動 herdr 才會用新版。重新啟動會結束裡面的 Agent 與終端機。"
+            "value" : "更新之後，重新啟動 herdr 才會用新版。重新啟動會結束裡面的 Agent 與終端機。"
           }
         }
       }
@@ -12110,7 +12110,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "最新版本:%@"
+            "value" : "最新版本：%@"
           }
         }
       }
@@ -13056,7 +13056,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "需要先結束 herdr,所以沒有更新任何東西。"
+            "value" : "需要先結束 herdr，所以沒有更新任何東西。"
           }
         }
       }
@@ -14772,7 +14772,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "把這行貼到主機的終端機:"
+            "value" : "把這行貼到主機的終端機："
           }
         }
       }
@@ -15769,7 +15769,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "查不到有沒有新版,所以無法確定目前這版是不是最新。"
+            "value" : "查不到有沒有新版，所以無法確定目前這版是不是最新。"
           }
         }
       }
@@ -15791,7 +15791,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "無法確認 herdr 是否已更新。請看上面的版本,再試一次。"
+            "value" : "無法確認 herdr 是否已更新。請看上面的版本，再試一次。"
           }
         }
       }
@@ -15846,7 +15846,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "沒有收到回覆,正在確認結果…"
+            "value" : "沒有收到回覆，正在確認結果…"
           }
         }
       }
@@ -17421,7 +17421,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在執行:%@"
+            "value" : "正在執行：%@"
           }
         }
       }
@@ -19188,7 +19188,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "主機上發生問題,原本的 herdr 還在。請再試一次。"
+            "value" : "主機上發生問題，原本的 herdr 還在。請再試一次。"
           }
         }
       }
@@ -21341,7 +21341,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "主機無法下載新版。請確認主機有連上網路,再試一次。"
+            "value" : "主機無法下載新版。請確認主機有連上網路，再試一次。"
           }
         }
       }
@@ -21935,7 +21935,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "新版接不上正在執行的 herdr。請先在主機上結束 herdr,再更新。結束 herdr 時,裡面的 Agent 與終端機會一起結束。"
+            "value" : "新版接不上正在執行的 herdr。請先在主機上結束 herdr，再更新。結束 herdr 時，裡面的 Agent 與終端機會一起結束。"
           }
         }
       }
@@ -23024,7 +23024,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這支裝置只能查看,所以不能更新 herdr。"
+            "value" : "這支裝置只能查看，所以不能更新 herdr。"
           }
         }
       }
@@ -26644,7 +26644,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "更新不會結束正在執行的 Agent 與終端機。它們會留在舊版,直到 herdr 重新啟動。"
+            "value" : "更新不會結束正在執行的 Agent 與終端機。它們會留在舊版，直到 herdr 重新啟動。"
           }
         }
       }
@@ -26666,7 +26666,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這台主機更新 herdr 需要管理員權限,所以 Purrdr 不能代為更新。"
+            "value" : "這台主機更新 herdr 需要管理員權限，所以 Purrdr 不能代為更新。"
           }
         }
       }
@@ -27018,7 +27018,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這台主機的版本:%@"
+            "value" : "這台主機的版本：%@"
           }
         }
       }
@@ -28912,7 +28912,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這台主機的 herdr 是用 Homebrew 安裝的,所以 Purrdr 不代為更新。"
+            "value" : "這台主機的 herdr 是用 Homebrew 安裝的，所以 Purrdr 不代為更新。"
           }
         }
       }
@@ -28923,7 +28923,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這台主機的 herdr 是用 Nix 安裝的,所以 Purrdr 不代為更新。"
+            "value" : "這台主機的 herdr 是用 Nix 安裝的，所以 Purrdr 不代為更新。"
           }
         }
       }
@@ -28934,7 +28934,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這台主機的 herdr 是用 mise 安裝的,所以 Purrdr 不代為更新。"
+            "value" : "這台主機的 herdr 是用 mise 安裝的，所以 Purrdr 不代為更新。"
           }
         }
       }
