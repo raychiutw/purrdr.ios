@@ -104,4 +104,8 @@ enum Token: String, CaseIterable, Sendable {
     case capsuleWash = "capsule-wash"
     case destructiveWash = "destructive-wash"
 
+    // MARK: 桌面版的檔案差異(#1730;經匯出檔給 purrdr.desktop,iOS 畫面不用)
+    case diffAddedWash = "diff-added-wash"
+    case diffRemovedWash = "diff-removed-wash"
+
 }

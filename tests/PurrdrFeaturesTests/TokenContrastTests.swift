@@ -83,15 +83,24 @@ struct TokenContrastTests {
         }
     }
 
-    /// 桌面版 macOS 27 樣式的三個用途(#1711):字疊在兩種半透明底上,由下面的「對比」驗實際疊出來的顏色。
+    /// 只給桌面版的用途(#1711、#1730):字疊在半透明底上,由下面的「對比」驗實際疊出來的顏色。
     @Test("桌面版的文字與底色成對", arguments: [
         ("ink", "capsule-wash"), ("ink-placeholder", "capsule-wash"), ("destructive", "destructive-wash"),
+        ("ink", "diff-added-wash"), ("ink-secondary", "diff-added-wash"),
+        ("ink", "diff-removed-wash"), ("ink-secondary", "diff-removed-wash"),
     ])
     func desktopPairs(ink: String, wash: String) throws {
         let ink = try #require(Token(rawValue: ink))
         let wash = try #require(Token(rawValue: wash))
         #expect(ink.spec.on.contains(wash))
         #expect(wash.opacity.light < 1 && wash.opacity.dark < 1, "淺色與深色是半透明底")
+    }
+
+    @Test("差異的底色疊在聊天底上,用途寫明要搭配 + − 或文字", arguments: ["diff-added-wash", "diff-removed-wash"])
+    func diffWashes(name: String) throws {
+        let wash = try #require(Token(rawValue: name))
+        #expect(wash.spec.over == [.surfaceChat])
+        #expect(wash.spec.usage.contains("搭配 + − 或文字"))
     }
 
     @Test("例外的底色要是該 token 標註的底色,否則例外永遠不會被算到")
