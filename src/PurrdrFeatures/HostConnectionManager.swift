@@ -24,12 +24,12 @@ final class HostConnectionManager {
     init(
         environment: HostAdapterEnvironment, demoChannel: any HostChannel, demoFiles: any HostFileFetching = UnsupportedHostFileFetcher(),
         demoConsent: any HostWriteConsentStore = InMemoryHostWriteConsentStore(), agentList: MergedAgentListModel,
-        pushService: PushService?, diagnostics: DiagnosticLog, demoHostService: (any HostServiceTransport)? = nil, demoCreator: (any SourceCreating)? = nil
+        pushService: PushService?, diagnostics: DiagnosticLog, demoHostService: (any HostServiceTransport)? = nil
     ) {
         self.environment = environment
         ssh = SSHHostAdapter(environment: environment)
         https = HTTPSHostAdapter(environment: environment)
-        demo = DemoHostAdapter(channel: demoChannel, files: demoFiles, consent: demoConsent, hostServiceTransport: demoHostService, creator: demoCreator,
+        demo = DemoHostAdapter(channel: demoChannel, files: demoFiles, consent: demoConsent, hostServiceTransport: demoHostService,
             dialEvents: environment.dialEvents)
         self.demoChannel = demoChannel
         self.agentList = agentList
