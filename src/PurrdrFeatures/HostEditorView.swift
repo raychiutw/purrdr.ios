@@ -178,7 +178,7 @@ struct HostEditorView<Bottom: View>: View {
                 Text("Purrdr stopped because this host no longer looks like the one you trusted before. This happens if it was reinstalled or reset, and also if someone is intercepting the connection. If you didn’t reinstall or reset it, don’t connect.\n\nIf you did, delete this host and add it again.\n\nKey now:\n\(presented.description)\n\nKey you trusted:\n\(pinned.description)")
             }
         }
-        .alert("Update herdr?", isPresented: presenting(\.isOutdated)) {
+        .alert("Update herdr?", isPresented: presentingOutdated) {
             if model.canUpdateHerdr {
                 Button("Update") { Task { await model.updateHerdr() } }
                 Button("Cancel", role: .cancel) { model.dismissPrompt() }
@@ -569,6 +569,8 @@ struct HostEditorView<Bottom: View>: View {
                 connectedRow(
                     check.herdrVersion.map { Text("Connected · herdr \($0)") } ?? Text("Connected · herdr isn’t ready yet"),
                     summary: check.summary)
+            case .needsUpdate:
+                if let update = model.herdrUpdate { HerdrRemoteUpdateContent(model: update) }
             case .failed(let message):
                 ConnectionFailureView(
                     message: message, diagnosis: model.failureDiagnosis, details: model.failureDetails,
@@ -617,6 +619,11 @@ struct HostEditorView<Bottom: View>: View {
     }
 
     /// alert 用的 binding:關閉由按鈕自己處理(按鈕動作與關閉的先後順序不保證)。
+    /// 主機能代為更新時,內容放在畫面裡(進度與指令放不進提示框)。
+    private var presentingOutdated: Binding<Bool> {
+        Binding(get: { model.phase.isOutdated && model.herdrUpdate == nil }, set: { _ in })
+    }
+
     private func presenting(_ keyPath: KeyPath<HostEditorModel.Phase, Bool>) -> Binding<Bool> {
         Binding(get: { model.phase[keyPath: keyPath] }, set: { _ in })
     }

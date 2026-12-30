@@ -25,6 +25,7 @@ struct LaunchConfigurationLegacyParityTests {
         ("-demoCodexRequests", .codexRequests),
         ("-demoBackgroundAgents", .backgroundAgents), ("-demoBranch", .branch),
         ("-demoHerdrMissing", .herdrMissing), ("-demoHerdrSetupFails", .herdrSetupFails),
+        ("-demoHerdrOutdated", .herdrOutdated), ("-demoHerdrOutdatedByPackageManager", .herdrOutdatedByPackageManager),
     ]
 
     /// 原 `makeMemberSession`／`uiTestingMemberBackend` 的判斷順序。

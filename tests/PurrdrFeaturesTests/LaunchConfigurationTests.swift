@@ -59,6 +59,7 @@ struct LaunchConfigurationTests {
             (.demoCodexRequests, .codexRequests),
             (.demoBackgroundAgents, .backgroundAgents), (.demoBranch, .branch),
             (.demoHerdrMissing, .herdrMissing), (.demoHerdrSetupFails, .herdrSetupFails),
+            (.demoHerdrOutdated, .herdrOutdated), (.demoHerdrOutdatedByPackageManager, .herdrOutdatedByPackageManager),
         ]
         #expect(table.count == LaunchConfiguration.DemoScenario.priorityOrder.count)
         for (flag, expected) in table { #expect(parse(flag).demoScenario == expected, "\(flag)") }

@@ -123,6 +123,8 @@ extension LaunchConfiguration.DemoScenario {
         case .codexRequests: .codexRequests
         case .herdrMissing: .herdrMissing
         case .herdrSetupFails: .herdrSetupFails
+        case .herdrOutdated: .herdrOutdated
+        case .herdrOutdatedByPackageManager: .herdrOutdatedByPackageManager
         case .backgroundAgents: .backgroundAgents
         case .branch: .branch
         case .largeOutputOnPrompt: .largeOutputOnPrompt
