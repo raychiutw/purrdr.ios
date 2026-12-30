@@ -26,6 +26,14 @@ public final class WorkspaceActionsModel {
     /// 靜音清單改變時呼叫(推播開著時改寫主機上的靜音清單,#29)。
     public var mutedChanged: (@MainActor (Set<String>) -> Void)?
 
+    /// 結果不明的關閉:等讀到的列表裡真的沒有了才清本機偏好(#1735)。
+    private var unconfirmedCloses: [CloseTarget: [String]] = [:]
+
+    private enum CloseTarget: Hashable {
+        case tab(String)
+        case workspace(String)
+    }
+
     private let client: HerdrClient
     private let store: any ChatPreferencesStore
     private let now: @Sendable () -> Date
@@ -132,8 +140,8 @@ public final class WorkspaceActionsModel {
         renameError = nil
         return await perform {
             try await client.renameWorkspace(workspaceID, to: label.trimmingCharacters(in: .whitespacesAndNewlines))
-        } onError: {
-            renameError = $0.text
+        } onError: { failure, _ in
+            renameError = failure.text
         }
     }
 
@@ -142,8 +150,8 @@ public final class WorkspaceActionsModel {
         renameError = nil
         return await perform {
             try await client.renameTab(tabID, to: label.trimmingCharacters(in: .whitespacesAndNewlines))
-        } onError: {
-            renameError = $0.text
+        } onError: { failure, _ in
+            renameError = failure.text
         }
     }
 
@@ -158,10 +166,14 @@ public final class WorkspaceActionsModel {
     /// 關閉 workspace。成功後清掉它的聊天(`sessionIDs`)在本機的釘選與靜音，並重讀列表;失敗時原因放在 `actionError`。
     public func close(workspaceID: String, sessionIDs: [String]) async {
         actionError = nil
-        let closed = await perform {
+        let closed = await perform(unknown: {
+            unconfirmedCloses[.workspace(workspaceID)] = sessionIDs
+        }) {
             try await client.closeWorkspace(workspaceID)
         } onError: {
-            actionErrorTitle = String(localized: "Couldn’t Close Workspace")
+            actionErrorTitle = $1
+                ? String(localized: "Not Sure the Workspace Closed")
+                : String(localized: "Couldn’t Close Workspace")
             actionError = $0
         }
         guard closed else { return }
@@ -195,7 +207,9 @@ public final class WorkspaceActionsModel {
     /// 是 workspace 最後一個 tab 時 herdr 會連 workspace 一起關(列表重讀後自然反映)。
     public func closeTab(tabID: String, sessionIDs: [String]) async {
         actionError = nil
-        let closed = await perform {
+        let closed = await perform(unknown: {
+            unconfirmedCloses[.tab(tabID)] = sessionIDs
+        }) {
             do {
                 try await client.closeTab(tabID)
             } catch HerdrError.herdr(code: "tab_not_found", _) {
@@ -203,11 +217,28 @@ public final class WorkspaceActionsModel {
             }
             closedTabs[tabID] = now()
         } onError: {
-            actionErrorTitle = String(localized: "Couldn’t Close Tab")
+            actionErrorTitle = $1 ? String(localized: "Not Sure the Tab Closed") : String(localized: "Couldn’t Close Tab")
             actionError = $0
         }
         guard closed else { return }
         forget(sessionIDs)
+    }
+
+    /// 主機新讀到的列表:結果不明的關閉,列表裡已經沒有那個 Tab／Workspace 才清掉它的聊天在本機的偏好。
+    /// herdr 沒好或有來源不可用時列表可能不完整,不能當成已關閉。
+    public func confirmCloses(with snapshot: HostSnapshot) {
+        guard !unconfirmedCloses.isEmpty, snapshot.herdrUnreadiness == nil,
+            snapshot.agentSources.allSatisfy({ $0.state == .available })
+        else { return }
+        for (target, sessionIDs) in unconfirmedCloses {
+            let stillOpen = switch target {
+            case .tab(let id): snapshot.tabs.contains { $0.id == id }
+            case .workspace(let id): snapshot.workspaces.contains { $0.id == id }
+            }
+            guard !stillOpen else { continue }
+            unconfirmedCloses[target] = nil
+            forget(sessionIDs)
+        }
     }
 
     // MARK: - worktree
@@ -222,8 +253,8 @@ public final class WorkspaceActionsModel {
         var created: CreatedWorkspace?
         _ = await perform {
             created = try await client.createWorktree(from: workspaceID, branch: branch.trimmingCharacters(in: .whitespacesAndNewlines))
-        } onError: {
-            worktreeError = $0
+        } onError: { failure, _ in
+            worktreeError = failure
         }
         return created
     }
@@ -232,13 +263,20 @@ public final class WorkspaceActionsModel {
 
     // MARK: -
 
-    private func perform(_ operation: () async throws -> Void, onError: (DisplayedError) -> Void) async -> Bool {
+    /// - Parameter onError: 第二個參數是「結果不明」:要求寫出了、沒收到回覆。這時另外做 `unknown`、重讀列表。
+    private func perform(
+        unknown: () -> Void = {}, _ operation: () async throws -> Void, onError: (DisplayedError, Bool) -> Void
+    ) async -> Bool {
         isWorking = true
         defer { isWorking = false }
         do {
             try await operation()
         } catch {
-            onError(Self.displayed(for: error))
+            let isUnknown = error is HostRequestOutcomeUnknown
+            if isUnknown { unknown() }
+            onError(Self.displayed(for: error), isUnknown)
+            // 主機可能已經做了:以它的列表為準。
+            if isUnknown { await refresh() }
             return false
         }
         await refresh()
@@ -247,18 +285,33 @@ public final class WorkspaceActionsModel {
 
     /// `message(for:)` 的說明文字加上記錄用的類別與錯誤碼(同一個值)。
     package static func displayed(for error: any Error) -> DisplayedError {
-        DisplayedError(message(for: error), error: error)
+        // 記錄的類別與錯誤碼取包裝裡的原因。
+        let cause = (error as? HostRequestNotSent)?.cause ?? (error as? HostRequestOutcomeUnknown)?.cause ?? error
+        return DisplayedError(message(for: error), error: cause)
     }
 
     /// 需要另外說明的碼換成使用者看得懂的話;其他保留 herdr 原文(行為規格 §3.8)。
     package static func message(for error: any Error) -> String {
         switch error {
+        case is HostRequestOutcomeUnknown:
+            String(localized: "No reply from the host, so it’s not certain this finished. Purrdr won’t send it again.")
+        case let failure as HostRequestNotSent: notSentMessage(cause: failure.cause)
         case HerdrError.herdr(code: "workspace_group_close_required", _): groupCloseRequiredMessage
         case HerdrError.herdr(code: "not_git_worktree", _): notGitRepoMessage
         case HerdrError.herdr(_, let message): message
         // HTTPS 主機：主機服務版本不足、唯讀裝置等(#287)。
         case let error as HostServiceError: HostErrorText.hostServiceMessage(error)
         default: String(localized: "Couldn’t reach your agents on this host. Make sure herdr is running there.")
+        }
+    }
+
+    /// 確定沒有送出。再試一次沒有用的原因(要重新配對、更新 App、開啟 Tailscale、SSH 橋接用不了)照原本的說明。
+    private static func notSentMessage(cause: any Error) -> String {
+        switch cause {
+        case let error as HostServiceError where error.requiresPairing: message(for: error)
+        case HostServiceError.notPaired, HostServiceError.protocolVersionUnsupported, HostServiceError.notOnTailnet: message(for: cause)
+        case is HostServiceBridgeError: HostErrorText.message(for: cause)
+        default: String(localized: "This wasn’t sent. You can try again.")
         }
     }
 }

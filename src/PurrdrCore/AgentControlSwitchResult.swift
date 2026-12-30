@@ -38,6 +38,10 @@ public struct AgentControlSwitchResult: Sendable, Equatable {
         case inputNotEmpty
         /// 面板只能存成預設值,沒有「只用在這個 session」的確認鍵,主機沒有按確認。
         case confirmNotSessionOnly
+        /// 對話來源拒絕了這次切換,設定沒有改(其他對話來源,raychiutw/purrdr.host#523)。
+        case refused
+        /// 要求已送到對話來源但沒有得到結果,可能已經改了,不自動重送(其他對話來源)。
+        case unconfirmed
     }
 
     public var control: AgentControlKind
@@ -65,6 +69,7 @@ public struct AgentControlSwitchResult: Sendable, Equatable {
         requested = wire.requested
         outcome = switch wire.outcome {
         case .switched: .switched
+        case .nextTurn: .nextTurn
         case .unsupported: .unsupported
         case .busy: .busy
         case .notApplied, .unrecognized: .notApplied
@@ -81,6 +86,8 @@ public struct AgentControlSwitchResult: Sendable, Equatable {
             case .modeNotInCycle: .modeNotInCycle
             case .inputNotEmpty: .inputNotEmpty
             case .confirmNotSessionOnly: .confirmNotSessionOnly
+            case .refused: .refused
+            case .unconfirmed: .unconfirmed
             case .unrecognized: nil
             }
         }

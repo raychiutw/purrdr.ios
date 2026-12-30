@@ -60,7 +60,8 @@ struct TodoRows: View {
 }
 
 /// 背景子 Agent 內容;點列推入 Subagent 畫面(容器要有 NavigationStack 與 `DelegationRoute` 的目的地)。
-/// 只停一個(#1722)的進度、結果與確認都在這裡:清單空了結果仍看得到。
+/// 主機能只停一個時整份清單以 `agent.background` 為準,否則照舊用畫面判讀的清單、只能停止全部(#1722)。
+/// 只停一個的進度、結果與確認都在這裡:清單空了結果仍看得到。
 struct BackgroundAgentsContentView: View {
     let model: ConversationModel
 
@@ -69,65 +70,108 @@ struct BackgroundAgentsContentView: View {
             if let stop = model.subagentStop {
                 Section { SubagentStopStatusRow(model: model, stop: stop) }.listRow()
             }
-            if let pane = model.statusSummary.sheet.backgroundAgents {
+            if let agents = model.stoppableAgents {
                 Section {
-                    BackgroundAgentRows(model: model, pane: pane)
+                    if agents.isEmpty {
+                        note("No background agents are running.", id: "subagent.list.empty")
+                    } else {
+                        StoppableAgentRows(model: model, agents: agents)
+                    }
                 } footer: {
-                    if pane.rows.contains(where: { $0.stopID != nil }), let lock = model.subagentStopLock {
+                    if agents.contains(where: { $0.agentID != nil }), let lock = model.subagentStopLock {
                         Text(verbatim: lock.reason).accessibilityIdentifier("subagent.stop.locked")
                     }
                 }
                 .listRow()
+            } else {
+                screenList
             }
         }
         .appSheetList()
         .accessibilityIdentifier("status.backgroundAgents")
         .subagentStopConfirmation(model: model)
-        .onDisappear { model.cancelSubagentStop() }
+        .task { await model.openBackgroundAgents() }
+        .pullToReload { await model.openBackgroundAgents() }
+        .onDisappear {
+            model.cancelSubagentStop()
+            model.closeBackgroundAgents()
+        }
         .onChange(of: model.subagentStop?.outcome) { _, outcome in
             guard outcome != nil, let stop = model.subagentStop else { return }
-            AccessibilityNotification.Announcement(stop.title(agent: model.agentName)).post()
+            AccessibilityNotification.Announcement(stop.announcement(agent: model.agentName)).post()
         }
+    }
+
+    /// 主機不能只停一個、或清單讀不到時:畫面上看得到的清單(沒有停止鈕);什麼都沒有就說明,不留空白當成沒有。
+    @ViewBuilder
+    private var screenList: some View {
+        if model.backgroundReading == .unreadable {
+            Section { note("Couldn’t read the list of background agents. Pull down to try again.", id: "subagent.list.unreadable") }.listRow()
+        }
+        if let pane = model.statusSummary.sheet.backgroundAgents, !pane.rows.isEmpty {
+            Section { BackgroundAgentRows(model: model, pane: pane) }.listRow()
+        } else if model.backgroundReading == .loading {
+            Section { RowsSkeleton(identifier: "subagent.list.loading") }.listRow()
+        } else if case .loaded = model.backgroundReading {
+            Section { note("This chat can’t list its background agents. Check the terminal.", id: "subagent.list.unavailable") }.listRow()
+        }
+    }
+
+    private func note(_ text: LocalizedStringKey, id: String) -> some View {
+        Text(text).foregroundStyle(.palette(.inkSecondary)).accessibilityIdentifier(id)
     }
 }
 
-/// 背景子 Agent 列(不含 List 本身):sheet 與聊天面板(#617)共用。
-struct BackgroundAgentRows: View {
+/// 主機給的背景子 Agent 清單:有 `agent_id` 的列才有「停止」。
+struct StoppableAgentRows: View {
     let model: ConversationModel
-    let pane: ReportedAgentsPane
+    let agents: [BackgroundAgentList.Agent]
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        // 每秒只重畫經過時間那一行(`AgentsBarRow` 自己的 TimelineView),不再整頁重建(#498)。
-        ForEach(pane.rows) { row in
-            if row.stopID == nil {
-                content(row)
+        ForEach(Array(BackgroundAgentList.rows(of: agents).enumerated()), id: \.element.id) { index, row in
+            let agent = row.agent
+            if agent.agentID == nil {
+                content(agent)
             } else {
                 // AX 字級時停止鈕換到下方，不擠壓任務文字。
                 let layout = dynamicTypeSize.isAccessibilitySize
                     ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))
                 layout {
-                    content(row)
-                    stopButton(row)
+                    content(agent)
+                    stopButton(agent, index: index)
                 }
             }
         }
     }
 
     @ViewBuilder
-    private func content(_ row: ReportedAgentsPane.Row) -> some View {
-        if let card = model.subagentCard(forTask: row.task), model.canOpen(card) {
-            NavigationLink(value: DelegationRoute.subagent(card)) {
-                AgentsBarRow(row: row, readAt: model.agentsPaneReadAt)
-            }
+    private func content(_ agent: BackgroundAgentList.Agent) -> some View {
+        // 只用 `agent_id` 找卡片:同名的不猜是哪一個。
+        if let id = agent.agentID, let card = model.subagentCard(forAgentID: id), model.canOpen(card) {
+            NavigationLink(value: DelegationRoute.subagent(card)) { label(agent) }
         } else {
-            AgentsBarRow(row: row, readAt: model.agentsPaneReadAt)
+            label(agent)
         }
     }
 
-    private func stopButton(_ row: ReportedAgentsPane.Row) -> some View {
+    private func label(_ agent: BackgroundAgentList.Agent) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: agent.name).foregroundStyle(.palette(.ink))
+            if let kind = agent.kind {
+                Text(verbatim: kind).font(.footnote).foregroundStyle(.palette(.inkSecondary))
+            }
+            if agent.agentID == nil {
+                Text("Can’t be stopped on its own").font(.footnote).foregroundStyle(.palette(.inkSecondary))
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func stopButton(_ agent: BackgroundAgentList.Agent, index: Int) -> some View {
         Button(role: .destructive) {
-            model.requestSubagentStop(row)
+            model.requestSubagentStop(agent)
         } label: {
             Text("Stop")
                 .frame(minWidth: 44, minHeight: 44)
@@ -138,8 +182,27 @@ struct BackgroundAgentRows: View {
         .foregroundStyle(.palette(model.canStopSubagent ? .destructive : .inkSecondary))
         .destructiveListAction()
         .disabled(!model.canStopSubagent)
-        .accessibilityLabel(Text("Stop \(row.task)"))
-        .accessibilityIdentifier("subagent.stop.\(row.id)")
+        .accessibilityLabel(Text("Stop \(agent.name)"))
+        .accessibilityIdentifier("subagent.stop.\(index)")
+    }
+}
+
+/// 畫面判讀的背景子 Agent 列(不含 List 本身),沒有停止鈕。
+struct BackgroundAgentRows: View {
+    let model: ConversationModel
+    let pane: ReportedAgentsPane
+
+    var body: some View {
+        // 每秒只重畫經過時間那一行(`AgentsBarRow` 自己的 TimelineView),不再整頁重建(#498)。
+        ForEach(pane.rows) { row in
+            if let card = model.subagentCard(forTask: row.task), model.canOpen(card) {
+                NavigationLink(value: DelegationRoute.subagent(card)) {
+                    AgentsBarRow(row: row, readAt: model.agentsPaneReadAt)
+                }
+            } else {
+                AgentsBarRow(row: row, readAt: model.agentsPaneReadAt)
+            }
+        }
     }
 }
 
@@ -151,11 +214,17 @@ struct SubagentStopStatusRow: View {
     var body: some View {
         HStack(spacing: 8) {
             Label {
-                Text(verbatim: stop.title(agent: model.agentName)).foregroundStyle(.palette(.ink))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(verbatim: stop.title(agent: model.agentName)).foregroundStyle(.palette(.ink))
+                    ForEach(stop.notes, id: \.self) { note in
+                        Text(verbatim: note).font(.footnote).foregroundStyle(.palette(.inkSecondary))
+                    }
+                }
             } icon: {
                 if let outcome = stop.outcome {
-                    Image(systemName: outcome == .stopped ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
-                        .foregroundStyle(outcome == .stopped ? StopPhase.stopped.tone.style : StopPhase.stillWorking.tone.style)
+                    let isClean = outcome == .stopped && stop.result?.leftovers.isLeftOnAgent != true
+                    Image(systemName: isClean ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
+                        .foregroundStyle(isClean ? StopPhase.stopped.tone.style : StopPhase.stillWorking.tone.style)
                 } else {
                     ProgressView()
                 }
@@ -187,7 +256,7 @@ extension View {
         let request = model.subagentStopRequest
         let isPresented = Binding(
             get: { model.subagentStopRequest != nil }, set: { if !$0 { model.cancelSubagentStop() } })
-        let title = String(localized: "Stop “\(request?.task ?? "")”?")
+        let title = String(localized: "Stop “\(request?.name ?? "")”?")
         // confirmationDialog:anchor 由各列的停止鈕觸發,對話框掛在清單上
         return self.confirmationDialog(Text(verbatim: title), isPresented: isPresented, titleVisibility: .visible) {
             Button("Stop Subagent", role: .destructive) {
@@ -203,12 +272,14 @@ extension View {
 extension SubagentStop {
     /// 進度與結果的文字(也是 VoiceOver 公告)。
     func title(agent: String) -> String {
-        let task = request.task
+        let task = request.name
         return switch outcome {
         case nil: String(localized: "Stopping “\(task)”…")
         case .stopped?: String(localized: "Stopped “\(task)”")
-        case .alreadyEnded?: String(localized: "“\(task)” is no longer in the list. Nothing was stopped.")
-        case .targetChanged?: String(localized: "The list changed. Nothing was stopped.")
+        case .alreadyEnded?: String(localized: "“\(task)” has already finished. Nothing was stopped.")
+        case .ambiguous?: String(localized: "Couldn’t tell which subagent is “\(task)”. Nothing was stopped.")
+        case .inputNotEmpty?: String(localized: "There’s unsent text in the input box on your host. Send or clear it first. Nothing was stopped.")
+        case .listUnavailable?: String(localized: "Couldn’t read the list of background agents. Nothing was stopped.")
         case .unsupported?: String(localized: "This agent can’t stop just one subagent. Nothing was stopped.")
         case .unconfirmed?: String(localized: "Couldn’t confirm “\(task)” stopped. Check the list or your host.")
         case .needsAnswer?: String(localized: "\(agent) needs you. Nothing was stopped.")
@@ -219,6 +290,26 @@ extension SubagentStop {
         case .refused?: String(localized: "It can’t be stopped from here right now. Nothing was stopped.")
         case .failed?: String(localized: "Couldn’t send Stop. Check the connection and try again.")
         }
+    }
+
+    /// 停完之後主機另外回報、使用者要知道的事。
+    var notes: [String] {
+        var notes: [String] = []
+        switch result?.leftovers.commands {
+        case .count(let count)?: notes.append(String(localized: "Background commands it started are still running: \(count)"))
+        case .unknown?: notes.append(String(localized: "Background commands it started aren’t stopped and may still be running."))
+        case nil: break
+        }
+        if result?.leftovers.isLeftOnAgent == true {
+            // 指令名稱以引數帶入,不進翻譯。
+            let command = "/subagents"
+            notes.append(String(localized: "Your host may still be showing this subagent. In the terminal, use \(command) to switch back before you send a message."))
+        }
+        return notes
+    }
+
+    func announcement(agent: String) -> String {
+        ([title(agent: agent)] + notes).joined(separator: " ")
     }
 }
 
@@ -303,6 +394,10 @@ extension ConversationModel {
         if let pane = sheet.backgroundAgents, !pane.rows.isEmpty {
             input.hasBackgroundAgents = true
             input.runningBackgroundAgents = pane.rows.filter { $0.state == .running }.count
+        } else if offersBackgroundAgentList {
+            // 沒有畫面清單的 Agent:打開才問主機,所以沒有個數。
+            input.hasBackgroundAgents = true
+            input.runningBackgroundAgents = nil
         }
         input.isReadOnlyDevice = isReadOnly
         input.gitSubtitle = gitSubtitle

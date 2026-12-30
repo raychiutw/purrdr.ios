@@ -196,12 +196,13 @@ enum UITestingEnvironment {
                 // 檔案管理開關預設關(ADR-0031);UI 測試的檔案流程預設視為已開啟。
                 fileManagementSettings: InMemoryFileManagementSettings(defaultsOn: !configuration.fileManagementStartsOff),
                 // 每次啟動都從「沒有記錄(聊天)」開始(#1193)。
-                agentRegistrations: InMemoryAgentRegistrations(), chatModes: InMemoryChatModes(), lastChat: InMemoryLastChatStore()),
+                agentRegistrations: InMemoryAgentRegistrations(), chatModes: InMemoryChatModes(),
+                lastChat: InMemoryLastChatStore(configuration.seedsLastChat ? ChatRoute(host: .host(unreachableHost.id), paneID: "w1:p1") : nil)),
             demo: HostsDemo(
                 channel: demo, files: DemoHostFileFetcher(),
                 // 示範主機在 UI 測試要明確開啟(`-demoCompanions`),其他測試的列表才不會多出它們的列(正式的 Demo 模式一律有)。
                 companions: configuration.showsDemoCompanions ? DemoCompanions.make(demo) : [], reset: { await demo.resetSession() },
-                hostService: DemoHostServiceTransport(host: demo), creator: DemoSourceCreator(host: demo)),
+                hostService: DemoHostServiceTransport(host: demo)),
             connectivity: HostsConnectivity(
                 connection: connection,
                 // 最新的主機服務版本固定,不連 GitHub(#362)。

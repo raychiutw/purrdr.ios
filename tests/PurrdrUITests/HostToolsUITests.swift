@@ -140,4 +140,25 @@ final class HostToolsUITests: XCTestCase {
         app.buttons["Dismiss"].firstMatch.tap()
         XCTAssertTrue(notice.waitUntilGone(timeout: 5), "說明沒有關掉")
     }
+
+    /// 開著資料夾時把這台主機的檔案管理關掉:檔案 tab 退回說明那一頁,不是系統找不到頁面的警告符號。
+    @MainActor
+    func testTurningOffFileManagementWithAnOpenFolderShowsTheExplanation() {
+        let app = XCUIApplication.launchUITesting(flags: [.seedHost])
+        app.openTab(.files)
+        let ledger = app.buttons["files.row.ledger"].firstMatch
+        XCTAssertTrue(ledger.waitUntilExists(timeout: 10), "沒有列出家目錄")
+        ledger.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["files.row.export.csv"].firstMatch.waitUntilExists(timeout: 10), "沒有打開資料夾")
+
+        app.openSettingsTab()
+        app.settingsHostRow("Studio Mac").tap()
+        let toggle = app.switches["hosts.tool.fileManagement"].firstMatch
+        XCTAssertTrue(app.reveal(toggle), "主機頁沒有檔案管理開關")
+        toggle.switches.firstMatch.tap()
+
+        app.openTab(.files)
+        XCTAssertTrue(app.buttons["files.switchedOff.enable"].firstMatch.waitUntilExists(timeout: 10), "沒有退回說明那一頁\n\(app.debugDescription)")
+        XCTAssertFalse(app.images["exclamationmark.triangle.fill"].exists, "出現系統的警告符號")
+    }
 }

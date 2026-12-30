@@ -40,18 +40,12 @@ struct FolderPathBar: View {
     }
 }
 
-/// 第一次讀資料夾、還沒有任何內容時的一列:置中的系統進度指示。
+/// 第一次讀資料夾、還沒有任何內容時的列骨架。
 struct FolderLoadingRow: View {
     let identifier: String
 
     var body: some View {
-        DelayedProgressView()
-            .frame(maxWidth: .infinity, minHeight: 88)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text("Loading folders…"))
-            .accessibilityIdentifier(identifier)
-            .clearRow()
-            .listRowSeparator(.hidden)
+        RowsSkeleton(count: 5, identifier: identifier, label: "Loading folders…")
     }
 }
 

@@ -15,10 +15,6 @@ extension HTTPSHostConnection {
         }
         let reply = try await exchange(feature: "pane.screen_state") { .paneScreenState(.init(requestId: $0, paneId: paneID, want: items)) }
         guard case .paneScreenStateResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
-        var state = ReportedScreenState(result)
-        if let subagentStopper, let pane = state.agentsPane?.value {
-            state.agentsPane = .found(await subagentStopper.addingStopIDs(to: pane, paneID: paneID))
-        }
-        return state
+        return ReportedScreenState(result)
     }
 }

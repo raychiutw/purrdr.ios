@@ -26,6 +26,13 @@ final class NewItemUITests: XCTestCase {
         add.tap()
         XCTAssertTrue(app.element("newItem.chosenFolder").waitUntilExists(timeout: 10), "選好的資料夾沒顯示在表單")
 
+        // 開新的 Workspace 要取名字。
+        let workspaceName = app.textFields["newItem.workspaceName"]
+        XCTAssertTrue(app.reveal(workspaceName), "沒有 Workspace 名稱欄")
+        workspaceName.tap()
+        workspaceName.typeEnglish("planting")
+        dismissKeyboard(in: app)
+
         // 第一則訊息沒送到:放回輸入框。
         let message = app.element("newItem.message")
         XCTAssertTrue(app.reveal(message), "沒有第一則訊息欄")

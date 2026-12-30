@@ -136,7 +136,7 @@ extension HostMember {
     /// 這台主機的對話來源能新增什麼(#1712):每台主機只建一次;沒有主機服務連線時沒有。
     package func creationCatalogModel() -> CreationCatalogModel? {
         if let creationCatalog { return creationCatalog }
-        guard let creator = capabilities.creator ?? capabilities.hostServiceConnection.value else { return nil }
+        guard let creator = capabilities.hostServiceConnection.value else { return nil }
         let model = CreationCatalogModel(creator: creator)
         creationCatalog = model
         return model
@@ -161,7 +161,7 @@ extension HostMember {
         // 當場新增資料夾走檔案管理(`files.mkdir`)。
         let makeFolder: (@Sendable (String) async throws -> Void)? = capabilities.hostServiceConnection.value
             .map { files in { @Sendable path in _ = try await files.filesMkdir(path: path) } }
-        return .init(
+        return SourceCreationModel.Connections(
             creator: catalog.creator, isReadOnlyDevice: { (try? await connection.isReadOnlyDevice()) == true },
             folders: capabilities.folders, makeFolder: makeFolder, folderGate: fileManagementGate,
             reload: {
@@ -204,6 +204,20 @@ extension HostMember {
                 reporter.note(kinds: kinds, to: environment.diagnosticEvents())
             })
         adeStatus = model
+        return model
+    }
+
+    /// 這台主機的 herdr 代為更新(#1733):每台主機只建一次,離開畫面後回來接得上;沒有主機服務連線時沒有。
+    /// 只給 HTTPS 與中繼主機用,SSH 主機由 Purrdr 更新。
+    package func herdrUpdateModel() -> HerdrRemoteUpdateModel? {
+        if let herdrUpdate { return herdrUpdate }
+        guard let connection = capabilities.hostServiceConnection.value else { return nil }
+        let model = HerdrRemoteUpdateModel(
+            host: connection,
+            reportUnknown: { [reporter = UnknownInterpretationReporter(), environment] kinds in
+                reporter.note(kinds: kinds, to: environment.diagnosticEvents())
+            })
+        herdrUpdate = model
         return model
     }
 

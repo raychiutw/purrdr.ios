@@ -14,6 +14,10 @@ struct DemoFolders {
     }
 
     static let home = "/Users/demo"
+    /// 示範「檔案正在使用」(`files_in_use`):這個檔案不能刪除、改名、移動、覆寫。
+    static let inUsePath = "/Users/demo/weather-app/in-use.log"
+    /// 示範「磁碟滿了」(`files_disk_full`):這個資料夾裡寫不進任何東西(刪除可以,本來就是清空間)。
+    static let diskFullPath = "/Users/demo/weather-app/full-disk"
 
     /// 一開始的內容(上傳前)。
     static let initialTree: [String: [Item]] = [
@@ -43,6 +47,11 @@ struct DemoFolders {
         "/Users/demo/weather-app": [
             Item(name: "forecast.swift", isFolder: false, size: 3_074),
             Item(name: "Package.swift", isFolder: false, size: 611),
+            Item(name: "in-use.log", isFolder: false, size: 2_048),
+            Item(name: "full-disk", isFolder: true, size: 96),
+        ],
+        "/Users/demo/weather-app/full-disk": [
+            Item(name: "draft.md", isFolder: false, size: 128),
         ],
         "/Users": [
             Item(name: "demo", isFolder: true, size: 256),
@@ -120,6 +129,12 @@ struct DemoFolders {
 
     private func isUnder(_ key: String, _ path: String) -> Bool { key == path || key.hasPrefix(path + "/") }
 
+    /// 動到這個路徑會不會碰到正在使用的檔案(刪掉或搬走整個上層資料夾也算)。
+    private func touchesInUse(_ path: String) -> Bool { item(at: Self.inUsePath) != nil && isUnder(Self.inUsePath, path) }
+
+    /// 要在這個資料夾裡寫東西,主機的磁碟卻滿了。
+    func isDiskFull(folder: String?) -> Bool { folder.map { isUnder($0, Self.diskFullPath) } == true }
+
     /// 刪除前的預覽:這一項底下有幾個檔案、幾個資料夾(不含自己);不存在是 `nil`。
     func counts(at path: String) -> (files: Int, directories: Int)? {
         guard let item = item(at: path) else { return nil }
@@ -131,6 +146,7 @@ struct DemoFolders {
 
     mutating func delete(_ path: String) -> Failure? {
         guard let parent = HostPathSyntax.parent(of: path), item(at: path) != nil else { return .filesNotFound }
+        if touchesInUse(path) { return .filesInUse }
         folders[parent]?.removeAll { $0.name == HostPathSyntax.lastComponent(path).map(String.init) }
         for key in Array(folders.keys) where isUnder(key, path) { folders[key] = nil }
         for key in Array(texts.keys) where isUnder(key, path) { texts[key] = nil }
@@ -139,6 +155,8 @@ struct DemoFolders {
 
     mutating func rename(_ path: String, to newName: String) -> (newPath: String, failure: Failure?) {
         guard let parent = HostPathSyntax.parent(of: path), let old = item(at: path) else { return (path, .filesNotFound) }
+        if touchesInUse(path) { return (path, .filesInUse) }
+        if isDiskFull(folder: parent) { return (path, .filesDiskFull) }
         if folders[parent]?.contains(where: { $0.name == newName }) == true { return (path, .filesAlreadyExists) }
         let target = Self.join(parent, newName)
         guard let index = folders[parent]?.firstIndex(where: { $0.name == old.name }) else { return (path, .filesNotFound) }
@@ -150,6 +168,7 @@ struct DemoFolders {
     mutating func makeDirectory(_ path: String) -> Failure? {
         guard let parent = HostPathSyntax.parent(of: path), let name = HostPathSyntax.lastComponent(path).map(String.init), folders[parent] != nil
         else { return .filesNotFound }
+        if isDiskFull(folder: parent) { return .filesDiskFull }
         if folders[parent]?.contains(where: { $0.name == name }) == true { return .filesAlreadyExists }
         folders[parent]?.append(Item(name: name, isFolder: true, size: 64))
         folders[path] = []
@@ -161,6 +180,8 @@ struct DemoFolders {
         guard let source = item(at: path), let parent = HostPathSyntax.parent(of: path) else { return (path, .filesNotFound) }
         guard folders[destination] != nil else { return (path, .filesNotFound) }
         if source.isFolder, isUnder(destination, path) { return (path, .filesOutOfScope) }
+        if !copying, touchesInUse(path) { return (path, .filesInUse) }
+        if isDiskFull(folder: destination) { return (path, .filesDiskFull) }
         if folders[destination]?.contains(where: { $0.name == source.name }) == true { return (path, .filesAlreadyExists) }
         let target = Self.join(destination, source.name)
         folders[destination]?.append(source)
@@ -195,6 +216,8 @@ struct DemoFolders {
         else { return .failed(.filesNotFound) }
         let existing = item(at: path)
         if existing?.isFolder == true { return .failed(.filesNotFile) }
+        if path == Self.inUsePath, existing != nil { return .failed(.filesInUse) }
+        if isDiskFull(folder: parent) { return .failed(.filesDiskFull) }
         if let expectedVersion {
             guard existing != nil, let current = body(at: path).map({ String(decoding: $0, as: UTF8.self) }) else { return .failed(.filesNotFound) }
             if Self.textVersion(of: current) != expectedVersion { return .versionMismatch(version: Self.textVersion(of: current), size: current.utf8.count) }

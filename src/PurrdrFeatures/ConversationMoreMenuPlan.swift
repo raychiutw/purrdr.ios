@@ -30,7 +30,8 @@ struct ConversationMoreMenuPlan: Equatable {
         var todoDone = 0
         var todoTotal = 0
         var hasBackgroundAgents = false
-        var runningBackgroundAgents = 0
+        /// `nil`:還沒問過主機,不知道幾個。
+        var runningBackgroundAgents: Int? = 0
         var isReadOnlyDevice = false
         var gitSubtitle: String?
         var gitIsEnabled = true
@@ -57,7 +58,7 @@ struct ConversationMoreMenuPlan: Equatable {
             second.append(entry(.todos, String(localized: "\(input.todoDone) of \(input.todoTotal) done")))
         }
         if input.hasBackgroundAgents {
-            second.append(entry(.backgroundAgents, String(localized: "\(input.runningBackgroundAgents) running")))
+            second.append(entry(.backgroundAgents, input.runningBackgroundAgents.map { String(localized: "\($0) running") }))
         }
 
         var third: [Entry] = []

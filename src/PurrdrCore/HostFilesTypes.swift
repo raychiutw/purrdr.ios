@@ -96,6 +96,10 @@ public enum HostFileManagementError: Error, Equatable, Sendable {
     case permissionDenied
     /// `files_unsupported`:主機服務認得訊息但這個版本還不能執行。
     case unsupported
+    /// `files_disk_full`:主機的磁碟滿了或帳號配額用完,這一項沒有做。
+    case diskFull
+    /// `files_in_use`:主機上有別的程式正在用,這一項沒有做。
+    case inUse
     /// 其他主機錯誤碼(含之後版本新增的 `files_*`)。
     case other(code: String, message: String)
 
@@ -111,7 +115,9 @@ public enum HostFileManagementError: Error, Equatable, Sendable {
         case .filesTooLarge: self = .tooLarge
         case .filesPermissionDenied: self = .permissionDenied
         case .filesUnsupported: self = .unsupported
-        case .filesAlreadyExists, .filesNotUtf8: self = .other(code: code.rawValue, message: message)
+        case .filesDiskFull: self = .diskFull
+        case .filesInUse: self = .inUse
+        case .filesAlreadyExists, .filesNotUtf8, .filesKindMismatch, .filesProtected: self = .other(code: code.rawValue, message: message)
         default: return nil
         }
     }

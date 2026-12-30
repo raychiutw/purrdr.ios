@@ -257,27 +257,29 @@ public struct PromptDelivery: Sendable {
     }
 
     /// 只停一個背景子代理(#1722):只經主機、只送一次,沒有送按鍵的後備。
-    public func stopSubagent(paneID: String, stopID: String, session: String?) async -> SubagentStopOutcome {
+    public func stopSubagent(paneID: String, agentID: String, session: String?) async -> SubagentStopResult {
         let report: AgentStopReport
-        switch await requestStop(paneID: paneID, target: .subagent(id: stopID), session: session) {
+        switch await requestStop(paneID: paneID, target: .subagent(id: agentID), session: session) {
         case .success(let reply): report = reply
-        case .failure(.updateRequired), .failure(.unsupported): return .hostServiceOutdated
-        case .failure(.conversationChanged): return .conversationChanged
-        case .failure(.readOnly): return .readOnly
-        case .failure(.refused): return .refused
-        case .failure(.notSent): return .failed
+        case .failure(.updateRequired), .failure(.unsupported): return .init(outcome: .hostServiceOutdated)
+        case .failure(.conversationChanged): return .init(outcome: .conversationChanged)
+        case .failure(.readOnly): return .init(outcome: .readOnly)
+        case .failure(.refused): return .init(outcome: .refused)
+        case .failure(.notSent): return .init(outcome: .failed)
         // 送出後沒有回覆:不知道停了沒,也不自動再送。
-        case .failure(.unconfirmed): return .unconfirmed
+        case .failure(.unconfirmed): return .init(outcome: .unconfirmed)
         }
-        return switch report.outcome {
+        let outcome: SubagentStopOutcome = switch report.outcome {
         case .stopped: .stopped
         case .alreadyEnded, .nothingRunning: .alreadyEnded
-        case .targetChanged: .targetChanged
+        case .ambiguous: .ambiguous
+        case .inputNotEmpty: .inputNotEmpty
         case .unsupported: .unsupported
         case .blocked: .needsAnswer
         case .unreadable: .unreadable
         case .notStopped, .accepted, .backgroundOnly: .unconfirmed
         }
+        return .init(outcome: outcome, leftovers: report.leftovers)
     }
 
     /// `agent.stop` 失敗的分類,停全部與只停一個共用。
@@ -300,7 +302,7 @@ public struct PromptDelivery: Sendable {
             return .failure(.refused)
         } catch HerdrError.herdr(let code, _) where HerdrError.actionNotDoneCodes.contains(code) {
             return .failure(.refused)
-        } catch is HerdrError {
+        } catch HerdrError.herdr {
             return .failure(.notSent)
         } catch is RequestNotSentError {
             return .failure(.notSent)
@@ -337,7 +339,7 @@ public struct PromptDelivery: Sendable {
         case .unsupported: return nil
         case .accepted: return .requested
         // 只有「只停一個」會回(#1722),停主回合與停全部收不到。
-        case .alreadyEnded, .targetChanged: return .failed
+        case .alreadyEnded, .ambiguous, .inputNotEmpty: return .failed
         }
     }
 

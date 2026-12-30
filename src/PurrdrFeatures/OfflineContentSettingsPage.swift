@@ -70,7 +70,7 @@ struct OfflineContentSettingsPage: View {
         } else if model.isUsageUnreadable {
             Text("Unavailable")
         } else {
-            ProgressView()
+            SkeletonBlock(width: 64).skeleton(identifier: "offlineContent.loading")
         }
     }
 }

@@ -139,7 +139,7 @@ enum ProductionEnvironment {
                         questionDraftsDirectory: URL.applicationSupportDirectory.appending(path: "QuestionDrafts", directoryHint: .isDirectory)),
                     demo: HostsDemo(
                         channel: demo, files: DemoHostFileFetcher(), companions: DemoCompanions.make(demo), reset: { await demo.resetSession() },
-                        hostService: DemoHostServiceTransport(host: demo), creator: DemoSourceCreator(host: demo)),
+                        hostService: DemoHostServiceTransport(host: demo)),
                     connectivity: HostsConnectivity(
                         connection: connection,
                         // 最新的主機服務版本從 purrdr.host 的 GitHub Release 取得,主機服務發版時 app 不用改版號(#362)。

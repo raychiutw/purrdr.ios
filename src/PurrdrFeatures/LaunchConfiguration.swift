@@ -28,6 +28,8 @@ public struct LaunchConfiguration: Equatable, Sendable {
         /// 停止(#1577):ledger 的 Claude Code「工作中」但主回合沒在跑、只剩背景子代理;第一次停子代理沒停成。
         /// 主機沒有 herdr(#1580):安裝成功／第一次失敗。
         case herdrMissing, herdrSetupFails
+        /// herdr 太舊(#1733):主機可以代為更新,或只能在主機上自己更新。
+        case herdrOutdated, herdrOutdatedByPackageManager
         case backgroundAgents
         /// `/branch`(#1577):對 ledger 送出第一則訊息時,Pane 換成分支的 session。
         case branch
@@ -38,6 +40,7 @@ public struct LaunchConfiguration: Equatable, Sendable {
             .needsYouWithStatusBanner, .needsYouLater, .goesOffline,
             .deviceApproval, .deviceApprovalMany, .deviceApprovalLater, .codexRequests,
             .backgroundAgents, .branch, .herdrMissing, .herdrSetupFails,
+            .herdrOutdated, .herdrOutdatedByPackageManager,
         ]
 
         /// 對應的啟動旗標;`standard` 沒有。
@@ -61,6 +64,8 @@ public struct LaunchConfiguration: Equatable, Sendable {
             case .codexRequests: .demoCodexRequests
             case .herdrMissing: .demoHerdrMissing
             case .herdrSetupFails: .demoHerdrSetupFails
+            case .herdrOutdated: .demoHerdrOutdated
+            case .herdrOutdatedByPackageManager: .demoHerdrOutdatedByPackageManager
             case .backgroundAgents: .demoBackgroundAgents
             case .branch: .demoBranch
             }
@@ -126,6 +131,8 @@ public struct LaunchConfiguration: Equatable, Sendable {
     public let hostServiceIsOutdated: Bool
     public let hasNoHosts: Bool
     public let seedsDataUsage: Bool
+    /// `-seedLastChat`:上次開著的聊天在連不上的 Build Box。
+    public let seedsLastChat: Bool
     public let showsWelcome: Bool
     public let simulatesVideo: Bool
     /// `-uiTestingSimulatedFileUpload`:檔案 tab 的「上傳檔案」不開文件挑選器,直接上傳一個與家目錄已有項目同名的檔案(#626)。
@@ -199,6 +206,7 @@ public struct LaunchConfiguration: Equatable, Sendable {
         hasNoHosts = has(.uiTestingNoHosts)
         startsInDemoMode = has(.selectDemo) || (!has(.uiTestingNoHosts) && seeded.isEmpty)
         seedsDataUsage = has(.seedDataUsage)
+        seedsLastChat = has(.seedLastChat)
         showsWelcome = has(.showWelcome)
         simulatesVideo = has(.uiTestingSimulatedVideo)
         simulatesFileUpload = has(.uiTestingSimulatedFileUpload)

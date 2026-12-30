@@ -276,6 +276,10 @@ public final class HostEditorModel {
 
     /// 連線失敗的分段診斷(#898);其他失敗沒有。
     package var failureDiagnosis: ConnectionDiagnosis? { flow.failureDiagnosis }
+    package var herdrUpdate: HerdrRemoteUpdateModel? { flow.herdrUpdate(for: draft) }
+    /// 這次測試的結果改由畫面裡的更新內容說明,不跳提示框。
+    package var explainsOutdatedInline: Bool { flow.herdrUpdate != nil }
+    package func setReportUnknown(_ report: @escaping @MainActor (Set<InterpretationKind>) -> Void) { flow.reportUnknown = report }
 
     /// 接上數據用量計量(#353):連線測試與配對的流量記在這台主機底下。
     package func attachTraffic(_ provider: @escaping (UUID) -> TrafficRecording) {

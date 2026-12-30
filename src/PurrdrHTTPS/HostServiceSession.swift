@@ -641,6 +641,9 @@ extension HostServiceProtocol.ServerMessage {
              // pane.screen_state 的回應:由請求端依 request_id 收,不當串流事件。
              .paneScreenStateResult,
              .agentLaunchOptionsResult,
+             .agentBackgroundResult, .agentSourceProjectsResult, .agentSourceCreateOptionsResult, .agentSourceAddProjectResult, .agentSourceCreateResult,
+             // app 還沒送出對應的請求(取代資料夾、更新 herdr)。
+             .folderReplaceStartResult, .folderReplaceFinishResult, .herdrUpdateCheckResult, .herdrUpdateResult, .herdrUpdateStatusResult,
              // 0.58.0 協定新增、app 還沒送出對應請求的回應(各自的票再接上)。
              .conversationToolOutputResult, .paneTerminalReplayChunk, .paneTerminalReplayEnd,
              .shellOpenResult, .shellAttachResult, .shellCloseResult, .shellListResult,
@@ -754,6 +757,16 @@ extension HostServiceProtocol.ServerMessage {
         case .agentStopResult(let message): message.requestId
         case .paneScreenStateResult(let message): message.requestId
         case .agentLaunchOptionsResult(let message): message.requestId
+        case .agentBackgroundResult(let message): message.requestId
+        case .agentSourceProjectsResult(let message): message.requestId
+        case .agentSourceCreateOptionsResult(let message): message.requestId
+        case .agentSourceAddProjectResult(let message): message.requestId
+        case .agentSourceCreateResult(let message): message.requestId
+        case .folderReplaceStartResult(let message): message.requestId
+        case .folderReplaceFinishResult(let message): message.requestId
+        case .herdrUpdateCheckResult(let message): message.requestId
+        case .herdrUpdateResult(let message): message.requestId
+        case .herdrUpdateStatusResult(let message): message.requestId
         case .claudeHooksStatusResult(let message): message.requestId
         case .claudeHooksInstallResult(let message): message.requestId
         case .claudeHooksRemoveResult(let message): message.requestId

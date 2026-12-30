@@ -213,7 +213,12 @@ private final class RevokeHost: WebSocketConnecting, WebSocketSession {
                 .replacingOccurrences(of: #""request_id":"r1""#, with: #""request_id":"\#(requestID)""#)
                 .replacingOccurrences(of: #""host_service_version":"0.1.0""#, with: #""host_service_version":"\#(FakeHostService.currentVersion)""#))))
         }
-        guard ["devices.revoke", "permission.answer", "question.answer", "device_approval.answer"].contains(type) else { return }
+        guard
+            [
+                "devices.revoke", "permission.answer", "question.answer", "device_approval.answer", "workspace.rename", "tab.rename",
+                "tab.close", "workspace.close", "worktree.create",
+            ].contains(type)
+        else { return }
         await revokeReceived.open()
         switch script {
         case .sendFails(let error):
@@ -255,5 +260,72 @@ private actor Gate {
         isOpen = true
         waiting.forEach { $0.resume() }
         waiting = []
+    }
+}
+
+/// Workspace／Tab 改名、關閉與建立 worktree(#1735):與上面同一條判斷。
+extension HostRequestOutcomeTests {
+    enum Change: CaseIterable, Sendable {
+        case renameWorkspace, renameTab, closeTab, closeWorkspace, worktree
+
+        var operation: String {
+            switch self {
+            case .renameWorkspace: "workspace.rename"
+            case .renameTab: "tab.rename"
+            case .closeTab: "tab.close"
+            case .closeWorkspace: "workspace.close"
+            case .worktree: "worktree.create"
+            }
+        }
+    }
+
+    private static func changeError(_ change: Change, _ host: RevokeHost, deadlineFiresOnWrite: Bool = false) async -> (any Error)? {
+        let connection = connection(host, deadlineFiresOnRevoke: deadlineFiresOnWrite)
+        do {
+            switch change {
+            case .renameWorkspace: try await connection.renameWorkspace("w1", to: "a")
+            case .renameTab: try await connection.renameTab("w1:t1", to: "a")
+            case .closeTab: try await connection.closeTab("w1:t1")
+            case .closeWorkspace: try await connection.closeWorkspace("w1")
+            case .worktree: _ = try await connection.createWorktree(from: "w1", branch: "a")
+            }
+            return nil
+        } catch {
+            return error
+        }
+    }
+
+    @Test("改動寫出後斷線:結果不明,只送一次", arguments: Change.allCases)
+    func changeDisconnect(change: Change) async {
+        let host = RevokeHost(.disconnects)
+        let error = await Self.changeError(change, host)
+        #expect((error as? HostRequestOutcomeUnknown)?.cause as? HostServiceError == .connectionLost)
+        #expect(host.sent.filter { $0 == change.operation }.count == 1)
+    }
+
+    @Test("改動寫出後等回覆逾時:結果不明", arguments: Change.allCases)
+    func changeTimeout(change: Change) async {
+        let error = await Self.changeError(change, RevokeHost(.silent), deadlineFiresOnWrite: true)
+        #expect((error as? HostRequestOutcomeUnknown)?.cause as? HerdrError == .deadlineExceeded)
+    }
+
+    @Test("改動還沒寫出就失敗:沒有送出", arguments: Change.allCases)
+    func changeNotSent(change: Change) async {
+        let host = RevokeHost(.dialFails(.unreachable))
+        let error = await Self.changeError(change, host)
+        #expect((error as? HostRequestNotSent)?.cause as? HostServiceError == .unreachable)
+        #expect(!host.sent.contains(change.operation))
+    }
+
+    @Test("主機明確拒絕:照主機的原因", arguments: Change.allCases)
+    func changeRejected(change: Change) async {
+        let error = await Self.changeError(change, RevokeHost(.replies(#""type":"error","code":"herdr_error","herdr_code":"nope","message":"no""#)))
+        #expect(error as? HerdrError == .herdr(code: "nope", message: "no"))
+    }
+
+    @Test("主機重啟前沒做完(request_interrupted):結果不明", arguments: Change.allCases)
+    func changeInterrupted(change: Change) async {
+        let error = await Self.changeError(change, RevokeHost(.replies(#""type":"error","code":"request_interrupted","message":"no""#)))
+        #expect(error is HostRequestOutcomeUnknown)
     }
 }

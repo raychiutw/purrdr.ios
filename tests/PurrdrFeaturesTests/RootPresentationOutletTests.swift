@@ -27,6 +27,14 @@ struct RootPresentationOutletTests {
         #expect(outlets.map(\.file) == ["TopNavigationView.swift"], "出口應只有一個:\n\(SourceScan.report(outlets))")
     }
 
+    @Test("Tailscale 登入提示跟著打斷的呈現位置畫,任務 sheet 開著時也看得到")
+    func tailscalePromptFollowsInterruptionPosition() throws {
+        let calls = SourceScan.find([".tailscaleCheckPrompt("], in: SourceScan.files(.features))
+        #expect(calls.map(\.file) == ["Interruptions.swift"], "只由打斷出口畫:\n\(SourceScan.report(calls))")
+        let outlet = try #require(try SourceScan.file("Interruptions.swift").declaration("struct", "InterruptionOutlet"))
+        #expect(outlet.contains(".tailscaleCheckPrompt("))
+    }
+
     @Test("最上層不自己呈現:沒有登記豁免的 sheet、alert、全螢幕、確認對話框")
     func rootHasNoOtherPresentation() throws {
         let root = try SourceScan.file("TopNavigationView.swift")

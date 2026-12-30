@@ -113,6 +113,10 @@ extension ControlSwitchFailure {
             } else {
                 String(localized: "Bypass Permissions isn’t turned on for this chat. Start a new chat with it turned on to use it.")
             }
+        case (_, .refused):
+            String(localized: "The agent turned down this change, so nothing was changed.")
+        case (_, .unconfirmed):
+            String(localized: "The change was sent but never confirmed, so it may already be in effect. Check the current setting before you pick again.")
         case (_, .notApplied):
             String(localized: "The host couldn’t confirm the change. Try again, or check the terminal.")
         case (_, .paneChanged):

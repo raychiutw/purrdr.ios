@@ -1,5 +1,5 @@
 {
-  "description": "Orca journal 項目換成對話訊息的共用案例(raychiutw/purrdr.host#567、#568)。item 是 agentSession 的 journal 項目;messages 是 hello 帶 accepts_agent_messages 時的訊息 [role, parts],without_agent_messages 是沒帶時的。片段格式:agentMessages{direction:received|sent,items[{name?,subject?,body}]}、quiet{}。",
+  "description": "Orca journal 項目換成對話訊息的共用案例(raychiutw/purrdr.host#567)。item 是 agentSession 的 journal 項目;messages 是 hello 帶 accepts_agent_messages 時的訊息 [role, parts],without_agent_messages 是沒帶時的。片段格式:agentMessages{direction:received|sent,items[{name?,subject?,body}]}、quiet{}。",
   "cases": [
     {
       "name": "收到一封信:依欄位範圍取主旨與內文,emoji 與中文以 UTF-16 計",
@@ -419,6 +419,231 @@
           ]
         ]
       ]
+    },
+    {
+      "name": "多封的開頭說明與結尾指示不是信的內容",
+      "item": {
+        "itemId": "orca:mail-1",
+        "revision": 1,
+        "body": {
+          "kind": "message",
+          "role": "user",
+          "blocks": [
+            {
+              "type": "text",
+              "text": "[Orca: 2 messages, oldest first; handle each one.]\n\n──── From: WORKER_1 (worker_1) (handoff) ────\nSubject: 第一封\n內文一\n[Reply: orca orchestration reply --id msg_0 --body '...']\n────────────────────────────────────────────────────────────\n\n──── From: WORKER_2 (worker_2) (handoff) ────\nSubject: 第二封\n內文二\n第二行\n[Payload: {\"taskId\":\"task_1\"}]\n[Reply: orca orchestration reply --id msg_1 --body '...']\n────────────────────────────────────────────────────────────\n[Orca: reply only when it helps.]"
+            }
+          ],
+          "from": {
+            "kind": "agent",
+            "senders": [
+              {
+                "agent": "claude",
+                "relation": "worker",
+                "party": {
+                  "address": "worker_1",
+                  "terminalHandle": null,
+                  "orcaSessionId": null
+                },
+                "name": "甲"
+              },
+              {
+                "agent": "claude",
+                "relation": "worker",
+                "party": {
+                  "address": "worker_2",
+                  "terminalHandle": null,
+                  "orcaSessionId": null
+                },
+                "name": "乙"
+              }
+            ],
+            "orchestration": {
+              "message": "mail-notice",
+              "mailbox": "run:run_1",
+              "dispatchId": null,
+              "messages": [
+                {
+                  "messageId": "msg_0",
+                  "runId": "run_1",
+                  "from": "worker_1"
+                },
+                {
+                  "messageId": "msg_0",
+                  "runId": "run_1",
+                  "from": "worker_2"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "messages": [
+        [
+          "system",
+          [
+            {
+              "type": "agentMessages",
+              "direction": "received",
+              "items": [
+                {
+                  "name": "甲",
+                  "subject": "第一封",
+                  "body": "內文一"
+                },
+                {
+                  "name": "乙",
+                  "subject": "第二封",
+                  "body": "內文二\n第二行"
+                }
+              ]
+            }
+          ]
+        ]
+      ],
+      "without_agent_messages": [
+        [
+          "system",
+          [
+            {
+              "type": "note",
+              "text": "甲\n第一封\n內文一\n\n乙\n第二封\n內文二\n第二行"
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "只告訴 Agent 有信要去看:只知道是誰寄的",
+      "item": {
+        "itemId": "orca:mail-1",
+        "revision": 1,
+        "body": {
+          "kind": "message",
+          "role": "user",
+          "blocks": [
+            {
+              "type": "text",
+              "text": "\nYou have 1 orchestration message (msg_0). Run `orca orchestration check --run run_1`.\n"
+            }
+          ],
+          "from": {
+            "kind": "agent",
+            "senders": [
+              {
+                "agent": "claude",
+                "relation": "worker",
+                "party": {
+                  "address": "worker_1",
+                  "terminalHandle": null,
+                  "orcaSessionId": null
+                },
+                "name": "審查工人"
+              }
+            ],
+            "orchestration": {
+              "message": "mail-notice",
+              "mailbox": "run:run_1",
+              "dispatchId": null,
+              "messages": [
+                {
+                  "messageId": "msg_0",
+                  "runId": "run_1",
+                  "from": "worker_1"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "messages": [
+        [
+          "system",
+          [
+            {
+              "type": "agentMessages",
+              "direction": "received",
+              "items": [
+                {
+                  "name": "審查工人",
+                  "body": ""
+                }
+              ]
+            }
+          ]
+        ]
+      ],
+      "without_agent_messages": [
+        [
+          "system",
+          [
+            {
+              "type": "note",
+              "text": "審查工人"
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "只告訴 Agent 有信要去看,寄件者沒有名字",
+      "item": {
+        "itemId": "orca:mail-1",
+        "revision": 1,
+        "body": {
+          "kind": "message",
+          "role": "user",
+          "blocks": [
+            {
+              "type": "text",
+              "text": "\nYou have 1 orchestration message (msg_0). Run `orca orchestration check --run run_1`.\n"
+            }
+          ],
+          "from": {
+            "kind": "agent",
+            "senders": [
+              {
+                "agent": "claude",
+                "relation": "worker",
+                "party": {
+                  "address": "worker_1",
+                  "terminalHandle": null,
+                  "orcaSessionId": null
+                }
+              }
+            ],
+            "orchestration": {
+              "message": "mail-notice",
+              "mailbox": "run:run_1",
+              "dispatchId": null,
+              "messages": [
+                {
+                  "messageId": "msg_0",
+                  "runId": "run_1",
+                  "from": "worker_1"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "messages": [
+        [
+          "system",
+          [
+            {
+              "type": "agentMessages",
+              "direction": "received",
+              "items": [
+                {
+                  "body": ""
+                }
+              ]
+            }
+          ]
+        ]
+      ],
+      "without_agent_messages": []
     },
     {
       "name": "去掉信封時,後續指令與項目提示也不留",

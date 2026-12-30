@@ -122,6 +122,8 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
     case agentControlsSwitchWorking
     /// 由主機判斷並停止主回合或背景子代理 `agent.stop`(raychiutw/purrdr.host#429、purrdr.ios#1577;`welcome.features` 的 `agent_stop`)。沒有時維持 app 送 Esc。
     case agentStop
+    /// 背景子 Agent 清單 `agent.background` 與只停一個 `agent.stop` 的 target `agent`(raychiutw/purrdr.host#549、purrdr.ios#1722;`welcome.features` 的 `agent_stop_one`)。
+    case agentStopOne
     /// Ultracode 開關:`agent.controls` 的 `ultracode` 與 `agent.controls.switch` 的 `control: ultracode`(raychiutw/purrdr.host#360、purrdr.ios#1448;`welcome.features` 的 `agent_controls_ultracode`)。
     case agentControlsUltracode
     /// 沒有 hook 的 Pane,主機讀畫面判讀「需要你」後以 `agent_requests`(`source: screen`)送來(raychiutw/purrdr.host#346、purrdr.ios#1408;`welcome.features` 的 `screen_requests`)。
@@ -138,6 +140,8 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
     case agentLaunchOptions
     /// 代為安裝或啟動 herdr `herdr.setup`／`herdr.setup.status`(raychiutw/purrdr.host#432、ADR-0040;`welcome.features` 的 `herdr_setup`)。
     case herdrSetup
+    /// 查 herdr 版本、代為更新與查進度 `herdr.update.check`／`herdr.update`／`herdr.update.status`(raychiutw/purrdr.host#575;`welcome.features` 的 `herdr_update`)。
+    case herdrUpdate
     /// 其他對話來源:`hello.accepts_agent_sources` 之後的來源欄位與 `agent_sources.changed`(raychiutw/purrdr.host#438;`welcome.features` 的 `agent_sources`)。
     case agentSources
     /// 帶 `pane_id` 的 `usage.claude`／`usage.codex`:其他對話來源的聊天用的帳號(raychiutw/purrdr.host#522;`welcome.features` 的 `agent_source_usage`)。
@@ -145,6 +149,9 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
     /// 對其他對話來源的 Pane 送 `agent.controls` 與 `agent.controls.switch`(raychiutw/purrdr.host#523;`welcome.features` 的 `agent_source_controls`)。
     /// 只有 herdr 的 `agent_controls*` 旗標不代表其他來源也支援。
     case agentSourceControls
+    /// 在其他對話來源新增專案對話、Bot、Bot 群組 `agent_source.projects`／`create_options`／`add_project`／`create`
+    /// (raychiutw/purrdr.host#524;`welcome.features` 的 `agent_source_create`)。
+    case agentSourceCreate
     /// 每個 ADE 的狀態與版本 `ade.status`(raychiutw/purrdr.host#509;`welcome.features` 的 `ade_status`)。
     case adeStatus
     /// 啟用 Agent `agent_activation.status`／`enable`／`disable`／`register`(raychiutw/purrdr.host#378、ADR-0033;`welcome.features` 的 `agent_activation`)。
@@ -180,6 +187,7 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
         case .agentTerminalFit: "agent_terminal_fit"
         case .agentControlsSwitchWorking: "agent_controls_switch_working"
         case .agentStop: "agent_stop"
+        case .agentStopOne: "agent_stop_one"
         case .agentControlsUltracode: "agent_controls_ultracode"
         case .screenRequests: "screen_requests"
         case .approvalCompleteness: "approval_completeness"
@@ -190,8 +198,10 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
         case .agentSources: "agent_sources"
         case .agentSourceUsage: "agent_source_usage"
         case .agentSourceControls: "agent_source_controls"
+        case .agentSourceCreate: "agent_source_create"
         case .adeStatus: "ade_status"
         case .herdrSetup: "herdr_setup"
+        case .herdrUpdate: "herdr_update"
         case .pairedDeviceDetails: "paired_device_details"
         case .sessionsListAll: "sessions_list_all"
         case .agentLaunchOptions: "agent_launch_options"

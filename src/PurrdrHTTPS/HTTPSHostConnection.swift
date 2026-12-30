@@ -12,8 +12,6 @@ import Synchronization
 public actor HTTPSHostConnection: HostConnection {
     private let deviceToken: @Sendable () async throws -> String?
     private let transport: any HostServiceTransport
-    /// 只停一個背景子代理(#1722);只有 Demo 傳輸有。
-    let subagentStopper: (any SubagentStopping)?
     /// 流量計量(#353):WebSocket 收送的訊息位元組;建立後才接上也算。
     private let trafficSink: TrafficSink
     private let appVersion: String?
@@ -115,7 +113,6 @@ public actor HTTPSHostConnection: HostConnection {
         trafficSink = TrafficSink(traffic)
         self.deviceToken = deviceToken
         self.transport = MeteredHostServiceTransport(base: transport, sink: trafficSink)
-        subagentStopper = transport as? any SubagentStopping
         self.appVersion = appVersion
         self.deviceName = deviceName
         self.heartbeat = heartbeat
@@ -623,7 +620,8 @@ public actor HTTPSHostConnection: HostConnection {
                 try await opened.request {
                     .hello(.init(
                         requestId: $0, protocolVersion: HostServiceProtocol.version, appVersion: appVersion, challenge: challenge,
-                        acceptsHerdrState: true, acceptsAgentSources: true, acceptsAgentMessages: true, deviceName: deviceName))
+                        acceptsHerdrState: true, acceptsAgentSources: true, acceptsAgentSourceControls: true,
+                        acceptsAgentMessages: true, deviceName: deviceName))
                 }
             }
         } catch HerdrError.deadlineExceeded {
@@ -740,7 +738,7 @@ public actor HTTPSHostConnection: HostConnection {
         case .devicePendingApproval: HostServiceError.devicePendingApproval
         // 主機檔案管理(files.*,#1131):`HTTPSHostFileManagement` 的 `filesSend` 直接對應成 `HostFileManagementError`;其他操作收到就是看不懂。
         case .filesOutOfScope, .filesNotFound, .filesAlreadyExists, .filesVersionMismatch, .filesTooLarge, .filesNotUtf8,
-            .filesPermissionDenied, .filesNotFile, .filesNotDirectory, .filesUnsupported,
+            .filesPermissionDenied, .filesNotFile, .filesNotDirectory, .filesUnsupported, .filesDiskFull, .filesInUse, .filesKindMismatch, .filesProtected,
             .codexPaneTitleConfigNotFound, .codexPaneTitleConfigUnsafe, .codexPaneTitlePermissionDenied, .codexPaneTitleFailed: HostServiceError.unexpectedResponse
         case .agentSourceUnavailable: HostServiceError.agentSourceUnavailable(message: message.message)
         // 保留主機的碼:送出與停止據此知道主機什麼都沒做。

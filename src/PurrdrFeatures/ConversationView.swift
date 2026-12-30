@@ -320,14 +320,6 @@ public struct ConversationView: View {
             )
             .ignoresSafeArea(.container, edges: .vertical)
         }
-        // 重新載入、換 session 讀取中:舊訊息留著，頂端只放一條不遮擋的細進度條(#329)。
-        .overlay(alignment: .top) {
-            if model.isRefreshing {
-                ProgressView()
-                    .progressViewStyle(.linear)
-                    .accessibilityIdentifier("conversation.refreshing")
-            }
-        }
         .onChange(of: conversationHeight.arrangementRevision) { listHandle.inputBarArranged() }
         // 跳到最新(#476):顯示只看離底距離。跟隨中新內容撐長的瞬間也會量到很遠,
         // 延遲一下才顯示,避免閃現;閱讀中(往上捲)立刻顯示。位置在輸入列上方正中間(#476)。
@@ -438,13 +430,8 @@ public struct ConversationView: View {
         switch model.phase {
         case .loading:
             VStack(spacing: 20) {
-                // 沒命中快取時先留白約 300 毫秒,一般讀取在這段內完成,不會看到骨架換成列表。
-                if model.showsLoadingSkeleton { loadingSkeleton }
-                // 等超過約 1.5 秒才出現，用系統的 ProgressView(HIG〈Progress indicators〉);
-                // 骨架已經在(它本身在脈動)就不再疊第二個載入指示。
-                if model.showsLoadingIndicator, !model.showsLoadingSkeleton {
-                    ProgressView().accessibilityIdentifier("conversation.loadingIndicator")
-                }
+                // 沒命中快取時先留白約 300 毫秒,一般讀取在這段內完成,不會看到骨架換成列表。載入中只用骨架,不轉圈。
+                if model.showsLoadingSkeleton || model.showsLoadingIndicator { loadingSkeleton }
             }
         case .waitingForSession:
             ContentUnavailableView {
@@ -776,9 +763,8 @@ struct HostPathOpenStatus: View {
                 if let note = AgentImageCardDisplay(state: state).note {
                     noteText(note)
                 } else if state == .loading {
-                    ProgressView()
-                        .accessibilityLabel(Text("Loading image"))
-                        .accessibilityIdentifier("conversation.hostPath.progress")
+                    SkeletonBlock(height: 12)
+                        .skeleton(identifier: "conversation.hostPath.progress", label: "Loading image")
                 }
             } else if let loads {
                 let display = AgentFileOpenDisplay(state: loads.opens[path])

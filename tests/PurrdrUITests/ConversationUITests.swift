@@ -800,6 +800,15 @@ final class ConversationUITests: XCTestCase {
         XCTAssertFalse(app.keyboards.firstMatch.exists, "點註記不該叫出鍵盤")
     }
 
+    /// 冷啟動回到上次的聊天時,列表還沒載入(這裡是主機連不上):要直接看到聊天畫面,不是系統找不到頁面的警告符號。
+    @MainActor
+    func testRestoredChatOpensBeforeTheListLoads() {
+        let app = XCUIApplication.launchUITesting(flags: [.seedUnreachableHost, .seedLastChat])
+        XCTAssertTrue(app.element("composer.text").waitUntilExists(timeout: 10), "沒有打開上次的聊天\n\(app.debugDescription)")
+        app.goBackOnePage()
+        XCTAssertTrue(app.topBarTitle("Chats").waitUntilExists(timeout: 10), "返回後沒有回到列表")
+    }
+
     /// 對話載入中(#114):輸入列與載入完成後在同一個位置(畫面底部),轉圈仍在輸入列上方的中段。
     @MainActor
     func testComposerStaysAtBottomWhileConversationLoads() {

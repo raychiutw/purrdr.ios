@@ -398,6 +398,13 @@ public final class FolderBrowserModel {
             String(localized: "The file changed while it was loading. Try again.")
         case HostFileManagementError.outOfScope:
             String(localized: "This folder isn’t one Purrdr can manage.")
+        case HostFileManagementError.diskFull:
+            String(localized: "This host is out of disk space, so this wasn’t done. Free up some space on the host first.")
+        case HostFileManagementError.inUse:
+            String(localized: "Another app on the host is using this, so this wasn’t done. Close that app, then try again.")
+        // 主機回了認得、但沒有專屬說明的結果(含舊版主機的 `internal_error`):連得上,只是沒做完,不猜原因。
+        case HostFileManagementError.other:
+            String(localized: "The host couldn’t finish this.")
         case HostFolderError.cannotOpen(let detail):
             detail.isEmpty
                 ? String(localized: "Couldn’t open this folder.")

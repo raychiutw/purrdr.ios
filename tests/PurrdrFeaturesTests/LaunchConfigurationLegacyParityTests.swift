@@ -25,6 +25,7 @@ struct LaunchConfigurationLegacyParityTests {
         ("-demoCodexRequests", .codexRequests),
         ("-demoBackgroundAgents", .backgroundAgents), ("-demoBranch", .branch),
         ("-demoHerdrMissing", .herdrMissing), ("-demoHerdrSetupFails", .herdrSetupFails),
+        ("-demoHerdrOutdated", .herdrOutdated), ("-demoHerdrOutdatedByPackageManager", .herdrOutdatedByPackageManager),
     ]
 
     /// 原 `makeMemberSession`／`uiTestingMemberBackend` 的判斷順序。
@@ -71,6 +72,7 @@ struct LaunchConfigurationLegacyParityTests {
         ("-demoOutdatedHostService", [], { $0.hostServiceIsOutdated }),
         ("-uiTestingNoHosts", [], { $0.hasNoHosts }),
         ("-seedDataUsage", [], { $0.seedsDataUsage }),
+        ("-seedLastChat", [], { $0.seedsLastChat }),
         ("-showWelcome", [], { $0.showsWelcome }),
         ("-uiTestingSimulatedVideo", [], { $0.simulatesVideo }),
         ("-uiTestingSimulatedFileUpload", [], { $0.simulatesFileUpload }),

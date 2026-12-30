@@ -266,7 +266,10 @@ private struct ImageViewerPage: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .accessibilityIdentifier("imageViewer.failed")
             } else {
-                ProgressView().tint(.palette(.onMedia)).frame(maxWidth: .infinity, maxHeight: .infinity)
+                SkeletonBlock(height: 280, cornerRadius: 12)
+                    .padding()
+                    .skeleton(identifier: "imageViewer.loading", label: "Loading image")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .task(id: source.id) {

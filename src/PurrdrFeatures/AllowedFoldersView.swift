@@ -51,12 +51,7 @@ struct AllowedFoldersView: View {
     }
 
     private var loading: some View {
-        HStack {
-            ProgressView()
-            Text("Loading…")
-                .foregroundStyle(.palette(.inkSecondary))
-        }
-        .accessibilityIdentifier("files.allowed.loading")
+        RowsSkeleton(identifier: "files.allowed.loading")
     }
 
     private func folders(_ roots: [HostFilesRoot]) -> some View {

@@ -14,13 +14,17 @@ public struct TranscriptDialect: Sendable, Equatable, Hashable {
     public let slashMenu: SlashMenuSource
     /// 有 subagent、workflow 與背景 agents 窗格(Claude Code)。
     public let supportsSubagents: Bool
+    /// 主機可能列得出背景 Agent 並只停一個(`agent.background`,purrdr.ios#1722);能不能由主機回答。
+    public let listsBackgroundAgents: Bool
     /// 有 status line 的 session 狀態檔可讀(Claude Code,#388)。
     public let readsSessionStatus: Bool
 
     init(
         name: String, locator: TranscriptLocator, reportedPathLocator: TranscriptLocator? = nil,
-        slashMenu: SlashMenuSource = .none, supportsSubagents: Bool = false, readsSessionStatus: Bool = false
+        slashMenu: SlashMenuSource = .none, supportsSubagents: Bool = false, readsSessionStatus: Bool = false,
+        listsBackgroundAgents: Bool = false
     ) {
+        self.listsBackgroundAgents = listsBackgroundAgents
         self.name = name
         self.locator = locator
         self.reportedPathLocator = reportedPathLocator
@@ -46,20 +50,20 @@ extension TranscriptDialect {
     /// Claude Code JSONL(§4.1)。
     public static let claude = TranscriptDialect(
         name: "claude", locator: .claude,
-        slashMenu: .discovered, supportsSubagents: true, readsSessionStatus: true
+        slashMenu: .discovered, supportsSubagents: true, readsSessionStatus: true, listsBackgroundAgents: true
     )
 
     /// Antigravity(`agy`)的 step JSONL(§4.4)。
     public static let antigravity = TranscriptDialect(
         name: "antigravity", locator: .antigravity,
         reportedPathLocator: .reportedPath(),
-        slashMenu: .fixed(SlashMenuSource.antigravityCommands), readsSessionStatus: true
+        slashMenu: .fixed(SlashMenuSource.antigravityCommands), readsSessionStatus: true, listsBackgroundAgents: true
     )
 
     /// Codex 的 rollout JSONL(§4.2)。【未實測】
     public static let codex = TranscriptDialect(
         name: "codex", locator: .codex,
-        slashMenu: .fixed(SlashMenuSource.codexCommands)
+        slashMenu: .fixed(SlashMenuSource.codexCommands), listsBackgroundAgents: true
     )
 
     /// 全部的方言。

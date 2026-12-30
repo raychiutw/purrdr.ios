@@ -36,7 +36,7 @@ extension CreationUnavailableReason {
     var text: String {
         switch self {
         case .featureDisabled: String(localized: "Turned off on your host")
-        case .agentNotInstalled: String(localized: "No agent is installed on your host")
+        case .outdated: String(localized: "Needs a newer version on your host")
         case .other: String(localized: "Not available on this host")
         }
     }
@@ -95,10 +95,10 @@ struct NewItemChooserView: View {
 
 /// 專案、Bot、Bot 群組的表單(#1712)。和新增聊天一樣是推入的一頁;有未送出的輸入時離開先確認。
 struct SourceCreationView: View {
-    /// 認得的權限模式(id 是 Claude Code 的模式代號)用 app 既有的名稱,其餘照主機給的。
-    nonisolated static func permissionName(of mode: CreationChoice) -> String {
-        if mode.id == "manual" { return String(localized: "Ask Every Time") }
-        return AgentPermissionMode(rawValue: mode.id)?.displayName ?? mode.name
+    /// 認得的權限模式(Claude Code 的模式代號)用 app 既有的名稱,其餘照主機給的。
+    nonisolated static func permissionName(of mode: String) -> String {
+        if mode == "manual" { return String(localized: "Ask Every Time") }
+        return AgentPermissionMode(rawValue: mode)?.displayName ?? mode
     }
 
     @Bindable var model: SourceCreationModel
@@ -140,6 +140,19 @@ struct SourceCreationView: View {
     var body: some View {
         Form {
             Group {
+                if let failure = model.loadFailure {
+                    Section {
+                        ErrorLabel(failure.text, area: "SourceCreationView", error: failure.descriptor)
+                            .accessibilityIdentifier("newItem.loadError")
+                        Button("Try Again") { Task { await model.load() } }
+                            .listAction()
+                    }
+                }
+                if model.isLoading {
+                    Section {
+                        RowsSkeleton(identifier: "newItem.loading")
+                    }
+                }
                 switch model.kind {
                 case .project: projectSections
                 case .bot: botSections
@@ -167,8 +180,8 @@ struct SourceCreationView: View {
                             .accessibilityIdentifier("newItem.error")
                     }
                 }
-                if let undelivered = model.undelivered {
-                    undeliveredSection(undelivered.message)
+                if let notice = model.notice {
+                    noticeSection(notice)
                 } else {
                     submitSection
                 }
@@ -184,8 +197,13 @@ struct SourceCreationView: View {
         .navigationBarTitleDisplayMode(.large)
         .navigationBarBackButtonHidden(interceptsBack)
         #endif
-        .task(id: ObjectIdentifier(model)) { await model.loadAccess() }
-        .onChange(of: source) { _, source in model.update(source) }
+        .task(id: ObjectIdentifier(model)) { await model.load() }
+        .task(id: model.choicesQuery) { await model.loadChoices() }
+        .onChange(of: source) { _, source in
+            let wasUnavailable = model.unavailableReason != nil
+            model.update(source)
+            if wasUnavailable, model.unavailableReason == nil { Task { await model.load() } }
+        }
         .toolbar {
             if interceptsBack {
                 ToolbarItem(placement: .navigation) {
@@ -226,9 +244,9 @@ struct SourceCreationView: View {
     private var projectSections: some View {
         Section {
             if !model.projects.isEmpty {
-                Picker("Project", selection: $model.location) {
+                Picker("Project", selection: $model.projectID) {
                     ForEach(model.projects) { project in
-                        Text(verbatim: project.name).tag(Optional(CreationRequest.ProjectLocation.project(id: project.id)))
+                        Text(verbatim: project.name).tag(Optional(project.id))
                     }
                 }
                 .pickerStyle(.inline)
@@ -244,10 +262,15 @@ struct SourceCreationView: View {
                             title: Text("Add Another Folder…"), titleLines: 2,
                             detail: chosenFolder.map { .init(text: $0, font: .purrdr(.identifier), identifier: "newItem.chosenFolder") })
                         Spacer(minLength: 8)
-                        // iconColor:exempt 勾選列尾的選中打勾
-                        if chosenFolder != nil { Image(systemName: "checkmark").foregroundStyle(.tint) }
+                        if model.isAddingFolder {
+                            ProgressView()
+                        } else if chosenFolder != nil {
+                            // iconColor:exempt 勾選列尾的選中打勾
+                            Image(systemName: "checkmark").foregroundStyle(.tint)
+                        }
                     }
                 }
+                .disabled(model.isAddingFolder)
                 .accessibilityIdentifier("newItem.addFolder")
             }
         } header: {
@@ -262,7 +285,9 @@ struct SourceCreationView: View {
         if let project = model.selectedProject {
             Section {
                 Picker(String(localized: "Project Workspace Header"), selection: $model.workspaceID) {
-                    Text("New Project Workspace").tag(String?.none)
+                    if project.canAddWorkspace {
+                        Text("New Project Workspace").tag(String?.none)
+                    }
                     ForEach(project.workspaces) { workspace in
                         Text(verbatim: workspace.name).tag(Optional(workspace.id))
                     }
@@ -270,20 +295,29 @@ struct SourceCreationView: View {
                 .pickerStyle(.inline)
                 .labelsHidden()
                 .accessibilityIdentifier("newItem.workspace")
+                if project.canAddWorkspace, model.workspaceID == nil {
+                    TextField("Project Workspace Name", text: $model.newWorkspaceName, prompt: Text("Name the new Workspace"))
+                        .inputFieldTint()
+                        .accessibilityIdentifier("newItem.workspaceName")
+                }
             } header: {
                 header("Project Workspace Header")
             } footer: {
-                Text("A new Workspace is a separate copy of the project, so it won’t affect work in progress.")
+                if project.canAddWorkspace {
+                    Text("A new Workspace is a separate copy of the project, so it won’t affect work in progress.")
+                } else if project.workspaces.isEmpty {
+                    Text("This project has no Workspace you can use. Choose another project.")
+                }
             }
         }
 
         agentSection
 
-        if !model.openModes.isEmpty {
+        if !model.openings.isEmpty {
             Section {
-                Picker("Open As", selection: $model.openMode) {
-                    ForEach(model.openModes, id: \.self) { mode in
-                        Text(mode == .chat ? "Chat" : "Command Line").tag(Optional(mode))
+                Picker("Open As", selection: $model.opening) {
+                    ForEach(model.openings, id: \.self) { opening in
+                        Text(opening == .chat ? "Chat" : "Command Line").tag(opening)
                     }
                 }
                 .pickerStyle(.inline)
@@ -316,9 +350,8 @@ struct SourceCreationView: View {
         }
     }
 
-    private var chosenFolder: String? {
-        if case .folder(let path) = model.location { path } else { nil }
-    }
+    /// 剛加進來、而且還選著的資料夾。
+    private var chosenFolder: String? { model.addedFolder }
 
     // MARK: Bot
 
@@ -339,7 +372,7 @@ struct SourceCreationView: View {
         nameSection
         if !model.projects.isEmpty {
             Section {
-                Picker("Project", selection: $model.botProjectID) {
+                Picker("Project", selection: $model.projectID) {
                     Text("None").tag(String?.none)
                     ForEach(model.projects) { project in
                         Text(verbatim: project.name).tag(Optional(project.id))
@@ -360,8 +393,17 @@ struct SourceCreationView: View {
             Section {
                 Picker("Permissions", selection: $model.permissionMode) {
                     Text("Default").tag(String?.none)
-                    ForEach(model.permissionModes) { mode in
-                        Text(verbatim: Self.permissionName(of: mode)).tag(Optional(mode.id))
+                    ForEach(model.permissionModes, id: \.self) { mode in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(verbatim: Self.permissionName(of: mode))
+                            if model.isPermissionModeUnavailable(mode) {
+                                Text("Not available with this model")
+                                    .font(.footnote)
+                                    .foregroundStyle(.palette(.inkSecondary))
+                            }
+                        }
+                        .tag(Optional(mode))
+                        .selectionDisabled(model.isPermissionModeUnavailable(mode))
                     }
                 }
                 .pickerStyle(.inline)
@@ -412,44 +454,59 @@ struct SourceCreationView: View {
 
     private var agentSection: some View {
         Section {
-            Picker("Agent", selection: $model.agentID) {
-                ForEach(model.agents) { agent in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: agent.name)
-                        if let reason = agent.unavailable {
-                            Text(verbatim: reason == .agentNotInstalled ? String(localized: "Not installed on your host") : reason.text)
-                                .font(.footnote)
-                                .foregroundStyle(.palette(.inkSecondary))
-                        }
-                    }
-                    .tag(agent.id)
-                    .selectionDisabled(agent.unavailable != nil)
+            if model.agents.isEmpty {
+                if !model.isLoading, model.loadFailure == nil {
+                    Text("No agent is available on your host.")
+                        .foregroundStyle(.palette(.inkSecondary))
+                        .accessibilityIdentifier("newItem.noAgents")
                 }
+            } else {
+                Picker("Agent", selection: $model.agentID) {
+                    ForEach(model.agents) { agent in
+                        Text(verbatim: Self.agentName(of: agent.id)).tag(agent.id)
+                    }
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
+                .accessibilityIdentifier("newItem.agent")
             }
-            .pickerStyle(.inline)
-            .labelsHidden()
-            .accessibilityIdentifier("newItem.agent")
         } header: {
             header("Agent")
         }
+    }
+
+    /// app 認得的 Agent 用它的名稱,其他照主機給的。
+    nonisolated static func agentName(of agent: String) -> String {
+        AgentCatalog.profile(for: AgentID(herdrName: agent)).presentation.displayName ?? agent
     }
 
     private var launchOptionsSection: some View {
         LaunchOptionRows(choices: model.launchChoices, model: $model.model, effort: $model.effort, prefix: "newItem")
     }
 
-    private func undeliveredSection(_ message: String) -> some View {
+    private func noticeText(_ problem: SourceCreationModel.Notice.Problem) -> LocalizedStringKey {
+        switch problem {
+        case .messageNotSent: "Created, but your first message wasn’t sent."
+        case .messageUnknown: "Created, but Purrdr can’t tell whether your first message arrived. Check the chat before you send it again."
+        case .appearsLater: "Created. It will show up in your chats shortly."
+        case .chatNotOpened: "Your Bot was created, but its chat wasn’t opened. Open the Bot on your host to start."
+        }
+    }
+
+    private func noticeSection(_ notice: SourceCreationModel.Notice) -> some View {
         Section {
-            Label("Created, but your first message wasn’t sent.", systemImage: "exclamationmark.bubble")
+            Label(noticeText(notice.problem), systemImage: "exclamationmark.bubble")
                 .keepsIconColor()
-                .accessibilityIdentifier("newItem.undelivered")
-            Text(verbatim: message)
-                .textSelection(.enabled)
-            Button("Copy", systemImage: "document.on.document") { Clipboard.copy(message) }
-                .listAction()
-                .accessibilityIdentifier("newItem.copyMessage")
-            Button("Open Chat") {
-                if let created = model.openUndelivered() { onCreated(created) }
+                .accessibilityIdentifier("newItem.notice")
+            if let message = notice.message {
+                Text(verbatim: message)
+                    .textSelection(.enabled)
+                Button("Copy", systemImage: "document.on.document") { Clipboard.copy(message) }
+                    .listAction()
+                    .accessibilityIdentifier("newItem.copyMessage")
+            }
+            Button(notice.paneID == nil ? "Done" : "Open Chat") {
+                if let created = model.openNotice() { onCreated(created) } else { onLeave() }
             }
             .listAction()
             .accessibilityIdentifier("newItem.open")
@@ -498,8 +555,8 @@ private struct SourceFolderPage: View {
     var body: some View {
         if let picker {
             FolderPickerView(model: picker, addsProject: true) { path in
-                model.chooseFolder(path)
                 dismiss()
+                Task { await model.addFolder(path) }
             }
         }
     }

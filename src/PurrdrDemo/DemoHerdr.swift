@@ -5,6 +5,34 @@ struct DemoHerdr {
     private(set) var readiness: HostServiceProtocol.HerdrReadiness = .ready
     private(set) var phase: HostServiceProtocol.HerdrSetupPhase = .idle
     private var failsNextAttempt = false
+    /// 這個情境的 herdr 太舊(#1733):`nil` 是一般版本。
+    private(set) var outdated: Outdated?
+    private(set) var updatePhase: HostServiceProtocol.HerdrUpdatePhase = .idle
+
+    struct Outdated {
+        /// 主機能代為更新;`false` 是由 Homebrew 安裝、只能在主機上自己更新。
+        var byPurrdr: Bool
+    }
+
+    static let oldVersion = "0.9.3"
+    static let newVersion = "0.9.6"
+    static let currentVersion = "0.9.5"
+
+    /// 正在執行的版本;更新只換掉執行檔,執行中的要重新啟動才會換。
+    var runningVersion: String { outdated == nil ? Self.currentVersion : Self.oldVersion }
+    var installedVersion: String {
+        outdated == nil ? Self.currentVersion : updatePhase == .done ? Self.newVersion : Self.oldVersion
+    }
+
+    mutating func startUpdate() {
+        guard updatePhase != .done else { return }
+        updatePhase = .updating
+    }
+
+    /// 每讀一次進度就做完,不靠時間。
+    mutating func advanceUpdate() {
+        if updatePhase == .updating { updatePhase = .done }
+    }
 
     init(scenario: DemoHost.Scenario) {
         switch scenario {
@@ -12,6 +40,8 @@ struct DemoHerdr {
         case .herdrSetupFails:
             readiness = .notInstalled
             failsNextAttempt = true
+        case .herdrOutdated: outdated = .init(byPurrdr: true)
+        case .herdrOutdatedByPackageManager: outdated = .init(byPurrdr: false)
         default: break
         }
     }

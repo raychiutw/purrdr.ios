@@ -17,7 +17,7 @@ public final class CreationForms {
         kind: CreationKind, source: CreationSource, make: () -> SourceCreationModel?
     ) -> SourceCreationModel? {
         let key = source.id + "/" + kind.rawValue
-        if let kept = forms[key], kept.mayAlreadyBeCreated || kept.holdsUndeliveredMessage {
+        if let kept = forms[key], kept.mayAlreadyBeCreated || kept.holdsNotice {
             kept.update(source)
             return kept
         }

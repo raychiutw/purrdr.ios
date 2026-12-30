@@ -46,12 +46,7 @@ public enum NewItemPlan: Equatable, Sendable {
     public static func make(chatToolName: String?, catalog: CreationCatalog?) -> NewItemPlan {
         var sections: [NewItemSection] = []
         for source in catalog?.sources ?? [] {
-            // 不認得的種類略過。
-            let entries = source.offers.compactMap { offer in
-                CreationKind(rawValue: offer.kind).map {
-                    NewItemEntry(.source(sourceID: source.id, kind: $0), unavailable: offer.unavailable)
-                }
-            }
+            let entries = source.offers.map { NewItemEntry(.source(sourceID: source.id, kind: $0.kind), unavailable: $0.unavailable) }
             if !entries.isEmpty { sections.append(.init(id: "source.\(source.id)", title: source.name, entries: entries)) }
         }
         // 一種都用不了、也開不了聊天:走原本的設定引導,不給全灰的選單。

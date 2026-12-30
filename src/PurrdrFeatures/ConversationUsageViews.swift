@@ -45,9 +45,8 @@ struct UsageRingView: View {
     var body: some View {
         ZStack {
             if state == .loading {
-                ProgressView()
-                    .controlSize(.small)
-                    .accessibilityIdentifier("conversation.usage.loading")
+                Circle().stroke(.palette(.separator), lineWidth: lineWidth)
+                    .skeleton(identifier: "conversation.usage.loading")
             } else {
                 Circle().stroke(.palette(.usageTrackInk), lineWidth: lineWidth)
                 if let summary = state.summary {
@@ -59,6 +58,8 @@ struct UsageRingView: View {
             }
         }
         .frame(width: diameter, height: diameter)
+        // 骨架本身不接觸控;載入中整個環仍要能點開面板。
+        .contentShape(Circle())
         .accessibilityHidden(true)
     }
 }

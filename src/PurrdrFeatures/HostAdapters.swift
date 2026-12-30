@@ -68,8 +68,6 @@ struct HostCapabilities {
     var sendWhenDone: HostCapability<any SendWhenDoneHosting>
     /// Claude 的 slash 清單來源(#733):三種連線方式都讀主機服務的 `slash.list`(0.17.0 起,更舊的退回內建清單;#783 起 SSH 與 Demo 也是)。
     var slashDiscovery: HostCapability<any SlashDiscovering>
-    /// 對話來源的新增能力;`nil` 用主機服務連線自己的(目前一律回報沒有)。
-    var creator: (any SourceCreating)? = nil
     var pushInstaller: HostCapability<HostPushInstallerMaker>
     var pushTestSender: HostCapability<HostPushTestSenderMaker>
     /// 主機設定的入口(You should know,#730):SSH 與 Demo 主機有;HTTPS 主機不顯示。
@@ -618,8 +616,6 @@ final class DemoHostAdapter {
     /// Demo 主機的主機服務傳輸(#775);`nil`(測試、舊組合)時 Demo 只走通道。
     private let hostServiceTransport: (any HostServiceTransport)?
     private var hostServiceConnection: HTTPSHostConnection?
-    /// Demo 主機「新增專案、Bot、Bot 群組」的示範(#1712)。
-    private let creator: (any SourceCreating)?
     /// 撥號事件的送出端(與真主機同一條):Demo 與示範主機不是已存的主機、沒有備援,事件送進去會被 `HostsModel` 忽略,
     /// 但所有連線一律接上,不留例外。
     private let dialEvents: @MainActor (ConnectionSlot) -> (@Sendable (DialEvent) -> Void)?
@@ -630,7 +626,7 @@ final class DemoHostAdapter {
 
     init(
         channel: any HostChannel, files: any HostFileFetching, consent: any HostWriteConsentStore,
-        hostServiceTransport: (any HostServiceTransport)? = nil, creator: (any SourceCreating)? = nil,
+        hostServiceTransport: (any HostServiceTransport)? = nil,
         dialEvents: @escaping @MainActor (ConnectionSlot) -> (@Sendable (DialEvent) -> Void)? = { _ in nil }
     ) {
         self.dialEvents = dialEvents
@@ -638,7 +634,6 @@ final class DemoHostAdapter {
         demoFiles = files
         self.consent = consent
         self.hostServiceTransport = hostServiceTransport
-        self.creator = creator
     }
 
     var channel: any HostChannel { demoChannel }
@@ -656,9 +651,7 @@ final class DemoHostAdapter {
         let connection = hostServiceConnection ?? HTTPSHostConnection(transport: hostServiceTransport, deviceToken: { "demo-device-token" })
         if hostServiceConnection == nil { connection.attachDialEvents(dialEvents(Self.demoSlot)) }
         hostServiceConnection = connection
-        var capabilities = viaHostService(channel: demoChannel, connection: connection)
-        capabilities.creator = creator
-        return capabilities
+        return viaHostService(channel: demoChannel, connection: connection)
     }
 
     /// 示範主機(Studio Mac、Build Box):各自的通道;有主機服務傳輸時一樣經協定。

@@ -110,6 +110,7 @@ public actor FakeHostConnection: HostConnection {
         case reportPresence = "pane.report_metadata"
         case agentControls = "agent.controls"
         case agentStop = "agent.stop"
+        case agentBackground = "agent.background"
         case paneScreenState = "pane.screen_state"
         case workspaceRename = "workspace.rename"
         case tabRename = "tab.rename"
@@ -368,6 +369,18 @@ public actor FakeHostConnection: HostConnection {
         if let report = try await takeStub(.agentStop, as: AgentStopReport.self, call: call, params: params) { return report }
         if advertisedFeatures?.contains(.agentStop) != true {
             throw HostServiceError.hostServiceUpdateRequired(.agentStop, installedVersion: nil)
+        }
+        typedCalls.append(call)
+        throw FakeHostConnectionError.unexpectedRequest(call)
+    }
+
+    public func backgroundAgents(paneID: String) async throws -> BackgroundAgentList {
+        let call = "backgroundAgents \(paneID)"
+        if let list = try await takeStub(.agentBackground, as: BackgroundAgentList.self, call: call, params: ["pane_id": paneID]) {
+            return list
+        }
+        if advertisedFeatures?.contains(.agentStopOne) != true {
+            throw HostServiceError.hostServiceUpdateRequired(.agentStopOne, installedVersion: nil)
         }
         typedCalls.append(call)
         throw FakeHostConnectionError.unexpectedRequest(call)

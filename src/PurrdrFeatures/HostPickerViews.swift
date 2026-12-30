@@ -105,37 +105,23 @@ private struct LoginShellContent: View {
     }
 }
 
-/// 檔案 tab 的檔案瀏覽:換主機就從那台的家目錄重新開始(#245)。每一層資料夾是 push(#620),路徑由 `FilesTab` 的 `NavigationStack` 持有。
-struct FilesScreen: View {
-    let hosts: HostsModel
-    let picker: HostPickerModel
-    let actions: TabTopBarActions
-    @Binding var path: [FolderRoute]
-
-    var body: some View {
-        FilesContent(model: hosts.member(for: picker.selection).folderBrowser(), picker: picker, actions: actions, path: $path)
-            .id(picker.selection)
-            .onChange(of: picker.selection) { path = [] }
-    }
-}
-
-private struct FilesContent: View {
+/// 檔案 tab 的資料夾頁:持有第一層的 model,登記每一層資料夾的目的地(#620)。路徑由 `FilesTab` 的 `NavigationStack` 持有。
+struct FolderPages<Root: View>: View {
     @State private var model: FolderBrowserModel
-    let picker: HostPickerModel
-    let actions: TabTopBarActions
     @Binding var path: [FolderRoute]
+    let root: (FolderBrowserModel) -> Root
 
-    init(model: @autoclosure () -> FolderBrowserModel, picker: HostPickerModel, actions: TabTopBarActions, path: Binding<[FolderRoute]>) {
+    init(model: @autoclosure () -> FolderBrowserModel, path: Binding<[FolderRoute]>, @ViewBuilder root: @escaping (FolderBrowserModel) -> Root) {
         _model = State(wrappedValue: model())
-        self.picker = picker
-        self.actions = actions
         _path = path
+        self.root = root
     }
 
     var body: some View {
-        FolderBrowserView(model: model, level: .root(hostPicker: picker, actions: actions), path: $path, rootPath: model.path)
+        root(model)
             .navigationDestination(for: FolderRoute.self) { route in
-                FolderLevelView(parent: model, route: route, path: $path)
+                // 連線重建後第一層換了 model:已推入的資料夾也換成新連線的,留在同一個資料夾。
+                FolderLevelView(parent: model, route: route, path: $path).id(ObjectIdentifier(model))
             }
     }
 }

@@ -66,9 +66,7 @@ struct CrossHostUsageView: View {
     private var emptyState: some View {
         Section {
             if model.isLoading {
-                ProgressView()
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .accessibilityIdentifier("crossHostUsage.loading")
+                RowsSkeleton(identifier: "crossHostUsage.loading")
             } else {
                 Text(guide.message.text)
                     .foregroundStyle(.palette(.inkSecondary))

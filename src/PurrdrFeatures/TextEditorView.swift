@@ -101,7 +101,7 @@ struct TextEditorView: View {
         @Bindable var model = model
         switch model.phase {
         case .loading:
-            ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            PageSkeleton(identifier: "files.editor.loading")
         case .failed(let error):
             VStack(spacing: 12) {
                 ErrorLabel(error.text, area: "TextFileEditor", error: error.descriptor)

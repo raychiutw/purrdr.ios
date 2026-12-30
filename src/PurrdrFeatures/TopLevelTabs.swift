@@ -81,14 +81,32 @@ struct FilesTab: View {
                     message: "Add a host to browse its files.", identifier: "files.noHost")
                     .topBarPage(unavailableContent(picker: nil))
             } else {
-                FileManagementGateView(
-                    gate: hosts.selectedFileManagementGate,
-                    switchModel: hosts.selectedFileManagementSwitch, isSelected: isSelected,
-                    unavailableContent: { unavailableContent(picker: hosts.screens.selectedHostPicker()) },
-                    available: { FilesScreen(hosts: hosts, picker: hosts.screens.selectedHostPicker(), actions: actions, path: $folderPath) })
-                    .id(hosts.selection)
+                let gate = hosts.selectedFileManagementGate
+                // 資料夾頁登記在閘門外層:檢查中或離線時,已經推入的資料夾仍有頁面可畫(否則系統顯示黃色警告符號)。
+                FolderPages(model: hosts.member(for: hosts.selection).folderBrowser(), path: $folderPath) { browser in
+                    FileManagementGateView(
+                        gate: gate,
+                        switchModel: hosts.selectedFileManagementSwitch, isSelected: isSelected,
+                        unavailableContent: { unavailableContent(picker: hosts.screens.selectedHostPicker()) },
+                        available: {
+                            FolderBrowserView(
+                                model: browser, level: .root(hostPicker: hosts.screens.selectedHostPicker(), actions: actions),
+                                path: $folderPath, rootPath: browser.path)
+                        })
+                }
+                // 換主機,或同一台主機的連線重建(閘門是新的)就換一個 model。
+                .id(FilesStackID(host: hosts.selection, gate: ObjectIdentifier(gate)))
+                // 不能再看檔案了(關掉開關、主機服務太舊):退回說明那一頁。
+                .onChange(of: gate.state) { _, state in
+                    switch state {
+                    case .switchedOff, .needsNewerHostService: folderPath = []
+                    case .available, .checking, .offline: break
+                    }
+                }
             }
         }
+        .onChange(of: hosts.selection) { folderPath = [] }
+        .onChange(of: hosts.hasNoHostToShow) { folderPath = [] }
         .task(id: reveal) { applyReveal() }
     }
 
@@ -110,6 +128,11 @@ struct FilesTab: View {
             plus: AnyView(TopBarPlusButton(title: "Upload File", identifier: "files.upload") {}.disabled(true)),
             search: TopBarContent.Search(text: $unavailableQuery, focus: $unavailableSearchFocused, identifier: "files.search"))
     }
+}
+
+private struct FilesStackID: Hashable {
+    let host: HostSelection
+    let gate: ObjectIdentifier
 }
 
 /// 流量 tab:原「數據用量」頁(#354)的新位置。大標題「流量」,右側只有電腦圖示圓鈕(篩選主機)。
@@ -140,9 +163,7 @@ private struct FileManagementGateView<Available: View>: View {
             case .available:
                 available()
             case .checking:
-                ProgressView()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .accessibilityIdentifier("files.checking")
+                PageSkeleton(identifier: "files.checking")
                     .topBarPage(unavailableContent())
             case .needsNewerHostService(let installed):
                 ContentUnavailableView {

@@ -201,10 +201,6 @@ public final class ConversationModel {
 
     /// Claude 的背景 agents 窗格(F10「背景 agents 列」),由主機判讀(`pane.screen_state` 的 agents_pane,ADR-0037);沒有窗格是 `nil`。
     public private(set) var agentsPane: ReportedAgentsPane?
-    /// 最近一次讀窗格是主機看不懂(不是沒有):此時 `agentsPane` 為 `nil` 不代表子 Agent 結束了(#1722)。
-    private var agentsPaneUnreadable = false
-    /// 取得目前清單時的 session;停某一個時送的就是它。
-    private var agentsPaneSession: String?
     /// 上次讀到窗格的時間：執行中列的經過時間 = 畫面值 + 之後經過的秒數。
     public private(set) var agentsPaneReadAt: Date?
 
@@ -298,6 +294,12 @@ public final class ConversationModel {
     /// 任務文字與某張 subagent 卡描述**完全相同**時，背景 agents 列可以打開那張卡的對話紀錄。
     public func subagentCard(forTask task: String) -> SubagentCard? {
         for case .subagent(let card) in items where card.title == task { return card }
+        return nil
+    }
+
+    /// 同一個子 Agent 的卡(`agent_id` 與委派結果的相同);打開它的對話紀錄用,不靠名稱。
+    public func subagentCard(forAgentID agentID: String) -> SubagentCard? {
+        for case .subagent(let card) in items where card.agentID == agentID { return card }
         return nil
     }
 
@@ -1055,6 +1057,7 @@ public final class ConversationModel {
         screens.readState = { [weak self] want in await self?.readScreenState(want) }
         slash.update(draft: draft, caret: draftCaret)
         controlSwitcher.host = self
+        backgroundSubagents.host = self
         feed.onEvent = { [weak self] event in self?.handle(event) }
         feed.onCachedOrigin = { [weak self] origin in self?.cachedOrigin = origin }
         feed.onPathChange = { [weak self] path in
@@ -1382,8 +1385,14 @@ public final class ConversationModel {
         currentAgent = snapshot.agents.first { $0.paneID == paneID }
         controlSwitcher.noteSession(controlSessionKey)
         if currentAgent != nil { awaitsNewAgent = false }
-        // 清單與停止識別碼只屬於取得它們的那個 session(#1722)。
-        if currentAgent?.sessionID != agentsPaneSession { dropSubagentList() }
+        // 背景子 Agent 清單只屬於取得它的那個 session(#1722);清單開著就重讀。
+        let changedSession = backgroundSubagents.noteSession(currentAgent?.sessionID)
+        if changedSession {
+            agentsPane = nil
+            agentsPaneReadAt = nil
+        }
+        await backgroundSubagents.refreshCapability()
+        if changedSession { await backgroundSubagents.reloadIfShown() }
         guard let agent = currentAgent else {
             if awaitsNewAgent {
                 awaitsNewAgent = false
@@ -1523,24 +1532,7 @@ public final class ConversationModel {
         defer { lastPolledStatus = agentStatus }
         guard agentsPaneRequested, let state = await screens.screenState(for: .agentsPane), let reading = state.agentsPane else { return }
         agentsPane = reading.value
-        agentsPaneUnreadable = reading == .unknown || reading == .unsupported
         agentsPaneReadAt = clock.now()
-        agentsPaneSession = currentAgent?.sessionID
-    }
-
-    /// 換了 session:舊清單、停止識別碼與上一次的結果都不再適用;確認還開著就說明對象已變、不送。
-    /// 那句說明留到使用者收掉:清單丟掉後每一輪輪詢都會再進來一次,不能把它清掉。
-    private func dropSubagentList() {
-        agentsPane = nil
-        agentsPaneReadAt = nil
-        agentsPaneUnreadable = false
-        agentsPaneSession = nil
-        if let request = subagentStopRequest {
-            subagentStop = SubagentStop(request: request, outcome: .targetChanged)
-            subagentStopRequest = nil
-        } else if subagentStop?.outcome != .targetChanged {
-            subagentStop = nil
-        }
     }
 
     /// 有 agent 但沒有 session id:等待;80 秒後變缺少。agent 在等回答時 id 要等回答後才來，計時歸零(R-I08)。
@@ -2310,67 +2302,32 @@ public final class ConversationModel {
         setEcho(echoID, state: .sent)
     }
 
-    public private(set) var subagentStopRequest: SubagentStopRequest?
-    public private(set) var subagentStop: SubagentStop?
-    /// 停某一個的請求還在路上(到主機回覆或逾時);期間停止全部與強制結束都不能送。
-    public private(set) var isStoppingSubagent = false
-    /// 清單看得到、但現在不能停的原因。
-    public var subagentStopLock: SubagentStopLock? {
-        if isReadOnly { return .readOnly }
-        if isOffline { return .offline }
-        if isStopping { return .stoppingAll }
-        // 「需要你」的 agent 永不中斷(F6.7)。
-        return agentStatus == .blocked ? .needsAnswer : nil
+    // MARK: 背景子 Agent(#1722)
+
+    /// 清單與只停一個的狀態;這裡只轉接。
+    package let backgroundSubagents = BackgroundSubagents()
+
+    public var backgroundReading: BackgroundAgentsReading? { backgroundSubagents.reading }
+    public var stoppableAgents: [BackgroundAgentList.Agent]? { backgroundSubagents.stoppableAgents }
+    /// 沒有畫面清單的 Agent(Codex、Antigravity):主機有能力就給入口,打開才問,不增加固定輪詢。
+    public var offersBackgroundAgentList: Bool {
+        guard features.herdrPane, backgroundSubagents.hostStopsOne,
+            let dialect = AgentCatalog.profile(forHerdrName: agentKind ?? "").transcript
+        else { return false }
+        return dialect.listsBackgroundAgents && !dialect.supportsSubagents
     }
-
-    /// 現在可以停某一個:沒有停止原因,也沒有另一個停止在路上。
-    public var canStopSubagent: Bool {
-        features.stop && features.herdrPane && subagentStopLock == nil && !isStoppingSubagent
-    }
-
-    /// 只停一個(#1722):先問;沒有停止識別碼的列不能單獨停。
-    public func requestSubagentStop(_ row: ReportedAgentsPane.Row) {
-        guard canStopSubagent, let stopID = row.stopID else { return }
-        subagentStopRequest = SubagentStopRequest(
-            stopID: stopID, kind: row.kind, task: row.task, session: agentsPaneSession)
-    }
-
-    public func cancelSubagentStop() { subagentStopRequest = nil }
-
-    /// 確認停這一個:先同步取走確認再開 Task(#1002)。確認期間清單變了就不送,不改停別的。
+    public var subagentStopRequest: SubagentStopRequest? { backgroundSubagents.request }
+    public var subagentStop: SubagentStop? { backgroundSubagents.stop }
+    public var isStoppingSubagent: Bool { backgroundSubagents.isStopping }
+    public var subagentStopLock: SubagentStopLock? { backgroundSubagents.lock }
+    public var canStopSubagent: Bool { backgroundSubagents.canStop }
+    public func openBackgroundAgents() async { await backgroundSubagents.open() }
+    public func closeBackgroundAgents() { backgroundSubagents.close() }
+    public func requestSubagentStop(_ agent: BackgroundAgentList.Agent) { backgroundSubagents.requestStop(agent) }
+    public func cancelSubagentStop() { backgroundSubagents.cancelStop() }
     @discardableResult
-    public func acceptSubagentStop() -> Task<Void, Never>? {
-        guard let request = subagentStopRequest else { return nil }
-        subagentStopRequest = nil
-        guard canStopSubagent else { return nil }
-        guard let row = agentsPane?.rows.first(where: { $0.stopID == request.stopID }) else {
-            subagentStop = SubagentStop(request: request, outcome: agentsPaneUnreadable ? .unreadable : .alreadyEnded)
-            return nil
-        }
-        guard row.kind == request.kind, row.task == request.task else {
-            subagentStop = SubagentStop(request: request, outcome: .targetChanged)
-            return nil
-        }
-        subagentStop = SubagentStop(request: request, outcome: nil)
-        isStoppingSubagent = true
-        return Task { await performSubagentStop(request) }
-    }
-
-    /// 收掉結果;停止中不收。
-    public func dismissSubagentStop() {
-        if subagentStop?.outcome != nil { subagentStop = nil }
-    }
-
-    private func performSubagentStop(_ request: SubagentStopRequest) async {
-        let delivery = delivery, paneID = paneID
-        let outcome = await withinStopTimeout {
-            await delivery.stopSubagent(paneID: paneID, stopID: request.stopID, session: request.session)
-        } ?? .unconfirmed
-        isStoppingSubagent = false
-        // 途中換了對話就不寫。
-        guard subagentStop == SubagentStop(request: request, outcome: nil) else { return }
-        subagentStop?.outcome = outcome
-    }
+    public func acceptSubagentStop() -> Task<Void, Never>? { backgroundSubagents.acceptStop() }
+    public func dismissSubagentStop() { backgroundSubagents.dismiss() }
 
     /// 只剩背景子代理在跑,等使用者確認要不要停(畫面是確認對話框,#1577)。
     public private(set) var backgroundStopRequest: BackgroundStopRequest?
@@ -2442,23 +2399,24 @@ public final class ConversationModel {
             let asksHost = features.herdrPane ? await client.hostAdvertises(.agentStop) == true : true
             setStopPhase(asksHost ? .unconfirmed : .stillWorking)
         }
+        if target == .background { await backgroundSubagents.reloadIfShown() }
     }
 
     /// 停止中超過 `stopTimeout` 回 `nil`(當成仍在工作，不讓轉圈停在原地)。
     private func stopWithinTimeout(_ target: AgentStopTarget) async -> StopOutcome? {
         let delivery = delivery, paneID = paneID, session = boundSessionID ?? knownSessionID, herdr = features.herdrPane
-        return await withinStopTimeout {
+        return await withinStopTimeout(Self.stopTimeout) {
             await delivery.stop(paneID: paneID, target: target, session: session, allowsKeyFallback: herdr)
         }
     }
 
     /// 停止類請求共用的期限:超過回 `nil`。
-    private func withinStopTimeout<Value: Sendable>(_ request: @escaping @Sendable () async -> Value) async -> Value? {
+    private func withinStopTimeout<Value: Sendable>(_ timeout: Duration, _ request: @escaping @Sendable () async -> Value) async -> Value? {
         let sleep = sleep
         return await withTaskGroup(of: Value?.self) { group in
             group.addTask { await request() }
             group.addTask {
-                try? await sleep(Self.stopTimeout)
+                try? await sleep(timeout)
                 return nil
             }
             let first = await group.next() ?? nil
@@ -3193,26 +3151,6 @@ public enum StopPhase: Sendable, Equatable {
     case refused
 }
 
-/// 等使用者確認要停的那一個背景子 Agent(#1722):記下確認當下看到的內容,之後清單變了也認得出。
-public struct SubagentStopRequest: Sendable, Equatable {
-    public var stopID: String
-    public var kind: String
-    public var task: String
-    /// 使用者看到清單時的 session。
-    public var session: String?
-}
-
-/// 一次「只停一個」的進度;`outcome` 為 `nil` 是停止中。
-public struct SubagentStop: Sendable, Equatable {
-    public var request: SubagentStopRequest
-    public var outcome: SubagentStopOutcome?
-}
-
-/// 清單看得到、但現在不能停的原因。
-public enum SubagentStopLock: Sendable, Equatable {
-    case readOnly, offline, needsAnswer, stoppingAll
-}
-
 /// 只剩背景子代理在跑:停之前先問使用者(#1577)。`shells` 是停不掉的背景指令。
 public struct BackgroundStopRequest: Sendable, Equatable {
     public var agents: Int
@@ -3351,6 +3289,24 @@ extension ConversationModel {
         case .entriesRevision: entriesRevision &+= 1
         case .onTranscriptWork: onTranscriptWork = {}
         }
+    }
+}
+
+// MARK: - 背景子 Agent 要的聊天狀態(#1722)
+
+extension ConversationModel: BackgroundSubagentsHost {
+    package var hasHerdrPane: Bool { features.herdrPane }
+
+    package var offersSubagentStop: Bool { features.stop && features.herdrPane }
+
+    package var hasAgent: Bool { currentAgent != nil }
+
+    package func advertisesSubagentStop() async -> Bool? { await client.hostAdvertises(.agentStopOne) }
+
+    package func backgroundAgentList() async throws -> BackgroundAgentList { try await client.backgroundAgents(paneID: paneID) }
+
+    package func stopSubagent(agentID: String, session: String?) async -> SubagentStopResult {
+        await delivery.stopSubagent(paneID: paneID, agentID: agentID, session: session)
     }
 }
 
