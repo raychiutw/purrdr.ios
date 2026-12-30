@@ -40,7 +40,7 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(ledger.label.contains("On Demo, ledger"), "列的朗讀句沒有主機與 workspace:\(ledger.label)")
             // 第一次載入既有的動態只當基準(完成的 ledger、一開始就需要你的 weather-app 都不是未看過)。
             // 否定斷言只在句子格式確定存在時才有意義:有正向案例(下面 notes 句首是 New Activity),這裡先確認句子以 Tab 名稱開頭。
-            // 字重本身無法由 UI 測試讀取,由截圖(PR 證據)與單元層(`ChatSeenTests`、`ChatRowContent.hasUnseenActivity`)證明。
+            // 字重本身無法由 UI 測試讀取,由截圖(PR 證據)與單元層(`ChatSeenTests`、`ChatRowContent.showsNewActivity`)證明。
             XCTAssertTrue(ledger.label.hasPrefix("Tab 1, "), "列的朗讀句格式不對:\(ledger.label)")
             XCTAssertFalse(ledger.label.contains("New Activity"), "第一次載入時既有的完成不該算未看過:\(ledger.label)")
         }
@@ -76,6 +76,21 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.element("pinned.header").waitUntilGone(timeout: 10), "長按取消後已釘選組還在")
             XCTAssertTrue(app.reveal(ledger), "取消釘選後列不見了")
         }
+        step("標成已讀、標成未讀(#1721)") {
+            @MainActor func row() -> XCUIElement { app.element("spaces.tab.demo/w1:t1") }
+            XCTAssertTrue(app.reveal(row()))
+            // ledger 從沒打開過、有 Agent 的回覆:算未讀(狀態是完成)。
+            row().press(forDuration: 1.0)
+            let read = app.buttons["Mark as Read"].firstMatch
+            XCTAssertTrue(read.waitUntilExists(timeout: 10), "未讀的列選單沒有「Mark as Read」")
+            read.tap()
+            XCTAssertTrue(UITestWait.until(timeout: 10) { row().label.contains("Idle") }, "標成已讀後列沒有變閒置:\(row().label)")
+            row().press(forDuration: 1.0)
+            let unread = app.buttons["Mark as Unread"].firstMatch
+            XCTAssertTrue(unread.waitUntilExists(timeout: 10), "已讀的列選單沒有「Mark as Unread」")
+            unread.tap()
+            XCTAssertTrue(UITestWait.until(timeout: 10) { row().label.contains("New Activity") && row().label.contains("Done") }, "標成未讀後列沒有「New Activity」與完成:\(row().label)")
+        }
         step("即時動態:長按選聊天、設定頁列出並移除、再回來選單變回「顯示」(#1228)") {
             XCTAssertFalse(app.element("liveActivity.hint").exists, "UI 測試視為已看過說明提示,不該擋在列表最上面")
             XCTAssertTrue(app.reveal(app.element("spaces.tab.demo/w1:t1")))
@@ -94,8 +109,8 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.reveal(app.element("spaces.tab.demo/w1:t1")), "回到聊天 tab 後列不見了")
             app.element("spaces.tab.demo/w1:t1").press(forDuration: 1.0)
             XCTAssertTrue(app.buttons["Show in Live Activity"].firstMatch.waitUntilExists(timeout: 10), "移除後選單沒有變回「Show in Live Activity」")
-            // 關掉選單。
-            app.tap()
+            // 關掉選單:點選單以外的地方(畫面正中央落在選單項目上,會誤按到釘選)。
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
             XCTAssertTrue(app.reveal(ledger), "關掉選單後列不見了")
         }
         step("搜尋篩選列表") {
@@ -397,6 +412,38 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertFalse(app.element("approval.allowOnce").exists, "內容不完整不該能允許")
             deny.tap()
             XCTAssertTrue(app.element("approval.card").waitUntilGone(timeout: 10), "拒絕後核准卡還在")
+        }
+        step("只停一個背景子 Agent:寫出是哪一個,確認後停那一個(#1722)") {
+            let text = app.element("composer.text")
+            text.tapWhenReady()
+            text.typeEnglish("ask subagents")
+            app.element("composer.send").tap()
+            app.dismissKeyboard()
+            app.conversationMoreItem("menu.backgroundAgents").tap()
+            app.buttons["subagent.stop.0"].firstMatch.tapWhenReady()
+            XCTAssertTrue(app.staticTexts["Stop “Review the export tests”?"].waitUntilExists(timeout: 10), "確認沒有寫出是哪一個")
+            app.buttons["subagent.stop.confirm"].firstMatch.tap()
+            let result = app.element("subagent.stop.result")
+            XCTAssertTrue(result.wait(for: NSPredicate(format: "label CONTAINS 'Stopped “Review the export tests”'"), timeout: 15), "沒有停止結果")
+            app.buttons["sheet.close"].firstMatch.tapWhenReady()
+        }
+        step("離線內容:看得到讀過的聊天,清除前先確認(#1724)") {
+            app.buttons["BackButton"].firstMatch.tapWhenReady()
+            app.openSettingsPage("offlineContent")
+            XCTAssertTrue(app.element("settings.offline.toggle").waitUntilExists(timeout: 10), "沒有「保留離線內容」開關")
+            let chats = app.element("settings.offline.chats")
+            XCTAssertTrue(UITestWait.until(timeout: 10) { chats.exists && !chats.label.hasSuffix("0") && chats.label.contains(where: \.isNumber) }, "沒有列出讀過的聊天數:\(chats.label)")
+            app.buttons["settings.offline.clear"].firstMatch.tap()
+            let confirm = app.buttons["Clear"].firstMatch
+            XCTAssertTrue(confirm.waitUntilExists(timeout: 10), "清除前沒有確認")
+            confirm.tap()
+            XCTAssertTrue(UITestWait.until(timeout: 10) { chats.label.hasSuffix("0") }, "清除後聊天數不是 0:\(chats.label)")
+            let toggle = app.switches["settings.offline.toggle"].firstMatch
+            toggle.tapSwitchControl()
+            let turnOff = app.buttons["Turn Off and Delete"].firstMatch
+            XCTAssertTrue(turnOff.waitUntilExists(timeout: 10), "關閉前沒有確認")
+            turnOff.tap()
+            XCTAssertTrue(UITestWait.until(timeout: 10) { toggle.value as? String == "0" }, "確認後開關沒有關上")
         }
     }
 
@@ -906,6 +953,13 @@ final class DailySmokeUITests: XCTestCase {
             app.buttons["welcome.demo"].tap()
             XCTAssertTrue(app.reveal(app.element("spaces.tab.demo/w1:t1")), "沒有回到列表")
         }
+        step("「＋」先選要新增什麼(#1712)") {
+            app.buttons["toolbar.newChat"].firstMatch.tapWhenReady()
+            XCTAssertTrue(app.buttons["Bot Group"].firstMatch.waitUntilExists(timeout: 10), "「＋」沒有選單")
+            XCTAssertTrue(app.buttons["Project"].firstMatch.exists && app.buttons["Bot"].firstMatch.exists, "選單少了種類")
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72)).tap()
+            XCTAssertTrue(app.buttons["Bot Group"].firstMatch.waitUntilGone(timeout: 5), "選單沒有收起")
+        }
         step("其他來源的對話:列上寫明來源,長按沒有改名與關閉(#1601)") {
             let row = app.element("spaces.tab.demo/orca:demo-1")
             XCTAssertTrue(app.reveal(row), "沒有 Orca 那一列")
@@ -922,18 +976,45 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.buttons["Pin"].firstMatch.waitUntilGone(timeout: 5), "選單沒有收起")
             XCTAssertTrue(UITestWait.until(timeout: 5) { row.isHittable }, "選單收起後點不到列")
         }
-        step("其他來源的對話:可以讀、送訊息與停止,沒有附件、終端機與用量(#1602、#1605)") {
+        step("Agent 之間的訊息是卡片、點開看全文;沒事可報是淡色一行;有建議的下一句(#1727、#1728)") {
             app.element("spaces.tab.demo/orca:demo-1").tapWhenReady()
+            let quiet = app.element("conversation.quiet")
+            XCTAssertTrue(quiet.waitUntilExists(timeout: 10), "沒有「沒有要回報的事」")
+            let merged = app.buttons.matching(identifier: "conversation.agentMail")
+                .matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "Docs Bot", "Review Bot")).firstMatch
+            XCTAssertTrue(app.reveal(merged), "沒有收成一張的訊息卡")
+            XCTAssertTrue(merged.label.contains("2 messages"), merged.label)
+            merged.tapWhenReady()
+            XCTAssertTrue(app.element("agentMail.copy").waitUntilExists(timeout: 5), "全文沒有拷貝鈕")
+            XCTAssertTrue(app.staticTexts["No duplicate entries are left."].exists, "沒有全文")
+            app.element("sheet.close").tap()
+            XCTAssertTrue(app.element("agentMail.copy").waitUntilGone(timeout: 5), "全文沒有收起")
+            let sent = app.buttons.matching(identifier: "conversation.agentMail")
+                .matching(NSPredicate(format: "label BEGINSWITH %@", "To Review Bot")).firstMatch
+            XCTAssertTrue(sent.exists, "沒有寄出的卡")
+            // 只有一封時寄件者在標題之外,內文區也要有:最大字級的標題會被截掉。
+            sent.tapWhenReady()
+            XCTAssertTrue(app.staticTexts["agentMail.sender"].waitUntilExists(timeout: 5), "全文內容區沒有寄件者")
+            app.element("sheet.close").tap()
+            XCTAssertTrue(app.element("agentMail.copy").waitUntilGone(timeout: 5), "全文沒有收起")
+        }
+        step("其他來源的對話:可以讀、送訊息與停止、看用量,沒有附件與終端機(#1602、#1605、#1712)") {
             let reply = app.element("conversation.agent")
             XCTAssertTrue(reply.waitUntilExists(timeout: 10), "沒有讀到對話")
-            XCTAssertFalse(app.element("conversation.more").exists, "沒有資料時不該有「⋯」")
             XCTAssertFalse(app.element("composer.attach").exists, "不該有附件")
-            XCTAssertFalse(app.element("conversation.usage").exists, "不該有用量環")
             XCTAssertFalse(app.element("terminal.open").exists, "不該有終端機")
+            // 用量環與面板和 herdr 的聊天一樣:context 與這段對話帳號的方案用量(#1712)。
+            app.buttons["conversation.usage"].firstMatch.tapWhenReady()
+            XCTAssertTrue(app.element("usage.sheet.context").waitUntilExists(timeout: 10), "沒有 context 用量")
+            XCTAssertTrue(app.reveal(app.element("usage.sheet.fiveHour")), "沒有方案用量")
+            app.element("panel.close").tapWhenReady()
+            XCTAssertTrue(app.element("usage.sheet.fiveHour").waitUntilGone(timeout: 5), "用量面板沒有收起")
             let text = app.element("composer.text")
             XCTAssertTrue(text.waitUntilExists(timeout: 5), "沒有輸入框")
-            text.tap()
-            text.typeEnglish("Add basil too.")
+            let suggestion = app.element("conversation.suggestion")
+            XCTAssertTrue(suggestion.waitUntilExists(timeout: 5), "沒有建議提示詞")
+            suggestion.tap()
+            XCTAssertEqual(text.value as? String, "Add the harvest months too.")
             app.element("composer.send").tap()
             app.dismissKeyboard()
             let stop = app.element("composer.stop")
@@ -964,7 +1045,8 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(screen.wait(timeout: 10) { ($0.value as? String)?.contains("plan-beds") == true }, "畫面沒畫出來")
             XCTAssertFalse(app.element("chat.open").exists, "讀不了對話,不該能切到聊天")
             let panner = app.scrollViews["terminal.panner"]
-            XCTAssertFalse(panner.exists, "照手機寬度排時不該要左右捲")
+            // 剛開啟時格數可能還在量,會短暫照主機的格數排:等它收起,不在那一瞬間斷言。
+            XCTAssertTrue(panner.waitUntilGone(timeout: 10), "照手機寬度排時不該要左右捲")
             // Demo 以 Tab 鍵模擬電腦收回控制。
             app.element("terminal.key.tab").tapWhenReady()
             let takeOver = app.element("terminal.takeOver")
@@ -988,6 +1070,12 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(text.label.contains("Garden Crew"), "VoiceOver 沒念到群組:\(text.label)")
             XCTAssertFalse(app.element("composer.attach").exists, "群組聊天不該有附件")
             XCTAssertFalse(app.element("composer.groupHint").exists, "還沒打字時由輸入框的提示說明")
+            // 判斷不出這段對話用哪個帳號:說明,不顯示 0%(#1712)。
+            app.buttons["conversation.usage"].firstMatch.tapWhenReady()
+            XCTAssertTrue(app.reveal(app.element("usage.sheet.unknownAccount")), "沒有判斷不出帳號的說明")
+            XCTAssertFalse(app.element("usage.sheet.fiveHour").exists, "判斷不出帳號不該顯示方案用量")
+            app.element("panel.close").tapWhenReady()
+            XCTAssertTrue(app.element("usage.sheet.unknownAccount").waitUntilGone(timeout: 5), "用量面板沒有收起")
             text.tap()
             text.typeEnglish("Friday is mine.")
             XCTAssertTrue(app.element("composer.groupHint").waitUntilExists(timeout: 5), "打字後沒有群組說明")

@@ -37,6 +37,8 @@ package final class TranscriptFeed {
         case readFailed(any Error)
         /// 追蹤又收到內容:先前的讀取失敗橫幅可以收起。
         case recovered
+        /// 主機換了這段對話的建議提示詞(`nil` 是拿掉);頁面沒帶欄位不會有這個事件。
+        case suggestion(String?)
     }
 
     /// 一次 `read` 的結果。
@@ -113,6 +115,34 @@ package final class TranscriptFeed {
         var messages: [TranscriptMessage] = []
         var segments: [(start: Int, count: Int)] = []
         var metadata = TranscriptMetadata()
+        /// 內容裡最後讀到的那一批開始讀時的清除次數(#1724);之後清除過就不寫進快取。
+        private(set) var eraseGeneration: Int
+        /// 清除之前讀到的訊息:留在畫面上,但不寫回快取。
+        private(set) var erasedIDs: Set<String> = []
+
+        init(
+            key: ConversationKey, messages: [TranscriptMessage] = [], segments: [(start: Int, count: Int)] = [],
+            metadata: TranscriptMetadata, eraseGeneration: Int
+        ) {
+            self.key = key
+            self.messages = messages
+            self.segments = segments
+            self.metadata = metadata
+            self.eraseGeneration = eraseGeneration
+        }
+
+        /// 併入一批訊息前呼叫(`messages` 還是併入前的);`generation` 是這批開始讀時的清除次數。
+        mutating func admit(_ ids: [String], readAt generation: Int) {
+            if generation > eraseGeneration {
+                erasedIDs.formUnion(messages.map(\.id))
+                eraseGeneration = generation
+            }
+            if generation < eraseGeneration {
+                erasedIDs.formUnion(ids)
+            } else {
+                erasedIDs.subtract(ids)
+            }
+        }
     }
     private var window: Window?
     /// 開啟視窗與之後追蹤到的訊息(會寫入快取);讀取與快取的真相(分段、修剪、寫快取、重整都以它為準)。
@@ -354,6 +384,7 @@ package final class TranscriptFeed {
     /// 斷線或串流結束後的下一次讀取以記憶體裡的游標重新開啟,主機游標失效時回 `reset` 快照整份換上。
     private func readViaChannel(_ target: TranscriptTarget, channel: any ConversationChannel, savesCache: Bool) async -> ReadResult {
         let generation = generation
+        let eraseGeneration = cache.eraseGeneration
         var attempted: ConversationLocation?
         do {
             if channelFollow == nil || file == nil {
@@ -372,7 +403,7 @@ package final class TranscriptFeed {
                 }
                 stopChannelFollow()
                 if file?.location != location { file = (location, 0) }
-                await applyChannelPage(stream.page, replacing: cursor == nil || stream.page.reset, generation: generation)
+                await applyChannelPage(stream.page, replacing: cursor == nil || stream.page.reset, generation: generation, eraseGeneration: eraseGeneration)
                 guard isCurrent(generation) else {
                     await channel.closeConversation(streamID: stream.streamID)
                     return .superseded
@@ -429,9 +460,10 @@ package final class TranscriptFeed {
         do {
             for try await update in updates {
                 guard isCurrent(generation), !Task.isCancelled else { break }
+                let eraseGeneration = cache.eraseGeneration
                 await waitWhileLeaving()
                 guard isCurrent(generation), !Task.isCancelled else { break }
-                await applyChannelPage(update.page, replacing: update.page.reset, generation: generation)
+                await applyChannelPage(update.page, replacing: update.page.reset, generation: generation, eraseGeneration: eraseGeneration)
                 onEvent?(.recovered)
                 await saveCacheThrottled()
                 if update.ended != nil { break }
@@ -459,17 +491,21 @@ package final class TranscriptFeed {
     private func windowMarker(hasOlder: Bool) -> Int { hasOlder ? 1 : 0 }
 
     /// 套用一頁:`replacing` 時整份換上(快照、reset),否則依 id 加入或取代。
-    private func applyChannelPage(_ page: HostServiceProtocol.ConversationPage, replacing: Bool, generation: Int) async {
+    private func applyChannelPage(
+        _ page: HostServiceProtocol.ConversationPage, replacing: Bool, generation: Int, eraseGeneration: Int
+    ) async {
         await applyGate.run {
             guard isCurrent(generation) else { return }
             let decoded = await TranscriptProcessing.decodeChannelPage(page, probe: onTranscriptWork)
             guard isCurrent(generation), let key = boundKey else { return }
             // 手上的內容屬於別的對話:這一頁只能整份換上。
             let replacing = replacing || window?.key != key
-            var next = replacing ? Window(key: key, metadata: metadata) : window!
+            var next = replacing ? Window(key: key, metadata: metadata, eraseGeneration: eraseGeneration) : window!
             var snapshotPage = page
             if replacing { snapshotPage.reset = true }
             if let cursor = page.cursor { channelCursor = cursor }
+            // 整頁重來卻沒帶建議:舊的那一句不屬於這一份內容。
+            if let suggestion = page.suggestion { onEvent?(.suggestion(suggestion.text)) } else if page.reset { onEvent?(.suggestion(nil)) }
             next.metadata = ConversationPageDecoding.metadata(applying: snapshotPage, to: next.metadata)
             progress = ConversationPageDecoding.progress(applying: snapshotPage, to: progress)
             if replacing {
@@ -487,6 +523,7 @@ package final class TranscriptFeed {
                 emitRebuild()
                 return
             }
+            next.admit(decoded.map(\.id), readAt: eraseGeneration)
             let olderCount = olderMessages.count
             let merge = ConversationPageDecoding.merge(decoded, into: olderMessages + next.messages)
             olderMessages = Array(merge.merged.prefix(olderCount))
@@ -543,12 +580,13 @@ package final class TranscriptFeed {
         {
             pages += 1
             let lines = min(pageLines << min(pages - 1, 4), max(pageLines, Self.maximumBackfillPageLines))
+            let eraseGeneration = cache.eraseGeneration
             let page = try await timings.timed("conversationOlder#\(pages)") {
                 try await channel.readOlderConversation(
                     location, cursor: cursor, limit: lines, maxBytes: limits.maxBytes > 0 ? limits.maxBytes : nil)
             }
             guard isCurrent(generation), epoch == resetEpoch else { return }
-            await prependChannelPage(page, generation: generation, epoch: epoch, intoWindow: true)
+            await prependChannelPage(page, generation: generation, epoch: epoch, eraseGeneration: eraseGeneration, intoWindow: true)
         }
     }
 
@@ -562,6 +600,7 @@ package final class TranscriptFeed {
         emit(.none)
         do {
             while true {
+                let eraseGeneration = cache.eraseGeneration
                 let page = try await channel.readOlderConversation(
                     location, cursor: cursor, limit: pageLines, maxBytes: maxBytes > 0 ? maxBytes : nil)
                 guard isCurrent(generation), epoch == resetEpoch else { return }
@@ -573,7 +612,7 @@ package final class TranscriptFeed {
                     cursor = next
                     continue
                 }
-                await prependChannelPage(page, generation: generation, epoch: epoch)
+                await prependChannelPage(page, generation: generation, epoch: epoch, eraseGeneration: eraseGeneration)
                 return
             }
         } catch {
@@ -591,10 +630,10 @@ package final class TranscriptFeed {
 
     /// 把往前翻的一頁接在最前面;主機回 `reset`(游標對不上)時整份換上。
     private func prependChannelPage(
-        _ page: HostServiceProtocol.ConversationPage, generation: Int, epoch: Int, intoWindow: Bool = false
+        _ page: HostServiceProtocol.ConversationPage, generation: Int, epoch: Int, eraseGeneration: Int, intoWindow: Bool = false
     ) async {
         if page.reset {
-            await applyChannelPage(page, replacing: true, generation: generation)
+            await applyChannelPage(page, replacing: true, generation: generation, eraseGeneration: eraseGeneration)
             return
         }
         await applyGate.run {
@@ -605,6 +644,7 @@ package final class TranscriptFeed {
             let olderPage = ConversationPageDecoding.merge(decoded, into: []).merged.filter { !known.contains($0.id) }
             let hasOlder = page.olderCursor != nil
             if intoWindow {
+                window?.admit(olderPage.map(\.id), readAt: eraseGeneration)
                 window?.messages.insert(contentsOf: olderPage, at: 0)
                 window?.segments.insert((windowMarker(hasOlder: hasOlder), olderPage.count), at: 0)
                 windowOlderCursor = page.olderCursor
@@ -637,7 +677,7 @@ package final class TranscriptFeed {
         guard let cached = cache.cachedConversation(chatKey: chatKey) else { return false }
         noteCache(cached)
         guard accepts(cached) else { return false }
-        restore(cached)
+        restore(cached, eraseGeneration: cache.eraseGeneration)
         return true
     }
 
@@ -645,38 +685,42 @@ package final class TranscriptFeed {
     /// 列表還沒給 session(冷啟動、從推播打開)時也先還原這個聊天上次的快取(#356):之後快照回報的 session 不同，
     /// 綁定新 session 時丟掉快取，舊內容留著到新內容讀回來(#329)。
     package func restoreFromCache() async -> Bool {
+        let eraseGeneration = cache.eraseGeneration
         let cached = await cache.load(chatKey: chatKey)
         noteCache(cached)
         guard let cached, accepts(cached) else { return false }
-        restore(cached)
+        restore(cached, eraseGeneration: eraseGeneration)
         return true
     }
 
-    private func restore(_ cached: CachedConversation) {
+    private func restore(_ cached: CachedConversation, eraseGeneration: Int) {
         let key = ConversationKey(stamp: cached.sessionID)
         boundKey = key
         conversationSource = cached.source
         file = cached.path.map { (.transcript(path: $0), cached.windowStart) }
-        window = Self.window(of: cached, key: key)
+        window = Self.window(of: cached, key: key, eraseGeneration: eraseGeneration)
         // 聊天通道的往前游標不進快取:開啟拿到快照前不能往上翻。
         older = .reachedStart
         emitRebuild()
     }
 
-    private static func window(of cached: CachedConversation, key: ConversationKey) -> Window {
-        Window(key: key, messages: cached.messages, segments: [(cached.windowStart, cached.messages.count)], metadata: cached.metadata)
+    private static func window(of cached: CachedConversation, key: ConversationKey, eraseGeneration: Int) -> Window {
+        Window(
+            key: key, messages: cached.messages, segments: [(cached.windowStart, cached.messages.count)], metadata: cached.metadata,
+            eraseGeneration: eraseGeneration)
     }
 
     /// 連不上主機(或來源不能用):唯讀顯示同一段對話的快取(只在快取屬於列表看到的 session 時,R-B16)。不綁定、不設游標。
     /// `display` 為 `false` 時只回傳快取(畫面上已有內容,只要最後更新時間);沒有可用的快取回 `nil`。
     package func showCachedWhileOffline(display: Bool = true, key current: ConversationKey? = nil) async -> CachedConversation? {
+        let eraseGeneration = cache.eraseGeneration
         let loaded = await cache.load(chatKey: chatKey)
         noteCache(loaded)
         guard let key = boundKey ?? current ?? knownKey, let cached = loaded, cached.matches(sessionID: key.stamp),
             Self.isWorthRestoring(cached)
         else { return nil }
         guard display else { return cached }
-        window = Self.window(of: cached, key: key)
+        window = Self.window(of: cached, key: key, eraseGeneration: eraseGeneration)
         emitRebuild()
         return cached
     }
@@ -705,7 +749,7 @@ package final class TranscriptFeed {
     /// 寫入快取：最多 `CachedConversation.maxMessages` 則(R-B13),以整段為單位從尾端取，視窗起點是取到的第一段開頭，
     /// 從快取恢復後往上翻接得上;往上翻的舊頁不寫入(F5.2)。最後一段本身就超過上限時只存它的最後幾則(往上翻會缺這段的前面)。
     package func saveCache() async {
-        guard let snapshot = cacheSnapshot() else { return }
+        guard window?.eraseGeneration == cache.eraseGeneration, let snapshot = cacheSnapshot() else { return }
         lastCacheSaveAt = clock.now()
         cacheIsDirty = false
         await cache.save(snapshot, chatKey: chatKey)
@@ -755,9 +799,13 @@ package final class TranscriptFeed {
             }
         }
         let windowStart = first < segments.count ? segments[first].start : file?.windowStart ?? 0
+        let tail = Array(recent.suffix(count))
+        let kept = window.erasedIDs.isEmpty ? tail : tail.filter { !window.erasedIDs.contains($0.id) }
+        // 清除前的內容都不寫;這時前面一定還有沒存的。
+        if !window.erasedIDs.isEmpty, kept.isEmpty { return nil }
         return CachedConversation(
-            sessionID: window.key.stamp, messages: Array(recent.suffix(count)), metadata: metadata, path: file?.location.transcriptPath,
-            cursor: 0, windowStart: windowStart, limit: limit, updatedAt: clock.now(), source: conversationSource
+            sessionID: window.key.stamp, messages: kept, metadata: metadata, path: file?.location.transcriptPath,
+            cursor: 0, windowStart: kept.count < tail.count ? windowMarker(hasOlder: true) : windowStart, limit: limit, updatedAt: clock.now(), source: conversationSource
         )
     }
 
@@ -775,7 +823,7 @@ package final class TranscriptFeed {
                 switch part {
                 case .text(let text):
                     if message.role == .user { userTexts.append(text) } else { return true }
-                case .delegation, .skill, .note, .shellInput, .agentFile: return true
+                case .delegation, .skill, .note, .shellInput, .agentFile, .agentMessages, .quiet: return true
                 case .images(let count): images += count
                 default: break
                 }

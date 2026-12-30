@@ -14,11 +14,18 @@ package struct ChatTopBarActions {
     /// 這台主機有沒有「在此新增聊天」(HTTPS 主機服務還沒有 tab.create)。
     var canNewChatInWorkspace: (HostSelection) -> Bool
     var addHost: () -> Void
+    /// 這台主機能新增不只一種時,「＋」選單的內容;`nil` 按下去直接新增(#1712)。
+    var newItems: (HostSelection?) -> [NewItemSection]?
+    var newItem: (NewItemChoice) -> Void
 
     package init(
         newChat: @escaping () -> Void, newChatInWorkspace: @escaping (HostSelection, String) -> Void,
-        canNewChatInWorkspace: @escaping (HostSelection) -> Bool, addHost: @escaping () -> Void
+        canNewChatInWorkspace: @escaping (HostSelection) -> Bool, addHost: @escaping () -> Void,
+        newItems: @escaping (HostSelection?) -> [NewItemSection]? = { _ in nil },
+        newItem: @escaping (NewItemChoice) -> Void = { _ in }
     ) {
+        self.newItems = newItems
+        self.newItem = newItem
         self.newChat = newChat
         self.newChatInWorkspace = newChatInWorkspace
         self.canNewChatInWorkspace = canNewChatInWorkspace
@@ -102,6 +109,9 @@ public struct AgentListView: View {
             if let window {
                 content
                     // 對話欄打開與換掉的聊天各記一次開啟時間;開在旁邊的不算未讀(行為規格 F2.6)。
+                    .onChange(of: window.reselections) {
+                        if let chat = window.selectedChat { model.chatReopened(chat) }
+                    }
                     .onChange(of: window.selectedChat, initial: true) { old, new in
                         window.reportVisibleChat(new, to: model)
                     }
@@ -152,7 +162,9 @@ public struct AgentListView: View {
             tab: .chats, title: "Chats",
             hostScope: TopBarHostScope(filteredHostName: filtered?.name),
             hostMenu: AnyView(CurrentHostMenu(list: model, addHost: topBarActions.addHost)),
-            plus: AnyView(TopBarPlusButton(title: "New Chat", identifier: "toolbar.newChat", action: topBarActions.newChat)),
+            plus: AnyView(NewItemPlusButton(
+                title: "New Chat", identifier: "toolbar.newChat", sections: topBarActions.newItems(model.currentHost),
+                choose: topBarActions.newItem, action: topBarActions.newChat)),
             search: TopBarContent.Search(text: $model.query, focus: $searchFocused, identifier: "agentList.search", prompt: "Search Tabs, Workspaces, Hosts"))
     }
 
@@ -512,7 +524,7 @@ private struct ConversationOpening {
         // 上次停在終端機、或這段對話只有終端機可看,就直接以終端機模式開啟(不先閃一下聊天)。
         guard initialMode == .terminal || model.features.opensInTerminal, let makeTerminal else { return }
         if model.features.terminal {
-            terminal = makeTerminal(model.paneID, ConversationContent.terminalTitle(of: model), model.features.isSourceTerminal)
+            terminal = makeTerminal(model.paneID, ConversationContent.terminalTitle(of: model), model.features.isFromConversationSource)
         } else {
             // 還不知道有沒有終端機(快照沒到):知道了再開。
             wantsTerminal = true
@@ -574,7 +586,7 @@ private struct ConversationContent: View {
                     }
                 }
             }
-            .task(id: UsageLifecycleKey(active: scenePhase == .active, agentKind: model.agentKind)) { startUsage() }
+            .task(id: UsageLifecycleKey(active: scenePhase == .active, agentKind: model.agentKind, available: model.features.usage)) { startUsage() }
             .onChange(of: model.modelName) { _, name in usageSection?.activeGroup = name.flatMap(PlanUsage.Group.init(modelName:)) }
             .conversationPanelSheet(
                 isPresented: panelBinding(compact: true), model: model, usageSection: usageSection,
@@ -605,10 +617,9 @@ private struct ConversationContent: View {
             }
             .navigationDestination(isPresented: Binding(get: { changes != nil }, set: { if !$0 { changes = nil } })) {
                 if let changes {
-                    ChangesView(model: changes) { message in
-                        // 先回到聊天再送：機密偵測的確認在聊天畫面。
-                        self.changes = nil
-                        Task { await model.sendReview(message) }
+                    ChangesView(model: changes) { review in
+                        // 聊天收下了才清評論並回到聊天(機密偵測的確認在聊天畫面);沒收下就留在原頁。
+                        if changes.handOff(review, to: { model.sendReview($0, sessionID: $1) != nil }) { self.changes = nil }
                     }
                 }
             }
@@ -652,9 +663,10 @@ private struct ConversationContent: View {
     private struct UsageLifecycleKey: Hashable {
         var active: Bool
         var agentKind: String?
+        var available: Bool
     }
 
-    /// 用量只有 herdr 的對話有。
+    /// 用量:herdr 與其他對話來源的聊天都有。
     @ViewBuilder
     private var usageRing: some View {
         if model.features.usage {
@@ -708,8 +720,10 @@ private struct ConversationContent: View {
             usageSection?.disappeared()
             return
         }
-        if usageSection == nil, let usageContext, let usageHost, let agent = AgentID.planUsageAgent(agentKind: model.agentKind) {
-            let section = usageContext.section(usageHost, [agent], false)
+        let account = model.sourceUsagePaneID.map(PlanUsageAccount.sourceChat) ?? .host
+        if usageSection == nil, let usageContext, let usageHost,
+            let agent = AgentID.planUsageAgent(agentKind: model.agentKind, fromSource: account != .host) {
+            let section = usageContext.section(usageHost, [agent], false, account)
             section.activeGroup = model.modelName.flatMap(PlanUsage.Group.init(modelName:))
             // 這台主機沒有啟用這個 Agent 的用量(#477):當作沒有來源。
             if !section.agents.isEmpty { usageSection = section }
@@ -740,7 +754,7 @@ private struct ConversationContent: View {
             return
         }
         endEditing()  // 聊天輸入框的鍵盤先收起,終端機要點了才升起鍵盤(#918)。
-        terminal = makeTerminal(model.paneID, Self.terminalTitle(of: model), model.features.isSourceTerminal)
+        terminal = makeTerminal(model.paneID, Self.terminalTitle(of: model), model.features.isFromConversationSource)
         if let window, let route, window.openedTerminal != route { window.openedTerminal = route }
         if remembers { modeChanged?(.terminal) }
     }

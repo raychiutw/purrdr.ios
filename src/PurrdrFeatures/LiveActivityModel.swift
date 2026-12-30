@@ -72,7 +72,7 @@ public struct LiveActivityAgent: Equatable, Sendable {
     public init?(row: AgentRow, hostName: String?, pairing: String?) {
         guard case .host(let id) = row.host else { return nil }
         self.init(
-            paneID: row.paneID, kind: AgentID(herdrName: row.kind).canonicalName, status: row.status, hostName: hostName,
+            paneID: row.paneID, kind: AgentID(herdrName: row.kind).canonicalName, status: row.activityStatus, hostName: hostName,
             pairing: pairing ?? LiveActivityRules.localPairing(hostID: id.uuidString),
             workspace: row.workspace.isEmpty ? nil : row.workspace, tab: row.tabName.isEmpty ? nil : row.tabName)
     }

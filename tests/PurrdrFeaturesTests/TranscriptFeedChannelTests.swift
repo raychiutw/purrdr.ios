@@ -123,10 +123,10 @@ struct TranscriptFeedChannelTests {
         let feed: TranscriptFeed
         let channel: ScriptedChannel
         let recorder: Recorder
-        let cache: InMemoryConversationCache
+        let cache: any ConversationStorage
     }
 
-    static func setup(openPage: Page) async -> Setup {
+    static func setup(openPage: Page, cache: any ConversationStorage = InMemoryConversationCache()) async -> Setup {
         let fake = FakeHostConnection()
         await fake.serveTranscript(.init(
             locate: { _ in TranscriptFile(path: path, size: 1) },
@@ -134,7 +134,6 @@ struct TranscriptFeedChannelTests {
             tail: { _, _, _, _ in throw FakeHostConnectionError.unsupported }))
         let channel = ScriptedChannel(base: fake, openPage: openPage)
         let recorder = Recorder()
-        let cache = InMemoryConversationCache()
         let feed = TranscriptFeed(
             reader: TranscriptReader(connection: channel), cache: cache, chatKey: "w1:p6", knownKey: .session(sessionID),
             clock: TestClock().clock, readLimits: { TranscriptReadLimits(openLines: 40, maxBytes: 0, emptyWindowBackfillPages: 25) },
@@ -168,6 +167,62 @@ struct TranscriptFeedChannelTests {
         #expect(delta.metadata.permissionMode == "plan")
         #expect(delta.progress.contextPercent == 25)
         #expect(await setup.channel.openedCursors == [nil])
+        setup.feed.stopFollowing()
+    }
+
+    @Test("清除離線內容之前開始的讀取,讀完不存回;清除之後開新快照照常存(#1724)", arguments: [true, false])
+    func readStartedBeforeEraseIsNotSaved(eraseWhileReading: Bool) async throws {
+        let cache = MemoryFrontedConversationCache(base: InMemoryConversationCache())
+        let channel = ScriptedChannel(
+            base: FakeHostConnection(), openPage: Page(reset: true, messages: [Self.json("a", "user", "hi"), Self.json("b")], cursor: "c1"),
+            locatedFile: TranscriptFile(path: Self.path, size: 1))
+        let feed = TranscriptFeed(
+            reader: TranscriptReader(connection: channel), cache: cache, chatKey: "w1:p6", knownKey: .session(Self.sessionID),
+            clock: TestClock().clock, readLimits: { TranscriptReadLimits(openLines: 40, maxBytes: 0, emptyWindowBackfillPages: 25) },
+            pageLines: 200, timings: nil)
+        let target = Self.target()
+        _ = await feed.bind(to: target)
+        if eraseWhileReading {
+            await channel.holdOpenCalls()
+            let reading = Task { await feed.read(target) }
+            #expect(await pollUntil { await channel.openedCursors.count == 1 })
+            _ = await cache.eraseAll()
+            await channel.releaseOpens()
+            _ = await reading.value
+        } else {
+            _ = await feed.read(target)
+            _ = await cache.eraseAll()
+            await feed.saveCache()
+        }
+
+        #expect(await cache.load(chatKey: "w1:p6") == nil)
+
+        // 清除之後重新開始的讀取照常存。
+        let after = TranscriptFeed(
+            reader: TranscriptReader(connection: channel), cache: cache, chatKey: "w1:p6", knownKey: .session(Self.sessionID),
+            clock: TestClock().clock, readLimits: { TranscriptReadLimits(openLines: 40, maxBytes: 0, emptyWindowBackfillPages: 25) },
+            pageLines: 200, timings: nil)
+        _ = await after.bind(to: target)
+        _ = await after.read(target)
+        #expect(await cache.load(chatKey: "w1:p6") != nil)
+        feed.stopFollowing()
+        after.stopFollowing()
+    }
+
+    @Test("開著聊天清除離線內容:之後收到的新訊息照常存,清除前讀到的不存回")
+    func messagesReceivedAfterEraseAreSaved() async throws {
+        let setup = await Self.setup(
+            openPage: Page(reset: true, messages: [Self.json("a", "user", "hi"), Self.json("b")], cursor: "c1"),
+            cache: MemoryFrontedConversationCache(base: InMemoryConversationCache()))
+        _ = await Self.opened(setup)
+        _ = await setup.cache.eraseAll()
+
+        await setup.channel.push(Page(reset: false, messages: [Self.json("c")], cursor: "c2"))
+        try await waitUntil { await MainActor.run { setup.feed.messages.count == 3 } }
+        await setup.feed.saveCache()
+
+        let saved = await setup.cache.load(chatKey: "w1:p6")
+        #expect(saved?.messages.map(\.id) == ["c"])
         setup.feed.stopFollowing()
     }
 

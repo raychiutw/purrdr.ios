@@ -26,6 +26,8 @@ extension PlanUsageFailure {
             String(localized: "Claude Code couldn’t get plan usage: \(message)")
         case .claudeHostServiceUpdateRequired:
             String(localized: "Update the host service on this host to see Claude plan usage. The update also puts back any Claude Code settings an older Purrdr changed.")
+        case .sourceUsageHostServiceUpdateRequired:
+            String(localized: "Update the host service on this host to see plan usage for this chat.")
         case .connection(let shown):
             shown.text
         }
@@ -38,6 +40,7 @@ extension PlanUsage.Period.Kind {
         switch self {
         case .fiveHour: "5 Hours"
         case .week: "Weekly"
+        case .month: "Monthly"
         }
     }
 }

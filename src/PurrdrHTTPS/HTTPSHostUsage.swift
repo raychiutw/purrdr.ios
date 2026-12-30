@@ -11,22 +11,26 @@ extension HTTPSHostConnection {
     }
 
     /// Codex 的方案用量(`usage.codex`)。`refresh` 是手動重新整理(一律查);自動查詢主機服務 5 分鐘內最多查一次。
-    public func codexUsage(refresh: Bool = false) async throws -> HostServiceProtocol.UsageCodexResult {
+    /// `paneID` 是其他對話來源的聊天:問那段對話用的帳號。主機沒宣告 `agent_source_usage` 時不送:舊主機不認得 `pane_id`,
+    /// 省略它拿到的是這台主機登入的帳號,不是這段對話的。
+    public func codexUsage(refresh: Bool = false, paneID: String? = nil) async throws -> HostServiceProtocol.UsageCodexResult {
         try await requireHostService(.planUsage)
+        if paneID != nil { try await requireAdvertised(.agentSourceUsage) }
         let sendsRefresh = try await supportsUsageRefresh(refresh)
         let reply = try await withDeadline(HostCommandDeadline.standard) {
-            try await self.sendKeepingErrors { .usageCodex(.init(requestId: $0, refresh: sendsRefresh ? true : nil)) }
+            try await self.sendKeepingErrors { .usageCodex(.init(requestId: $0, refresh: sendsRefresh ? true : nil, paneId: paneID)) }
         }
         guard case .usageCodexResult(let result) = try Self.usageReply(reply) else { throw HostServiceError.unexpectedResponse }
         return result
     }
 
-    /// Claude Code 的方案用量(`usage.claude`);`refresh` 同 `codexUsage(refresh:)`。
-    public func claudeUsage(refresh: Bool = false) async throws -> HostServiceProtocol.UsageClaudeResult {
+    /// Claude Code 的方案用量(`usage.claude`);`refresh` 與 `paneID` 同 `codexUsage(refresh:paneID:)`。
+    public func claudeUsage(refresh: Bool = false, paneID: String? = nil) async throws -> HostServiceProtocol.UsageClaudeResult {
         try await requireHostService(.planUsage)
+        if paneID != nil { try await requireAdvertised(.agentSourceUsage) }
         let sendsRefresh = try await supportsUsageRefresh(refresh)
         let reply = try await withDeadline(HostCommandDeadline.standard) {
-            try await self.sendKeepingErrors { .usageClaude(.init(requestId: $0, refresh: sendsRefresh ? true : nil)) }
+            try await self.sendKeepingErrors { .usageClaude(.init(requestId: $0, refresh: sendsRefresh ? true : nil, paneId: paneID)) }
         }
         guard case .usageClaudeResult(let result) = try Self.usageReply(reply) else { throw HostServiceError.unexpectedResponse }
         return result

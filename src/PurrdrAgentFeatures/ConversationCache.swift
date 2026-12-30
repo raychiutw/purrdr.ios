@@ -1,5 +1,6 @@
 import Foundation
 import PurrdrCore
+import Synchronization
 
 /// 對話的本地快取(行為規格 F5.2)。離線時顯示、開啟時秒開。
 ///
@@ -9,10 +10,14 @@ public protocol ConversationCache: Sendable {
     func load(chatKey: String) async -> CachedConversation?
     func save(_ conversation: CachedConversation, chatKey: String) async
     func remove(chatKey: String) async
-    /// 移除 key 以 `prefix` 開頭的所有聊天(刪除主機時清掉那台主機的快取)。
-    func removeAll(chatKeyPrefix prefix: String) async
+    /// 移除 key 以 `prefix` 開頭的所有聊天(刪除主機時清掉那台主機的快取);回傳是否真的刪掉了。
+    @discardableResult
+    func removeAll(chatKeyPrefix prefix: String) async -> Bool
     /// 同步讀取記憶體裡最近開過的聊天(打開聊天時直接有內容,不等非同步讀取);沒有記憶體層的實作回 `nil`。
     func cachedConversation(chatKey: String) -> CachedConversation?
+    /// 全部清除過幾次(#1724):讀取開始時記下,之後變了就不把讀到的內容存回。
+    /// 沒有預設值:每個實作自己算,包裝的要把底層的次數一起轉出去(不依賴包裝順序)。
+    var eraseGeneration: Int { get }
 }
 
 extension ConversationCache {
@@ -35,8 +40,10 @@ public struct HostScopedConversationCache: ConversationCache {
     public func load(chatKey: String) async -> CachedConversation? { await base.load(chatKey: prefix + chatKey) }
     public func save(_ conversation: CachedConversation, chatKey: String) async { await base.save(conversation, chatKey: prefix + chatKey) }
     public func remove(chatKey: String) async { await base.remove(chatKey: prefix + chatKey) }
-    public func removeAll(chatKeyPrefix: String) async { await base.removeAll(chatKeyPrefix: prefix + chatKeyPrefix) }
+    @discardableResult
+    public func removeAll(chatKeyPrefix: String) async -> Bool { await base.removeAll(chatKeyPrefix: prefix + chatKeyPrefix) }
     public func cachedConversation(chatKey: String) -> CachedConversation? { base.cachedConversation(chatKey: prefix + chatKey) }
+    public var eraseGeneration: Int { base.eraseGeneration }
 }
 
 /// 一個聊天的快取內容。
@@ -46,7 +53,8 @@ public struct CachedConversation: Sendable, Equatable, Codable {
     /// 3:`!` 指令與輸出解析成 shell 區塊(#43)。
     /// 4:委派卡改讀主機的 `delegation`(#1405;舊快取的委派結果沒有它,會顯示成「未回報」)。
     /// 5:使用者訊息的上傳清單、工具顯示名稱、模型顯示名稱改讀主機欄位(#1411;舊快取沒有這些欄位,圖片與檔案會顯示成原文)。
-    public static let parserVersion = 5
+    /// 6:Agent 之間的訊息與「沒有要回報的事」改成結構化片段(#1727;舊快取裡是備註或原文)。
+    public static let parserVersion = 6
     /// 每個聊天最多保留的訊息數。
     public static let maxMessages = 500
     /// 尾端一長串工具步驟、可讀訊息在更前面時，快取往前多留到可讀訊息為止的上限(#508)。
@@ -88,13 +96,30 @@ public struct CachedConversation: Sendable, Equatable, Codable {
 }
 
 /// 存在記憶體的快取(app 執行期間有效)。
-public actor InMemoryConversationCache: ConversationCache {
+public actor InMemoryConversationCache: ConversationStorage {
     private var entries: [String: CachedConversation] = [:]
+    private let erases = Mutex(0)
 
     public init() {}
+
+    public nonisolated var eraseGeneration: Int { erases.withLock { $0 } }
 
     public func load(chatKey: String) -> CachedConversation? { entries[chatKey] }
     public func save(_ conversation: CachedConversation, chatKey: String) { entries[chatKey] = conversation }
     public func remove(chatKey: String) { entries[chatKey] = nil }
-    public func removeAll(chatKeyPrefix prefix: String) { entries = entries.filter { !$0.key.hasPrefix(prefix) } }
+    @discardableResult
+    public func removeAll(chatKeyPrefix prefix: String) -> Bool {
+        entries = entries.filter { !$0.key.hasPrefix(prefix) }
+        return true
+    }
+
+    public func usage() -> ConversationCacheUsage? {
+        ConversationCacheUsage(chats: entries.count, bytes: entries.values.reduce(0) { $0 + ((try? JSONEncoder().encode($1))?.count ?? 0) })
+    }
+
+    public func eraseAll() -> Bool {
+        erases.withLock { $0 += 1 }
+        entries = [:]
+        return true
+    }
 }

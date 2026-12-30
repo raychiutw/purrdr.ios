@@ -23,6 +23,17 @@ public struct DemoHostServiceTransport: HostServiceTransport {
     }
 }
 
+extension DemoHostServiceTransport: SubagentStopping {
+    package func addingStopIDs(to pane: ReportedAgentsPane, paneID: String) async -> ReportedAgentsPane {
+        await host.addingStopIDs(to: pane, paneID: paneID)
+    }
+
+    package func stopSubagent(paneID: String, stopID: String, expectedSession: String?) async throws -> AgentStopReport {
+        try await host.ensureReachable()
+        return await host.stopSubagent(paneID: paneID, stopID: stopID)
+    }
+}
+
 /// 一條 Demo 主機服務連線:收協定訊息、回協定訊息。
 actor DemoHostServiceSession: WebSocketSession {
     static let hostServiceVersion = "0.29.1"
@@ -166,6 +177,7 @@ actor DemoHostServiceSession: WebSocketSession {
                 if let state = host.agentSource {
                     var result = Self.agentsList(from: [:], requestID: request.requestId)
                     Self.appendOrca(to: &result, state: state, isWorking: false, isWaiting: false)
+                    Self.appendCreated(to: &result, chats: await host.creations.chats, state: state)
                     result.herdrState = readiness
                     return reply(.agentsListResult(result))
                 }
@@ -174,10 +186,14 @@ actor DemoHostServiceSession: WebSocketSession {
             }
             let isOrcaWorking = await host.isOrcaWorking
             let isOrcaWaiting = await host.agentRequests.isWaiting(paneID: DemoTranscripts.orca.paneID)
+            let created = await host.creations.chats
             await answer(request.requestId, method: "session.snapshot", params: [:]) { result in
                 guard let snapshot = result["snapshot"] as? [String: Any] else { return nil }
                 var result = Self.agentsList(from: snapshot, requestID: request.requestId)
-                if let state = host.agentSource { Self.appendOrca(to: &result, state: state, isWorking: isOrcaWorking, isWaiting: isOrcaWaiting) }
+                if let state = host.agentSource {
+                    Self.appendOrca(to: &result, state: state, isWorking: isOrcaWorking, isWaiting: isOrcaWaiting)
+                    Self.appendCreated(to: &result, chats: created, state: state)
+                }
                 return .agentsListResult(result)
             }
         case .paneSendKeys(let request):
@@ -191,6 +207,12 @@ actor DemoHostServiceSession: WebSocketSession {
         case .agentPrompt(let request) where [DemoTranscripts.orca.paneID, DemoTranscripts.groupMember.paneID].contains(request.paneId):
             await serve(request.requestId) {
                 await (request.paneId == DemoTranscripts.orca.paneID ? host.promptOrca(request.text) : host.postToGroup(request.text))
+                    ? .agentPromptResult(.init(requestId: request.requestId, outcome: .accepted))
+                    : .errorMessage(.init(requestId: request.requestId, code: .agentSourceUnavailable, message: "demo source not running"))
+            }
+        case .agentPrompt(let request) where request.paneId.hasPrefix(DemoCreations.paneIDPrefix):
+            await serve(request.requestId) {
+                await host.promptCreated(request.text, paneID: request.paneId)
                     ? .agentPromptResult(.init(requestId: request.requestId, outcome: .accepted))
                     : .errorMessage(.init(requestId: request.requestId, code: .agentSourceUnavailable, message: "demo source not running"))
             }
@@ -248,7 +270,8 @@ actor DemoHostServiceSession: WebSocketSession {
             await workflow(request)
         case .transcriptDelegation(let request):
             rejectRawTranscript(request.requestId)
-        case .paneTerminalOpen(let request) where request.target == DemoTranscripts.orcaTerminalPaneID:
+        case .paneTerminalOpen(let request)
+        where request.target == DemoTranscripts.orcaTerminalPaneID || request.target.hasPrefix(DemoCreations.paneIDPrefix):
             openSourceTerminal(request)
         case .paneTerminalOpen(let request):
             await openTerminal(request)
@@ -282,7 +305,24 @@ actor DemoHostServiceSession: WebSocketSession {
         case .gitStatus(let request):
             gitStatus(request)
         case .gitDiff(let request):
-            gitDiff(request)
+            await gitDiff(request)
+        case .usageClaude(let request) where request.paneId != nil:
+            await serve(request.requestId) {
+                // 其他來源那段對話的帳號;群組成員演「判斷不出帳號」:空的週期,沒有帳號與擷取時間。
+                .usageClaudeResult(.init(
+                    requestId: request.requestId, installed: true,
+                    capturedAt: request.paneId == DemoTranscripts.groupMember.paneID ? nil : Self.timestamp(-60),
+                    periods: request.paneId == DemoTranscripts.groupMember.paneID ? [] : [
+                        .init(kind: .fiveHour, usedPercentage: 12, resetsAt: Self.timestamp(4 * 3600)),
+                        .init(kind: .week, usedPercentage: 33, resetsAt: Self.timestamp(2 * 86400)),
+                    ]))
+            }
+        case .usageCodex(let request) where request.paneId != nil:
+            await serve(request.requestId) {
+                .usageCodexResult(.init(
+                    requestId: request.requestId, capturedAt: Self.timestamp(-60),
+                    periods: [.init(kind: .month, usedPercentage: 18, resetsAt: Self.timestamp(19 * 86400))]))
+            }
         case .usageClaude(let request):
             await serve(request.requestId) {
                 .usageClaudeResult(.init(
@@ -575,7 +615,7 @@ actor DemoHostServiceSession: WebSocketSession {
         var features = ["herdr_theme", "agent_requests", "agent_questions", "codex_launcher", "conversation_channel", "paged_tool_output", "you_should_know_actions", "folder_upload", "file_management", "pane_presence", "slash_list_context", "slash_list_agents", "authorized_key_restore", "device_revoke_self", "deny_reason", "push_preview", "push_shell_done", "screen_requests", "approval_completeness", "agent_controls", "agent_controls_switch", "agent_controls_switch_working", "agent_controls_ultracode", "agent_stop", "pane_screen_state", "pane_screen_agents_status", "sessions_list_all", "agent_launch_options"]
         features.append("herdr_setup")
         features.append("ade_status")
-        if includesAgentSources { features += ["agent_sources", "agent_terminal_fit"] }
+        if includesAgentSources { features += ["agent_sources", "agent_terminal_fit", "agent_source_usage", "agent_source_controls", "agent_messages", "conversation_suggestion"] }
         // 啟用 Agent(purrdr.host#378):開關送啟用與停用,主機把設定全部裝好或撤掉。
         features.append("agent_activation")
         // Codex 手機核准(#1048):只有 `codexRequests` 情境宣告(其他情境的 Demo 主機不會有 Codex 請求)。
@@ -714,7 +754,7 @@ actor DemoHostServiceSession: WebSocketSession {
         return switch reference {
         case DemoTranscripts.orcaReference: DemoTranscripts.orca.path
         case DemoTranscripts.groupReference: DemoTranscripts.groupMember.path
-        default: nil
+        default: reference.flatMap { DemoCreations.session(reference: $0)?.path }
         }
     }
 
@@ -743,8 +783,12 @@ actor DemoHostServiceSession: WebSocketSession {
             guard let path = Self.path(request.path, or: request.conversation) else { throw TranscriptReadError.invalidReference }
             let sessions = try await host.transcriptSessions(opening: path)
             guard let fileMessages = messages(ofPath: path, in: sessions) else { throw TranscriptReadError.absent }
-            let page = DemoConversationWire.openPage(
+            var page = DemoConversationWire.openPage(
                 messages: fileMessages, metadata: metadata(ofPath: path, in: sessions), limit: request.limit, cursor: request.cursor)
+            // 建議的下一句(#1728):只在還沒送過訊息時有,之後明確拿掉。
+            if path == DemoTranscripts.orca.path, page.reset {
+                page.suggestion = .init(text: await host.hasPromptedOrca ? nil : DemoTranscripts.orcaSuggestion)
+            }
             reply(.conversationOpenResult(.init(requestId: request.requestId, streamId: request.streamId, page: page)))
             transcriptFollows[request.streamId]?.cancel()
             transcriptFollows[request.streamId] = Task { [weak self] in
@@ -1000,13 +1044,22 @@ actor DemoHostServiceSession: WebSocketSession {
         reply(.gitStatusResult(.init(requestId: request.requestId, branch: DemoGitChanges.status.branch, files: files)))
     }
 
-    private func gitDiff(_ request: HostServiceProtocol.GitDiff) {
+    private func gitDiff(_ request: HostServiceProtocol.GitDiff) async {
         guard DemoGitChanges.isInRepository(request.cwd) else {
             return reply(.errorMessage(.init(requestId: request.requestId, code: .notGitRepository, message: "not a git repository")))
         }
+        // 第二次起單獨讀 CSV 匯出時,Demo 的 Agent 已經又改過它:送出評論前的重新確認看得到那一行變了。
+        var diffs = DemoGitChanges.diffs
+        if request.path == DemoGitChanges.editedAgainPath {
+            await host.updateProtocolState { $0.csvDiffReads += 1 }
+            if await host.protocolState.csvDiffReads > 1 {
+                diffs[DemoGitChanges.editedAgainPath] = diffs[DemoGitChanges.editedAgainPath]?
+                    .replacingOccurrences(of: "func field(", with: "func escaped(")
+            }
+        }
         let files = DemoGitChanges.status.files
             .filter { request.path == nil || $0.path == request.path }
-            .map { HostServiceProtocol.GitFileDiff(path: $0.path, change: $0.kind, diff: DemoGitChanges.diffs[$0.path] ?? "") }
+            .map { HostServiceProtocol.GitFileDiff(path: $0.path, change: $0.kind, diff: diffs[$0.path] ?? "") }
         reply(.gitDiffResult(.init(requestId: request.requestId, files: files, truncated: false)))
     }
 
@@ -1480,6 +1533,25 @@ actor DemoHostServiceSession: WebSocketSession {
             source: "orca", sourceName: "Orca", capabilities: isAvailable ? [.read, .postToGroup] : [],
             groupName: DemoTranscripts.groupName, conversation: isAvailable ? DemoTranscripts.groupReference : nil))
         result.agentSources = [.init(id: "orca", name: "Orca", state: state)]
+    }
+
+    /// 從手機新增的聊天(#1712)。
+    private static func appendCreated(
+        to result: inout HostServiceProtocol.AgentsListResult, chats: [DemoCreations.Chat], state: HostServiceProtocol.AgentSourceState
+    ) {
+        let isAvailable = state == .available
+        for chat in chats {
+            let session = DemoCreations.session(chat.number)
+            result.agents.append(.init(
+                paneId: session.paneID, workspaceId: "", tabId: "", agent: chat.agent,
+                status: isAvailable ? (chat.isWorking ? .working : .idle) : .unknown,
+                titleIsDefault: false, sessionTitle: chat.title, cwd: session.cwd,
+                session: .init(source: "orca", agent: chat.agent, kind: "id", value: session.sessionID),
+                source: "orca", sourceName: "Orca",
+                capabilities: !isAvailable ? [] : chat.opensTerminal ? [.terminal] : [.read, chat.groupName == nil ? .send : .postToGroup, .stop],
+                groupName: chat.groupName,
+                conversation: isAvailable && !chat.opensTerminal ? DemoCreations.referencePrefix + String(chat.number) : nil))
+        }
     }
 
     private static func session(from entry: [String: Any]) -> HostServiceProtocol.AgentSession? {

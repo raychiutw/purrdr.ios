@@ -219,5 +219,6 @@ extension AgentRow {
             progress: preview?.progress, tabName: tabName
         )
         isStandalone = agent.workspaceID == nil
+        isDoneOnlyByMark = status == .done && chat.isMarkedUnread && !chat.hasNewReply
     }
 }

@@ -362,6 +362,12 @@ struct SettingsTab: View {
                 } else {
                     SettingsPageUnavailable()
                 }
+            case .offlineContent:
+                if let model = settings.offlineContent {
+                    OfflineContentSettingsPage(model: model)
+                } else {
+                    SettingsPageUnavailable()
+                }
             case .demoMode:
                 if let demo = settings.demo {
                     DemoModeSettingsPage(demo: demo)
@@ -503,7 +509,8 @@ private struct SettingsRootView: View {
 
     private var generalCategories: [GeneralSettingsCategory] {
         GeneralSettingsCategory.categories(
-            hasLiveActivity: settings.liveActivity != nil, hasDemo: settings.demo != nil, hasRelayServices: member.relayBinding != nil)
+            hasLiveActivity: settings.liveActivity != nil, hasDemo: settings.demo != nil, hasRelayServices: member.relayBinding != nil,
+            hasOfflineContent: settings.offlineContent != nil)
     }
 
     var body: some View {
@@ -623,6 +630,7 @@ private struct GeneralCategoryLabel: View {
         switch category {
         case .liveActivity: Label("Live Activity", systemImage: category.systemImage)
         case .relayServices: Label("Relay Services", systemImage: category.systemImage)
+        case .offlineContent: Label("Offline Content", systemImage: category.systemImage)
         case .demoMode: Label("Demo Mode", systemImage: category.systemImage)
         }
     }

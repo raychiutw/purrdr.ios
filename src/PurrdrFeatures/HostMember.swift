@@ -103,6 +103,14 @@ package final class HostMember {
     /// 這台主機的 herdr 準備(#1580):新增主機引導與主機頁共用一份。
     var herdrSetup: HerdrSetupModel?
     var adeStatus: ADEStatusModel?
+    /// 對話來源能新增什麼(#1712)。
+    var creationCatalog: CreationCatalogModel?
+    /// 在對話來源新增的表單(結果不明的要留著);`HostsModel` 依主機保存,成員重建仍是同一份。
+    var creationForms = CreationForms()
+    /// 這台主機目前的成員:表單留得比成員久,連線要向目前的成員拿。
+    var currentMember: (@MainActor () -> HostMember?)?
+    /// 剛建立的聊天:列表可能還沒出現。
+    var createdPaneIDs: Set<String> = []
 
     /// 成員只依能力組建立畫面 model(#563):不看連線方式;`connectionForErrorText` 只用來寫連不上時的說明。
     init(

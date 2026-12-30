@@ -54,7 +54,7 @@ struct PurrdrApp: App {
             Group {
                 if hosts.isLoaded {                    TopNavigationView(
                         hosts: hosts, member: root.member, settings: root.settings, plus: root.plus, hostSync: root.hostSync, notifications: PushAppDelegate.router,
-                        welcome: root.welcome, appLock: root.appLock, liveActivity: root.liveActivity.activityModel, crashNotice: root.crashNotice,
+                        welcome: root.welcome, appLock: root.appLock, liveActivity: root.liveActivity.activityModel, offlineContent: root.offlineContent, crashNotice: root.crashNotice,
                         allowsTestingLinks: root.viewFlags.allowsTestingLinks)
                 } else {
                     ProgressView()
@@ -64,6 +64,9 @@ struct PurrdrApp: App {
             }
             .task { await hosts.loadInBackground() }
             .appAppearance()
+            #if DEBUG
+            .overlay(alignment: .topLeading) { if root.viewFlags.reportsAnimations { LayerAnimationProbe() } }
+            #endif
             // 第一個 frame 排版完成後才做冷啟動可延後的寫入(#590)。
             .onAppear { DispatchQueue.main.async { root.launchGate.open() } }
             .transaction { if root.disablesAnimations { $0.disablesAnimations = true; $0.animation = nil } }

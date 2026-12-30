@@ -15,6 +15,8 @@ public struct AgentControlSwitchResult: Sendable, Equatable {
     public enum Outcome: String, Sendable, Equatable {
         /// 已確認切到目標。
         case switched
+        /// 主機已確認設定改好,下一輪才生效;`controls` 仍是目前的實際值(其他對話來源,raychiutw/purrdr.host#523)。
+        case nextTurn
         /// 這個 Agent 不能切這一項,或目標不在可選項;什麼都沒改。
         case unsupported
         /// Agent 現在不能切(等你回覆或工作中);什麼都沒送。

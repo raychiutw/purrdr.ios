@@ -43,12 +43,17 @@ public struct ChatRowContent: Equatable, Sendable {
     public var showsTime: Bool { time != nil && statusTone == .neutral }
     /// 已釘選(#1226):標題後顯示釘選圖示,VoiceOver 念「已釘選」。
     public var isPinned = false
-    /// 有使用者還沒看過的新動態(新的需要你或新完成,規則在 `ChatSeenRecord`):Tab 名稱粗體,VoiceOver 句首念「New Activity」。
+    /// 有使用者還沒看過的新動態(新的需要你或新完成,規則在 `ChatSeenRecord`),或使用者標成未讀(#1721):Tab 名稱粗體,VoiceOver 句首念「New Activity」。
     /// 看過(打開過那個聊天)就是一般字重;字重不是唯一差異(VoiceOver 句子帶文字)。
-    public var hasUnseenActivity = false
+    public var showsNewActivity = false
+
+    /// 「有新動態」的呈現:有未看過的動態,或使用者自己標成未讀(GLOSSARY「未讀」)。
+    public static func showsNewActivity(_ tab: SpacesTab, hasUnseenActivity: Bool) -> Bool {
+        hasUnseenActivity || tab.isMarkedUnread
+    }
 
     public init(tab: SpacesTab, hasUnseenActivity: Bool = false, query: String = "") {
-        self.hasUnseenActivity = hasUnseenActivity
+        showsNewActivity = Self.showsNewActivity(tab, hasUnseenActivity: hasUnseenActivity)
         isPinned = tab.pinnedAt != nil
         switch tab.avatar {
         case .agent(let kind, let status):

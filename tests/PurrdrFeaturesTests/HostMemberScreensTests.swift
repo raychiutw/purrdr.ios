@@ -114,6 +114,12 @@ struct HostMemberScreensTests {
         #expect(Self.member(enabled: []).usageSection(agents: [.claude, .codex]).agents.isEmpty)
     }
 
+    @Test("用量區:其他來源聊天的用量不看這台主機啟用哪些 Agent")
+    func sourceChatUsageIgnoresEnabledAgents() {
+        let section = Self.member(enabled: [.codex]).usageSection(agents: [.claude], account: .sourceChat(paneID: "orca:demo-1"))
+        #expect(section.agents == [.claude])
+    }
+
     @Test("主機設定與 Agent 設定:只給已存主機;範例主機(不是已存主機)是 nil")
     func settingsOnlyForSavedHosts() {
         let unsaved = Self.member(savedHost: false)

@@ -1,6 +1,7 @@
 import Foundation
 import PurrdrAgentFeatures
 import SQLite3
+import Synchronization
 
 /// 對話的本機磁碟快取(#356):app 重開、從推播冷啟動打開聊天時，先從這裡顯示最近的訊息，再背景和主機同步。
 ///
@@ -8,7 +9,7 @@ import SQLite3
 /// 編成 JSON、大小與最近使用時間。有三道上限(`Limits`):聊天數、總大小，最久沒用的先丟;單一聊天太大就不存
 /// (並移除舊的，避免顯示過期內容)。資料庫放在這支裝置上，排除備份、檔案保護 `CompleteUntilFirstUserAuthentication`。
 /// 任何 SQLite 錯誤都當作快取不可用(讀回 `nil`、寫入忽略):快取只是加速，不能讓聊天打不開。檔案壞掉時刪掉重建。
-public actor SQLiteConversationCache: ConversationCache {
+public actor SQLiteConversationCache: ConversationStorage {
     public struct Limits: Sendable, Equatable {
         /// 最多保留的聊天數。
         public var maxChats: Int
@@ -36,6 +37,9 @@ public actor SQLiteConversationCache: ConversationCache {
     private var handleOwner: Handle?
     private var database: OpaquePointer? { handleOwner?.pointer }
     private var openFailed = false
+    private let erases = Mutex(0)
+
+    public nonisolated var eraseGeneration: Int { erases.withLock { $0 } }
 
     /// - Parameters:
     ///   - file: 資料庫檔案(資料夾不存在會建立)。
@@ -80,10 +84,36 @@ public actor SQLiteConversationCache: ConversationCache {
         execute(database, "DELETE FROM chats WHERE key = ?1", chatKey)
     }
 
-    public func removeAll(chatKeyPrefix prefix: String) {
-        guard let database = ensureOpen() else { return }
+    @discardableResult
+    public func removeAll(chatKeyPrefix prefix: String) -> Bool {
+        // 沒有檔案就沒有內容。
+        guard database != nil || FileManager.default.fileExists(atPath: file.path) else { return true }
+        guard let database = ensureOpen() else { return false }
         // `substr` 比對前綴，不用 LIKE:前綴裡的 % 與 _ 不當萬用字元。
-        execute(database, "DELETE FROM chats WHERE substr(key, 1, length(?1)) = ?1", prefix)
+        return execute(database, "DELETE FROM chats WHERE substr(key, 1, length(?1)) = ?1", prefix)
+    }
+
+    public func usage() -> ConversationCacheUsage? {
+        // 沒有檔案就是沒有內容,不為了看用量建立資料庫。
+        guard database != nil || FileManager.default.fileExists(atPath: file.path) else {
+            return ConversationCacheUsage(chats: 0, bytes: 0)
+        }
+        guard let database = ensureOpen(), let row = prepare(database, "SELECT count(*), coalesce(sum(size), 0) FROM chats") else { return nil }
+        defer { sqlite3_finalize(row) }
+        guard sqlite3_step(row) == SQLITE_ROW else { return nil }
+        return ConversationCacheUsage(chats: Int(sqlite3_column_int64(row, 0)), bytes: Int(sqlite3_column_int64(row, 1)))
+    }
+
+    /// 刪掉資料庫檔案本身(只刪列的話內容還留在檔案的空頁裡);下次寫入重新建立。
+    public func eraseAll() -> Bool {
+        erases.withLock { $0 += 1 }
+        handleOwner = nil
+        openFailed = false
+        var erased = true
+        for path in ["", "-journal", "-wal", "-shm"].map({ file.path + $0 }) where FileManager.default.fileExists(atPath: path) {
+            do { try FileManager.default.removeItem(atPath: path) } catch { erased = false }
+        }
+        return erased
     }
 
     // MARK: - 上限
@@ -176,11 +206,12 @@ public actor SQLiteConversationCache: ConversationCache {
         sqlite3_bind_text(statement, index, text, -1, Self.transient)
     }
 
-    private func execute(_ database: OpaquePointer, _ sql: String, _ text: String) {
-        guard let statement = prepare(database, sql) else { return }
+    @discardableResult
+    private func execute(_ database: OpaquePointer, _ sql: String, _ text: String) -> Bool {
+        guard let statement = prepare(database, sql) else { return false }
+        defer { sqlite3_finalize(statement) }
         bind(statement, text: text, at: 1)
-        sqlite3_step(statement)
-        sqlite3_finalize(statement)
+        return sqlite3_step(statement) == SQLITE_DONE
     }
 
     private func query(_ database: OpaquePointer, _ sql: String, _ text: String) -> Data? {

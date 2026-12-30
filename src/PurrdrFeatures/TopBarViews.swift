@@ -171,3 +171,40 @@ struct TopBarPlusButton: View {
         .accessibilityIdentifier(identifier)
     }
 }
+
+/// 「＋」:能新增不只一種時是選單,否則按下去直接新增。
+struct NewItemPlusButton: View {
+    let title: LocalizedStringKey
+    let identifier: String
+    let sections: [NewItemSection]?
+    let choose: (NewItemChoice) -> Void
+    let action: () -> Void
+
+    var body: some View {
+        if let sections {
+            Menu {
+                ForEach(sections) { section in
+                    Section {
+                        ForEach(section.entries) { entry in
+                            Button { choose(entry.choice) } label: { NewItemLabel(entry: entry) }
+                                .disabled(entry.unavailable != nil)
+                                .accessibilityIdentifier(entry.choice.identifier)
+                        }
+                    } header: {
+                        if let title = section.title { Text(verbatim: title) }
+                    }
+                }
+            } label: {
+                Image(systemName: "plus")
+                    .brandSolidLabel()
+            }
+            .menuStyle(.button)
+            .brandSolidButtonStyle(isCircle: true)
+            .buttonBorderShape(.circle)
+            .accessibilityLabel(Text(title))
+            .accessibilityIdentifier(identifier)
+        } else {
+            TopBarPlusButton(title: title, identifier: identifier, action: action)
+        }
+    }
+}

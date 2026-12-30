@@ -106,7 +106,7 @@ public struct HerdrChannelConnection: ForwardingHostConnection {
         throw HostServiceError.hostServiceUpdateRequired(.agentStop, installedVersion: nil)
     }
 
-    public func switchAgentControl(paneID: String, control: AgentControlKind, value: String, expecting: SendExpectation) async throws -> AgentControlSwitchResult {
+    public func switchAgentControl(paneID: String, control: AgentControlKind, value: String, expecting: SendExpectation, source: AgentControlSource) async throws -> AgentControlSwitchResult {
         guard let host = channel as? any AgentControlsStubbing else { throw HostServiceError.unsupported("agent.controls.switch") }
         return try await host.agentControlsStub.respondSwitch(paneID: paneID, control: control, value: value, session: expecting.session)
     }
@@ -127,7 +127,7 @@ public struct HerdrChannelConnection: ForwardingHostConnection {
         return await host.agentControlsStub.advertisesSwitch
     }
 
-    public func agentControls(paneID: String) async throws -> ReportedAgentControls {
+    public func agentControls(paneID: String, source: AgentControlSource) async throws -> ReportedAgentControls {
         guard let host = channel as? any AgentControlsStubbing else { throw HostServiceError.unsupported("agent.controls") }
         return try await host.agentControlsStub.respond(paneID: paneID)
     }

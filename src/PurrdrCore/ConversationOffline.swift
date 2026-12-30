@@ -30,6 +30,8 @@ public enum ConversationSearch {
         message.parts.compactMap { part -> String? in
             switch part {
             case .text(let text), .note(let text): text
+            case .agentMessages(let messages):
+                messages.items.map { [$0.name, $0.subject, $0.body].compactMap(\.self).joined(separator: "\n") }.joined(separator: "\n")
             default: nil
             }
         }.joined(separator: "\n")

@@ -60,6 +60,22 @@ final class IPadSidebarUITests: XCTestCase {
         XCTAssertFalse(app.buttons["layout.block.w3:p1"].exists)
     }
 
+    /// 寬視窗正開著的聊天標成未讀後,再點一次那一列就清掉標記(#1721):選取沒變,也算打開。
+    @MainActor
+    func testTappingTheOpenChatAgainMarksItRead() {
+        let app = launch()
+        openChat(app)
+        let row = app.element("spaces.tab.demo/w1:t1")
+        row.press(forDuration: 1)
+        app.buttons["menu.readState"].firstMatch.tapWhenReady()
+        let marked = NSPredicate(format: "label BEGINSWITH 'New Activity'")
+        XCTAssertTrue(row.wait(for: marked, timeout: 10), "標成未讀後列上沒有「New Activity」:\(row.label)")
+
+        row.tap()
+
+        XCTAssertTrue(UITestWait.until(timeout: 10) { !marked.evaluate(with: row) }, "再點開著的聊天沒有清掉未讀:\(row.label)")
+    }
+
     /// 新增聊天推進對話欄的堆疊(#621):列表欄留著;對話欄左上系統返回離開,回到原本的對話。
     @MainActor
     func testNewChatPushesInDetailColumnAndBackKeepsChat() {

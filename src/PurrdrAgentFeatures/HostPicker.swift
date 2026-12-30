@@ -83,6 +83,24 @@ public final class HostPickerModel {
         remember(host)
     }
 
+    /// 換主機會丟掉表單上的輸入,等使用者確認的那一台。
+    public private(set) var pendingSelection: HostSelection?
+
+    /// 表單上有輸入(`discardsInput`)時先記下要換哪一台,等 `confirmPendingSelection()`。
+    @discardableResult
+    public func choose(_ host: HostSelection, discardsInput: Bool) -> UUID? {
+        guard discardsInput else { return choose(host) }
+        if host != selection, options.contains(where: { $0.id == host }) { pendingSelection = host }
+        return nil
+    }
+
+    public func confirmPendingSelection() {
+        if let pendingSelection { select(pendingSelection) }
+        pendingSelection = nil
+    }
+
+    public func cancelPendingSelection() { pendingSelection = nil }
+
     /// 從頂列電腦圖示選單選一台主機(#616):換成它;如果它需要重新確認(#572),回傳那台主機的 id,
     /// 呼叫端開編輯頁走確認流程,不開連線。一般主機與 Demo 回 `nil`。
     @discardableResult

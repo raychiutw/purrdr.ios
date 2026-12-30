@@ -5,45 +5,34 @@ import PurrdrCore
 public actor FakeSendWhenDoneHost: SendWhenDoneHosting {
     public enum Call: Equatable, Sendable {
         case queues
-        case add(paneID: String, text: String, expectedSession: String)
         case remove(paneID: String, itemID: String)
         case reorder(paneID: String, itemIDs: [String])
     }
 
     public private(set) var calls: [Call] = []
     public private(set) var changeStreamsOpened = 0
-    public var availability: SendWhenDoneAvailability
+    /// `readsSendWhenDoneQueue()` 的回答;`nil` 是連不上。
+    public var readsQueue: Bool?
     /// 下一次操作丟這個錯誤(用掉就清掉)。
     public var failure: (any Error)?
     private var queues: [String: SendWhenDoneQueue]
     private var observers: [AsyncThrowingStream<SendWhenDoneChange, any Error>.Continuation] = []
-    private var nextItem = 0
 
-    public init(availability: SendWhenDoneAvailability = .available, queues: [SendWhenDoneQueue] = []) {
-        self.availability = availability
+    public init(readsQueue: Bool? = true, queues: [SendWhenDoneQueue] = []) {
+        self.readsQueue = readsQueue
         self.queues = Dictionary(uniqueKeysWithValues: queues.map { ($0.paneID, $0) })
     }
 
+    public func setReadsQueue(_ value: Bool?) { readsQueue = value }
+
     public func setFailure(_ error: (any Error)?) { failure = error }
 
-    public func sendWhenDoneAvailability() async -> SendWhenDoneAvailability { availability }
+    public func readsSendWhenDoneQueue() async -> Bool? { readsQueue }
 
     public func sendWhenDoneQueues() async throws -> [SendWhenDoneQueue] {
         calls.append(.queues)
         try throwFailure()
         return Array(queues.values)
-    }
-
-    public func sendWhenDoneAdd(paneID: String, text: String, expectedSession: String) async throws -> String {
-        calls.append(.add(paneID: paneID, text: text, expectedSession: expectedSession))
-        try throwFailure()
-        nextItem += 1
-        let item = SendWhenDoneItem(id: "q\(nextItem)", text: text, expectedSession: expectedSession)
-        var queue = queues[paneID] ?? SendWhenDoneQueue(paneID: paneID, items: [])
-        queue.items.append(item)
-        queues[paneID] = queue
-        broadcast(SendWhenDoneChange(queue: queue))
-        return item.id
     }
 
     public func sendWhenDoneRemove(paneID: String, itemID: String) async throws {

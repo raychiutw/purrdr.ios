@@ -33,6 +33,7 @@ public struct TopNavigationView: View {
     let appLock: AppLock?
     /// 即時動態(#987);`nil` 時設定沒有那一列。
     let liveActivity: LiveActivityModel?
+    let offlineContent: OfflineContentModel?
     /// 啟動提示「上次 Purrdr 意外關閉」(#632);`nil` 時不提示。
     let crashNotice: CrashNoticeModel?
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -44,7 +45,7 @@ public struct TopNavigationView: View {
     public init(
         hosts: HostsModel, member: MemberModel, settings: SettingsModel, plus: SubscriptionModel? = nil,
         hostSync: HostSyncModel? = nil, notifications: PushNotificationRouter? = nil, welcome: WelcomeModel? = nil,
-        appLock: AppLock? = nil, liveActivity: LiveActivityModel? = nil,
+        appLock: AppLock? = nil, liveActivity: LiveActivityModel? = nil, offlineContent: OfflineContentModel? = nil,
         crashNotice: CrashNoticeModel? = nil,
         allowsTestingLinks: Bool = false
     ) {
@@ -62,6 +63,7 @@ public struct TopNavigationView: View {
         self.welcome = welcome
         self.appLock = appLock
         self.liveActivity = liveActivity
+        self.offlineContent = offlineContent
         self.hostSync = hostSync
         self.hosts = hosts
         self.member = member
@@ -216,7 +218,17 @@ public struct TopNavigationView: View {
             newChat: actions.newChat,
             newChatInWorkspace: actions.newChatInWorkspace,
             canNewChatInWorkspace: actions.canNewChatInWorkspace,
-            addHost: actions.addHost)
+            addHost: actions.addHost,
+            // 在列表的 body 裡讀:清單讀到或變了,「＋」跟著換。
+            newItems: { current in
+                let host = current ?? hosts.selection
+                guard case .menu(let sections) = NewItemPlan.make(
+                    chatToolName: NewItemPlan.chatToolName(hosts.overview(for: host)),
+                    catalog: hosts.member(for: host).creationCatalogModel()?.catalog)
+                else { return nil }
+                return sections
+            },
+            newItem: actions.newItem)
         @Bindable var navigation = navigation
         let tools = HostToolsAccess(hosts: hosts)
         return AgentListView(
@@ -229,6 +241,10 @@ public struct TopNavigationView: View {
             hosts.member(for: route.host).terminal(paneID: route.paneID, title: title, isSourceTerminal: isSourceTerminal)
         }
         .environment(\.hostTools, tools)
+        // 「＋」按下去之前就要知道有哪些能新增(#1712)。
+        .task(id: CreationWatch(host: hosts.agentList.currentHost ?? hosts.selection, hosts: hosts, isActive: scenePhase == .active)) {
+            if scenePhase == .active { await hosts.member(for: hosts.agentList.currentHost ?? hosts.selection).creationCatalogModel()?.load() }
+        }
         // 新增聊天從右推入(#621):左上「<」離開;開好後先退回列表再開新聊天。
         // 窄視窗推進列表堆疊;寬視窗推進對話欄的堆疊(`WindowDetail`),所以這裡只在窄視窗開。
         .navigationDestination(isPresented: sizeClass == .compact ? $navigation.isNewChatOpen : .constant(false)) {
@@ -239,14 +255,21 @@ public struct TopNavigationView: View {
     private var newChatPage: some View {
         NewChatPage(
             hosts: hosts, picker: hosts.screens.newChatHostPicker(preferring: navigation.newChatPreselection?.host),
-            preselection: navigation.newChatPreselection
+            preselection: navigation.newChatPreselection, choice: navigation.newItemChoice,
+            choose: { navigation.newItemChoice = $0 },
+            currentVisit: { navigation.newChatVisit }
         ) {
             navigation.isNewChatOpen = false
-        } onStarted: { workspace, host, unsentMessage in
-            navigation.isNewChatOpen = false
+        } onStarted: { workspace, host, unsentMessage, visit in
             // agent 停在啟動問題時沒送的第一則訊息：放進聊天的輸入框，回答後自己送(#272)。
             if let unsentMessage { hosts.member(for: host).keepDraft(unsentMessage, paneID: workspace.rootPaneID) }
-            Task { navigation.openChat(await hosts.startedChat(workspace, on: host)) }
+            // 建立中就離開的:留在目前的畫面,新聊天出現在列表就好。
+            let stayed = navigation.finishNewChat(startedIn: visit)
+            Task {
+                let route = await hosts.startedChat(workspace, on: host)
+                if stayed { navigation.openChat(route) }
+            }
+            return stayed
         } setUpTool: { tool, host in
             guard case .host(let id) = host, hosts.canOpenInSettings(id) else { return }
             navigation.isNewChatOpen = false
@@ -276,7 +299,7 @@ public struct TopNavigationView: View {
             demo: DemoModeActions(
                 hosts: hosts, start: { navigation.startDemoMode(hosts: hosts) },
                 end: { endDemoMode() }),
-            liveActivity: liveActivity)
+            liveActivity: liveActivity, offlineContent: offlineContent)
     }
 }
 
@@ -391,6 +414,7 @@ private struct WindowCommandsModifier: ViewModifier {
 final class RootActions {
     let openBannerChat: @MainActor (ChatRoute) -> Void
     let newChat: () -> Void
+    let newItem: (NewItemChoice) -> Void
     let newChatInWorkspace: (HostSelection, String) -> Void
     let canNewChatInWorkspace: (HostSelection) -> Bool
     let addHost: () -> Void
@@ -403,6 +427,7 @@ final class RootActions {
     init(navigation: TopNavigationModel, hosts: HostsModel) {
         openBannerChat = { [weak navigation] in navigation?.openChat($0) }
         newChat = { [weak navigation] in navigation?.openNewChat() }
+        newItem = { [weak navigation] in navigation?.openNewChat($0) }
         newChatInWorkspace = { [weak navigation] in navigation?.startNewChat(inWorkspace: $1, on: $0) }
         canNewChatInWorkspace = { [weak hosts] in hosts?.supportsNewChatInWorkspace($0) ?? false }
         addHost = { [weak navigation] in navigation?.openAddHost() }
@@ -419,21 +444,32 @@ final class RootActions {
 private struct NewChatPage: View {
     let hosts: HostsModel
     @State private var picker: HostPickerModel
+    /// 這一頁開著的表單:清單晚到、重讀、斷線重連都沿用,輸入的內容才不會不見。
+    @State private var held: HeldForm?
     let preselection: NewChatPreselection?
+    /// 「＋」選的那一種(#1712)。
+    let choice: NewItemChoice?
+    let choose: (NewItemChoice) -> Void
     let onLeave: () -> Void
-    let onStarted: (CreatedWorkspace, HostSelection, String?) -> Void
+    /// 結果回傳有沒有打開新聊天;`Int` 是這一頁開著的那一次。
+    let onStarted: (CreatedWorkspace, HostSelection, String?, Int) -> Bool
     let setUpTool: (HostADEs.Tool, HostSelection) -> Void
     @Environment(\.scenePhase) private var scenePhase
+    @State private var visit: Int
 
     init(
-        hosts: HostsModel, picker: @autoclosure () -> HostPickerModel, preselection: NewChatPreselection?, onLeave: @escaping () -> Void,
-        onStarted: @escaping (CreatedWorkspace, HostSelection, String?) -> Void,
+        hosts: HostsModel, picker: @autoclosure () -> HostPickerModel, preselection: NewChatPreselection?, choice: NewItemChoice?,
+        choose: @escaping (NewItemChoice) -> Void, currentVisit: () -> Int, onLeave: @escaping () -> Void,
+        onStarted: @escaping (CreatedWorkspace, HostSelection, String?, Int) -> Bool,
         setUpTool: @escaping (HostADEs.Tool, HostSelection) -> Void
     ) {
         self.setUpTool = setUpTool
+        _visit = State(initialValue: currentVisit())
         self.hosts = hosts
         _picker = State(wrappedValue: picker())
         self.preselection = preselection
+        self.choice = choice
+        self.choose = choose
         self.onLeave = onLeave
         self.onStarted = onStarted
     }
@@ -446,20 +482,104 @@ private struct NewChatPage: View {
         let host = picker.selection
         // 預選只在主機沒被改掉時有效。
         let preselected = preselection.flatMap { $0.host == host ? $0.workspaceID : nil }
+        let overview = hosts.overview(for: host)
+        let catalog = hosts.member(for: host).creationCatalogModel()
+        let plan = NewItemPlan.make(chatToolName: NewItemPlan.chatToolName(overview), catalog: catalog?.catalog)
+        let route = NewItemPlan.route(
+            plan, choice: choice, hasPreselection: preselection != nil,
+            // 有對話來源的主機要先知道能新增什麼,免得先畫出聊天表單又換掉。
+            isCatalogLoading: catalog?.isLoaded == false && overview?.sources.isEmpty == false,
+            heldForm: held?.host == host ? held?.choice : nil)
         Group {
-            // 不能新增時先說明,不讓使用者填完才失敗(#1716)。
-            if let blocker = hosts.overview(for: host).flatMap(NewChatBlocker.init) {
-                NewChatBlockedView(
-                    blocker: blocker, hostPicker: picker,
-                    setUp: canSetUp(host) ? { setUpTool($0, host) } : nil)
-            } else {
-                NewChatForm(model: hosts.member(for: host).newChat(preselectingWorkspace: preselected), picker: picker, onLeave: onLeave) { onStarted($0, host, $1) }
-                    .id(host)
+            switch route {
+            case .loading:
+                ProgressView()
+                    .accessibilityIdentifier("newItem.loading")
+            case .chat: chatPage(host, preselected: preselected)
+            case .source(let sourceID, _):
+                if let model = held?.host == host ? held?.source : nil {
+                    SourceCreationView(
+                        model: model, source: catalog?.source(sourceID), unavailable: unavailable(in: plan), hostPicker: picker,
+                        onLeave: {
+                            hosts.creationForms(for: host).discard(model)
+                            onLeave()
+                        },
+                        onDiscard: { hosts.creationForms(for: host).discard(model) }
+                    ) { created in
+                        hosts.member(for: host).createdPaneIDs.insert(created.paneID)
+                        // 使用者已經離開:建好了,這一份不再留著。
+                        if !onStarted(CreatedWorkspace(workspaceID: "", rootPaneID: created.paneID), host, created.unsentMessage, visit) {
+                            hosts.creationForms(for: host).discard(model)
+                        }
+                    }
+                    .id(ObjectIdentifier(model))
+                }
+            case .chooser(let sections):
+                NewItemChooserView(sections: sections, hostPicker: picker, choose: choose)
             }
         }
+        .onChange(of: FormTarget(host: host, route: route), initial: true) { open(route, on: host) }
         .task(id: ToolWatch(host: host, isActive: scenePhase == .active)) {
             if scenePhase == .active { await hosts.member(for: host).adeStatusModel()?.run() }
         }
+        .task(id: CreationWatch(host: host, hosts: hosts, isActive: scenePhase == .active)) {
+            if scenePhase == .active { await hosts.member(for: host).creationCatalogModel()?.load() }
+        }
+    }
+
+    /// 路由指到一種新增表單時建立它(不在 body 求值中寫狀態)。
+    private func open(_ route: NewItemRoute, on host: HostSelection) {
+        guard case .source(let sourceID, let kind) = route else { return }
+        let choice = NewItemChoice.source(sourceID: sourceID, kind: kind)
+        guard held?.host != host || held?.choice != choice else { return }
+        let member = hosts.member(for: host)
+        guard let source = member.creationCatalogModel()?.source(sourceID),
+              let model = member.sourceCreation(kind: kind, source: source)
+        else { return }
+        held = HeldForm(host: host, choice: choice, source: model)
+    }
+
+    private func unavailable(in plan: NewItemPlan) -> [NewItemEntry] {
+        if case .single(_, let entries) = plan { entries } else { [] }
+    }
+
+    @ViewBuilder
+    private func chatPage(_ host: HostSelection, preselected: String?) -> some View {
+        // 不能新增時先說明,不讓使用者填完才失敗(#1716)。
+        if let blocker = hosts.overview(for: host).flatMap(NewChatBlocker.init) {
+            NewChatBlockedView(
+                blocker: blocker, hostPicker: picker,
+                setUp: canSetUp(host) ? { setUpTool($0, host) } : nil)
+        } else {
+            NewChatForm(model: hosts.member(for: host).newChat(preselectingWorkspace: preselected), picker: picker, onLeave: onLeave) { _ = onStarted($0, host, $1, visit) }
+                .id(host)
+                .onAppear { held = HeldForm(host: host, choice: .chat, source: nil) }
+        }
+    }
+}
+
+/// 新增頁開著的表單;新增聊天的 model 在 `NewChatForm` 自己手上。
+private struct HeldForm {
+    let host: HostSelection
+    let choice: NewItemChoice
+    let source: SourceCreationModel?
+}
+
+private struct FormTarget: Equatable {
+    let host: HostSelection
+    let route: NewItemRoute
+}
+
+/// 對話來源的狀態變了就重讀能新增什麼。
+private struct CreationWatch: Equatable {
+    let host: HostSelection
+    let sources: [AgentSourceStatus]
+    let isActive: Bool
+
+    @MainActor init(host: HostSelection, hosts: HostsModel, isActive: Bool) {
+        self.host = host
+        sources = hosts.overview(for: host)?.sources ?? []
+        self.isActive = isActive
     }
 }
 

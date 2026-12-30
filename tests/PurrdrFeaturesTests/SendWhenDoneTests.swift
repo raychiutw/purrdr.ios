@@ -2,11 +2,9 @@ import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
 import PurrdrTestSupport
-import Observation
-import Synchronization
 import Testing
 
-/// Send When Done(#305,spec #298):輸入列的「做完再送」開關開著時，送出改排進主機上的佇列，Agent 做完後依序送出。
+/// Send When Done 佇列(#305):app 不再排入新訊息(#1193、#1718),主機上既有的訊息仍要看得到、整理得了。
 @MainActor
 @Suite("Send When Done")
 struct SendWhenDoneTests {
@@ -14,14 +12,6 @@ struct SendWhenDoneTests {
 
     static func item(_ id: String, _ text: String = "跑測試", session: String = "s-1") -> SendWhenDoneItem {
         SendWhenDoneItem(id: id, text: text, expectedSession: session)
-    }
-
-    static func prompt(_ text: String = "接著整理 commit", session: String? = "s-1") -> OutgoingPrompt {
-        OutgoingPrompt(text: text, paneID: paneID, expectedSession: session, createdAt: SendPipelineTests.start, idempotencyKey: "k-1")
-    }
-
-    static func clock() -> SendPipelineClock {
-        SendPipelineClock(now: { SendPipelineTests.start }, sleep: { _ in })
     }
 
     /// 開始 `run()` 並等它讀完第一次佇列。
@@ -43,7 +33,19 @@ struct SendWhenDoneTests {
 
         #expect(model.items == [Self.item("q1"), Self.item("q2", "再來一則")])
         #expect(model.pause == .sessionChanged)
-        #expect(model.availability == .available)
+    }
+
+    @Test("開聊天時連不上主機:重連後舊佇列照樣出現(#1718)")
+    func readsQueueAfterReconnect() async throws {
+        let host = FakeSendWhenDoneHost(
+            readsQueue: nil,
+            queues: [SendWhenDoneQueue(paneID: Self.paneID, items: [Self.item("q1")])])
+        let model = SendWhenDoneModel(host: host, paneID: Self.paneID, sleep: { _ in await host.setReadsQueue(true) })
+        let task = Task { await model.run() }
+        defer { task.cancel() }
+
+        try await waitUntil { model.hasLoaded }
+        #expect(model.items == [Self.item("q1")])
     }
 
     @Test("調整順序:往前移動一格,送出重排請求、畫面換成新順序")
@@ -123,113 +125,14 @@ struct SendWhenDoneTests {
         #expect(await host.calls.filter { $0 == .queues }.count == 2)
     }
 
-    @Test("SSH 主機(沒有主機服務):停用，開關寫入不會開啟，原因文字給開關下方的說明")
-    func sshHostIsUnavailable() async {
-        let model = SendWhenDoneModel(host: nil, paneID: Self.paneID, sleep: { _ in })
-        await model.run()
-
-        #expect(model.availability == .needsHostService)
-        #expect(!model.isEnabled)
-        model.toggle()
-        model.isRequested = true
-        #expect(!model.isEnabled)
-    }
-
-    @Test("唯讀裝置:停用並說明")
-    func readOnlyDeviceIsUnavailable() async {
-        let host = FakeSendWhenDoneHost(availability: .readOnlyDevice)
+    @Test("唯讀裝置:不讀佇列")
+    func readOnlyDeviceDoesNotReadQueue() async {
+        let host = FakeSendWhenDoneHost(readsQueue: false)
         let model = SendWhenDoneModel(host: host, paneID: Self.paneID, sleep: { _ in })
         await model.run()
 
-        #expect(model.availability == .readOnlyDevice)
-        model.toggle()
-        #expect(!model.isEnabled)
+        #expect(!model.hasLoaded)
         #expect(await host.calls.isEmpty)
-    }
-
-    @Test("切換開關會通知畫面重畫(requested 要被觀察,否則系統 Toggle 點了不會變)")
-    func toggleNotifiesObservers() async throws {
-        let host = FakeSendWhenDoneHost()
-        let model = SendWhenDoneModel(host: host, paneID: Self.paneID, sleep: { _ in })
-        let task = try await Self.running(model, host: host)
-        let changed = Mutex(false)
-        withObservationTracking { _ = model.isEnabled } onChange: { changed.withLock { $0 = true } }
-        model.isRequested = true
-        #expect(changed.withLock { $0 })
-        #expect(model.isEnabled)
-        task.cancel()
-    }
-
-    @Test("開關可用時切換開啟與關閉")
-    func toggleSwitchesWhenAvailable() async throws {
-        let host = FakeSendWhenDoneHost()
-        let model = SendWhenDoneModel(host: host, paneID: Self.paneID, sleep: { _ in })
-        let task = try await Self.running(model, host: host)
-        defer { task.cancel() }
-
-        model.toggle()
-        #expect(model.isEnabled)
-        model.toggle()
-        #expect(!model.isEnabled)
-    }
-
-    @Test("管線步驟:開著時送出排進佇列(帶 pane 與 expected_session)，輸入框維持清空")
-    func stepQueuesWhenEnabled() async throws {
-        let host = FakeSendWhenDoneHost()
-        let model = SendWhenDoneModel(host: host, paneID: Self.paneID, sleep: { _ in })
-        let task = try await Self.running(model, host: host)
-        defer { task.cancel() }
-        model.toggle()
-
-        let result = await SendWhenDoneStep(model: model).process(Self.prompt(), clock: Self.clock())
-
-        #expect(result == .halt(SendHalt(restoresDraft: false)))
-        #expect(await host.calls.contains(.add(paneID: Self.paneID, text: "接著整理 commit", expectedSession: "s-1")))
-        try await waitUntil { model.items.count == 1 }
-        #expect(model.items.map(\.text) == ["接著整理 commit"])
-    }
-
-    @Test("管線步驟:關著時原樣通過，不碰主機")
-    func stepPassesThroughWhenDisabled() async throws {
-        let host = FakeSendWhenDoneHost()
-        let model = SendWhenDoneModel(host: host, paneID: Self.paneID, sleep: { _ in })
-        let task = try await Self.running(model, host: host)
-        defer { task.cancel() }
-
-        let result = await SendWhenDoneStep(model: model).process(Self.prompt(), clock: Self.clock())
-
-        #expect(result == .proceed(Self.prompt()))
-        #expect(await host.calls.allSatisfy { $0 == .queues })
-    }
-
-    @Test("管線步驟:佇列滿了，文字放回輸入框並說明")
-    func stepRestoresDraftWhenQueueIsFull() async throws {
-        let host = FakeSendWhenDoneHost()
-        let model = SendWhenDoneModel(host: host, paneID: Self.paneID, sleep: { _ in })
-        let task = try await Self.running(model, host: host)
-        defer { task.cancel() }
-        model.toggle()
-        await host.setFailure(HostServiceError.queueFull)
-
-        let result = await SendWhenDoneStep(model: model).process(Self.prompt(), clock: Self.clock())
-
-        #expect(result == .halt(SendHalt(restoresDraft: true)))
-        #expect(model.notice == DisplayedError(error: HostServiceError.queueFull))
-    }
-
-    @Test("管線步驟:還不知道 session 時不能排(主機要比對)，文字放回輸入框")
-    func stepRestoresDraftWithoutSession() async throws {
-        let host = FakeSendWhenDoneHost()
-        let model = SendWhenDoneModel(host: host, paneID: Self.paneID, sleep: { _ in })
-        let task = try await Self.running(model, host: host)
-        defer { task.cancel() }
-        model.toggle()
-
-        let result = await SendWhenDoneStep(model: model).process(Self.prompt(session: nil), clock: Self.clock())
-
-        #expect(result == .halt(SendHalt(restoresDraft: true)))
-        #expect(model.notice != nil)
-        #expect(await host.calls.allSatisfy { $0 == .queues })
     }
 
     @Test("刪除:送 queue.remove;已不在佇列也算刪掉並重讀")

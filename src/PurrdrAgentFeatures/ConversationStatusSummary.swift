@@ -22,9 +22,7 @@ public struct ConversationStatusSummary: Equatable {
         public var progress: AgentProgress
         /// 背景子 Agent 窗格;沒有時是 `nil`。
         public var backgroundAgents: ReportedAgentsPane?
-        /// 這個對話有「做完再送」開關(開關在 sheet 裡，不在輸入列)。
-        public var hasSendWhenDone: Bool
-        /// 點標題一律打得開(context、待辦、背景子 Agent、開關都在裡面;沒有內容時 sheet 顯示空狀態)。
+        /// 點標題一律打得開(context、待辦、背景子 Agent 都在裡面;沒有內容時 sheet 顯示空狀態)。
         public var isOpenable: Bool { true }
     }
 
@@ -50,10 +48,10 @@ public struct ConversationStatusSummary: Equatable {
     public init(
         header: ConversationHeader, banner: ConversationModel.Banner?, isOffline: Bool, isReadOnly: Bool,
         hostServiceUpdateMessage: String?, workingSince: Date?, stopPhase: StopPhase?,
-        isWritingLive: Bool, progress: AgentProgress, agentsPane: ReportedAgentsPane?, hasSendWhenDone: Bool = false
+        isWritingLive: Bool, progress: AgentProgress, agentsPane: ReportedAgentsPane?
     ) {
         self.header = header
-        sheet = Sheet(progress: progress, backgroundAgents: agentsPane, hasSendWhenDone: hasSendWhenDone)
+        sheet = Sheet(progress: progress, backgroundAgents: agentsPane)
         // 與原本的停止列相同：唯讀、離線沒有;工作中或停止進度還在時才有。
         if !isReadOnly, !isOffline, header.status == .working || stopPhase != nil {
             working = Working(
@@ -105,12 +103,11 @@ extension ConversationModel {
         ConversationStatusSummary(
             header: header, banner: banner, isOffline: isOffline, isReadOnly: isReadOnly,
             hostServiceUpdateMessage: transcriptUpdateRequiredMessage, workingSince: workingSince,
-            stopPhase: stopPhase, isWritingLive: livePreview != nil, progress: progress, agentsPane: agentsPane,
-            hasSendWhenDone: sendWhenDone != nil)
+            stopPhase: stopPhase, isWritingLive: livePreview != nil, progress: progress, agentsPane: agentsPane)
     }
 
     /// 還沒送出的訊息，統一成一份清單。
     public var pendingItems: [PendingItem] {
-        PendingItem.items(queued: queuedPrompts, sendWhenDone: sendWhenDone?.items ?? [])
+        PendingItem.items(queued: queuedPrompts, sendWhenDone: visibleSendWhenDoneQueue?.items ?? [])
     }
 }

@@ -289,7 +289,17 @@ public actor FakeHostConnection: HostConnection {
     /// 被問過 `agent.controls` 的 pane id(依序;單次 stub 與共用設定都記)。
     public var agentControlsReads: [String] { get async { await agentControlsStub.reads } }
 
-    public func agentControls(paneID: String) async throws -> ReportedAgentControls {
+    /// 其他對話來源的控制照真的連線只看 `agent_source_controls`(還不知道主機支援什麼就是連不上)。
+    private func requireSourceControls(_ source: AgentControlSource) throws {
+        guard source == .conversationSource else { return }
+        guard let advertisedFeatures else { throw HostServiceError.connectionLost }
+        guard advertisedFeatures.contains(.agentSourceControls) else {
+            throw HostServiceError.hostServiceUpdateRequired(.agentSourceControls, installedVersion: nil)
+        }
+    }
+
+    public func agentControls(paneID: String, source: AgentControlSource) async throws -> ReportedAgentControls {
+        try requireSourceControls(source)
         let call = "agentControls \(paneID)"
         if let controls = try await takeStub(.agentControls, as: ReportedAgentControls.self, call: call, params: ["pane_id": paneID]) {
             _ = try? await agentControlsStub.respond(paneID: paneID)
@@ -333,17 +343,28 @@ public actor FakeHostConnection: HostConnection {
     /// 送出的 `agent.controls.switch`(依序)。
     public var agentControlSwitches: [AgentControlsStub.SwitchCall] { get async { await agentControlsStub.switches } }
 
-    public func switchAgentControl(paneID: String, control: AgentControlKind, value: String, expecting: SendExpectation) async throws -> AgentControlSwitchResult {
+    public func switchAgentControl(
+        paneID: String, control: AgentControlKind, value: String, expecting: SendExpectation, source: AgentControlSource
+    ) async throws -> AgentControlSwitchResult {
+        try requireSourceControls(source)
         typedCalls.append("switchAgentControl \(paneID) \(control.rawValue) \(value)")
         return try await agentControlsStub.respondSwitch(paneID: paneID, control: control, value: value, session: expecting.session)
     }
 
 
     /// 有 stub 就回它;沒 stub 時,沒宣告 `agent_stop` 的當成舊版主機。
+    private var stallsAgentStop = false
+    /// `agent.stop` 之後都不回應,直到呼叫端取消(逾時)。
+    public func stallAgentStop() { stallsAgentStop = true }
+
     public func stopAgent(paneID: String, target: AgentStopTarget, expecting: SendExpectation) async throws -> AgentStopReport {
         let call = "stopAgent \(paneID) \(target.rawValue)"
         var params = ["pane_id": paneID, "target": target.rawValue]
         params["expected_session"] = expecting.session
+        if stallsAgentStop {
+            typedCalls.append(call)
+            try await suspendUntilCancelled()
+        }
         if let report = try await takeStub(.agentStop, as: AgentStopReport.self, call: call, params: params) { return report }
         if advertisedFeatures?.contains(.agentStop) != true {
             throw HostServiceError.hostServiceUpdateRequired(.agentStop, installedVersion: nil)

@@ -32,8 +32,12 @@ enum ProductionEnvironment {
             previewColors: DemoPreviewColors(light: BrandHex.light, dark: BrandHex.dark),
             agentSource: .available)
         // 對話快取(#356):存在這支裝置的本機 SQLite(Caches,排除備份);前面再放一層記憶體快取(最近開過的聊天)。
-        let cache: any ConversationCache = MemoryFrontedConversationCache(
-            base: SQLiteConversationCache(file: URL.cachesDirectory.appending(path: "Purrdr/conversations.sqlite")))
+        // 使用者可以看用量、清除與關閉(#1724):開關與依序寫入在 `OfflineContentCache`。
+        let offlineSettings = UserDefaultsOfflineContentSettings()
+        let cache = MemoryFrontedConversationCache(
+            base: OfflineContentCache(
+                base: SQLiteConversationCache(file: URL.cachesDirectory.appending(path: "Purrdr/conversations.sqlite")),
+                settings: offlineSettings, report: DiagnosticLog.systemNotice(category: "offlineContent")))
         // 通知與主機同步的本機狀態依會員分區(#405);升級時清掉舊的全域狀態(沒綁會員,登入後依會員重新整理)。
         let partition = MemberPartition()
         MemberLocalState.removeLegacyGlobalState()
@@ -65,6 +69,7 @@ enum ProductionEnvironment {
         return LaunchEnvironment(
             disablesAnimations: false,
             chatSeenStore: UserDefaultsChatSeenStore(),
+            offlineContent: OfflineContentModel(storage: cache, settings: offlineSettings),
             memberSession: session,
             relayBinding: relayBinding,
             relayTokenExpiry: relayTokenExpiry,
@@ -134,7 +139,7 @@ enum ProductionEnvironment {
                         questionDraftsDirectory: URL.applicationSupportDirectory.appending(path: "QuestionDrafts", directoryHint: .isDirectory)),
                     demo: HostsDemo(
                         channel: demo, files: DemoHostFileFetcher(), companions: DemoCompanions.make(demo), reset: { await demo.resetSession() },
-                        hostService: DemoHostServiceTransport(host: demo)),
+                        hostService: DemoHostServiceTransport(host: demo), creator: DemoSourceCreator(host: demo)),
                     connectivity: HostsConnectivity(
                         connection: connection,
                         // 最新的主機服務版本從 purrdr.host 的 GitHub Release 取得,主機服務發版時 app 不用改版號(#362)。
@@ -174,7 +179,7 @@ enum ProductionEnvironment {
             inputSources: LaunchEnvironment.InputSources(pairingCodeScan: .camera, recentPhotos: .system, video: .system, fileUpload: .system),
             viewFlags: LaunchEnvironment.ViewFlags(
                 allowsTestingLinks: false, usesTestingSignIn: false, tracksReadingDrift: false,
-                hidesOtherAgentsWaiting: false),
+                hidesOtherAgentsWaiting: false, reportsAnimations: false),
             appLock: AppLock(authenticator: SystemDeviceOwnerAuthenticator(), defaults: .standard))
     }
 }

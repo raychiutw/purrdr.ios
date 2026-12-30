@@ -74,12 +74,20 @@ struct SpacesSectionsContent: View {
                 workspaceID.map { WorkspaceTarget(workspaceID: $0, label: workspace, snapshot: model.snapshot(for: host)) },
                 tab: workspaceID.flatMap { _ in TabTarget(tabID: tab.key, snapshot: model.snapshot(for: host), workspaceLabel: workspace) },
                 host: host, snapshot: model.snapshot(for: host), presentation: presentation,
-                chats: TabChatActions(actions: model.actions(for: host), sessionIDs: tab.chatSessionIDs),
-                openInNewWindow: newWindowAction(tab, host: host),
-                actions: model.actions(for: host),
-                newChatHere: workspaceID.flatMap { newChatHere(host: host, workspaceID: $0) }, includesWorkspaceActions: true,
-                liveActivity: liveActivityAction(tab))
+                menu: TabMenuActions(
+                    chats: TabChatActions(actions: model.actions(for: host), sessionIDs: tab.chatSessionIDs),
+                    openInNewWindow: newWindowAction(tab, host: host),
+                    newChatHere: workspaceID.flatMap { newChatHere(host: host, workspaceID: $0) },
+                    liveActivity: liveActivityAction(tab), readState: readStateAction(tab)),
+                actions: model.actions(for: host), includesWorkspaceActions: true)
             .accessibilityIdentifier("spaces.tab.\(tab.id)")
+    }
+
+    /// 沒有聊天(只有終端機、或 Agent 沒有 session)的列不能標(#1721)。
+    private func readStateAction(_ tab: SpacesTab) -> ReadStateAction? {
+        guard !tab.chatSessionIDs.isEmpty else { return nil }
+        let isUnread = model.isUnread(tab)
+        return ReadStateAction(isUnread: isUnread) { isUnread ? model.markRead(tab) : model.markUnread(tab) }
     }
 
     /// 最上面的「已釘選」組(#1226、ADR-0032):不受主機篩選與排序影響,依釘選順序;列在自己的主機與 Workspace 之下操作。

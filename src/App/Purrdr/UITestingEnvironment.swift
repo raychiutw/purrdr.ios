@@ -84,7 +84,8 @@ enum UITestingEnvironment {
         let viewFlags = LaunchEnvironment.ViewFlags(
             allowsTestingLinks: true, usesTestingSignIn: configuration.usesTestingSignIn,
             tracksReadingDrift: configuration.tracksReadingDrift,
-            hidesOtherAgentsWaiting: configuration.hidesOtherAgentsWaiting)
+            hidesOtherAgentsWaiting: configuration.hidesOtherAgentsWaiting,
+            reportsAnimations: configuration.reportsAnimations)
         let hitchLog = DiagnosticLogFile(
             directory: FileManager.default.temporaryDirectory.appending(path: "purrdr-ui-testing-hitch-\(UUID().uuidString)"))
         // `-uiTestingRelayMode`:這支手機已有一個中繼服務,中繼模式選項才出現;部署走不到網路(UI 測試不部署)。
@@ -99,10 +100,14 @@ enum UITestingEnvironment {
                 services: relayServices, tokens: InMemoryRelayTokenStore(), transport: UITestingCloudflareTransport(), artifact: nil)
             : nil
         relayBinding?.load()
+        let offlineSettings = InMemoryOfflineContentSettings()
+        let conversationCache = MemoryFrontedConversationCache(
+            base: OfflineContentCache(base: InMemoryConversationCache(), settings: offlineSettings))
         return LaunchEnvironment(
             // 關掉動畫,XCTest 每次互動前等動畫結束的 1 秒左右就不用等(#374);要驗動畫本身的測試帶 `-uiTestingAnimations`。
             disablesAnimations: configuration.disablesAnimations,
             chatSeenStore: InMemoryChatSeenStore(),
+            offlineContent: OfflineContentModel(storage: conversationCache, settings: offlineSettings),
             memberSession: session,
             relayBinding: relayBinding,
             partition: partition,
@@ -113,7 +118,11 @@ enum UITestingEnvironment {
             plusAvailability: configuration.disablesPlus ? .disabled : .enabled,
             // 推播(#29):不請求權限、不註冊 APNs、配對只在記憶體;假後台的會員把通知權限當作已允許。
             push: pushParts,
-            makeHosts: { push, meter in hosts(configuration, demo: demo, tailscaleCheck: tailscaleCheck, push: push, trafficMeter: meter) },
+            makeHosts: { push, meter in
+                hosts(
+                    configuration, demo: demo, tailscaleCheck: tailscaleCheck, conversationCache: conversationCache, push: push,
+                    trafficMeter: meter)
+            },
             // UI 測試預設就在 Demo 模式;有種主機、`-uiTestingNoHosts` 時不在,`-selectDemo` 強制在(#741;規則在 `LaunchConfiguration`)。
             startsInDemoMode: configuration.startsInDemoMode,
             trafficStore: InMemoryTrafficStore(days: configuration.seedsDataUsage ? seededTrafficDays() : []),
@@ -143,7 +152,8 @@ enum UITestingEnvironment {
     // MARK: 主機清單
 
     private static func hosts(
-        _ configuration: LaunchConfiguration, demo: DemoHost, tailscaleCheck: TailscaleCheckModel, push: PushService, trafficMeter: TrafficMeter
+        _ configuration: LaunchConfiguration, demo: DemoHost, tailscaleCheck: TailscaleCheckModel,
+        conversationCache: any ConversationCache, push: PushService, trafficMeter: TrafficMeter
     ) -> HostsDependencies {
         // 祕密只放記憶體;裝置金鑰是軟體金鑰(模擬器沒有 Secure Enclave)。
         let credentials = HostCredentials(secrets: EphemeralHostSecretStore(), deviceKey: EphemeralDeviceKey())
@@ -180,7 +190,7 @@ enum UITestingEnvironment {
                 usageDisplay: UsageDisplaySetting(), hostPicker: InMemoryHostPickerStore(),
                 // 每次啟動都從空白的釘選、靜音與主機圖示開始,不讀寫這台模擬器的 UserDefaults。
                 chatPreferences: InMemoryHostChatPreferencesStore(), hostIcons: InMemoryHostIconStore(),
-                conversationCache: MemoryFrontedConversationCache(base: InMemoryConversationCache()),
+                conversationCache: conversationCache,
                 skeletonRowCounts: InMemorySkeletonRowCountStore(), offlineQueues: InMemoryOfflineQueueStore(),
                 hostConsent: InMemoryHostWriteConsentStore(), demoConsent: InMemoryHostWriteConsentStore(),
                 // 檔案管理開關預設關(ADR-0031);UI 測試的檔案流程預設視為已開啟。
@@ -191,7 +201,7 @@ enum UITestingEnvironment {
                 channel: demo, files: DemoHostFileFetcher(),
                 // 示範主機在 UI 測試要明確開啟(`-demoCompanions`),其他測試的列表才不會多出它們的列(正式的 Demo 模式一律有)。
                 companions: configuration.showsDemoCompanions ? DemoCompanions.make(demo) : [], reset: { await demo.resetSession() },
-                hostService: DemoHostServiceTransport(host: demo)),
+                hostService: DemoHostServiceTransport(host: demo), creator: DemoSourceCreator(host: demo)),
             connectivity: HostsConnectivity(
                 connection: connection,
                 // 最新的主機服務版本固定,不連 GitHub(#362)。

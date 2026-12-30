@@ -128,11 +128,4 @@ struct StateAndSwipeUsageTests {
             #expect(try SourceScan.file(name).contains("ErrorLabel("), "\(name) 的頁內錯誤不是 ErrorLabel")
         }
     }
-
-    // MARK: - 做完再送
-
-    @Test("做完再送的開關元件不跳 alert(入口已從「⋯」選單移除,#1193)")
-    func sendWhenDoneNeverAlerts() throws {
-        #expect(!(try SourceScan.file("SendWhenDoneViews.swift")).contains(".alert("))
-    }
 }

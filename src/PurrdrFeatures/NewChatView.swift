@@ -124,7 +124,9 @@ public struct NewChatView: View {
                 }
                 if let hostPicker {
                     ToolbarItem(placement: .primaryAction) {
-                        HostMenuButton(model: hostPicker, identifier: "newChat.host")
+                        HostMenuButton(
+                            model: hostPicker, identifier: "newChat.host",
+                            discard: .init(hasInput: model.hasUnsentInput, title: "Discard this new chat?"))
                             .disabled(model.isStarting)
                     }
                 }
@@ -298,48 +300,13 @@ public struct NewChatView: View {
         }
     }
 
-    /// 模型與推理強度(選填):清單與預設都由主機回報,取不到時整區不出現。
-    @ViewBuilder
+    /// 模型與推理強度(選填)。
     private var launchOptionsSection: some View {
-        if model.showsModelRow {
-            Section {
-                NavigationLink {
-                    LaunchChoicePage(
-                        title: "Model", defaultTitle: model.defaultModelDisplay, choices: model.modelChoices.map { ($0.value, $0.display, nil) },
-                        selection: $model.selectedModel, identifier: "newChat.model")
-                } label: {
-                    LabeledContent("Model") {
-                        Text(verbatim: model.modelChoices.first { $0.value == model.selectedModel }?.display ?? Self.defaultLabel(model.defaultModelDisplay))
-                    }
-                }
-                .accessibilityIdentifier("newChat.modelRow")
-                if model.showsEffortRow {
-                    NavigationLink {
-                        LaunchChoicePage(
-                            title: "Reasoning Effort", defaultTitle: model.defaultEffortDisplay,
-                            choices: model.effortChoices.map { ($0.value, $0.display, $0.badge) }, selection: $model.selectedEffort,
-                            identifier: "newChat.effort")
-                    } label: {
-                        LabeledContent("Reasoning Effort") {
-                            Text(verbatim: model.effortChoices.first { $0.value == model.selectedEffort }?.display ?? Self.defaultLabel(model.defaultEffortDisplay))
-                        }
-                    }
-                    .accessibilityIdentifier("newChat.effortRow")
-                }
-            } header: {
-                Text("Model and Reasoning Effort")
-                    .foregroundStyle(.palette(.inkSecondary))
-            } footer: {
-                if model.effortMayBeIgnored, model.selectedEffort != nil {
-                    Text("Your host may override the reasoning effort.")
-                        .accessibilityIdentifier("newChat.effortMayBeIgnored")
-                }
-            }
-        }
+        LaunchOptionRows(choices: model.launchChoices, model: $model.selectedModel, effort: $model.selectedEffort, prefix: "newChat")
     }
 
     /// 「預設(值)」;主機沒回報預設值時只寫「預設」。
-    private static func defaultLabel(_ value: String?) -> String {
+    static func defaultLabel(_ value: String?) -> String {
         guard let value else { return String(localized: "Default") }
         return String(localized: "Default (\(value))")
     }
@@ -553,12 +520,19 @@ private struct FolderPickerRoot: View {
 /// 路徑列(上一層與麵包屑)、資料夾列與檔案頁共用。
 struct FolderPickerView: View {
     let model: FolderPickerModel
+    /// 「加入專案」(#1712,原型乙案):標題固定,確認鈕「加入「X」」在清單最下面,新增資料夾在子資料夾下面。
+    var addsProject = false
     let onChoose: (String) -> Void
+
+    /// 當場新增的資料夾名稱(只有 `model.canCreateFolders`)。
+    @State private var newFolderName = ""
 
     var body: some View {
         content
             .appPageContentWidth()
-            .navigationTitle(model.title.map { Text(verbatim: $0) } ?? Text("Choose Folder"))
+            .scrollDismissesKeyboard(.immediately) // 新增資料夾的欄位沒有「完成」:捲動就收起
+            .navigationTitle(
+                addsProject ? Text("Add Project") : model.title.map { Text(verbatim: $0) } ?? Text("Choose Folder"))
             .hidesCollapsedTitle()
             #if os(iOS)
             .navigationBarTitleDisplayMode(.large)
@@ -571,11 +545,55 @@ struct FolderPickerView: View {
             }
             // 完成動作在右上 ✓(同有確認動作的畫面;tab bar 保留著,所以不放在底部工具列,會與 tab bar 重疊)。
             .toolbar {
-                ModalConfirmToolbar(title: "Use This Folder", identifier: "folderPicker.use", isEnabled: model.confirmablePath != nil) {
-                    if let path = model.confirmablePath { onChoose(path) }
+                if !addsProject {
+                    ModalConfirmToolbar(title: "Use This Folder", identifier: "folderPicker.use", isEnabled: model.confirmablePath != nil) {
+                        if let path = model.confirmablePath { onChoose(path) }
+                    }
                 }
             }
             .task { await model.load() }
+    }
+
+    private var addSection: some View {
+        Section {
+            Button {
+                if let path = model.confirmablePath { onChoose(path) }
+            } label: {
+                Text("Add “\(model.title ?? "")”")
+            }
+            .primaryInlineButton()
+            .frame(maxWidth: .infinity)
+            .disabled(model.confirmablePath == nil)
+            .accessibilityIdentifier("folderPicker.add")
+            .listRowInsets(EdgeInsets())
+            .clearRow()
+        }
+    }
+
+    private var newFolderSection: some View {
+        Section {
+            HStack {
+                TextField("New folder name", text: $newFolderName)
+                    .inputFieldTint()
+                    .autocorrectionDisabled()
+                    .accessibilityIdentifier("folderPicker.newName")
+                Button("Add") {
+                    let name = newFolderName
+                    Task { if await model.createFolder(named: name) { newFolderName = "" } }
+                }
+                .listAction()
+                .buttonStyle(.borderless)
+                .disabled(!model.canCreateFolder(named: newFolderName))
+                .accessibilityIdentifier("folderPicker.create")
+            }
+        } header: {
+            Text("New Folder").foregroundStyle(.palette(.inkSecondary))
+        } footer: {
+            if let error = model.createFailure {
+                ErrorLabel(error.text, area: "FolderPickerView", error: error.descriptor)
+                    .accessibilityIdentifier("folderPicker.createError")
+            }
+        }
     }
 
     @ViewBuilder
@@ -616,7 +634,7 @@ struct FolderPickerView: View {
             .accessibilityIdentifier("folderPicker.error")
             .scrollableEmptyState()
         case .loaded(let listing):
-            if listing.folders.isEmpty {
+            if listing.folders.isEmpty && !addsProject {
                 ContentUnavailableView("No Folders", systemImage: "folder", description: Text("You can still use this folder."))
                     .emptyStateLabels()
                     .accessibilityIdentifier("folderPicker.empty")
@@ -625,10 +643,21 @@ struct FolderPickerView: View {
                 List {
                     Group {
                         Section {
+                            if listing.folders.isEmpty {
+                                Text("This folder is empty.")
+                                    .foregroundStyle(.palette(.inkSecondary))
+                                    .accessibilityIdentifier("folderPicker.empty")
+                            }
                             ForEach(listing.folders, id: \.self) { name in
                                 folderRow(name)
                             }
+                        } header: {
+                            if addsProject, let title = model.title {
+                                Text(verbatim: title).foregroundStyle(.palette(.inkSecondary))
+                            }
                         }
+                        if model.canCreateFolders { newFolderSection }
+                        if addsProject { addSection }
                     }
                     .listRow()
                 }
@@ -641,7 +670,7 @@ struct FolderPickerView: View {
 }
 
 /// 模型或推理強度的選擇頁:第一列「預設(值)」= 不指定、不送,其下是主機回報的清單;點了就選定並退回。
-private struct LaunchChoicePage: View {
+struct LaunchChoicePage: View {
     let title: LocalizedStringKey
     let defaultTitle: String?
     /// (值, 顯示名稱, 標註)

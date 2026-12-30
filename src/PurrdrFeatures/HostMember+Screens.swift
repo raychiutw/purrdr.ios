@@ -84,7 +84,7 @@ extension HostMember {
             client: client, transcripts: transcripts, paneID: route.paneID, knownSessionID: sessionID,
             // 列表已有這個 pane 的 Agent:快取用它的對話鍵;找對話檔與讀主機狀態並行(#661)。
             knownAgent: list.updates.snapshot?.agents.first { $0.paneID == route.paneID },
-            cache: conversationCache, drafts: drafts,
+            awaitsNewAgent: createdPaneIDs.contains(route.paneID), cache: conversationCache, drafts: drafts,
             slashDiscovery: capabilities.slashDiscovery.value,
             haptics: environment.haptics(),
             // 標題列副標一律是聊天所在主機的名稱(#270)。
@@ -94,10 +94,8 @@ extension HostMember {
                 isOnCellular: { [meter = environment.trafficMeter()] in meter?.currentNetwork == .cellular }),
             updates: list.updates,
             // 送出管線(#299):機密偵測在最前面(#302,只在本機判斷),離線時排進這台主機的離線佇列(#301)。
-            // 「做完再送」開著時排進主機的佇列(#305),不經離線佇列。
             sendStages: SendStages(
                 secretCheck: SecretCheck(),
-                sendWhenDone: SendWhenDoneStep(model: SendWhenDoneModel(host: sendWhenDoneHost, paneID: route.paneID)),
                 offlineQueue: OfflineQueueStep(queue: environment.offlineQueues.queue(for: host))),
             // 註記屬於聊天所在的主機(#23)、圖片縮圖讀這台(#225)、變更頁讀這台的 git(#310)、
             // context 取自這台主機服務的 session 狀態(#388、#793)、
@@ -113,7 +111,9 @@ extension HostMember {
                 // 讀對話失敗的原因與作答結果記進診斷(#713;橫幅本身不說原因)。
                 diagnosticEvents: environment.diagnosticEvents(), agentIntegration: agentIntegrationModel(),
                 // 依序送出(#892):與這台主機的離線佇列同一條。
-                sendLane: environment.offlineQueues.lane(for: host)),
+                sendLane: environment.offlineQueues.lane(for: host),
+                // 舊版 app 或其他用戶端留在主機佇列裡的訊息(#305、#1718):看得到、刪得掉。
+                sendWhenDoneQueue: SendWhenDoneModel(host: sendWhenDoneHost, paneID: route.paneID)),
             // 模型目錄(#385、#783):主機快取(主機服務)→ 公開目錄 → 內建對照表。
             modelCatalog: ModelCatalogResolver(host: capabilities.modelCatalog.value, publicCatalog: environment.publicModelCatalog),
             readOnlyDevice: state.readOnly)
@@ -133,16 +133,53 @@ extension HostMember {
         return model
     }
 
+    /// 這台主機的對話來源能新增什麼(#1712):每台主機只建一次;沒有主機服務連線時沒有。
+    package func creationCatalogModel() -> CreationCatalogModel? {
+        if let creationCatalog { return creationCatalog }
+        guard let creator = capabilities.creator ?? capabilities.hostServiceConnection.value else { return nil }
+        let model = CreationCatalogModel(creator: creator)
+        creationCatalog = model
+        return model
+    }
+
+    /// 在對話來源新增專案、Bot 或群組的表單;結果不明的那一份會原樣回來。
+    package func sourceCreation(kind: CreationKind, source: CreationSource) -> SourceCreationModel? {
+        let sourceID = source.id
+        guard let fallback = creationConnections(sourceID: sourceID) else { return nil }
+        // 不能持有成員本身:表單由 `HostsModel` 保存,要跟著目前的成員。
+        let currentMember = currentMember
+        return creationForms.model(kind: kind, source: source) {
+            SourceCreationModel(
+                kind: kind, source: source,
+                connect: { currentMember?()?.creationConnections(sourceID: sourceID) ?? fallback })
+        }
+    }
+
+    private func creationConnections(sourceID: String) -> SourceCreationModel.Connections? {
+        guard let catalog = creationCatalogModel() else { return nil }
+        let connection = capabilities.connection
+        // 當場新增資料夾走檔案管理(`files.mkdir`)。
+        let makeFolder: (@Sendable (String) async throws -> Void)? = capabilities.hostServiceConnection.value
+            .map { files in { @Sendable path in _ = try await files.filesMkdir(path: path) } }
+        return .init(
+            creator: catalog.creator, isReadOnlyDevice: { (try? await connection.isReadOnlyDevice()) == true },
+            folders: capabilities.folders, makeFolder: makeFolder, folderGate: fileManagementGate,
+            reload: {
+                await catalog.load()
+                return catalog.source(sourceID)
+            })
+    }
+
     /// 用量區(#389):面板(單一 Agent)與主機 tab(Claude 與 Codex)共用。HTTPS 主機沒有來源,整區是「等主機服務支援」。
     /// `detectsInstallation`:主機 tab 只列主機上偵測到的 Agent(Antigravity,#465);面板的 Agent 是聊天正在跑的,不偵測。
-    package func usageSection(agents: [AgentID], detectsInstallation: Bool = false) -> UsageSectionModel {
-        // 只查、只列這台主機啟用的 Agent(#477)。
+    package func usageSection(agents: [AgentID], detectsInstallation: Bool = false, account: PlanUsageAccount = .host) -> UsageSectionModel {
+        // 只查、只列這台主機啟用的 Agent(#477)。其他對話來源的聊天查的是那段對話的帳號,跟這台主機啟用哪些 Agent 無關(#1712)。
         let enabled = environment.roster.enabledAgents(on: host)
-        let shown = agents.filter { HostAgentSettings.showsUsage(of: $0, enabled: enabled) }
+        let shown = account == .host ? agents.filter { HostAgentSettings.showsUsage(of: $0, enabled: enabled) } : agents
         return UsageSectionModel(
             hostName: environment.roster.name(of: host), agents: shown, display: environment.usageDisplay, detectsInstallation: detectsInstallation
         ) { [self] agent in
-            planUsageSource(for: agent)
+            planUsageSource(for: agent, account: account)
         }
     }
 
@@ -241,18 +278,20 @@ extension HostMember {
 
     /// 方案用量的來源:一律經主機服務讀(ADR-0023;Demo 主機的主機服務是記憶體裡的假資料,#775),
     /// 主機服務沒裝、太舊或連不上就顯示錯誤,不退回舊的 SSH 腳本(#783)。還沒配對或不是真的主機服務連線(UI 測試)沒有來源。
-    func planUsageSource(for agent: AgentID) -> PlanUsageSource? {
+    func planUsageSource(for agent: AgentID, account: PlanUsageAccount = .host) -> PlanUsageSource? {
         switch host {
         case .demo:
             guard let connection = capabilities.hostServiceConnection.value else { return nil }
-            return .hostService(connection, agent: agent, hostID: HostsModel.demoID, hostName: "Demo", consent: capabilities.consent)
+            return .hostService(
+                connection, agent: agent, hostID: HostsModel.demoID, hostName: "Demo", account: account, consent: capabilities.consent)
         case .host(let id):
             guard let configuration = environment.roster.configuration(for: id),
                 AgentHostCapabilities.resolve(agent, over: .https).planUsage, state.isPaired, !configuration.needsReconfirmation,
                 let connection = capabilities.hostServiceConnection.value
             else { return nil }
             return .hostService(
-                connection, agent: agent, hostID: id.uuidString, hostName: configuration.name, consent: environment.hostConsent)
+                connection, agent: agent, hostID: id.uuidString, hostName: configuration.name, account: account,
+                consent: environment.hostConsent)
         }
     }
 

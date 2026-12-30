@@ -2,23 +2,22 @@ import Foundation
 import Observation
 import PurrdrCore
 
-/// 一個聊天(pane)的 Send When Done(#305,spec #298):輸入列的「做完再送」開著時，送出的訊息排進主機上的佇列，
-/// Agent 做完後依序送出。佇列存在主機上(app 關掉也照送);這裡只是它的畫面狀態:讀回、跟著 `queue.changed` 更新。
+/// 一個聊天(pane)在主機上的 Send When Done 佇列(#305):Agent 做完後主機依序送出。
+/// app 不再排入新訊息(入口已移除,#1193、#1718);舊版 app 或其他用戶端留在主機上的訊息仍要看得到、刪得掉,
+/// 所以這裡保留讀回、跟著 `queue.changed` 更新、編輯、重排與刪除。
 ///
-/// 只有 HTTPS 主機(主機服務 0.7.0 起)有;SSH 主機、舊版主機服務與唯讀裝置的開關停用並說明。
+/// 主機沒有這項能力或這支裝置唯讀時不讀佇列。
 @MainActor
 @Observable
 public final class SendWhenDoneModel {
-    public private(set) var availability: SendWhenDoneAvailability
     /// 這個 pane 排隊中的訊息，依送出順序。
     public private(set) var items: [SendWhenDoneItem] = []
     /// 佇列暫停的原因(泡泡上方說明);沒暫停是 `nil`。
     public private(set) var pause: SendWhenDonePause?
     /// 第一次讀回佇列後為 `true`。
     public private(set) var hasLoaded = false
-    /// 排入、刪除失敗的說明;下一次操作成功時清掉。
+    /// 刪除、重排失敗的說明;下一次操作成功時清掉。
     public private(set) var notice: DisplayedError?
-    private var requested = false
 
     @ObservationIgnored private let host: (any SendWhenDoneHosting)?
     @ObservationIgnored private let paneID: String
@@ -29,35 +28,19 @@ public final class SendWhenDoneModel {
         self.host = host
         self.paneID = paneID
         self.sleep = sleep
-        availability = .needsHostService
     }
 
-    /// 「做完再送」開著，而且這支裝置能用。
-    public var isEnabled: Bool { requested && availability == .available }
-
-    /// 系統開關的繫結值:可用時才會被切換(停用的 `Toggle` 不會呼叫 setter)。
-    public var isRequested: Bool {
-        get { isEnabled }
-        set {
-            guard availability == .available else { return }
-            requested = newValue
-            notice = nil
-        }
-    }
-
-    /// 點開關:可用時切換。
-    public func toggle() {
-        isRequested = !isEnabled
-    }
-
-    /// 讀回佇列並跟著主機的推送更新，直到取消。連線斷了就退避後重連、重讀(1 秒起倍增、上限 30 秒)。
+    /// 讀回佇列並跟著主機的推送更新，直到取消。連不上(含開聊天時就斷線)或連線斷了就退避後重連、重讀(1 秒起倍增、上限 30 秒)。
     public func run() async {
         guard let host else { return }
-        availability = await host.sendWhenDoneAvailability()
-        guard availability == .available else { return }
         var delay = Duration.seconds(1)
         while !Task.isCancelled {
             do {
+                switch await host.readsSendWhenDoneQueue() {
+                case false?: return
+                case nil: throw HostServiceError.unreachable
+                case true?: break
+                }
                 // 先訂閱再讀佇列:中間的變動不會漏掉。
                 let changes = try await host.sendWhenDoneChanges()
                 apply(try await host.sendWhenDoneQueues())
@@ -70,23 +53,6 @@ public final class SendWhenDoneModel {
             }
             do { try await sleep(delay) } catch { return }
             delay = min(delay * 2, .seconds(30))
-        }
-    }
-
-    /// 排到佇列尾端。失敗時留下說明並回 `false`(呼叫端把文字放回輸入框)。
-    func add(text: String, expectedSession: String?) async -> Bool {
-        guard let host else { return false }
-        guard let expectedSession else {
-            notice = DisplayedError(String(localized: "This chat isn’t ready yet, so the message can’t be queued. Try again in a moment."), category: "SendWhenDone", code: "sessionUnknown")
-            return false
-        }
-        do {
-            _ = try await host.sendWhenDoneAdd(paneID: paneID, text: text, expectedSession: expectedSession)
-            notice = nil
-            return true
-        } catch {
-            notice = DisplayedError(error: error)
-            return false
         }
     }
 
@@ -151,22 +117,5 @@ public final class SendWhenDoneModel {
         guard queue.paneID == paneID else { return }
         items = queue.items
         pause = queue.pause
-    }
-}
-
-/// 送出管線的 Send When Done 步驟(#305):「做完再送」開著時，訊息排進主機的佇列(輸入框維持清空);
-/// 排不進去(佇列滿了、連不上、還不知道 session)時文字放回輸入框，原因在 `SendWhenDoneModel.notice`。關著時原樣通過。
-@MainActor
-public struct SendWhenDoneStep: SendStep {
-    public let model: SendWhenDoneModel
-
-    public init(model: SendWhenDoneModel) {
-        self.model = model
-    }
-
-    public func process(_ prompt: OutgoingPrompt, clock: SendPipelineClock) async -> SendStepResult {
-        guard model.isEnabled else { return .proceed(prompt) }
-        let queued = await model.add(text: prompt.text, expectedSession: prompt.expectedSession)
-        return .halt(SendHalt(restoresDraft: !queued))
     }
 }

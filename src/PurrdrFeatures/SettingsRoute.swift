@@ -53,6 +53,8 @@ enum SettingsRoute: Hashable {
     case relayServices
     /// 一台主機的中繼用量(中繼服務頁的一列):長條圖、今天的數字、清除。
     case relayUsage(UUID)
+    /// 一般設定:離線內容的用量、清除與開關(#1724)。
+    case offlineContent
     /// 一般設定:Demo 模式(#853)。
     case demoMode
     /// 支援:歡迎頁、評分、聯絡、診斷(#853)。
@@ -72,7 +74,7 @@ enum SettingsRoute: Hashable {
             id
         case .host(.demo), .notifications(.demo), .ade(.demo, _), .addHost, .importGuide, .relayImport, .importFailed,
             .allUsage, .account, .plus, .pushDevices, .signInAndDevices,
-            .liveActivity, .relayServices, .demoMode, .support, .about, .licenses:
+            .liveActivity, .relayServices, .offlineContent, .demoMode, .support, .about, .licenses:
             nil
         }
     }
@@ -90,15 +92,18 @@ enum SettingsRoute: Hashable {
 /// 設定根頁「一般」區要點進去的分類(#853、#1266):即時動態、Demo 模式各一頁短頁。
 /// 通知只從主機頁進;外觀與 App 鎖是根頁的就地控制項,不是分類。
 enum GeneralSettingsCategory: Equatable, CaseIterable {
-    case liveActivity, relayServices, demoMode
+    case liveActivity, relayServices, offlineContent, demoMode
 
     /// 這個版本有的分類,順序固定;即時動態、中繼服務與 Demo 入口沒有 model 時不列(不留空白頁)。
-    static func categories(hasLiveActivity: Bool, hasDemo: Bool, hasRelayServices: Bool = false) -> [GeneralSettingsCategory] {
+    static func categories(
+        hasLiveActivity: Bool, hasDemo: Bool, hasRelayServices: Bool = false, hasOfflineContent: Bool = false
+    ) -> [GeneralSettingsCategory] {
         allCases.filter { category in
             switch category {
             case .liveActivity: hasLiveActivity
             case .demoMode: hasDemo
             case .relayServices: hasRelayServices
+            case .offlineContent: hasOfflineContent
             }
         }
     }
@@ -107,6 +112,7 @@ enum GeneralSettingsCategory: Equatable, CaseIterable {
         switch self {
         case .liveActivity: .liveActivity
         case .relayServices: .relayServices
+        case .offlineContent: .offlineContent
         case .demoMode: .demoMode
         }
     }
@@ -115,6 +121,7 @@ enum GeneralSettingsCategory: Equatable, CaseIterable {
         switch self {
         case .liveActivity: "platter.filled.bottom.iphone"
         case .relayServices: "antenna.radiowaves.left.and.right"
+        case .offlineContent: "internaldrive"
         case .demoMode: "play.circle"
         }
     }
@@ -124,6 +131,7 @@ enum GeneralSettingsCategory: Equatable, CaseIterable {
         switch self {
         case .liveActivity: "settings.nav.liveActivity"
         case .relayServices: "settings.nav.relayServices"
+        case .offlineContent: "settings.nav.offlineContent"
         case .demoMode: "settings.nav.demoMode"
         }
     }

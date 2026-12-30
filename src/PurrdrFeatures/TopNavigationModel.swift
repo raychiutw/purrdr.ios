@@ -43,10 +43,25 @@ public final class TopNavigationModel {
     public var offersPlus = true
     /// 新增聊天是不是推入在聊天 tab 上(#621:push,不是 sheet;左上「<」離開)。
     public var isNewChatOpen = false {
-        didSet { if isNewChatOpen { restoration.navigated() } else { newChatPreselection = nil } }
+        didSet {
+            if isNewChatOpen { restoration.navigated() } else { newChatPreselection = nil; newItemChoice = nil }
+            if oldValue, !isNewChatOpen { newChatVisit &+= 1 }
+        }
+    }
+    /// 新增頁每離開一次加一:建立中的頁面記下當時的值,結果回來時比對。
+    public private(set) var newChatVisit = 0
+
+    /// 建立成功回來:還在同一次開著的新增頁才收掉它並回傳 `true`(呼叫端打開新聊天);
+    /// 使用者已經離開就留在目前的畫面。
+    public func finishNewChat(startedIn visit: Int) -> Bool {
+        guard visit == newChatVisit else { return false }
+        isNewChatOpen = false
+        return true
     }
     /// 新增聊天要預先選好的位置(Spaces 的「在此新增聊天」,#537);新增聊天沒開著時為 `nil`。
     public var newChatPreselection: NewChatPreselection?
+    /// 「＋」選單選的那一種(#1712);`nil` 由新增頁決定。
+    public var newItemChoice: NewItemChoice?
     /// 等著匯入的主機配對連結(`purrdr://pair?…`)。設定 tab 出現時帶入新增主機編輯器，之後清掉。
     public var pendingHostImport: URL?
     /// 等著開「主機服務」子頁的主機(點了主機服務通知,#293、#1146)。設定 tab 出現時推入[主機詳細頁, 主機服務]，之後清掉。
@@ -91,6 +106,9 @@ public final class TopNavigationModel {
         }
     }
 
+    /// 使用者在列表欄再點開著的聊天的次數。
+    private(set) var reselections = 0
+
     /// 寬視窗列表欄選取的內容(聊天或版面圖)。
     var sidebarSelection: SidebarSelection? {
         get {
@@ -100,7 +118,10 @@ public final class TopNavigationModel {
         }
         set {
             switch newValue {
-            case .chat(let route): selectedChat = route
+            case .chat(let route):
+                // 再點一次開著的那一列:選取沒變,但使用者又打開了它(#1721)。
+                if route == selectedChat { reselections += 1 }
+                selectedChat = route
             case .layout(let route): selectedLayout = route
             case nil: selectedChat = nil; selectedLayout = nil
             }
@@ -456,14 +477,15 @@ public final class TopNavigationModel {
     }
 
     /// 「＋」與快捷鍵:切到聊天 tab,把新增聊天推進來(#621)。
-    public func openNewChat() {
+    public func openNewChat(_ choice: NewItemChoice? = nil) {
         tab = .chats
+        newItemChoice = choice
         isNewChatOpen = true
     }
 
     /// 列長按選單的「在此新增聊天」:推入新增聊天,預選那台主機與 Workspace。
     public func startNewChat(inWorkspace workspaceID: String, on host: HostSelection) {
-        openNewChat()
+        openNewChat(.chat)
         newChatPreselection = NewChatPreselection(host: host, workspaceID: workspaceID)
     }
 

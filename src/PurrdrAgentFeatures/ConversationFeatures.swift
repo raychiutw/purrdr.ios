@@ -12,7 +12,7 @@ public enum ConversationOrigin: Equatable, Sendable {
 }
 
 public struct ConversationFeatures: Equatable, Sendable {
-    /// 是不是 herdr 的 Pane:畫面判讀、`agent.controls`、在場回報、status line、內建 slash 指令與整合狀態都只有 herdr 有。
+    /// 是不是 herdr 的 Pane:畫面判讀、在場回報、status line、內建 slash 指令與整合狀態都只有 herdr 有。
     public var herdrPane: Bool
     /// 輸入列(唯讀裝置沒有)。
     public var composer: Bool
@@ -26,11 +26,12 @@ public struct ConversationFeatures: Equatable, Sendable {
     public var shellMode: Bool
     /// 用量環與用量面板。
     public var usage: Bool
-    /// 模型、effort 與權限模式。
+    /// 模型、effort 與權限模式。其他來源要能直接送訊息給那個 Agent(群組發言不算);
+    /// 主機支不支援另看 `agent_source_controls`。
     public var modelAndPermission: Bool
     /// 強制結束(送按鍵)。
     public var forceQuit: Bool
-    /// Send When Done 佇列。
+    /// 讀不讀、畫不畫主機上的 Send When Done 佇列(只看與整理,app 不排入;唯讀裝置由 model 不讀)。
     public var sendWhenDone: Bool
     public var gitChanges: Bool
     /// 能不能回答核准與提問(唯讀裝置不能)。
@@ -41,8 +42,8 @@ public struct ConversationFeatures: Equatable, Sendable {
     public var chat = true
     /// 打開時直接是終端機:有終端機、讀不了對話的其他來源。
     public var opensInTerminal = false
-    /// 是不是其他對話來源的終端機;能不能排成手機尺寸由終端機 model 打開時決定。
-    public var isSourceTerminal = false
+    /// 是不是其他對話來源的聊天(不是 herdr 的 Pane)。
+    public var isFromConversationSource = false
     /// 送出的文字會貼到群組,不是只給這個 Agent。
     public var postsToGroup = false
 
@@ -75,7 +76,7 @@ public struct ConversationFeatures: Equatable, Sendable {
         let capabilities: Set<ConversationCapability> = if case .source(let source)? = origin { source.capabilities } else { [] }
         // 還不知道從哪裡來:`herdr` 與能力都是空的。
         let stop = !isReadOnly && (herdr || capabilities.contains(.stop))
-        // 佇列屬於「送出」;唯讀裝置仍看得到佇列(動作由畫面停用)。
+        // 佇列裡是「送出」的訊息,所以跟著能不能送判斷。
         let posts = capabilities.contains(.postToGroup)
         let sends = herdr || posts || capabilities.contains(.send)
         self.init(
@@ -86,10 +87,12 @@ public struct ConversationFeatures: Equatable, Sendable {
             terminal: herdr || capabilities.contains(.terminal),
             attachments: herdr && supportsAttachments,
             skills: herdr || (capabilities.contains(.send) && !posts),
-            shellMode: herdr, usage: herdr, modelAndPermission: herdr,
+            shellMode: herdr,
+            // 其他來源的聊天也看得到(帶 Pane 查那段對話的帳號);唯讀裝置一樣看得到。
+            usage: origin != nil, modelAndPermission: herdr || (capabilities.contains(.send) && !posts),
             // 強制結束是送 ctrl+c 給 herdr 的 Pane;其他來源只有停止。
             forceQuit: herdr && stop,
-            // 其他來源排隊時主機要比對 session,沒有 session 的對話排不進去。
+            // 其他來源的佇列項目帶 session 供主機比對,沒有 session 的對話不會有佇列。
             sendWhenDone: herdr || (sends && hasSession),
             // 主機只接受 herdr 回報的工作資料夾。
             gitChanges: herdr,
@@ -99,6 +102,6 @@ public struct ConversationFeatures: Equatable, Sendable {
         opensInTerminal = !herdr && capabilities.contains(.terminal) && !capabilities.contains(.read)
         chat = !opensInTerminal || capabilities.contains(.answer)
         postsToGroup = !isReadOnly && posts
-        isSourceTerminal = !(herdr || origin == nil)
+        isFromConversationSource = !(herdr || origin == nil)
     }
 }

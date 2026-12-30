@@ -23,6 +23,8 @@ struct ConversationItemsFromFixtureTests {
         case .workflow(let card): "workflow: \(card.name)"
         case .shell(let run): "shell: \(run.command)"
         case .agentFile(let card): "file: \(card.file.name)"
+        case .agentMail(let card): "mail: \(card.entries.count)"
+        case .quiet: "quiet"
         case .toolRun(let run):
             "tools: " + run.steps.map { step in
                 switch step.kind {

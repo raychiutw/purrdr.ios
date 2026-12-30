@@ -32,7 +32,6 @@ struct DialFailureClassificationTests {
         Case(name: "herdrUnavailable", error: HostServiceError.herdrUnavailable(.notRunning), expected: .actionRequired),
         Case(name: "readOnlyDevice", error: HostServiceError.readOnlyDevice, expected: .actionRequired),
         Case(name: "paneChanged", error: HostServiceError.paneChanged, expected: .actionRequired),
-        Case(name: "queueFull", error: HostServiceError.queueFull, expected: .actionRequired),
         Case(name: "ssh hostKeyUnverified", error: SSHConnectionError.hostKeyUnverified(presented: pin), expected: .actionRequired),
         Case(name: "ssh tailscaleCheckCancelled", error: SSHConnectionError.tailscaleCheckCancelled, expected: .actionRequired),
         Case(name: "relay unsupportedSuite", error: RelayConnectionError.unsupportedSuite, expected: .actionRequired),

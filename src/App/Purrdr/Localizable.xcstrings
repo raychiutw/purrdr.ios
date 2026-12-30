@@ -6,6 +6,23 @@
       "shouldTranslate" : false,
       "localizations" : {}
     },
+    "%@ (originally line %lld)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ (originally line %2$lld)"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@(原本的第 %2$lld 行)"
+          }
+        }
+      }
+    },
     "%@ Isn’t Connected Yet" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -297,6 +314,17 @@
       },
       "comment" : "推播內文(後台 APNs payload 的 loc-key,%@ 是 Agent 種類)"
     },
+    "%@ needs you. Nothing was stopped." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 需要你，沒有停止任何東西。"
+          }
+        }
+      }
+    },
     "%@ of %@ tokens" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -348,6 +376,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ 回覆了：%2$@"
+          }
+        }
+      }
+    },
+    "%@ starts with the next turn." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一輪開始生效：%@。"
           }
         }
       }
@@ -571,6 +610,54 @@
     "%lld comments in %lld files" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@comments@ in %#@files@"
+          },
+          "substitutions" : {
+            "comments" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg comment"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg comments"
+                    }
+                  }
+                }
+              }
+            },
+            "files" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg file"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg files"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
@@ -746,6 +833,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld 行輸出"
+          }
+        }
+      }
+    },
+    "%lld messages" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld message"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld messages"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hant" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld 則訊息"
+                }
+              }
+            }
           }
         }
       }
@@ -1257,6 +1379,17 @@
         }
       }
     },
+    "A group can have up to 32 Bots." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "群組最多 32 個 Bot。"
+          }
+        }
+      }
+    },
     "A host needs a name." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1309,6 +1442,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "會在這個 Workspace 裡新增一個 Tab。"
+          }
+        }
+      }
+    },
+    "A new Workspace is a separate copy of the project, so it won’t affect work in progress." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新的工作區是專案的一份獨立副本，不影響正在做的事。"
           }
         }
       }
@@ -1545,6 +1689,17 @@
         }
       }
     },
+    "Add Another Folder…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加入其他資料夾…"
+          }
+        }
+      }
+    },
     "Add Connection" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1596,6 +1751,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新增主機…"
+          }
+        }
+      }
+    },
+    "Add Project" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加入專案"
           }
         }
       }
@@ -1695,6 +1861,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新增 Agent 所在的主機，它們就會出現在這裡。"
+          }
+        }
+      }
+    },
+    "Add “%@”" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加入「%@」"
           }
         }
       }
@@ -2348,6 +2525,17 @@
         }
       }
     },
+    "Another Agent" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "另一個 Agent"
+          }
+        }
+      }
+    },
     "Another agent on the host is using the same name. Try again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2410,6 +2598,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "請到終端機回答，或更新主機服務後就能在這裡回答。"
+          }
+        }
+      }
+    },
+    "Answer the agent’s question before stopping a subagent." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先回答 Agent 的問題，才能停止子 Agent。"
           }
         }
       }
@@ -3063,6 +3262,28 @@
         }
       }
     },
+    "Bot" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bot"
+          }
+        }
+      }
+    },
+    "Bot Group" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bot 群組"
+          }
+        }
+      }
+    },
     "Both members have an active subscription, and a member can only have one. Cancel one of them first, then try again. Nothing was changed." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3668,6 +3889,17 @@
         }
       }
     },
+    "Check Again" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新確認"
+          }
+        }
+      }
+    },
     "Check Host" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3686,6 +3918,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "請再確認這台主機"
+          }
+        }
+      }
+    },
+    "Check Your Comments" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確認評論"
           }
         }
       }
@@ -3774,6 +4017,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "只在這支裝置上檢查，內容沒有送到任何地方。"
+          }
+        }
+      }
+    },
+    "Checking Changes…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在確認差異…"
           }
         }
       }
@@ -4086,6 +4340,17 @@
         }
       }
     },
+    "Clear" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除"
+          }
+        }
+      }
+    },
     "Clear Authorization" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4126,6 +4391,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "清除裝置授權…"
+          }
+        }
+      }
+    },
+    "Clear Offline Content" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除離線內容"
+          }
+        }
+      }
+    },
+    "Clear Offline Content?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要清除離線內容嗎？"
           }
         }
       }
@@ -4581,6 +4868,17 @@
         }
       }
     },
+    "Command Line" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "命令列"
+          }
+        }
+      }
+    },
     "Commands" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5032,6 +5330,17 @@
         }
       }
     },
+    "Conversations you’ve read are kept only on this device so you can read them offline. They aren’t separately encrypted, and they’re deleted when you remove the host. If you turn this off, what you read is still there until you quit the app." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讀過的對話只存在這支裝置，讓你離線時也能閱讀。內容沒有另外加密，移除主機時會一起刪除。關閉後，這次開啟期間讀過的內容在結束 App 前仍看得到。"
+          }
+        }
+      }
+    },
     "Copied" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5391,6 +5700,17 @@
         }
       }
     },
+    "Couldn’t check this line again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒辦法重新確認這一行。"
+          }
+        }
+      }
+    },
     "Couldn’t close the terminal. Try again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5490,6 +5810,17 @@
         }
       }
     },
+    "Couldn’t confirm “%@” stopped. Check the list or your host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法確認「%@」停了沒。請看清單，或到主機上確認。"
+          }
+        }
+      }
+    },
     "Couldn’t connect" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5519,6 +5850,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法透過 %@ 連線"
+          }
+        }
+      }
+    },
+    "Couldn’t delete everything. Some offline content is still on this device." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有全部刪除成功，這支裝置上還留有部分離線內容。"
           }
         }
       }
@@ -6084,6 +6426,17 @@
         }
       }
     },
+    "Couldn’t send Stop. Check the connection and try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止沒有送出。請檢查連線後再試一次。"
+          }
+        }
+      }
+    },
     "Couldn’t send the test notification because you’re signed out. Sign in again and try once more." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6414,6 +6767,17 @@
         }
       }
     },
+    "Create a Bot first, then you can add it to a group." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先新增 Bot，才能把它加進群組。"
+          }
+        }
+      }
+    },
     "Create a new QR code on the host this connection belongs to, then scan it again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6454,6 +6818,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已建立"
+          }
+        }
+      }
+    },
+    "Created, but your first message wasn’t sent." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已建立，但第一則訊息沒有送出。"
           }
         }
       }
@@ -7015,7 +7390,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "diff 太大"
+            "value" : "差異太大"
           }
         }
       }
@@ -7026,7 +7401,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "放棄"
+            "value" : "捨棄"
           }
         }
       }
@@ -7037,7 +7412,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "放棄變更"
+            "value" : "捨棄變更"
           }
         }
       }
@@ -7048,7 +7423,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "放棄並新增那台主機"
+            "value" : "捨棄並新增那台主機"
           }
         }
       }
@@ -7059,7 +7434,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "要放棄正在新增的主機嗎？"
+            "value" : "要捨棄正在新增的主機嗎？"
           }
         }
       }
@@ -7070,7 +7445,18 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "要放棄這個新聊天嗎?"
+            "value" : "要捨棄這個新聊天嗎?"
+          }
+        }
+      }
+    },
+    "Discard what you entered?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要捨棄輸入的內容嗎？"
           }
         }
       }
@@ -7092,7 +7478,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "要放棄這台主機的變更嗎?"
+            "value" : "要捨棄這台主機的變更嗎?"
           }
         }
       }
@@ -7401,6 +7787,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "編輯"
+          }
+        }
+      }
+    },
+    "Edit Comment" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "修改評論"
           }
         }
       }
@@ -8362,6 +8759,17 @@
         }
       }
     },
+    "Give your Bot a name" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "幫 Bot 取個名字"
+          }
+        }
+      }
+    },
     "Go Back" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8424,6 +8832,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "了解"
+          }
+        }
+      }
+    },
+    "Group Name" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "群組名稱"
           }
         }
       }
@@ -9577,13 +9996,13 @@
         }
       }
     },
-    "Install the Purrdr host service for send-when-done and stuck alerts" : {
+    "Install the Purrdr host service for stuck alerts" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在主機裝主機服務，可用「做完再送」與卡住提醒"
+            "value" : "在主機裝主機服務，可用卡住提醒"
           }
         }
       }
@@ -9654,6 +10073,17 @@
         }
       }
     },
+    "It can’t be stopped from here right now. Nothing was stopped." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "現在無法從這裡停止，沒有停止任何東西。"
+          }
+        }
+      }
+    },
     "It can’t be stopped from here right now. Try again, or stop it on your host." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9716,6 +10146,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "它已經不在主機上了。"
+          }
+        }
+      }
+    },
+    "It may already have been created. Check your chats first." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可能已經建立，請先看聊天列表。"
           }
         }
       }
@@ -9969,6 +10410,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "繼續看範例"
+          }
+        }
+      }
+    },
+    "Keep Offline Content" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保留離線內容"
           }
         }
       }
@@ -10732,6 +11184,28 @@
         }
       }
     },
+    "Mark as Read" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "標成已讀"
+          }
+        }
+      }
+    },
+    "Mark as Unread" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "標成未讀"
+          }
+        }
+      }
+    },
     "Markdown" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10805,6 +11279,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "會員已刪除"
+          }
+        }
+      }
+    },
+    "Members" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "成員"
           }
         }
       }
@@ -10919,6 +11404,17 @@
         }
       }
     },
+    "Messages that haven’t been sent are kept." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還沒送出的訊息會留著。"
+          }
+        }
+      }
+    },
     "Model" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10959,6 +11455,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已修改"
+          }
+        }
+      }
+    },
+    "Monthly" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每月"
           }
         }
       }
@@ -11249,6 +11756,17 @@
         }
       }
     },
+    "New" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新增"
+          }
+        }
+      }
+    },
     "New Activity" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11256,6 +11774,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "有新動態"
+          }
+        }
+      }
+    },
+    "New Bot" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新增 Bot"
+          }
+        }
+      }
+    },
+    "New Bot Group" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新增 Bot 群組"
           }
         }
       }
@@ -11315,6 +11855,40 @@
         }
       }
     },
+    "New Item Chat Entry" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "聊天"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chat"
+          }
+        }
+      }
+    },
+    "New Project Workspace" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New Workspace"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新的工作區"
+          }
+        }
+      }
+    },
     "New Window" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11344,6 +11918,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新增 Worktree…"
+          }
+        }
+      }
+    },
+    "New folder name" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新資料夾名稱"
+          }
+        }
+      }
+    },
+    "New in Project" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在專案中新增"
           }
         }
       }
@@ -11601,6 +12197,17 @@
         }
       }
     },
+    "No agent is installed on your host" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機上沒有安裝 Agent"
+          }
+        }
+      }
+    },
     "No agent is running in this pane. Use the terminal to see what happened." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11762,6 +12369,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "沒有記錄輸出"
+          }
+        }
+      }
+    },
+    "No plan usage for this chat. The host may not be able to tell which account it uses." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個聊天沒有方案用量。主機可能判斷不出它用哪個帳號。"
           }
         }
       }
@@ -12107,6 +12725,17 @@
         }
       }
     },
+    "Not installed on your host" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機上沒有安裝"
+          }
+        }
+      }
+    },
     "Not on This Host" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12191,6 +12820,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "沒有可恢復的購買項目"
+          }
+        }
+      }
+    },
+    "Nothing to report" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有要回報的事"
           }
         }
       }
@@ -12499,6 +13139,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "離線"
+          }
+        }
+      }
+    },
+    "Offline Content" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "離線內容"
           }
         }
       }
@@ -13097,6 +13748,17 @@
         }
       }
     },
+    "Only this subagent is stopped. The chat and other subagents keep running." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只停這一個子 Agent。聊天和其他子 Agent 照常執行。"
+          }
+        }
+      }
+    },
     "Open" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13126,6 +13788,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "請在主機上打開 %@ 查看這個聊天。"
+          }
+        }
+      }
+    },
+    "Open As" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打開方式"
+          }
+        }
+      }
+    },
+    "Open Chat" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打開聊天"
           }
         }
       }
@@ -13191,7 +13875,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "開啟 Subagent"
+            "value" : "開啟子 Agent"
           }
         }
       }
@@ -14440,6 +15124,23 @@
         }
       }
     },
+    "Project Workspace Header" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "工作區"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Workspace"
+          }
+        }
+      }
+    },
     "Public IP or domain name" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14770,6 +15471,17 @@
         }
       }
     },
+    "Purrdr can’t tell whether this was created. Check your chats before you try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不確定有沒有建立。請先到聊天列表確認，再試一次。"
+          }
+        }
+      }
+    },
     "Purrdr can’t transfer files over 200 MiB." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14777,6 +15489,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Purrdr 無法傳輸超過 200 MiB 的檔案。"
+          }
+        }
+      }
+    },
+    "Purrdr can’t use this folder. Choose another one." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 不能使用這個資料夾，請選別的。"
           }
         }
       }
@@ -15520,13 +16243,13 @@
         }
       }
     },
-    "Recommended · Install the Purrdr host service for send-when-done and stuck alerts" : {
+    "Recommended · Install the Purrdr host service for stuck alerts" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "建議 · 在主機裝主機服務，可用「做完再送」與卡住提醒"
+            "value" : "建議 · 在主機裝主機服務，可用卡住提醒"
           }
         }
       }
@@ -15571,6 +16294,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重新連線"
+          }
+        }
+      }
+    },
+    "Reconnect to stop a subagent." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新連上後才能停止子 Agent。"
           }
         }
       }
@@ -16334,6 +17068,17 @@
         }
       }
     },
+    "Review Comments" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看評論"
+          }
+        }
+      }
+    },
     "Review your answers" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -16517,6 +17262,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已有同名的檔案，所以存成「%@」。"
+          }
+        }
+      }
+    },
+    "Saved conversations are deleted from this device. Messages that haven’t been sent are kept." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "存在這支裝置上的對話會刪除。還沒送出的訊息會留著。"
           }
         }
       }
@@ -16821,28 +17577,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "傳送測試通知"
-          }
-        }
-      }
-    },
-    "Send When Done" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "做完再送"
-          }
-        }
-      }
-    },
-    "Send When Done needs a newer Purrdr host service. In Settings > Hosts, open this host to install or update it." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「做完再送」需要較新的主機服務。在「設定 > 主機」打開這台主機，安裝或更新。"
           }
         }
       }
@@ -17595,6 +18329,17 @@
         }
       }
     },
+    "Shows the full message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示訊息全文"
+          }
+        }
+      }
+    },
     "Shows the full status bar" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -18277,6 +19022,17 @@
         }
       }
     },
+    "Space Used" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用空間"
+          }
+        }
+      }
+    },
     "Stable" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -18497,6 +19253,17 @@
         }
       }
     },
+    "Stop" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止"
+          }
+        }
+      }
+    },
     "Stop %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -18526,6 +19293,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "要停止 1 個背景子 Agent 嗎？"
+          }
+        }
+      }
+    },
+    "Stop Subagent" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止子 Agent"
           }
         }
       }
@@ -18585,6 +19363,17 @@
         }
       }
     },
+    "Stop “%@”?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要停止「%@」嗎？"
+          }
+        }
+      }
+    },
     "Stopped" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -18592,6 +19381,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已停止"
+          }
+        }
+      }
+    },
+    "Stopped “%@”" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已停止「%@」"
           }
         }
       }
@@ -18614,6 +19414,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已停止，但背景子 Agent 還在執行"
+          }
+        }
+      }
+    },
+    "Stopping one subagent…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在停止一個子 Agent…"
+          }
+        }
+      }
+    },
+    "Stopping “%@”…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在停止「%@」…"
           }
         }
       }
@@ -19275,6 +20097,17 @@
         }
       }
     },
+    "That agent isn’t installed on your host. Choose another one." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機上沒有安裝這個 Agent，請選別的。"
+          }
+        }
+      }
+    },
     "That chat’s record is no longer on the host, so it can’t be resumed. Pick another chat, or start a new one." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19337,6 +20170,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這個聊天沒有那個模式，所以沒有做任何更動。"
+          }
+        }
+      }
+    },
+    "That name is already used. Choose another one." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個名字已經有人用了，請換一個。"
+          }
+        }
+      }
+    },
+    "That name isn’t allowed. Try a shorter name without special characters." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個名字不能用。請改短一點，不要用特殊符號。"
           }
         }
       }
@@ -19480,17 +20335,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機已有 Purrdr 通知幫手。主機服務會把這支裝置加進去。關閉通知只會移除這支裝置。"
-          }
-        }
-      }
-    },
-    "The Send When Done queue is full (20 messages). Wait for some to send or delete one." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「做完再送」佇列已滿(20 則)。等部分送出或刪除一則。"
           }
         }
       }
@@ -19920,6 +20764,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "對話已經變了，所以這則訊息沒有送出。"
+          }
+        }
+      }
+    },
+    "The conversation changed. Nothing was stopped." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "對話已變更，沒有停止任何東西。"
+          }
+        }
+      }
+    },
+    "The conversation has changed, so these comments can’t be sent to it. Copy what you need, or delete them." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "對話已經換了，這些評論不能送給新的對話。需要的內容請拷貝，或把評論刪除。"
+          }
+        }
+      }
+    },
+    "The conversation has changed. Go back and open the changes again to comment." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "對話已經換了。請返回後重新打開變更，再寫評論。"
           }
         }
       }
@@ -20672,6 +21549,17 @@
         }
       }
     },
+    "The list changed. Nothing was stopped." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清單已經變了，沒有停止任何東西。"
+          }
+        }
+      }
+    },
     "The other device said no, so this one wasn’t added. Get a new pairing code to try again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -20815,6 +21703,17 @@
         }
       }
     },
+    "The screen on your host couldn’t be read. Nothing was stopped." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讀不到主機上的畫面，沒有停止任何東西。"
+          }
+        }
+      }
+    },
     "The screen on your host couldn’t be read. Try again, or check your host." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -20843,7 +21742,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Subagent 開始後，它的訊息會顯示在這裡。"
+            "value" : "子 Agent 開始後，它的訊息會顯示在這裡。"
           }
         }
       }
@@ -20910,6 +21809,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "工作目錄與最後一次 commit 相同。"
+          }
+        }
+      }
+    },
+    "The workspace was created, but the agent didn’t start. Try again to start it there." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "工作區已經建好，但 Agent 沒有啟動。再試一次就會在那個工作區啟動。"
           }
         }
       }
@@ -20998,6 +21908,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這個資料夾裡沒有其他資料夾。"
+          }
+        }
+      }
+    },
+    "There are no other models to choose from here." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這裡沒有其他模型可以選。"
           }
         }
       }
@@ -21387,6 +22308,17 @@
         }
       }
     },
+    "This agent can’t stop just one subagent. Nothing was stopped." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這種 Agent 不能只停一個子 Agent。什麼都沒停。"
+          }
+        }
+      }
+    },
     "This agent doesn’t offer that model right now, so nothing was changed." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -21603,17 +22535,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這個聊天太長，這裡無法顯示。請在主機上開啟查看。"
-          }
-        }
-      }
-    },
-    "This chat isn’t ready yet, so the message can’t be queued. Try again in a moment." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這個聊天還沒準備好,暫時無法排入佇列。請稍後再試。"
           }
         }
       }
@@ -21893,17 +22814,6 @@
         }
       }
     },
-    "This device is paired read-only, so it can’t queue messages." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這支裝置配對為唯讀,無法排入訊息。"
-          }
-        }
-      }
-    },
     "This device is paired read-only, so it can’t send anything to this host." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -21944,6 +22854,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這支裝置以唯讀方式配對，只能看這個畫面，不能輸入。"
+          }
+        }
+      }
+    },
+    "This device is read-only, so it can’t stop subagents." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台裝置是唯讀的，無法停止子 Agent。"
+          }
+        }
+      }
+    },
+    "This device is read-only. Nothing was stopped." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置是唯讀的。什麼都沒停。"
           }
         }
       }
@@ -22130,7 +23062,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這個 diff 太大，無法在這台裝置上顯示。"
+            "value" : "這個差異太大，無法在這台裝置上顯示。"
           }
         }
       }
@@ -22251,7 +23183,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這個檔案不是文字，沒有 diff 可以顯示。"
+            "value" : "這個檔案不是文字，沒有差異可以顯示。"
           }
         }
       }
@@ -22285,6 +23217,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你編輯的時候，主機上的這個檔案被改過了。你的修改還沒有儲存。"
+          }
+        }
+      }
+    },
+    "This file was removed or renamed, or no longer has changes." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個檔案已刪除或改名，或已經沒有變更。"
+          }
+        }
+      }
+    },
+    "This folder is empty." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個資料夾是空的"
           }
         }
       }
@@ -22895,6 +23849,17 @@
         }
       }
     },
+    "This is turned off on your host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機上已關閉這項功能。"
+          }
+        }
+      }
+    },
     "This isn’t a Purrdr pairing QR code." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -23012,6 +23977,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "不支援這種金鑰。請改用這支裝置的金鑰。"
+          }
+        }
+      }
+    },
+    "This line changed or is gone." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這一行已經改了或不見了。"
           }
         }
       }
@@ -23473,7 +24449,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這個 Subagent 的訊息不在這台主機上。"
+            "value" : "這個子 Agent 的訊息不在這台主機上。"
           }
         }
       }
@@ -23583,7 +24559,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這個版本的 Purrdr 無法顯示這個 diff。"
+            "value" : "這個版本的 Purrdr 無法顯示這個差異。"
           }
         }
       }
@@ -23617,6 +24593,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這支影片太長，壓縮後還是傳不了。請先剪短一點，再重新加入。"
+          }
+        }
+      }
+    },
+    "This wasn’t sent to your host, so nothing was created." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有送到主機，什麼都沒有建立。"
           }
         }
       }
@@ -23720,6 +24707,17 @@
         }
       }
     },
+    "To %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "交給 %@"
+          }
+        }
+      }
+    },
     "To Pair Again" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -23727,6 +24725,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "要重新配對時"
+          }
+        }
+      }
+    },
+    "To add a new folder here, turn on File Management for this host in Settings." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要在這裡新增資料夾，請到設定開啟這台主機的檔案管理。"
+          }
+        }
+      }
+    },
+    "To add a new folder here, update Purrdr on this host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要在這裡新增資料夾，請更新這台主機上的 Purrdr。"
           }
         }
       }
@@ -24182,6 +25202,28 @@
         }
       }
     },
+    "Turn Off Offline Content?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要關閉離線內容嗎？"
+          }
+        }
+      }
+    },
+    "Turn Off and Delete" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關閉並刪除"
+          }
+        }
+      }
+    },
     "Turn On" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -24354,6 +25396,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開啟後，就能在這支裝置上查看並管理這台主機的檔案。"
+          }
+        }
+      }
+    },
+    "Turned off on your host" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機上已關閉"
           }
         }
       }
@@ -24882,6 +25935,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "請更新這台主機上的主機服務，才看得到 Claude 方案用量。更新也會把舊版 Purrdr 改過的 Claude Code 設定還原。"
+          }
+        }
+      }
+    },
+    "Update the host service on this host to see plan usage for this chat." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請更新這台主機的主機服務，才能看這個聊天的方案用量。"
+          }
+        }
+      }
+    },
+    "Update the host service on your host to stop just one subagent. Nothing was stopped." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請先更新主機上的主機服務，才能只停一個子 Agent。什麼都沒停。"
           }
         }
       }
@@ -25513,6 +26588,17 @@
         }
       }
     },
+    "Wait until Stop finishes before stopping one subagent." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止完成後才能單獨停一個子 Agent。"
+          }
+        }
+      }
+    },
     "Waiting %lld of %lld · From session %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -25623,13 +26709,13 @@
         }
       }
     },
-    "Want send-when-done and stuck alerts? You can also install the host service on that host." : {
+    "Want stuck alerts? You can also install the host service on that host." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "想用「做完再送」和卡住提醒？也可以在那台主機裝主機服務。"
+            "value" : "想用卡住提醒？也可以在那台主機裝主機服務。"
           }
         }
       }
@@ -25982,6 +27068,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Windows 用 SSH"
+          }
+        }
+      }
+    },
+    "With a project, your Bot can use what’s in it. Without one, it works in its own folder." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選了專案，Bot 就能使用那個專案的內容；不選就在自己的資料夾工作。"
           }
         }
       }
@@ -26388,6 +27485,17 @@
         }
       }
     },
+    "Your Comment · Line %lld Changed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的評論・第 %lld 行已經變了"
+          }
+        }
+      }
+    },
     "Your Domain or IP" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -26509,6 +27617,28 @@
         }
       },
       "comment" : "「主機離線」推播內文(後台 APNs payload 的 loc-key)"
+    },
+    "Your host can’t be reached, so you can’t add a new folder right now." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連不上主機，現在不能新增資料夾。"
+          }
+        }
+      }
+    },
+    "Your host can’t create this right now. What you entered is kept." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機現在不能建立，輸入的內容會留著。"
+          }
+        }
+      }
     },
     "Your host is back online." : {
       "extractionState" : "manual",
@@ -27397,6 +28527,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "「%1$@」大小為 %2$@。經中繼傳送會用掉一部分你 Cloudflare 帳號的免費額度。"
+          }
+        }
+      }
+    },
+    "“%@” is no longer in the list. Nothing was stopped." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」已經不在清單上，沒有停止任何東西。"
           }
         }
       }

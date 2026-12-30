@@ -87,6 +87,41 @@ struct HTTPSHostUsageTests {
         #expect(try sent.element(at: 1)["refresh"] as? Bool == true)
     }
 
+    // MARK: - 其他對話來源的聊天(purrdr.host#522)
+
+    @Test("帶 Pane 查方案用量:主機宣告 agent_source_usage 才送 pane_id", arguments: ["usage.claude", "usage.codex"])
+    func paneUsageSendsPaneID(type: String) async throws {
+        var settings = FakeHostService.Settings(hostServiceVersion: "0.30.0")
+        settings.features = ["agent_source_usage"]
+        let service = try await FakeHostService.start(settings)
+        defer { Task { await service.stop() } }
+        let connection = Self.connection(service)
+
+        if type == "usage.claude" {
+            _ = try await connection.claudeUsage(paneID: "n:chat-1")
+        } else {
+            _ = try await connection.codexUsage(paneID: "n:chat-1")
+        }
+
+        #expect(try service.messages(ofType: type).element(at: 0)["pane_id"] as? String == "n:chat-1")
+    }
+
+    @Test("主機沒宣告 agent_source_usage:不送請求(省略 pane_id 會拿到別的帳號)", arguments: ["usage.claude", "usage.codex"])
+    func paneUsageNeedsFeature(type: String) async throws {
+        let service = try await Self.start(version: "0.30.0")
+        defer { Task { await service.stop() } }
+        let connection = Self.connection(service)
+
+        await #expect(throws: HostServiceError.hostServiceUpdateRequired(.agentSourceUsage, installedVersion: "0.30.0")) {
+            if type == "usage.claude" {
+                _ = try await connection.claudeUsage(paneID: "n:chat-1")
+            } else {
+                _ = try await connection.codexUsage(paneID: "n:chat-1")
+            }
+        }
+        #expect(service.messages(ofType: type).isEmpty)
+    }
+
     @Test("Claude 方案用量帶帳號與 stale")
     func claudeUsageAccountAndStale() async throws {
         let reply = #"{"type":"usage.claude.result","installed":true,"captured_at":"2026-12-01T03:00:00Z","periods":[{"kind":"week","used_percentage":41.0}],"account_email":"user@example.com","account_workspace":"Example Team","stale":true}"#

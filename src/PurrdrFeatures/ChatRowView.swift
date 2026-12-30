@@ -57,7 +57,7 @@ struct ChatRowView: View {
             // 按鈕列的 label 會被 tint 染成主色,所以指定固定色。
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(highlightedTitle(text))
-                    .font(.callout.weight(content.hasUnseenActivity ? .semibold : .regular))
+                    .font(.callout.weight(content.showsNewActivity ? .semibold : .regular))
                     .foregroundStyle(.palette(.ink))
                     .lineLimit(lineLimit)
                     .fixedSize(horizontal: false, vertical: isStacked)
@@ -169,7 +169,7 @@ struct ChatRowView: View {
         let first = tab.tabName ?? tab.contentTitle
         // 有新動態時句首先念「New Activity」,使用者在列表上先知道哪一列有新動態(粗體不是唯一差異)。
         var parts: [String?] = [
-            hasUnseenActivity ? String(localized: "New Activity") : nil, first, first == tab.contentTitle ? nil : tab.contentTitle,
+            ChatRowContent.showsNewActivity(tab, hasUnseenActivity: hasUnseenActivity) ? String(localized: "New Activity") : nil, first, first == tab.contentTitle ? nil : tab.contentTitle,
         ]
         if tab.pinnedAt != nil { parts.append(String(localized: "Pinned")) }
         // 單一列表(#1224):一列一句,念完整主機名(縮寫只給畫面)、Workspace 與標籤;沒有段落標題,所以沒有 VoiceOver 標題轉子。

@@ -1,9 +1,57 @@
 import Foundation
 
 /// `agent.stop` 要停哪一種(purrdr.ios#1577):主回合,或背景子代理(使用者確認後)。背景 shell 指令主機停不掉。
-public enum AgentStopTarget: String, Sendable, Equatable {
+public enum AgentStopTarget: Sendable, Equatable {
     case turn
     case background
+    /// 只停一個背景子代理(purrdr.ios#1722):`id` 是清單上的停止識別碼(`ReportedAgentsPane.Row.stopID`)。
+    case subagent(id: String)
+
+    private static let subagentPrefix = "subagent:"
+
+    /// 共用案例與紀錄用的字串。
+    public var rawValue: String {
+        switch self {
+        case .turn: "turn"
+        case .background: "background"
+        case .subagent(let id): Self.subagentPrefix + id
+        }
+    }
+
+    public init?(rawValue: String) {
+        switch rawValue {
+        case "turn": self = .turn
+        case "background": self = .background
+        default:
+            guard rawValue.hasPrefix(Self.subagentPrefix) else { return nil }
+            self = .subagent(id: String(rawValue.dropFirst(Self.subagentPrefix.count)))
+        }
+    }
+}
+
+/// 只停一個背景子代理的結果(purrdr.ios#1722):只照主機回報,app 不自己判斷、不自動再送。
+public enum SubagentStopOutcome: Sendable, Equatable {
+    case hostServiceOutdated, readOnly
+    /// 那一個已確認停下。
+    case stopped
+    /// 那一個已經不在:什麼都沒停。
+    case alreadyEnded
+    /// 那個識別碼指到的已經不是使用者確認的那一個:什麼都沒停。
+    case targetChanged
+    /// 這個 Agent 或這台主機不能只停一個:什麼都沒停。
+    case unsupported
+    /// 不知道停了沒(沒有確認停下,或送出後沒有回覆)。
+    case unconfirmed
+    /// Agent 在等你回覆:什麼都沒送。
+    case needsAnswer
+    /// 主機讀不出畫面:什麼都沒送。
+    case unreadable
+    /// 對話已換成別的:什麼都沒送。
+    case conversationChanged
+    /// 主機或對話來源不允許:什麼都沒停。
+    case refused
+    /// 根本沒送出。
+    case failed
 }
 
 /// 主機回報的停止結果(`agent.stop.result`,purrdr.host ADR-0037):app 不自己送 Esc 判斷,只依這個結果顯示。
@@ -25,6 +73,11 @@ public struct AgentStopReport: Sendable, Equatable {
         case unsupported
         /// 主機收下了停止要求,還不知道停了沒(其他來源的對話)。
         case accepted
+        // 以下兩個只有「只停一個」會回(purrdr.ios#1722)。
+        /// 指定的那一個已經不在;什麼都沒送。
+        case alreadyEnded
+        /// 指定的識別碼已經指到別的;什麼都沒送。
+        case targetChanged
     }
 
     public var outcome: Outcome

@@ -102,6 +102,31 @@ struct StringCatalogTests {
         }
     }
 
+    @Test("放棄輸入與修改的確認,標題和按鈕一律寫「捨棄」")
+    func discardUsesOneWord() throws {
+        let entries = try Self.entries().filter { $0.key.contains("Discard") || $0.key.contains("discard") }
+        #expect(entries.count >= 8)
+        for entry in entries {
+            for chinese in entry.chinese {
+                #expect(!chinese.contains("放棄"), "「\(entry.key)」→「\(chinese)」請用「捨棄」")
+            }
+        }
+    }
+
+    @Test("「N 則評論,M 個檔案」的英文兩個數量都用複數變化")
+    func reviewSummaryUsesPlurals() throws {
+        let data = try Data(contentsOf: Self.catalogURL)
+        let root = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let strings = try #require(root["strings"] as? [String: [String: Any]])
+        let localizations = strings["%lld comments in %lld files"]?["localizations"] as? [String: Any]
+        let english = try #require(localizations?["en"] as? [String: Any], "沒有英文的複數變化")
+        let substitutions = try #require(english["substitutions"] as? [String: [String: Any]])
+        let forms = substitutions.values.map { substitution in
+            (((substitution["variations"] as? [String: Any])?["plural"]) as? [String: Any])?.keys.sorted() ?? []
+        }
+        #expect(forms == [["one", "other"], ["one", "other"]])
+    }
+
     /// 對話頂列的終端機按鈕(#844,取代「⋯」選單的 Pane Terminal)繁中顯示「終端機」。
     @Test("頂列終端機按鈕的 Terminal 繁中稱終端機")
     func terminalButtonIsCalledTerminal() throws {
@@ -251,11 +276,9 @@ struct StringCatalogTests {
         "The host won’t go back to an older version right away. It switches when a new stable version comes out.",
         "This account uses the same verified email as an existing member, so it now signs in to that member.",
         "This agent doesn’t support changing the model from Purrdr. Change it in its terminal.",
-        "This chat isn’t ready yet, so the message can’t be queued. Try again in a moment.",
         "This device is paired read-only, so it can’t change the mode.",
         "This device is paired read-only, so it can’t change the model.",
         "This device is paired read-only, so it can’t change the update channel.",
-        "This device is paired read-only, so it can’t queue messages.",
         "This host came from another device. Enter its pairing code to use it here.",
         "This host turned off skipping permission checks, so nothing was started. Pick another permission mode. Only someone at the host can turn it back on.",
         "This host will get new versions earlier, but they may be less stable.",

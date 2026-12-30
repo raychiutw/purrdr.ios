@@ -10,6 +10,8 @@ public struct PlanUsageSource: Sendable {
     public var hostWrite: PlanUsageHostWrite?
     /// 主機上有沒有裝這個 Agent(唯讀偵測,#465);`nil` 表示一律當作有。主機 tab 的用量區只列偵測到的。
     public var installed: (@Sendable () async throws -> Bool)?
+    /// 查的是其他對話來源那段對話的帳號:讀不到(`nil`)代表判斷不出是哪個帳號。
+    public var isSourceChat: Bool
     /// 查一次;Agent 還沒回報過時是 `nil`。打開、進聊天與面板出現時用它:主機服務同一來源 5 分鐘最多查一次(ADR-0023)。
     public var read: @Sendable () async throws -> PlanUsage?
     /// 使用者手動重新整理(下拉)時查,一律查、不受 5 分鐘限制;`nil` 時與 `read` 相同。
@@ -17,12 +19,14 @@ public struct PlanUsageSource: Sendable {
 
     public init(
         cost: PlanUsageQueryCost, hostWrite: PlanUsageHostWrite? = nil, installed: (@Sendable () async throws -> Bool)? = nil,
+        isSourceChat: Bool = false,
         readManually: (@Sendable () async throws -> PlanUsage?)? = nil,
         read: @escaping @Sendable () async throws -> PlanUsage?
     ) {
         self.cost = cost
         self.hostWrite = hostWrite
         self.installed = installed
+        self.isSourceChat = isSourceChat
         self.readManually = readManually
         self.read = read
     }
@@ -125,6 +129,8 @@ public enum PlanUsageFailure: Error, Equatable, Sendable {
     case claudeRequestFailed(String)
     /// 主機服務太舊(0.19.0 前)沒有 Claude 的方案用量 API;更新後也會把舊版 Purrdr 改過的 Claude Code 設定還原。
     case claudeHostServiceUpdateRequired
+    /// 主機服務太舊,查不了其他對話來源的聊天用的帳號。
+    case sourceUsageHostServiceUpdateRequired
     /// app-server 回報查詢失敗(帶它的說明)。
     case codexRequestFailed(String)
     /// 主機連線的錯誤(已是 `HostErrorText` 的說明)。
@@ -148,6 +154,7 @@ public enum PlanUsageFailure: Error, Equatable, Sendable {
         case PlanUsageError.claudeUsageFailed(let message): .claudeRequestFailed(message)
         case HostServiceError.hostServiceUpdateRequired(let feature, _) where feature == .planUsageAPI && agent == .claude:
             .claudeHostServiceUpdateRequired
+        case HostServiceError.hostServiceUpdateRequired(.agentSourceUsage, _): .sourceUsageHostServiceUpdateRequired
         case HostCommandError.deadlineExceeded where agent == .codex: .codexTimedOut
         default: .connection(DisplayedError(error: error))
         }
@@ -559,6 +566,7 @@ extension PlanUsage.Period.Kind {
         switch self {
         case .fiveHour: 0
         case .week: 1
+        case .month: 2
         }
     }
 }

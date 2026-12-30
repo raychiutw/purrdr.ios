@@ -185,6 +185,8 @@ public final class HostsModel {
     private var connections: HostConnectionManager!
     /// 列表上每台主機的連線與 model(以主機身分)。
     private var members: [HostSelection: HostMember] = [:]
+    /// 在對話來源新增的表單,依主機保存:成員重建(自動備援、改連線方式)仍在。
+    private var creationForms: [HostSelection: CreationForms] = [:]
     /// Demo 主機的主機寫入同意(Demo 不持久化，行為規格 F21)。
     private let demoConsent: any HostWriteConsentStore
     /// 真主機的主機寫入同意(以主機 id 為鍵);移除主機時清除。
@@ -260,7 +262,7 @@ public final class HostsModel {
     package init(
         store: any HostStore, demoChannel: any HostChannel, demoFiles: any HostFileFetching = UnsupportedHostFileFetcher(),
         demoCompanions: [DemoCompanionHost] = [], demoReset: (@Sendable () async -> Void)? = nil,
-        demoHostService: (any HostServiceTransport)? = nil,
+        demoHostService: (any HostServiceTransport)? = nil, demoCreator: (any SourceCreating)? = nil,
         conversationCache: any ConversationCache = InMemoryConversationCache(),
         preferences: any HostChatPreferencesStore = InMemoryHostChatPreferencesStore(),
         hostIcons: any HostIconStore = InMemoryHostIconStore(),
@@ -349,7 +351,7 @@ public final class HostsModel {
             dialEvents: { [weak self] slot in self?.makeDialEventSink(for: slot) })
         connections = HostConnectionManager(
             environment: environment, demoChannel: demoChannel, demoFiles: demoFiles, demoConsent: demoConsent, agentList: agentList,
-            pushService: pushService, diagnostics: diagnostics, demoHostService: demoHostService)
+            pushService: pushService, diagnostics: diagnostics, demoHostService: demoHostService, demoCreator: demoCreator)
         self.offlineQueues.diagnosticEvents = { [weak self] in self?.diagnosticEvents ?? .discarding }
         self.offlineQueues.client = { [weak self] host in self?.member(for: host).client }
         memberEnvironment = HostMemberEnvironment(
@@ -1173,6 +1175,7 @@ public final class HostsModel {
         hosts.removeAll { $0.id == id }
         let dropping = connections.drop(id)
         members[.host(id)] = nil
+        creationForms[.host(id)] = nil
         conversationPrefetcher?.forget(host: .host(id))
         preferences.removeAll(for: .host(id))
         hostIcons.setIcon(nil, for: id)
@@ -1569,6 +1572,7 @@ public final class HostsModel {
         let demoHosts: [HostSelection] = [.demo] + demoCompanions.map { .host($0.id) }
         for host in demoHosts {
             members[host] = nil
+            creationForms[host] = nil
             offlineQueues.discard(host)
         }
         guard let reset = demoReset else { return }
@@ -1748,12 +1752,21 @@ public final class HostsModel {
     }
 
     /// 某台主機的成員;不在列表上時(例如剛刪除的主機還開著的畫面)暫時建一個不保留的。
+    package func creationForms(for host: HostSelection) -> CreationForms {
+        if let forms = creationForms[host] { return forms }
+        let forms = CreationForms()
+        creationForms[host] = forms
+        return forms
+    }
+
     package func member(for host: HostSelection) -> HostMember {
         members[host] ?? makeMember(host)
     }
 
     private func makeMember(_ host: HostSelection) -> HostMember {
         let member = makeMemberConnections(host)
+        member.creationForms = creationForms(for: host)
+        member.currentMember = { [weak self] in self?.member(for: host) }
         // 主機更新來源讀到的 Agent 列表交給離線佇列(#301):重連後的第一份就補送。
         let queue = offlineQueue(for: host)
         member.list.updates.onSnapshot = { [weak queue, weak self] snapshot in
