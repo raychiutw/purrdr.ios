@@ -97,6 +97,10 @@ public protocol HostConnection: Sendable {
     /// 主機服務沒宣告 `agent_stop` 丟 `HostServiceError.hostServiceUpdateRequired`(呼叫端改用送 Esc 的舊方式)。
     func stopAgent(paneID: String, target: AgentStopTarget, expecting: SendExpectation) async throws -> AgentStopReport
 
+    /// 一段對話還在跑的背景 Agent(`agent.background`,purrdr.ios#1722)。主機服務沒宣告 `agent_stop_one` 丟
+    /// `HostServiceError.hostServiceUpdateRequired`;讀不到對話紀錄丟錯,不回空清單。
+    func backgroundAgents(paneID: String) async throws -> BackgroundAgentList
+
     /// 重新命名 workspace。herdr 可能正規化 label,成功後應重讀 snapshot。
     func renameWorkspace(_ workspaceID: String, to label: String) async throws
 
@@ -266,6 +270,7 @@ extension ForwardingHostConnection {
     public func stopAgent(paneID: String, target: AgentStopTarget, expecting: SendExpectation) async throws -> AgentStopReport {
         try await base.stopAgent(paneID: paneID, target: target, expecting: expecting)
     }
+    public func backgroundAgents(paneID: String) async throws -> BackgroundAgentList { try await base.backgroundAgents(paneID: paneID) }
     public func renameWorkspace(_ workspaceID: String, to label: String) async throws { try await base.renameWorkspace(workspaceID, to: label) }
     public func renameTab(_ tabID: String, to label: String) async throws { try await base.renameTab(tabID, to: label) }
     public func closeTab(_ tabID: String) async throws { try await base.closeTab(tabID) }

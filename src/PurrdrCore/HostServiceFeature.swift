@@ -122,6 +122,8 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
     case agentControlsSwitchWorking
     /// 由主機判斷並停止主回合或背景子代理 `agent.stop`(raychiutw/purrdr.host#429、purrdr.ios#1577;`welcome.features` 的 `agent_stop`)。沒有時維持 app 送 Esc。
     case agentStop
+    /// 背景子 Agent 清單 `agent.background` 與只停一個 `agent.stop` 的 target `agent`(raychiutw/purrdr.host#549、purrdr.ios#1722;`welcome.features` 的 `agent_stop_one`)。
+    case agentStopOne
     /// Ultracode 開關:`agent.controls` 的 `ultracode` 與 `agent.controls.switch` 的 `control: ultracode`(raychiutw/purrdr.host#360、purrdr.ios#1448;`welcome.features` 的 `agent_controls_ultracode`)。
     case agentControlsUltracode
     /// 沒有 hook 的 Pane,主機讀畫面判讀「需要你」後以 `agent_requests`(`source: screen`)送來(raychiutw/purrdr.host#346、purrdr.ios#1408;`welcome.features` 的 `screen_requests`)。
@@ -183,6 +185,7 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
         case .agentTerminalFit: "agent_terminal_fit"
         case .agentControlsSwitchWorking: "agent_controls_switch_working"
         case .agentStop: "agent_stop"
+        case .agentStopOne: "agent_stop_one"
         case .agentControlsUltracode: "agent_controls_ultracode"
         case .screenRequests: "screen_requests"
         case .approvalCompleteness: "approval_completeness"

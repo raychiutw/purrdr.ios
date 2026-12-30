@@ -484,6 +484,7 @@ public actor DemoHost: HostChannel {
             return result(.accepted)
         }
         if await stopCreated(paneID: request.paneId) { return result(.accepted) }
+        if request.target == .agent { return await stopSubagent(request) }
         let ledger = DemoTranscripts.ledger.paneID, weather = DemoTranscripts.weather.paneID
         guard request.paneId == ledger || request.paneId == weather else { return result(.unsupported) }
         if currentStatuses()[request.paneId] == "blocked" { return result(.blocked) }
@@ -501,28 +502,30 @@ public actor DemoHost: HostChannel {
 
     // MARK: - 只停一個背景子代理(#1722)
 
-    func addingStopIDs(to pane: ReportedAgentsPane, paneID: String) -> ReportedAgentsPane {
-        guard paneID == subagentPane else { return pane }
-        var pane = pane
-        for index in pane.rows.indices {
-            pane.rows[index].stopID = Self.subagents.first { $0.task == pane.rows[index].task }?.id
-        }
-        return pane
+    /// `agent.background`:herdr 的 Pane 都能只停一個;有背景子代理的只有那一個聊天。
+    func agentBackgroundResult(_ request: HostServiceProtocol.AgentBackground) -> HostServiceProtocol.AgentBackgroundResult {
+        let agents = request.paneId == subagentPane ? runningSubagents : []
+        return .init(
+            requestId: request.requestId, canStopOne: true,
+            agents: agents.map { .init(agentId: $0.id, name: $0.task, kind: "general-purpose") })
     }
 
     /// 第一個一次就停;第二個第一次沒確認停下,再停一次才停。
-    func stopSubagent(paneID: String, stopID: String) async -> AgentStopReport {
-        guard paneID == subagentPane else { return AgentStopReport(outcome: .unsupported) }
-        if currentStatuses()[paneID] == "blocked" { return AgentStopReport(outcome: .blocked) }
-        guard runningSubagents.contains(where: { $0.id == stopID }) else { return AgentStopReport(outcome: .alreadyEnded) }
-        if stopID == Self.subagents.last?.id {
+    private func stopSubagent(_ request: HostServiceProtocol.AgentStop) async -> HostServiceProtocol.AgentStopResult {
+        func result(_ outcome: HostServiceProtocol.AgentStopOutcome) -> HostServiceProtocol.AgentStopResult {
+            .init(requestId: request.requestId, target: .agent, outcome: outcome, backgroundAgents: runningSubagents.count)
+        }
+        guard request.paneId == subagentPane, let id = request.agentId else { return result(.unsupported) }
+        if currentStatuses()[request.paneId] == "blocked" { return result(.blocked) }
+        guard runningSubagents.contains(where: { $0.id == id }) else { return result(.gone) }
+        if id == Self.subagents.last?.id {
             singleStopAttempts += 1
-            if singleStopAttempts == 1 { return AgentStopReport(outcome: .notStopped, backgroundAgents: runningSubagents.count) }
+            if singleStopAttempts == 1 { return result(.notStopped) }
         }
         let before = currentStatuses()
-        stoppedSubagents.insert(stopID)
+        stoppedSubagents.insert(id)
         await notifyStatusChanges(from: before)
-        return AgentStopReport(outcome: .stopped, backgroundAgents: runningSubagents.count)
+        return result(.stopped)
     }
 
     // MARK: - 其他來源的對話(#1605)

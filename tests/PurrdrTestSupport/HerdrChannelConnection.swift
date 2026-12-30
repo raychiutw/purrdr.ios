@@ -105,6 +105,9 @@ public struct HerdrChannelConnection: ForwardingHostConnection {
     public func stopAgent(paneID: String, target: AgentStopTarget, expecting: SendExpectation) async throws -> AgentStopReport {
         throw HostServiceError.hostServiceUpdateRequired(.agentStop, installedVersion: nil)
     }
+    public func backgroundAgents(paneID: String) async throws -> BackgroundAgentList {
+        throw HostServiceError.hostServiceUpdateRequired(.agentStopOne, installedVersion: nil)
+    }
 
     public func switchAgentControl(paneID: String, control: AgentControlKind, value: String, expecting: SendExpectation, source: AgentControlSource) async throws -> AgentControlSwitchResult {
         guard let host = channel as? any AgentControlsStubbing else { throw HostServiceError.unsupported("agent.controls.switch") }

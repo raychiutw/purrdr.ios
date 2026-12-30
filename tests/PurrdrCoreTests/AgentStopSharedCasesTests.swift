@@ -34,7 +34,56 @@ struct AgentStopSharedCasesTests {
         // unsupported:主回合退回 app 送 Esc(這裡的快照是閒置,所以一鍵不送);背景沒有後備。
         "Codex 不由主機停": .stopped(.done),
         "Antigravity 不由主機停": .failed,
+        "停背景 Agent:有的只在等自己開的指令(2.1.358),一起停掉": .stopped(.idle),
+        "停背景 Agent:全部都只在等自己開的指令,herdr 說閒著也停得掉": .stopped(.idle),
+        "只剩在等自己開的指令的背景 Agent:回報個數,一個鍵都不送": .backgroundOnly(agents: 2, shells: 2),
+        "窄畫面:任務被截斷、只剩一個空白,在等指令的列也被截斷": .backgroundOnly(agents: 3, shells: 3),
+        "主回合在跑,背景 Agent 有的在等自己開的指令:只停主回合": .stoppedWithRemaining(agents: 2, shells: 1),
     ]
+
+    /// 只停一個(#549)的案例:主機的結果 → app 顯示的結果。
+    private static func expectedOne(_ name: String) -> SubagentStopResult? {
+        let stopped: [String] = [
+            "只停一個:移到那一列、打開確認是它才停,再關掉清單", "只停一個:名稱在清單上被截斷,打開才看得到全名",
+            "只停一個:最後一個停掉之後清單是空的", "只停一個:窄畫面的提示折成兩行", "只停一個:傳統版面的清單下面還有輸入框,主回合照常在跑",
+            "Antigravity 只停一個:往下選到它,詳細頁的識別碼對了才停", "Antigravity 只停一個:窄畫面",
+            "Antigravity 只停一個:同名的打開看識別碼,不對就換下一個", "Antigravity 只停一個:畫面矮時先捲到最上面看識別碼",
+        ]
+        let outcomes: [SubagentStopOutcome: [String]] = [
+            .alreadyEnded: [
+                "只停一個:打開時它剛好自己結束,什麼都不停", "只停一個:按下停止時它剛好自己結束", "只停一個:清單上已經沒有它",
+                "只停一個:傳統版面沒有它時也要關掉清單,Esc 只按一次", "Codex 只停一個:切過去時已經做完就不按 Esc",
+                "Codex 只停一個:清單上沒有它,關掉清單", "Antigravity 只停一個:打開時已經做完就不停,關掉詳細頁",
+                "Antigravity 只停一個:清單上沒有它就什麼都不送",
+            ],
+            .ambiguous: ["只停一個:清單上有兩個同名的,不猜"],
+            .unreadable: [
+                "只停一個:同名但種類不同,不停", "只停一個:游標移過去之前清單變了,停在別的上面,不停",
+                "只停一個:沒有輸入框(對話框或面板開著),一個鍵都不送", "Codex 只停一個:清單打開了但讀不懂,關掉清單",
+                "Antigravity 只停一個:詳細頁讀不懂,關掉詳細頁",
+            ],
+            .unconfirmed: [
+                "只停一個:要求停止後它還在,結果不明", "只停一個:停止之後清單上還有被截斷的它", "只停一個:按下停止時清單被人關掉,字落進輸入框",
+            ],
+            .inputNotEmpty: [
+                "只停一個:輸入框裡有使用者的字,一個鍵都不送", "Codex 只停一個:輸入框有草稿時什麼都不送",
+                "Antigravity 只停一個:輸入框有草稿時什麼都不送",
+            ],
+            .unsupported: [
+                "Codex 只停一個:沒有這個指令時收回打的字", "Codex 只停一個:認不得的畫面什麼都不送",
+                "Codex 只停一個:使用者自己開著清單時什麼都不送", "Antigravity 只停一個:認不得的畫面什麼都不送",
+            ],
+        ]
+        if stopped.contains(name) { return .init(outcome: .stopped) }
+        let commands: [String: Bool] = [
+            "Codex 只停一個:切到那一個按 Esc,再切回原本的那一段": false, "Codex 只停一個:窄畫面的識別碼折成兩行": false,
+            "Codex 只停一個:停了但切不回原本的那一段,說畫面還留在那裡": true,
+        ]
+        if let isLeftOnAgent = commands[name] {
+            return .init(outcome: .stopped, leftCommands: .count(1), isLeftOnAgent: isLeftOnAgent)
+        }
+        return outcomes.first { $0.value.contains(name) }.map { .init(outcome: $0.key) }
+    }
 
     private static func cases() throws -> [[String: Any]] {
         let url = URL(filePath: #filePath)
@@ -48,7 +97,32 @@ struct AgentStopSharedCasesTests {
     func everyCaseHasExpectation() throws {
         let names = try Self.cases().compactMap { $0["name"] as? String }
         #expect(names.count == Set(names).count, "案例名稱重複就對不到預期")
-        #expect(Set(names) == Set(Self.expected.keys))
+        #expect(Set(names) == Set(Self.expected.keys).union(try Self.oneNames()))
+        for name in try Self.oneNames() { #expect(Self.expectedOne(name) != nil, "\(name) 沒有預期") }
+    }
+
+    private static func oneNames() throws -> [String] {
+        try cases().filter { $0["stop_one"] != nil }.compactMap { $0["name"] as? String }
+    }
+
+    @Test("只停一個的案例:wire 上的結果解碼後,顯示的是預期的那一個", arguments: (try? oneNames()) ?? [])
+    func stopOne(_ name: String) async throws {
+        let item = try #require(try Self.cases().first { $0["name"] as? String == name })
+        var wire = try #require(item["expect"] as? [String: Any])
+        wire["type"] = "agent.stop.result"
+        wire["request_id"] = "r1"
+        wire["target"] = "agent"
+        // 主機只有 Codex 停掉時帶 `leaves_shells`。
+        if item["agent"] as? String == "codex", wire["outcome"] as? String == "stopped" { wire["leaves_shells"] = true }
+        let result = try JSONDecoder().decode(
+            HostServiceProtocol.AgentStopResult.self, from: JSONSerialization.data(withJSONObject: wire))
+        let connection = FakeHostConnection()
+        await connection.stub(.agentStop, AgentStopReport(result))
+
+        let shown = await PromptDelivery(client: HerdrClient(connection: connection))
+            .stopSubagent(paneID: "w1:pA", agentID: "a", session: nil)
+
+        #expect(shown == Self.expectedOne(name))
     }
 
     @Test("逐案:wire 上的結果解碼後,停止的回報是預期的那一個", arguments: expected.keys.sorted())

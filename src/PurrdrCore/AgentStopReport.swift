@@ -4,7 +4,7 @@ import Foundation
 public enum AgentStopTarget: Sendable, Equatable {
     case turn
     case background
-    /// 只停一個背景子代理(purrdr.ios#1722):`id` 是清單上的停止識別碼(`ReportedAgentsPane.Row.stopID`)。
+    /// 只停一個背景子代理(purrdr.ios#1722):`id` 是 `agent.background` 給的 `agent_id`。
     case subagent(id: String)
 
     private static let subagentPrefix = "subagent:"
@@ -36,8 +36,12 @@ public enum SubagentStopOutcome: Sendable, Equatable {
     case stopped
     /// 那一個已經不在:什麼都沒停。
     case alreadyEnded
-    /// 那個識別碼指到的已經不是使用者確認的那一個:什麼都沒停。
-    case targetChanged
+    /// 主機分不出是哪一個:什麼都沒停。
+    case ambiguous
+    /// 電腦上的輸入框有還沒送出的字:什麼都沒停。
+    case inputNotEmpty
+    /// 讀不到清單,沒辦法確認是哪一個:什麼都沒送。
+    case listUnavailable
     /// 這個 Agent 或這台主機不能只停一個:什麼都沒停。
     case unsupported
     /// 不知道停了沒(沒有確認停下,或送出後沒有回覆)。
@@ -52,6 +56,27 @@ public enum SubagentStopOutcome: Sendable, Equatable {
     case refused
     /// 根本沒送出。
     case failed
+}
+
+/// 停掉的那一個開的背景指令沒有跟著停(`leaves_shells`)。
+public enum LeftCommands: Sendable, Equatable {
+    case count(Int)
+    /// 主機沒回報個數。
+    case unknown
+}
+
+/// 只停一個的完整回報。
+public struct SubagentStopResult: Sendable, Equatable {
+    public var outcome: SubagentStopOutcome
+    public var leftCommands: LeftCommands?
+    /// 主機切到它的對話去停它,沒能確認切回原本的對話。
+    public var isLeftOnAgent: Bool
+
+    public init(outcome: SubagentStopOutcome, leftCommands: LeftCommands? = nil, isLeftOnAgent: Bool = false) {
+        self.outcome = outcome
+        self.leftCommands = leftCommands
+        self.isLeftOnAgent = isLeftOnAgent
+    }
 }
 
 /// 主機回報的停止結果(`agent.stop.result`,purrdr.host ADR-0037):app 不自己送 Esc 判斷,只依這個結果顯示。
@@ -74,10 +99,12 @@ public struct AgentStopReport: Sendable, Equatable {
         /// 主機收下了停止要求,還不知道停了沒(其他來源的對話)。
         case accepted
         // 以下兩個只有「只停一個」會回(purrdr.ios#1722)。
-        /// 指定的那一個已經不在;什麼都沒送。
+        /// 指定的那一個已經不在;什麼都沒停。
         case alreadyEnded
-        /// 指定的識別碼已經指到別的;什麼都沒送。
-        case targetChanged
+        /// 分不出是哪一個;什麼都沒停。
+        case ambiguous
+        /// 輸入框裡有還沒送出的字;什麼都沒停。
+        case inputNotEmpty
     }
 
     public var outcome: Outcome
@@ -85,8 +112,17 @@ public struct AgentStopReport: Sendable, Equatable {
     public var backgroundAgents: Int
     /// 還在跑的背景 shell 指令個數;主機停不掉,只能告知。
     public var backgroundShells: Int
+    /// 只停一個:停掉的那一個留下的背景指令。
+    public var leftCommands: LeftCommands?
+    /// 只停一個:主機可能還停在它的對話。
+    public var isLeftOnAgent: Bool
 
-    public init(outcome: Outcome, backgroundAgents: Int = 0, backgroundShells: Int = 0) {
+    public init(
+        outcome: Outcome, backgroundAgents: Int = 0, backgroundShells: Int = 0, leftCommands: LeftCommands? = nil,
+        isLeftOnAgent: Bool = false
+    ) {
+        self.leftCommands = leftCommands
+        self.isLeftOnAgent = isLeftOnAgent
         self.outcome = outcome
         self.backgroundAgents = backgroundAgents
         self.backgroundShells = backgroundShells
@@ -100,12 +136,23 @@ public struct AgentStopReport: Sendable, Equatable {
         case .blocked: .blocked
         case .accepted: .accepted
         case .gone: .alreadyEnded
-        case .notStopped, .ambiguous, .inputNotEmpty, .unrecognized: .notStopped
+        case .ambiguous: .ambiguous
+        case .inputNotEmpty: .inputNotEmpty
+        case .notStopped, .unrecognized: .notStopped
         case .unreadable: .unreadable
         case .unsupported: .unsupported
         }
         backgroundAgents = wire.backgroundAgents.map { Int($0) } ?? 0
         backgroundShells = wire.backgroundShells.map { Int($0) } ?? 0
+        leftCommands = nil
+        if wire.leavesShells == true {
+            if let count = wire.backgroundShells {
+                if count > 0 { leftCommands = .count(Int(count)) }
+            } else {
+                leftCommands = .unknown
+            }
+        }
+        isLeftOnAgent = wire.isLeftOnAgent == true
     }
 }
 

@@ -225,6 +225,11 @@ public struct HerdrClient: Sendable {
         try await connection.stopAgent(paneID: paneID, target: target, expecting: expecting)
     }
 
+    /// 背景子 Agent 清單(見 `HostConnection.backgroundAgents`)。
+    public func backgroundAgents(paneID: String) async throws -> BackgroundAgentList {
+        try await connection.backgroundAgents(paneID: paneID)
+    }
+
     /// 主機有沒有宣告某項能力(見 `HostConnection.hostAdvertises(_:)`)。
     public func hostAdvertises(_ feature: HostServiceFeature) async -> Bool? {
         await connection.hostAdvertises(feature)

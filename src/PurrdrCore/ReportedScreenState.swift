@@ -79,17 +79,17 @@ public struct ReportedAgentsPane: Sendable, Equatable {
         public var task: String
         public var elapsedSeconds: Int
         public var tokens: Int?
-        /// 只停這一個用的識別碼(purrdr.ios#1722);`nil` = 不能單獨停。
-        public var stopID: String?
+        /// 這一輪做完了,在等自己開的背景工作(畫面原文);有值時 `elapsedSeconds` 固定是 0,不顯示。
+        public var waitingOn: String?
 
-        public init(id: Int, state: DelegationStatus, kind: String, task: String, elapsedSeconds: Int, tokens: Int?, stopID: String? = nil) {
+        public init(id: Int, state: DelegationStatus, kind: String, task: String, elapsedSeconds: Int, tokens: Int?, waitingOn: String? = nil) {
             self.id = id
             self.state = state
             self.kind = kind
             self.task = task
             self.elapsedSeconds = elapsedSeconds
             self.tokens = tokens
-            self.stopID = stopID
+            self.waitingOn = waitingOn
         }
     }
 
@@ -107,7 +107,7 @@ public struct ReportedAgentsPane: Sendable, Equatable {
         rows = wireRows.enumerated().map { index, row in
             Row(
                 id: index, state: DelegationStatus(row.state), kind: row.kind, task: row.task, elapsedSeconds: row.elapsedSeconds,
-                tokens: row.tokens)
+                tokens: row.tokens, waitingOn: row.waitingOn)
         }
         hiddenCount = wire.hiddenCount ?? 0
     }

@@ -23,17 +23,6 @@ public struct DemoHostServiceTransport: HostServiceTransport {
     }
 }
 
-extension DemoHostServiceTransport: SubagentStopping {
-    package func addingStopIDs(to pane: ReportedAgentsPane, paneID: String) async -> ReportedAgentsPane {
-        await host.addingStopIDs(to: pane, paneID: paneID)
-    }
-
-    package func stopSubagent(paneID: String, stopID: String, expectedSession: String?) async throws -> AgentStopReport {
-        try await host.ensureReachable()
-        return await host.stopSubagent(paneID: paneID, stopID: stopID)
-    }
-}
-
 /// 一條 Demo 主機服務連線:收協定訊息、回協定訊息。
 actor DemoHostServiceSession: WebSocketSession {
     static let hostServiceVersion = "0.29.1"
@@ -386,6 +375,8 @@ actor DemoHostServiceSession: WebSocketSession {
             }
         case .agentControlsSwitch(let request):
             await serve(request.requestId) { .agentControlsSwitchResult(await host.agentControlsSwitchResult(request)) }
+        case .agentBackground(let request):
+            await serve(request.requestId) { .agentBackgroundResult(await host.agentBackgroundResult(request)) }
         case .agentStop(let request):
             await serve(request.requestId) { .agentStopResult(await host.agentStopResult(request)) }
         case .usageSessionContext(let request):
@@ -633,7 +624,7 @@ actor DemoHostServiceSession: WebSocketSession {
     private static func welcome(
         for hello: HostServiceProtocol.Hello, scenario: DemoHost.Scenario, herdr: DemoHerdr, includesAgentSources: Bool
     ) -> HostServiceProtocol.Welcome {
-        var features = ["herdr_theme", "agent_requests", "agent_questions", "codex_launcher", "conversation_channel", "paged_tool_output", "you_should_know_actions", "folder_upload", "file_management", "pane_presence", "slash_list_context", "slash_list_agents", "authorized_key_restore", "device_revoke_self", "deny_reason", "push_preview", "push_shell_done", "screen_requests", "approval_completeness", "agent_controls", "agent_controls_switch", "agent_controls_switch_working", "agent_controls_ultracode", "agent_stop", "pane_screen_state", "pane_screen_agents_status", "sessions_list_all", "agent_launch_options"]
+        var features = ["herdr_theme", "agent_requests", "agent_questions", "codex_launcher", "conversation_channel", "paged_tool_output", "you_should_know_actions", "folder_upload", "file_management", "pane_presence", "slash_list_context", "slash_list_agents", "authorized_key_restore", "device_revoke_self", "deny_reason", "push_preview", "push_shell_done", "screen_requests", "approval_completeness", "agent_controls", "agent_controls_switch", "agent_controls_switch_working", "agent_controls_ultracode", "agent_stop", "agent_stop_one", "pane_screen_state", "pane_screen_agents_status", "sessions_list_all", "agent_launch_options"]
         features.append("herdr_setup")
         features.append("ade_status")
         if includesAgentSources { features += ["agent_sources", "agent_terminal_fit", "agent_source_usage", "agent_source_controls", "agent_messages", "conversation_suggestion", "ade_creates", "agent_source_create"] }
