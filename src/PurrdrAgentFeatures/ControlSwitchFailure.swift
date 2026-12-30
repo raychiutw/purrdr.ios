@@ -27,6 +27,10 @@ public struct ControlSwitchFailure: Error, Equatable, Sendable {
         case inputNotEmpty
         /// 主機:只能存成之後都用的預設值,為了不改到使用者的設定沒有確認(`not_applied` / `confirm_not_session_only`)。
         case confirmNotSessionOnly
+        /// 主機:對話來源拒絕了,設定沒有改(`not_applied` / `refused`)。
+        case refused
+        /// 主機:送到對話來源但沒有結果,可能已經改了(`not_applied` / `unconfirmed`),不提供重送。
+        case unconfirmed
         /// 主機:沒有確認到生效(`not_applied`,沒有原因或 app 不認得的原因)。
         case notApplied
         /// 對話已被換成別的(送出前比對不符),什麼都沒送。
@@ -63,8 +67,8 @@ public struct ControlSwitchFailure: Error, Equatable, Sendable {
     /// 再試一次有沒有意義:目標本來就切不過去、Agent 不支援、主機太舊、唯讀時不提供。
     public var canRetry: Bool {
         switch kind {
-        case .working, .waitingForAnswer, .screenUnreadable, .panelNotFound, .notReached, .notApplied, .requestFailed, .paneChanged, .inputNotEmpty: true
-        case .agentUnsupported, .valueNotOffered, .modeNotInCycle, .confirmNotSessionOnly, .readOnlyDevice, .hostServiceOutdated: false
+        case .working, .waitingForAnswer, .screenUnreadable, .panelNotFound, .notReached, .notApplied, .requestFailed, .paneChanged, .inputNotEmpty, .refused: true
+        case .unconfirmed, .agentUnsupported, .valueNotOffered, .modeNotInCycle, .confirmNotSessionOnly, .readOnlyDevice, .hostServiceOutdated: false
         }
     }
 
@@ -86,6 +90,8 @@ public struct ControlSwitchFailure: Error, Equatable, Sendable {
         case (_, .modeNotInCycle?): .modeNotInCycle
         case (_, .inputNotEmpty?): .inputNotEmpty
         case (_, .confirmNotSessionOnly?): .confirmNotSessionOnly
+        case (_, .refused?): .refused
+        case (_, .unconfirmed?): .unconfirmed
         // 沒有原因(或不認得的原因)照 outcome 處理。
         case (.busy, nil): .working
         case (.unsupported, nil): .valueNotOffered

@@ -81,6 +81,8 @@ public actor DemoHost: HostChannel {
     var hasPromptedOrca: Bool { appended[DemoTranscripts.orca.sessionID] != nil }
     /// Orca 的示範對話(#1605)收到訊息後在工作,停止後回到閒置。
     private(set) var isOrcaWorking = false
+    /// 來源示範聊天選了、下一輪才生效的模型。
+    private var nextSourceModel: String?
     /// 從手機新增的專案、Bot 與群組(#1712)。
     var creations = DemoCreations()
     /// 大量輸出情境：寫出的時間(第一次定位 ledger 後才定)與是否已寫出。
@@ -185,6 +187,7 @@ public actor DemoHost: HostChannel {
         state = initial.state
         prompts = 0
         isOrcaWorking = false
+        nextSourceModel = nil
         creations = DemoCreations()
         largeOutputAt = nil
         largeOutputWritten = false
@@ -527,6 +530,10 @@ public actor DemoHost: HostChannel {
     /// 對 Orca 的對話送訊息:接上使用者訊息與固定回覆,之後一直在工作,直到停止。來源不能用時回 `false`。
     func promptOrca(_ text: String) async -> Bool {
         guard agentSource == .available else { return false }
+        if let model = nextSourceModel {
+            answers.switchControl("model", to: model, paneID: DemoTranscripts.orca.paneID)
+            nextSourceModel = nil
+        }
         prompts += 1
         appended[DemoTranscripts.orca.sessionID, default: []] += DemoTranscripts.orcaReply(to: text, number: prompts, at: Date())
         // 「ask approval」停在等回答,不進入工作中。
@@ -716,6 +723,7 @@ public actor DemoHost: HostChannel {
                 effort: .known("medium", source: "status_line"), mode: .known(mode.rawValue, source: "status_line"),
                 modeOptions: ["normal", "acceptEdits", "plan", "auto"])
         }
+        if paneID == DemoTranscripts.orca.paneID { return sourceControlsResult(requestID) }
         if paneID == "w3:p1" || paneID == "term_demo03" {
             return Self.controls(requestID, agent: "codex", model: .unknown, effort: .unknown, mode: .unsupported, modeOptions: [], effortOptions: [])
         }
@@ -729,6 +737,25 @@ public actor DemoHost: HostChannel {
             mode: .known(mode.rawValue, source: "screen"), modeOptions: ["normal", "acceptEdits", "plan"],
             ultracode: .known(answers.switchedUltracode[paneID] ?? "off", source: "screen"))
     }
+
+    /// 其他來源示範聊天的控制項(#1712):模型清單由來源給,`value` 是來源自己的代號。
+    private func sourceControlsResult(_ requestID: String) -> HostServiceProtocol.AgentControlsResult {
+        let paneID = DemoTranscripts.orca.paneID
+        let model = Self.sourceModels.first { $0.value == answers.switchedModels[paneID] } ?? Self.sourceModels[0]
+        var result = Self.controls(
+            requestID, agent: "claude", model: .known(model.value, display: model.display, source: "source"),
+            effort: .known(answers.switchedEfforts[paneID] ?? "medium", source: "source"),
+            mode: .known((answers.permissionModes[paneID] ?? .normal).rawValue, source: "source"),
+            modeOptions: ["normal", "acceptEdits", "plan"], effortOptions: ["low", "medium", "high"])
+        result.modelOptions = Self.sourceModels
+        return result
+    }
+
+    private static let sourceModels: [HostServiceProtocol.AgentModelOption] = [
+        .init(value: "claude-opus-5-5", display: "Opus 5.5"),
+        .init(value: "claude-sonnet-5-6", display: "Sonnet 5.6"),
+        .init(value: "claude-haiku-5-5", display: "Haiku 5.5"),
+    ]
 
     /// `pane.screen_state`:Demo 直接給結構化的即時預覽與建議提示詞(ADR-0037),不經任何畫面文字。
     /// Claude Code 有建議、沒有預覽;Codex 有預覽、建議是 unsupported;Antigravity 兩項都沒有(建議 unsupported)。
@@ -788,7 +815,7 @@ public actor DemoHost: HostChannel {
                     agent: state.agent, agentVersion: state.agentVersion, model: state.model, effort: state.effort,
                     permissionMode: state.permissionMode, approvalPolicy: state.approvalPolicy,
                     permissionModeOptions: state.permissionModeOptions, effortOptions: state.effortOptions,
-                    effortOptionsSource: state.effortOptionsSource, ultracode: state.ultracode))
+                    effortOptionsSource: state.effortOptionsSource, ultracode: state.ultracode, modelOptions: state.modelOptions))
         }
         let before = agentControlsResult(requestID: request.requestId, paneID: request.paneId)
         let offered: [String]
@@ -796,13 +823,20 @@ public actor DemoHost: HostChannel {
         case .permissionMode: offered = before.permissionModeOptions
         case .effort: offered = before.effortOptions
         case .ultracode: offered = before.ultracode?.state == "known" ? ["on", "off"] : []
-        case .model, .unrecognized: offered = before.model.state == "unsupported" || before.model.state == "unknown" ? [] : [request.value]
+        case .model, .unrecognized:
+            offered = before.modelOptions?.map(\.value)
+                ?? (before.model.state == "unsupported" || before.model.state == "unknown" ? [] : [request.value])
         }
         let isCodex = before.permissionMode.state == "unsupported"
         let hasControl = request.control == .permissionMode ? !isCodex : (before.agent.map(AgentID.init(herdrName:)) == .claude)
         guard hasControl, request.control != .unrecognized else { return result(.unsupported, .agentUnsupported) }
         guard offered.contains(request.value) else { return result(.unsupported, .valueNotOffered) }
         if answers.statuses[request.paneId] == "blocked" { return result(.busy, .waitingForAnswer) }
+        // 來源聊天換模型從下一輪開始生效:先記著,送出訊息時才換。
+        if request.control == .model, request.paneId == DemoTranscripts.orca.paneID {
+            nextSourceModel = request.value
+            return result(.nextTurn)
+        }
         answers.switchControl(request.control.rawValue, to: request.value, paneID: request.paneId)
         return result(.switched)
     }
