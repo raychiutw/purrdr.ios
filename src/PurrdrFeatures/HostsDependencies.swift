@@ -80,14 +80,11 @@ public struct HostsDemo {
     public var reset: (@Sendable () async -> Void)?
     /// Demo 主機說主機服務協定的傳輸(#775);`nil` 時 Demo 只走通道。
     public var hostService: (any HostServiceTransport)?
-    /// Demo 主機的「新增專案、Bot、Bot 群組」。
-    public var creator: (any SourceCreating)?
 
     public init(
         channel: any HostChannel, files: any HostFileFetching, companions: [DemoCompanionHost],
-        reset: (@Sendable () async -> Void)? = nil, hostService: (any HostServiceTransport)? = nil, creator: (any SourceCreating)? = nil
+        reset: (@Sendable () async -> Void)? = nil, hostService: (any HostServiceTransport)? = nil
     ) {
-        self.creator = creator
         self.channel = channel
         self.files = files
         self.companions = companions
@@ -157,7 +154,7 @@ extension HostsModel {
         let services = dependencies.services
         self.init(
             store: stores.hosts, demoChannel: dependencies.demo.channel, demoFiles: dependencies.demo.files,
-            demoCompanions: dependencies.demo.companions, demoReset: dependencies.demo.reset, demoHostService: dependencies.demo.hostService, demoCreator: dependencies.demo.creator,
+            demoCompanions: dependencies.demo.companions, demoReset: dependencies.demo.reset, demoHostService: dependencies.demo.hostService,
             conversationCache: stores.conversationCache,
             preferences: stores.chatPreferences, hostIcons: stores.hostIcons, selectionStore: stores.selection,
             currentHost: stores.currentHost, chatSort: stores.chatSort, planUsageSelection: stores.planUsageSelection, usageDisplay: stores.usageDisplay,

@@ -1330,6 +1330,17 @@
         }
       }
     },
+    "A Bot you chose isn’t on your host anymore. Choose again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你選的某個 Bot 已經不在主機上,請重新選擇。"
+          }
+        }
+      }
+    },
     "A Host Running Your Agents" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1348,6 +1359,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "一台跑著你的 Agent 的 Mac、Linux 或 Windows 主機。"
+          }
+        }
+      }
+    },
+    "A choice you made isn’t available on your host anymore. Choose again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你選的某個項目主機現在不能用了,請重新選擇。"
           }
         }
       }
@@ -6883,6 +6905,17 @@
         }
       }
     },
+    "Created, but Purrdr can’t tell whether your first message arrived. Check the chat before you send it again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已建立,但 Purrdr 無法確定第一則訊息有沒有送到。重送前請先到聊天裡查看。"
+          }
+        }
+      }
+    },
     "Created, but your first message wasn’t sent." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6890,6 +6923,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已建立，但第一則訊息沒有送出。"
+          }
+        }
+      }
+    },
+    "Created. It will show up in your chats shortly." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已建立,稍後會出現在聊天列表。"
           }
         }
       }
@@ -11685,6 +11729,17 @@
         }
       }
     },
+    "Name the new Workspace" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "幫新的工作區取名"
+          }
+        }
+      }
+    },
     "Needs Attention" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11736,6 +11791,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "需要你優先"
+          }
+        }
+      }
+    },
+    "Needs a newer version on your host" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機上要更新到較新版本"
           }
         }
       }
@@ -12258,13 +12324,13 @@
         }
       }
     },
-    "No agent is installed on your host" : {
+    "No agent is available on your host." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "主機上沒有安裝 Agent"
+            "value" : "主機上沒有可以用的 Agent。"
           }
         }
       }
@@ -12764,6 +12830,17 @@
         }
       }
     },
+    "Not available with this model" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個模型不能用"
+          }
+        }
+      }
+    },
     "Not checked" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12793,17 +12870,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "沒有偵測到"
-          }
-        }
-      }
-    },
-    "Not installed on your host" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "主機上沒有安裝"
           }
         }
       }
@@ -15213,6 +15279,17 @@
         }
       }
     },
+    "Project Workspace Name" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "工作區名稱"
+          }
+        }
+      }
+    },
     "Public IP or domain name" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15605,6 +15682,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "上次 Purrdr 意外關閉"
+          }
+        }
+      }
+    },
+    "Purrdr couldn’t add this folder. Try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 沒辦法加入這個資料夾,請再試一次。"
           }
         }
       }
@@ -20224,6 +20312,17 @@
         }
       }
     },
+    "That folder isn’t on your host. Choose another one." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機上沒有這個資料夾,請選另一個。"
+          }
+        }
+      }
+    },
     "That message already left the queue. Refreshing the list." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -20279,6 +20378,17 @@
         }
       }
     },
+    "That project isn’t on your host anymore. Choose another one." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個專案已經不在主機上,請選另一個。"
+          }
+        }
+      }
+    },
     "That sign-in method already belongs to another member. Combine the two members into one? Both methods will then sign in to the same member, and their hosts and notification devices are combined." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -20308,6 +20418,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這個訂閱已經屬於另一個會員。"
+          }
+        }
+      }
+    },
+    "That workspace isn’t on your host anymore. Choose another one." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個工作區已經不在主機上,請選另一個。"
+          }
+        }
+      }
+    },
+    "That workspace name is already used. Choose another one." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個工作區名稱已經用過了,請換一個。"
           }
         }
       }
@@ -22402,6 +22534,17 @@
         }
       }
     },
+    "This agent can’t be used in chat on your host. Choose another way to open it or another agent." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機上這個 Agent 不能用聊天方式開啟,請改用其他打開方式或其他 Agent。"
+          }
+        }
+      }
+    },
     "This agent can’t stop just one subagent. Nothing was stopped." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -24445,6 +24588,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這會永久刪除 %lld 個檔案與 %lld 個資料夾，無法復原。"
+          }
+        }
+      }
+    },
+    "This project asks a setup question every time. Add the workspace in %@ on your host, then choose it here." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個專案每次都要回答設定問題。請在主機的 %@ 新增工作區,再回到這裡選它。"
+          }
+        }
+      }
+    },
+    "This project has no Workspace you can use. Choose another project." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個專案沒有可以用的工作區,請選另一個專案。"
           }
         }
       }
@@ -27524,6 +27689,17 @@
       },
       "comment" : "「方案用量快用完」推播內文(後台 APNs payload 的 loc-key,第一個 %@ 是 Agent 名稱、第二個是門檻百分比)"
     },
+    "Your Bot was created, but its chat wasn’t opened. Open the Bot on your host to start." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bot 已建立,但沒有打開它的聊天。請在主機上開啟這個 Bot 開始使用。"
+          }
+        }
+      }
+    },
     "Your Cloudflare token expires in %lld days. Create a new one to keep your relay working." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -27752,6 +27928,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "主機現在不能建立，輸入的內容會留著。"
+          }
+        }
+      }
+    },
+    "Your host didn’t create it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機沒有建立。"
           }
         }
       }
