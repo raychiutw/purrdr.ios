@@ -65,6 +65,7 @@ public struct AgentControlSwitchResult: Sendable, Equatable {
         requested = wire.requested
         outcome = switch wire.outcome {
         case .switched: .switched
+        case .nextTurn: .nextTurn
         case .unsupported: .unsupported
         case .busy: .busy
         case .notApplied, .unrecognized: .notApplied
@@ -81,7 +82,7 @@ public struct AgentControlSwitchResult: Sendable, Equatable {
             case .modeNotInCycle: .modeNotInCycle
             case .inputNotEmpty: .inputNotEmpty
             case .confirmNotSessionOnly: .confirmNotSessionOnly
-            case .unrecognized: nil
+            case .refused, .unconfirmed, .unrecognized: nil
             }
         }
         controls = ReportedAgentControls(wire.controls)

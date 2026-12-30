@@ -111,7 +111,7 @@ public enum HostFileManagementError: Error, Equatable, Sendable {
         case .filesTooLarge: self = .tooLarge
         case .filesPermissionDenied: self = .permissionDenied
         case .filesUnsupported: self = .unsupported
-        case .filesAlreadyExists, .filesNotUtf8: self = .other(code: code.rawValue, message: message)
+        case .filesAlreadyExists, .filesNotUtf8, .filesDiskFull, .filesInUse, .filesKindMismatch, .filesProtected: self = .other(code: code.rawValue, message: message)
         default: return nil
         }
     }

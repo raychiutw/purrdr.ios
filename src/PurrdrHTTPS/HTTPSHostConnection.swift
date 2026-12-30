@@ -740,7 +740,7 @@ public actor HTTPSHostConnection: HostConnection {
         case .devicePendingApproval: HostServiceError.devicePendingApproval
         // 主機檔案管理(files.*,#1131):`HTTPSHostFileManagement` 的 `filesSend` 直接對應成 `HostFileManagementError`;其他操作收到就是看不懂。
         case .filesOutOfScope, .filesNotFound, .filesAlreadyExists, .filesVersionMismatch, .filesTooLarge, .filesNotUtf8,
-            .filesPermissionDenied, .filesNotFile, .filesNotDirectory, .filesUnsupported,
+            .filesPermissionDenied, .filesNotFile, .filesNotDirectory, .filesUnsupported, .filesDiskFull, .filesInUse, .filesKindMismatch, .filesProtected,
             .codexPaneTitleConfigNotFound, .codexPaneTitleConfigUnsafe, .codexPaneTitlePermissionDenied, .codexPaneTitleFailed: HostServiceError.unexpectedResponse
         case .agentSourceUnavailable: HostServiceError.agentSourceUnavailable(message: message.message)
         // 保留主機的碼:送出與停止據此知道主機什麼都沒做。

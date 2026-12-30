@@ -99,7 +99,8 @@ public struct AgentStopReport: Sendable, Equatable {
         case .nothingRunning: .nothingRunning
         case .blocked: .blocked
         case .accepted: .accepted
-        case .notStopped, .unrecognized: .notStopped
+        case .gone: .alreadyEnded
+        case .notStopped, .ambiguous, .inputNotEmpty, .unrecognized: .notStopped
         case .unreadable: .unreadable
         case .unsupported: .unsupported
         }
