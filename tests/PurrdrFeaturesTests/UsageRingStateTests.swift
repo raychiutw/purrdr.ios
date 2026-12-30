@@ -41,10 +41,11 @@ struct UsageRingStateTests {
         #expect(!list.contains("conversation.openProgress"))
     }
 
-    @Test("載入用系統 ProgressView,不自畫動畫")
-    func usesSystemProgressView() throws {
+    @Test("載入用共用骨架,不轉圈、不自畫動畫")
+    func usesTheSharedSkeleton() throws {
         let views = try SourceScan.file("ConversationUsageViews.swift")
-        #expect(views.contains("ProgressView()"))
+        #expect(views.contains(".skeleton("))
+        #expect(!views.contains("ProgressView()"))
         for banned in [".repeatForever", "*TimelineView*", "*Canvas*", "withAnimation(.linear"] {
             #expect(!views.contains(banned), "用量環載入不要自畫動畫:\(banned)")
         }

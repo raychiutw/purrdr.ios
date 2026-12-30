@@ -60,6 +60,7 @@ struct HostSentImageView: View {
                 .accessibilityElement(children: .contain)
         } else if isLoading {
             SkeletonBlock(width: box.width, height: box.height, cornerRadius: BubbleImageLayout.cornerRadius)
+                .card(cornerRadius: BubbleImageLayout.cornerRadius)
                 .skeleton(identifier: "conversation.sentImage.loading", label: "Loading image")
         } else {
             UnavailableImageView()
