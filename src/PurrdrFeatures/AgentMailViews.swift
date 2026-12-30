@@ -37,6 +37,9 @@ struct AgentMailDisplay {
         }.joined(separator: "\n\n")
     }
 
+    /// 只通知有信、沒有主旨與內文的那種沒有東西可拷貝。
+    var canCopy: Bool { !copyText.isEmpty }
+
     private static var anotherAgent: String { String(localized: "Another Agent") }
 
     private func directed(_ name: String) -> String {
@@ -155,6 +158,7 @@ struct AgentMailSheet: View {
                 ToolbarItem(placement: .primaryAction) {
                     Button("Copy", systemImage: "document.on.document") { Clipboard.copy(display.copyText) }
                         .iconMonochrome()
+                        .disabled(!display.canCopy)
                         .accessibilityIdentifier("agentMail.copy")
                 }
             }

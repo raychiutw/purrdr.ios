@@ -30,6 +30,8 @@ struct AgentSourceTests {
         guard case .hello(let hello) = host.received.first else { Issue.record("第一則不是 hello"); return }
         #expect(hello.acceptsAgentSources == true)
         #expect(hello.acceptsAgentMessages == true)
+        // 沒宣告的話主機不列 agent_source_controls,也不回 next_turn 與 model_options(#1712)。
+        #expect(hello.acceptsAgentSourceControls == true)
     }
 
     @Test("來源的 Agent 帶名稱、能力與參照,沒有 Workspace 與 Tab;herdr 的 Agent 不變")

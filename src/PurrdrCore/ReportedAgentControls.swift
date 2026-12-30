@@ -88,7 +88,8 @@ public struct ReportedAgentControls: Equatable, Sendable {
             effort: ReportedControl(result.effort), permissionMode: ReportedControl(result.permissionMode),
             approvalPolicy: result.approvalPolicy, permissionModeOptions: result.permissionModeOptions,
             effortOptions: result.effortOptions, effortOptionsSource: result.effortOptionsSource,
-            ultracode: result.ultracode.map(ReportedControl.init))
+            ultracode: result.ultracode.map(ReportedControl.init),
+            modelOptions: result.modelOptions?.map { ReportedModelOption(value: $0.value, display: $0.display) })
     }
 
     /// 切換結果內嵌的控制狀態(欄位與 `agent.controls.result` 相同)。
@@ -98,7 +99,8 @@ public struct ReportedAgentControls: Equatable, Sendable {
             effort: ReportedControl(state.effort), permissionMode: ReportedControl(state.permissionMode),
             approvalPolicy: state.approvalPolicy, permissionModeOptions: state.permissionModeOptions,
             effortOptions: state.effortOptions, effortOptionsSource: state.effortOptionsSource,
-            ultracode: state.ultracode.map(ReportedControl.init))
+            ultracode: state.ultracode.map(ReportedControl.init),
+            modelOptions: state.modelOptions?.map { ReportedModelOption(value: $0.value, display: $0.display) })
     }
 
     /// 某一項控制目前讀到的值。

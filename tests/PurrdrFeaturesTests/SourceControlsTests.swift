@@ -338,6 +338,24 @@ struct SourceControlsTests {
         #expect(setup.model.controlSwitchFailure?.kind == .requestFailed)
     }
 
+    @Test("來源拒絕:設定沒改,可以再試;結果不明:可能已經改了,不提供重送", arguments: [
+        (AgentControlSwitchResult.Reason.refused, ControlSwitchFailure.Kind.refused, true),
+        (.unconfirmed, .unconfirmed, false),
+    ])
+    func sourceFailures(_ reason: AgentControlSwitchResult.Reason, _ kind: ControlSwitchFailure.Kind, _ canRetry: Bool) async {
+        let setup = await Self.opened()
+        await setup.fake.setAgentControlsSwitch(.result(AgentControlSwitchResult(
+            control: .effort, requested: "high", outcome: .notApplied, reason: reason, controls: Self.controls())))
+
+        await setup.model.chooseEffort(named: "high")
+        await setup.model.refreshControls()
+
+        #expect(setup.model.controlSwitchFailure?.kind == kind)
+        #expect(setup.model.controlSwitchFailure?.canRetry == canRetry)
+        #expect(setup.model.nextTurnTarget(of: .effort) == nil)
+        #expect(await setup.fake.agentControlSwitches.count == 1)
+    }
+
     @Test("/model、/effort:能力有才開 sheet", arguments: ["/model", "/effort"])
     func slashOpensSheet(_ text: String) async {
         let setup = await Self.opened()

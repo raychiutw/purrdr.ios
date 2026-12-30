@@ -112,6 +112,8 @@ struct AgentSourceSuggestionTests {
             permission: .init(toolName: "Bash", toolInputJson: "{}", options: [deny]))]))
         try await pollWhile(interval: .milliseconds(10)) { !requests.isLive }
         #expect(setup.model.sendsAsDenyReason)
+        // 等你回覆時不顯示建議。
+        #expect(setup.model.suggestion == nil)
         setup.model.draft = "改用 rg"
 
         await setup.model.send()
