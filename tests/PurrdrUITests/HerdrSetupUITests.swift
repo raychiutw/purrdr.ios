@@ -88,17 +88,19 @@ final class HerdrSetupUITests: XCTestCase {
         XCTAssertTrue(app.buttons["herdrSetup.primary"].waitUntilExists(timeout: 10))
     }
 
-    /// 只有 Orca 的主機(#1716):聊天照常、herdr 那一列只寫沒有安裝、看得到 Agent 設定;「＋」先說明要在主機上開始。
+    /// 只有 Orca 的主機(#1716):聊天照常、herdr 那一列只寫沒有安裝、看得到 Agent 設定;「＋」直接列出那個工具能新增的。
     @MainActor
-    func testOrcaOnlyHostWorksAndExplainsNewChat() {
+    func testOrcaOnlyHostWorksAndOffersItsItems() {
         let app = XCUIApplication.launchUITesting(flags: [.seedHost, .demoHerdrMissing, .demoAgentSources])
         let row = app.element("spaces.tab.5EED0000-0000-4000-8000-000000000001/orca:demo-1")
         XCTAssertTrue(app.reveal(row), "列表上沒有 Orca 那一列\n\(app.debugDescription)")
 
         app.buttons["toolbar.newChat"].tapWhenReady()
-        XCTAssertTrue(app.element("newChat.blocked").waitUntilExists(timeout: 10), "「＋」沒有先說明")
-        XCTAssertTrue(app.staticTexts["Start Chats on Your Host"].waitUntilExists(timeout: 5))
-        XCTAssertTrue(app.buttons["newChat.setUp.herdr"].exists)
+        let project = app.buttons["Project"].firstMatch
+        XCTAssertTrue(project.waitUntilExists(timeout: 10), "「＋」沒有列出能新增的\n\(app.debugDescription)")
+        XCTAssertTrue(app.buttons["Bot"].exists && app.buttons["Bot Group"].exists)
+        project.tap()
+        XCTAssertTrue(app.element("newItem.page").waitUntilExists(timeout: 10), "沒有打開表單")
 
         app.navigationBars.buttons.firstMatch.tap()
         app.openHostDetail()
@@ -114,6 +116,10 @@ final class HerdrSetupUITests: XCTestCase {
         let app = XCUIApplication.launchUITesting(flags: [.seedHost, .demoHerdrMissing, .demoAgentSourceNotPaired])
         let finish = app.buttons["agentList.finishSetup"]
         XCTAssertTrue(app.staticTexts["Connected · Orca Isn’t Connected Yet"].waitUntilExists(timeout: 15), "標題沒有說 Orca 還沒連接\n\(app.debugDescription)")
+        // 還不能新增:「＋」先說明,不給填不完的表單。
+        app.buttons["toolbar.newChat"].tapWhenReady()
+        XCTAssertTrue(app.element("newChat.blocked").waitUntilExists(timeout: 10), "「＋」沒有先說明")
+        app.navigationBars.buttons.firstMatch.tap()
         finish.tap()
         XCTAssertTrue(app.element("ade.page").waitUntilExists(timeout: 10))
         let command = app.staticTexts["purrdr orca connect"].firstMatch
