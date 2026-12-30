@@ -165,11 +165,24 @@ actor DemoHostServiceSession: WebSocketSession {
             var ades = [HostServiceProtocol.Ade(
                 id: "herdr", name: "herdr", state: state, version: state == .available || state == .notRunning ? "0.9.5" : nil)]
             if let source = host.agentSource {
-                ades.append(.init(id: "orca", name: "Orca", state: .init(rawValue: source.rawValue) ?? .unknown, version: "1.4.324"))
+                ades.append(.init(
+                    id: "orca", name: "Orca", state: .init(rawValue: source.rawValue) ?? .unknown, version: "1.4.324",
+                    creates: source == .available ? [.project, .bot, .botGroup] : nil))
             } else {
                 ades.append(.init(id: "orca", name: "Orca", state: host.hasUnpairedOrca ? .notPaired : .notInstalled))
             }
             reply(.adeStatusResult(.init(requestId: request.requestId, ades: ades)))
+        case .agentSourceProjects(let request):
+            await replyIfSourceAvailable(request.requestId) {
+                .agentSourceProjectsResult(.init(requestId: request.requestId, projects: await host.creationProjects()))
+            }
+        case .agentSourceCreateOptions(let request):
+            await replyIfSourceAvailable(request.requestId) { .agentSourceCreateOptionsResult(await host.creationOptions(request)) }
+        case .agentSourceAddProject(let request):
+            await replyIfSourceAvailable(request.requestId) { .agentSourceAddProjectResult(await host.addCreationProject(request)) }
+        case .agentSourceCreate(let request):
+            reply(.requestAccepted(.init(requestId: request.requestId, idempotencyKey: request.idempotencyKey, repeated: false)))
+            await replyIfSourceAvailable(request.requestId) { .agentSourceCreateResult(await host.create(request)) }
         case .agentsList(let request):
             let readiness = await host.protocolState.herdr.readiness
             guard readiness == .ready else {
@@ -609,13 +622,21 @@ actor DemoHostServiceSession: WebSocketSession {
         }
     }
 
+    /// 示範的對話來源沒在執行時,`agent_source.*` 回 `agent_source_unavailable`。
+    private func replyIfSourceAvailable(_ requestID: String, _ make: () async -> HostServiceProtocol.ServerMessage) async {
+        guard host.agentSource == .available else {
+            return reply(.errorMessage(.init(requestId: requestID, code: .agentSourceUnavailable, message: "demo source not running")))
+        }
+        reply(await make())
+    }
+
     private static func welcome(
         for hello: HostServiceProtocol.Hello, scenario: DemoHost.Scenario, herdr: DemoHerdr, includesAgentSources: Bool
     ) -> HostServiceProtocol.Welcome {
         var features = ["herdr_theme", "agent_requests", "agent_questions", "codex_launcher", "conversation_channel", "paged_tool_output", "you_should_know_actions", "folder_upload", "file_management", "pane_presence", "slash_list_context", "slash_list_agents", "authorized_key_restore", "device_revoke_self", "deny_reason", "push_preview", "push_shell_done", "screen_requests", "approval_completeness", "agent_controls", "agent_controls_switch", "agent_controls_switch_working", "agent_controls_ultracode", "agent_stop", "pane_screen_state", "pane_screen_agents_status", "sessions_list_all", "agent_launch_options"]
         features.append("herdr_setup")
         features.append("ade_status")
-        if includesAgentSources { features += ["agent_sources", "agent_terminal_fit", "agent_source_usage", "agent_source_controls", "agent_messages", "conversation_suggestion"] }
+        if includesAgentSources { features += ["agent_sources", "agent_terminal_fit", "agent_source_usage", "agent_source_controls", "agent_messages", "conversation_suggestion", "ade_creates", "agent_source_create"] }
         // 啟用 Agent(purrdr.host#378):開關送啟用與停用,主機把設定全部裝好或撤掉。
         features.append("agent_activation")
         // Codex 手機核准(#1048):只有 `codexRequests` 情境宣告(其他情境的 Demo 主機不會有 Codex 請求)。
