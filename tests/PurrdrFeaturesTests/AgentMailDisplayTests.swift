@@ -53,4 +53,14 @@ struct AgentMailDisplayTests {
         #expect(Self.display(.received, [("甲", "完成", "已併入")]).copyText == "完成\n已併入")
         #expect(Self.display(.sent, [("甲", "一", ""), (nil, nil, "內文")]).copyText == "To 甲\n一\n\nTo Another Agent\n內文")
     }
+
+    @Test("只知道有信、沒有主旨與內文:沒有摘要,也沒有東西可拷貝")
+    func nothingToCopy() {
+        let display = Self.display(.received, [(nil, nil, "")])
+
+        #expect(display.summary == nil)
+        #expect(!display.canCopy)
+        #expect(Self.display(.received, [("甲", nil, "內文")]).canCopy)
+    }
+
 }
