@@ -113,7 +113,7 @@ _避免_:假主機(那是測試用的)、Sample host、Mock host、Sandbox
 _避免_:試用 Demo、移除範例主機(舊入口與舊稱)
 
 **Tailscale 重新驗證**(Tailscale check):
-Tailscale SSH 的規則要求連線端定期在瀏覽器重新登入 Tailscale(Tailscale 稱 check mode)。主機給一個驗證網址，驗證完連線才會繼續。UI 稱「Sign In to Tailscale」。提示寫出是哪一台主機要求的(使用者取的名稱,還在新增的顯示位址),每台一筆、彼此獨立;網址只在使用者按下時才打開,也不寫進記錄。
+Tailscale SSH 的規則要求連線端定期在瀏覽器重新登入 Tailscale(Tailscale 稱 check mode)。主機給一個驗證網址，驗證完連線才會繼續。UI 稱「Sign In to Tailscale」。提示寫出是哪一台主機要求的(使用者取的名稱,還在新增的顯示位址),每台一筆、彼此獨立;只有 Tailscale 官方登入頁(`https://login.tailscale.com/a/…`,規則同主機的連線套件)能打開;其他網址不顯示登入按鈕,說明不能從這裡登入。網址只在使用者按下時才打開,也不寫進記錄。
 _避免_:二次驗證、2FA、re-auth
 
 **主機服務**(Host service):

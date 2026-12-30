@@ -9793,6 +9793,17 @@
         }
       }
     },
+    "If you use your own Tailscale control server, sign in another way." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如果你使用自己架設的 Tailscale 控制伺服器,請改用其他方式登入。"
+          }
+        }
+      }
+    },
     "If you’re not sure, tap Cancel." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -28830,6 +28841,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "「%@」要求你重新登入 Tailscale。登入後 Purrdr 會自己繼續。"
+          }
+        }
+      }
+    },
+    "“%@” asks you to sign in, but the address it gave isn’t Tailscale’s official one, so you can’t sign in from here." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」要求你登入,但它給的登入網址不是 Tailscale 官方的,不能從這裡登入。"
           }
         }
       }

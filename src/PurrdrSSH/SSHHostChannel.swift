@@ -171,7 +171,7 @@ public actor SSHHostChannel: HostChannel {
             // 讀不到憑證(祕密不在、金鑰壞了)就不撥號。
             let user = try await credential()
             let request = UUID()
-            let prompt: @Sendable (URL) -> Void = { url in
+            let prompt: @Sendable (URL?) -> Void = { url in
                 tailscaleCheck?(.waiting(TailscaleCheckPrompt(id: request, endpoint: endpoint, url: url, cancel: cancel)))
             }
             var prompted = false
@@ -284,7 +284,7 @@ final class SSHConnection: Sendable {
     static func connect(
         to endpoint: SSHEndpoint, credential: SSHUserCredential, hostKeyPin: HostKeyFingerprint?, timeouts: SSHTimeouts,
         group: any EventLoopGroup, scheduler: any SSHDeadlineScheduler, cadence: KeepaliveCadence, dial: Int,
-        diagnostics: SSHConnectionDiagnostics?, onCheck: @escaping @Sendable (URL) -> Void
+        diagnostics: SSHConnectionDiagnostics?, onCheck: @escaping @Sendable (URL?) -> Void
     ) async throws -> (SSHConnection, checked: Bool) {
         let eventLoop = group.next()
         let dropReason = DropReasonBox()
@@ -651,13 +651,13 @@ private final class HandshakeHandler: ChannelInboundHandler {
     private let timeouts: SSHTimeouts
     private let scheduler: any SSHDeadlineScheduler
     private let dropReason: DropReasonBox
-    private let onCheck: @Sendable (URL) -> Void
+    private let onCheck: @Sendable (URL?) -> Void
     private var deadline: SSHScheduledDeadline?
     private var checked = false
 
     init(
         authenticated: EventLoopPromise<Bool>, timeouts: SSHTimeouts, scheduler: any SSHDeadlineScheduler, dropReason: DropReasonBox,
-        onCheck: @escaping @Sendable (URL) -> Void
+        onCheck: @escaping @Sendable (URL?) -> Void
     ) {
         self.authenticated = authenticated
         self.timeouts = timeouts
@@ -677,11 +677,11 @@ private final class HandshakeHandler: ChannelInboundHandler {
             deadline?.cancel()
             authenticated.succeed(checked)
         case let banner as NIOUserAuthBannerEvent:
-            if let url = TailscaleCheck.authenticationURL(inBanner: banner.message) {
+            if let signIn = TailscaleCheck.signIn(inBanner: banner.message) {
                 checked = true
                 arm(in: timeouts.tailscaleCheck, failing: .tailscaleCheckTimedOut, context: context)
                 let onCheck = onCheck
-                SSHCallbackQueue.async { onCheck(url) }
+                SSHCallbackQueue.async { onCheck(signIn.url) }
             }
         default:
             break

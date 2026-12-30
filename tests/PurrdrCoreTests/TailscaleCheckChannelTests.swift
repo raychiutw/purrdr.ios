@@ -45,6 +45,26 @@ struct TailscaleCheckChannelTests {
         await channel.disconnect()
     }
 
+    @Test("網址不是官方的:照樣回報在等(沒有可開啟的網址),可以取消;診斷事件不帶網址")
+    func unofficialAddressHasNoURL() async throws {
+        let banner = "# To authenticate, visit: https://login.tailscale.com.example.com/a/s3cr3tc0de\n"
+        let server = try await TestSSHServer.start(auth: { _ in .check(banner: banner, then: .hold) }) { _ in .reply() }
+        defer { server.stop() }
+        let prompts = PromptLog()
+        let events = Mutex<[String]>([])
+        let channel = SSHHostChannel(
+            endpoint: server.endpoint, hostKeyPin: server.fingerprint, tailscaleCheck: prompts.observe,
+            diagnostics: { event in events.withLock { $0.append(String(reflecting: event)) } })
+
+        let pending = Task { try await channel.execute("x") }
+        let prompt = try await prompts.firstPrompt()
+        #expect(prompt.url == nil)
+        await prompt.cancel()
+
+        await #expect(throws: SSHConnectionError.tailscaleCheckCancelled) { _ = try await pending.value }
+        #expect(events.withLock { $0.allSatisfy { !$0.contains("s3cr3tc0de") } })
+    }
+
     @Test("驗證網址的觀察者不在 event loop 上執行(#470)")
     func checkObserverNeverRunsOnEventLoop() async throws {
         let server = try await TestSSHServer.start(auth: { _ in .check(banner: Self.banner, then: .hold) }) { _ in .reply() }

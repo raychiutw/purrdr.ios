@@ -5,10 +5,10 @@ import PurrdrCore
 /// 畫面上的一筆:某一台主機要求重新登入 Tailscale。
 public struct TailscaleCheckRequest: Identifiable, Equatable, Sendable {
     public let endpoint: SSHEndpoint?
-    public let url: URL
+    public let url: URL?
     public var id: SSHEndpoint? { endpoint }
 
-    public init(endpoint: SSHEndpoint?, url: URL) {
+    public init(endpoint: SSHEndpoint?, url: URL?) {
         self.endpoint = endpoint
         self.url = url
     }
