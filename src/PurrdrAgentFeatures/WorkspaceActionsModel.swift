@@ -285,7 +285,9 @@ public final class WorkspaceActionsModel {
 
     /// `message(for:)` 的說明文字加上記錄用的類別與錯誤碼(同一個值)。
     package static func displayed(for error: any Error) -> DisplayedError {
-        DisplayedError(message(for: error), error: error)
+        // 記錄的類別與錯誤碼取包裝裡的原因。
+        let cause = (error as? HostRequestNotSent)?.cause ?? (error as? HostRequestOutcomeUnknown)?.cause ?? error
+        return DisplayedError(message(for: error), error: cause)
     }
 
     /// 需要另外說明的碼換成使用者看得懂的話;其他保留 herdr 原文(行為規格 §3.8)。

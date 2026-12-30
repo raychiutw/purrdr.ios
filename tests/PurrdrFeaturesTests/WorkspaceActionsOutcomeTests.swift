@@ -76,6 +76,10 @@ struct WorkspaceActionsOutcomeTests {
         await change.run(model)
 
         #expect(change.shownText(model) == Self.notSent)
+        if change == .closeTab {
+            // 操作記錄要記真正的原因,不是外層的包裝型別。
+            #expect(model.actionError?.descriptor == ErrorDescriptor(HostServiceError.unreachable))
+        }
     }
 
     @Test("沒送出的原因重試沒有用(要重新配對)時,照原本的說明")
