@@ -31,7 +31,6 @@ final class HerdrUpdateUITests: XCTestCase {
     private func openUpdatePage(_ app: XCUIApplication) {
         app.openSettingsTab()
         app.openHostDetail()
-        app.openHostAgentsList()
         let herdr = app.element("hosts.ade.herdr")
         XCTAssertTrue(app.scrollIntoView(herdr, search: .up, limit: 12, timeout: 15), "找不到 herdr 那一列\n\(app.debugDescription)")
         herdr.tap()
