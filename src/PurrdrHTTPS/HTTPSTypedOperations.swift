@@ -276,6 +276,9 @@ extension HTTPSHostConnection {
     ) async throws -> HostServiceProtocol.ServerMessage {
         do {
             if let feature = method.requiredFeature { try await requireHostService(feature) }
+        } catch HostServiceError.hostServiceUpdateRequired(let feature, let installed) {
+            // 版本不足本身就說明了沒有送出與下一步,照原本的錯誤丟。
+            throw HostServiceError.hostServiceUpdateRequired(feature, installedVersion: installed)
         } catch let error where !(error is CancellationError) {
             throw HostRequestNotSent(cause: error)
         }

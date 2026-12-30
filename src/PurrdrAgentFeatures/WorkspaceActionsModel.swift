@@ -303,11 +303,11 @@ public final class WorkspaceActionsModel {
         }
     }
 
-    /// 確定沒有送出。再試一次沒有用的原因(要重新配對、要更新主機服務)照原本的說明。
+    /// 確定沒有送出。再試一次沒有用的原因(要重新配對、SSH 橋接用不了)照原本的說明。
     private static func notSentMessage(cause: any Error) -> String {
         switch cause {
         case let error as HostServiceError where error.requiresPairing: message(for: error)
-        case HostServiceError.notPaired, HostServiceError.hostServiceUpdateRequired: message(for: cause)
+        case HostServiceError.notPaired: message(for: cause)
         case is HostServiceBridgeError: HostErrorText.message(for: cause)
         default: String(localized: "This wasn’t sent. You can try again.")
         }
