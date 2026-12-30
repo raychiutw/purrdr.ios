@@ -124,27 +124,27 @@ extension HTTPSHostConnection {
     }
 
     public func renameWorkspace(_ workspaceID: String, to label: String) async throws {
-        let reply = try await perform(.workspaceRename) { .workspaceRename(.init(requestId: $0, workspaceId: workspaceID, label: label)) }
+        let reply = try await performChange(.workspaceRename) { .workspaceRename(.init(requestId: $0, workspaceId: workspaceID, label: label)) }
         guard case .workspaceRenameResult = reply else { throw HostServiceError.unexpectedResponse }
     }
 
     public func renameTab(_ tabID: String, to label: String) async throws {
-        let reply = try await perform(.tabRename) { .tabRename(.init(requestId: $0, tabId: tabID, label: label)) }
+        let reply = try await performChange(.tabRename) { .tabRename(.init(requestId: $0, tabId: tabID, label: label)) }
         guard case .tabRenameResult = reply else { throw HostServiceError.unexpectedResponse }
     }
 
     public func closeTab(_ tabID: String) async throws {
-        let reply = try await perform(.tabClose) { .tabClose(.init(requestId: $0, tabId: tabID)) }
+        let reply = try await performChange(.tabClose) { .tabClose(.init(requestId: $0, tabId: tabID)) }
         guard case .tabCloseResult = reply else { throw HostServiceError.unexpectedResponse }
     }
 
     public func closeWorkspace(_ workspaceID: String) async throws {
-        let reply = try await perform(.workspaceClose) { .workspaceClose(.init(requestId: $0, workspaceId: workspaceID)) }
+        let reply = try await performChange(.workspaceClose) { .workspaceClose(.init(requestId: $0, workspaceId: workspaceID)) }
         guard case .workspaceCloseResult = reply else { throw HostServiceError.unexpectedResponse }
     }
 
     public func createWorktree(from workspaceID: String, branch: String) async throws -> CreatedWorkspace {
-        let reply = try await perform(.worktreeCreate) { .worktreeCreate(.init(requestId: $0, workspaceId: workspaceID, branch: branch)) }
+        let reply = try await performChange(.worktreeCreate) { .worktreeCreate(.init(requestId: $0, workspaceId: workspaceID, branch: branch)) }
         guard case .worktreeCreateResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
         return CreatedWorkspace(workspaceID: result.workspaceId, rootPaneID: result.rootPaneId)
     }
@@ -265,6 +265,32 @@ extension HTTPSHostConnection {
                 _ = try await self.hostServiceInfo()
                 return try await self.send(on: self.liveSession(), make, herdrMethod: method.rawValue, onAccepted: onAccepted)
             }
+        }
+    }
+
+    /// 改名、關閉、建立 worktree(#1735):和 `perform` 一樣,另外分出「確定沒有寫出」(`HostRequestNotSent`)
+    /// 與「寫出後沒收到回覆」(`HostRequestOutcomeUnknown`,含主機重啟前沒做完的 `request_interrupted`);主機明確的拒絕照原因丟。
+    /// 不自動重送。
+    private func performChange(
+        _ method: HerdrMethod, _ make: @escaping @Sendable (String) -> HostServiceProtocol.ClientMessage
+    ) async throws -> HostServiceProtocol.ServerMessage {
+        do {
+            if let feature = method.requiredFeature { try await requireHostService(feature) }
+        } catch let error where !(error is CancellationError) {
+            throw HostRequestNotSent(cause: error)
+        }
+        let sink = Self.timedMethods.contains(method.rawValue) ? timingSink.current : nil
+        return try await OperationTimer.measure("https.request \(method.rawValue)", sink: sink) {
+            let reply: HostServiceProtocol.ServerMessage
+            do {
+                reply = try await sendConfirmingOutcomeKeepingErrors(deadline: HostCommandDeadline.standard, make)
+            } catch let error where !(error is HostRequestOutcomeUnknown || error is CancellationError) {
+                throw HostRequestNotSent(cause: error)
+            }
+            guard case .errorMessage(let message) = reply else { return reply }
+            let failure = Self.error(for: message, herdrMethod: method.rawValue)
+            if message.code == .requestInterrupted { throw HostRequestOutcomeUnknown(cause: failure) }
+            throw failure
         }
     }
 
