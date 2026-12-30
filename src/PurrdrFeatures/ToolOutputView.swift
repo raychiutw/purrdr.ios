@@ -90,7 +90,10 @@ struct ToolOutputSheet: View {
 
     @ViewBuilder private var status: some View {
         switch model.phase {
+        case .idle where model.loadedBytes == 0, .loading where model.loadedBytes == 0:
+            RowsSkeleton(identifier: "conversation.toolOutput.loading")
         case .idle, .loading:
+            // 已經有內容,接著讀後面的。
             VStack(alignment: .leading, spacing: 6) {
                 if let progress = model.progress {
                     ProgressView(value: progress)

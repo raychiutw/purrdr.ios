@@ -120,7 +120,8 @@ struct FolderPages<Root: View>: View {
     var body: some View {
         root(model)
             .navigationDestination(for: FolderRoute.self) { route in
-                FolderLevelView(parent: model, route: route, path: $path)
+                // 連線重建後第一層換了 model:已推入的資料夾也換成新連線的,留在同一個資料夾。
+                FolderLevelView(parent: model, route: route, path: $path).id(ObjectIdentifier(model))
             }
     }
 }

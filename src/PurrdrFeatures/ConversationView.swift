@@ -763,9 +763,8 @@ struct HostPathOpenStatus: View {
                 if let note = AgentImageCardDisplay(state: state).note {
                     noteText(note)
                 } else if state == .loading {
-                    ProgressView()
-                        .accessibilityLabel(Text("Loading image"))
-                        .accessibilityIdentifier("conversation.hostPath.progress")
+                    SkeletonBlock(height: 12)
+                        .skeleton(identifier: "conversation.hostPath.progress", label: "Loading image")
                 }
             } else if let loads {
                 let display = AgentFileOpenDisplay(state: loads.opens[path])

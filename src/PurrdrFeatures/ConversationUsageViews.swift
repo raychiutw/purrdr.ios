@@ -58,6 +58,8 @@ struct UsageRingView: View {
             }
         }
         .frame(width: diameter, height: diameter)
+        // 骨架本身不接觸控;載入中整個環仍要能點開面板。
+        .contentShape(Circle())
         .accessibilityHidden(true)
     }
 }
