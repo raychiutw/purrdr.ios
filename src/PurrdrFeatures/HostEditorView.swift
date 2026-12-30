@@ -621,7 +621,7 @@ struct HostEditorView<Bottom: View>: View {
     /// alert 用的 binding:關閉由按鈕自己處理(按鈕動作與關閉的先後順序不保證)。
     /// 主機能代為更新時,內容放在畫面裡(進度與指令放不進提示框)。
     private var presentingOutdated: Binding<Bool> {
-        Binding(get: { model.phase.isOutdated && model.herdrUpdate == nil }, set: { _ in })
+        Binding(get: { model.phase.isOutdated && !model.explainsOutdatedInline }, set: { _ in })
     }
 
     private func presenting(_ keyPath: KeyPath<HostEditorModel.Phase, Bool>) -> Binding<Bool> {

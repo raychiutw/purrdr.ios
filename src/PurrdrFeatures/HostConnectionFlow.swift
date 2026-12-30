@@ -118,6 +118,14 @@ package final class HostConnectionFlow {
     package private(set) var herdrUpdate: HerdrRemoteUpdateModel?
     /// 更新用的連線:換一次測試或這個流程不在了就永久關閉,不留著重撥的連線。
     @ObservationIgnored private var herdrUpdateLease: HerdrUpdateLease?
+    /// 測出 herdr 太舊的那台主機的位址。
+    private var herdrUpdateAddress: HostServiceAddress?
+
+    /// 畫面上填的仍是測過的那台主機時,才給它的更新內容(改了位址就不能按到舊主機的更新)。
+    package func herdrUpdate(for draft: HostConnectionDraft?) -> HerdrRemoteUpdateModel? {
+        guard case .https(let address, _) = draft?.connection, address == herdrUpdateAddress else { return nil }
+        return herdrUpdate
+    }
     @ObservationIgnored package var reportUnknown: @MainActor (Set<InterpretationKind>) -> Void = { _ in }
 
     private func fail(_ error: any Error, connection: HostConfiguration.ConnectionMethod, authentication: HostConfiguration.OpenSSHAuthentication? = nil, host: String? = nil) {
@@ -234,6 +242,9 @@ package final class HostConnectionFlow {
     /// 重新開始一次進行中的動作(測試、加入公鑰);之前還在跑的結果不算。回傳這次的編號。
     package func beginAttempt() -> Int {
         attempt += 1
+        herdrUpdate = nil
+        herdrUpdateLease = nil
+        herdrUpdateAddress = nil
         return attempt
     }
 
@@ -338,8 +349,6 @@ package final class HostConnectionFlow {
         let address = pinningAcceptedTLS(typedAddress)
         let current = beginAttempt()
         hostTookCode = false
-        herdrUpdate = nil
-        herdrUpdateLease = nil
         phase = .testing
         // 手動配對(沒有 QR 的指紋)第一次連線:憑證不被系統信任就先問使用者,確認前不送配對碼。
         if pairingCode != nil, pairing?.address != address {
@@ -402,6 +411,7 @@ package final class HostConnectionFlow {
             phase = .connected(check)
         case .failure(HostProbeError.herdrOutdated(let version)):
             herdrUpdateLease = lease
+            herdrUpdateAddress = typedAddress
             herdrUpdate = updater.map { HerdrRemoteUpdateModel(host: $0, sleep: sleep, reportUnknown: reportUnknown) }
             phase = .needsUpdate(version)
         // 身分和記下的不一樣:沿用 SSH 的「主機身分變了」畫面,不能略過(purrdr.ios#903)。

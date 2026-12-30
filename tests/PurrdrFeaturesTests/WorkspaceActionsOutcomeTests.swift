@@ -82,15 +82,17 @@ struct WorkspaceActionsOutcomeTests {
         }
     }
 
-    @Test("沒送出的原因重試沒有用(要重新配對)時,照原本的說明")
-    func notSentNeedsPairing() async {
+    @Test("沒送出的原因重試沒有用(要重新配對、更新 App、開啟 Tailscale)時,照原本的說明", arguments: [
+        HostServiceError.deviceTokenRevoked, .protocolVersionUnsupported(supported: [99]), .notOnTailnet,
+    ])
+    func notSentNeedsAnotherStep(cause: HostServiceError) async {
         let connection = FakeHostConnection()
-        await connection.stub(.tabClose, failure: HostRequestNotSent(cause: HostServiceError.deviceTokenRevoked))
+        await connection.stub(.tabClose, failure: HostRequestNotSent(cause: cause))
         let model = Self.model(connection)
 
         await model.closeTab(tabID: "w1:t1", sessionIDs: [])
 
-        #expect(model.actionError?.text == HostErrorText.hostServiceMessage(.deviceTokenRevoked))
+        #expect(model.actionError?.text == HostErrorText.hostServiceMessage(cause))
     }
 
     @Test("關閉結果不明:釘選與靜音先保留;讀到的列表裡還在就不動,不在了才清")

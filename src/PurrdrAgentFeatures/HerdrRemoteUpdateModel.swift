@@ -35,8 +35,13 @@ public struct HerdrUpdateSituation: Sendable, Equatable {
     public var action: Action {
         if isReadOnly || isUnconfirmed { return .none }
         switch progress.phase {
-        case .updating, .done:
+        case .updating:
             return .none
+        case .done:
+            // 做完之後又出了更新的版本(重查的版本和剛才更新到的不同)才能再更新。
+            guard let updated = progress.toVersion, let latest = check.latestVersion, latest != updated,
+                  check.updateAvailable == true, check.installedVersion == updated
+            else { return .none }
         case .failed(let failure, _, let command):
             // 只能用指令解決的,給主機的指令,不給再試。
             switch failure {

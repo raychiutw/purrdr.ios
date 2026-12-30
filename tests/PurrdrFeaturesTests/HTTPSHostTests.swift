@@ -277,6 +277,13 @@ struct HTTPSHostEditorTests {
 
         #expect(model.phase == .needsUpdate(HerdrVersion(major: 0, minor: 9, patch: 4)))
         #expect((model.herdrUpdate != nil) == offered)
+
+        // 改成別台主機後,不能再按到剛才那台的更新;改回來才又看得到。
+        let tested = model.address
+        model.address = "other.tail1234.ts.net"
+        #expect(model.herdrUpdate == nil)
+        model.address = tested
+        #expect((model.herdrUpdate != nil) == offered)
     }
 
     @Test("更新 herdr 用的連線:離開編輯畫面後就關閉,不再重撥")

@@ -40,6 +40,11 @@ struct HerdrRemoteUpdateModelTests {
         ActionCase(testDescription: "更新中", progress: .init(.updating), expected: .none),
         ActionCase(testDescription: "做完了", progress: .init(.done), expected: .none),
         ActionCase(
+            testDescription: "做完了,版本還沒重查", progress: .init(.done, fromVersion: "0.9.3", toVersion: "0.9.6"), expected: .none),
+        ActionCase(
+            testDescription: "做完之後又出了新版", check: check(installed: "0.9.6", latest: "0.9.7"),
+            progress: .init(.done, fromVersion: "0.9.3", toVersion: "0.9.6"), expected: .update(isRetry: false)),
+        ActionCase(
             testDescription: "套件管理工具", check: check(.homebrew, command: "brew upgrade herdr"),
             expected: .manual(.homebrew, command: "brew upgrade herdr")),
         ActionCase(
