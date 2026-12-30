@@ -320,14 +320,6 @@ public struct ConversationView: View {
             )
             .ignoresSafeArea(.container, edges: .vertical)
         }
-        // 重新載入、換 session 讀取中:舊訊息留著，頂端只放一條不遮擋的細進度條(#329)。
-        .overlay(alignment: .top) {
-            if model.isRefreshing {
-                ProgressView()
-                    .progressViewStyle(.linear)
-                    .accessibilityIdentifier("conversation.refreshing")
-            }
-        }
         .onChange(of: conversationHeight.arrangementRevision) { listHandle.inputBarArranged() }
         // 跳到最新(#476):顯示只看離底距離。跟隨中新內容撐長的瞬間也會量到很遠,
         // 延遲一下才顯示,避免閃現;閱讀中(往上捲)立刻顯示。位置在輸入列上方正中間(#476)。
