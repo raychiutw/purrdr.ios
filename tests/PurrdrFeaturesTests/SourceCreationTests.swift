@@ -70,11 +70,41 @@ private actor FakeCreator: SourceCreating {
         heldList = nil
     }
 
+    private var failingChoices: Set<String> = []
+    private var holdsNextOptions = false
+    private var heldOptions: CheckedContinuation<HostServiceError?, Never>?
+    private var optionsAreHeld: CheckedContinuation<Void, Never>?
+
+    /// 問這幾個 Agent 的模型清單一律失敗。
+    func failChoices(_ agents: Set<String>) { failingChoices = agents }
+
+    /// 下一次讀選項:內容照當時的,但等 `releaseOptions()` 才回。
+    func holdNextOptions() { holdsNextOptions = true }
+
+    func waitUntilOptionsAreHeld() async {
+        if heldOptions == nil { await withCheckedContinuation { optionsAreHeld = $0 } }
+    }
+
+    func releaseOptions(failing: HostServiceError? = nil) {
+        heldOptions?.resume(returning: failing)
+        heldOptions = nil
+    }
+
     func creationOptions(_ query: CreationOptionsQuery) async throws -> CreationOptions {
         if let listFailure { throw listFailure }
         queries.append(query)
         var reply = options
         if query.agent == nil { reply.choices = nil }
+        if holdsNextOptions {
+            holdsNextOptions = false
+            let failure = await withCheckedContinuation { continuation in
+                heldOptions = continuation
+                optionsAreHeld?.resume()
+                optionsAreHeld = nil
+            }
+            if let failure { throw failure }
+        }
+        if let agent = query.agent, failingChoices.contains(agent) { throw HostServiceError.unreachable }
         return reply
     }
 
@@ -108,6 +138,12 @@ private func source(
 ) -> CreationSource {
     CreationSource(id: "nimbus", name: "Nimbus", offers: offers)
 }
+
+private let twoAgents: CreationOptions = {
+    var options = helperOptions
+    options.agents.append(.init(id: "other", opens: [.chat]))
+    return options
+}()
 
 private let project = NewItemChoice.source(sourceID: "nimbus", kind: .project)
 private let bot = NewItemChoice.source(sourceID: "nimbus", kind: .bot)
@@ -169,6 +205,56 @@ struct SourceCreationModelTests {
         model.newWorkspaceName = "beds"
         model.message = message
         return model
+    }
+
+    @Test("模型清單讀失敗後換 Agent 讀成功:錯誤收掉,可以送出")
+    func choicesFailureClearsOnAnotherAgent() async {
+        let creator = FakeCreator(options: twoAgents)
+        await creator.failChoices(["helper"])
+        let model = await project(creator)
+        #expect(model.loadFailure != nil && !model.canSubmit)
+
+        model.agentID = "other"
+        #expect(model.loadFailure == nil, "上一個 Agent 的錯誤不再適用")
+        await model.loadChoices()
+
+        #expect(model.loadFailure == nil && model.canSubmit)
+    }
+
+    @Test("同一題只有一個進行中的請求")
+    func oneRequestPerQuestion() async {
+        let creator = FakeCreator(options: twoAgents)
+        let model = await model(.project, creator)
+        model.agentID = "other"
+        await creator.holdNextOptions()
+
+        let first = Task.immediate { await model.loadChoices() }
+        await creator.waitUntilOptionsAreHeld()
+        let second = Task.immediate { await model.loadChoices() }
+        await creator.releaseOptions()
+        await first.value
+        await second.value
+
+        #expect(await creator.queries.filter { $0.agent == "other" }.count == 1)
+    }
+
+    @Test("重讀重疊:較早發出的後到不套用,全部讀完才收掉讀取中", arguments: [nil, HostServiceError.unreachable])
+    func overlappingLoads(_ olderFailure: HostServiceError?) async {
+        let creator = FakeCreator()
+        let model = await model(.project, creator)
+        await creator.holdNextOptions()
+        let slow = Task.immediate { await model.load() }
+        await creator.waitUntilOptionsAreHeld()
+        await creator.set(options: twoAgents)
+
+        await model.load()
+        #expect(model.isLoading, "較早的那次還沒回來")
+        await creator.releaseOptions(failing: olderFailure)
+        await slow.value
+
+        #expect(model.agents == twoAgents.agents)
+        #expect(model.loadFailure == nil)
+        #expect(!model.isLoading)
     }
 
     @Test("讀完清單:預選第一個專案、建議的 Agent、聊天;新工作區要名稱才能送出")

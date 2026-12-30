@@ -49,6 +49,30 @@ struct SubagentStopTests {
         #expect(await delivery.stopSubagent(paneID: "w1:p1", agentID: "a", session: nil).outcome == expected)
     }
 
+    @Test("傳輸期限到或回應讀不懂:可能已經送到,結果不明,不說沒送出", arguments: [HerdrError.deadlineExceeded, .malformedResponse])
+    func noReply(_ error: HerdrError) async {
+        let connection = FakeHostConnection()
+        await connection.stub(.agentStop, failure: error)
+        let delivery = PromptDelivery(client: HerdrClient(connection: connection), sleep: { _ in })
+
+        #expect(await delivery.stopSubagent(paneID: "w1:p1", agentID: "a", session: nil).outcome == .unconfirmed)
+    }
+
+    @Test("只停一個的期限只在傳輸這一層,比主機最長要花的時間長;到了主機還沒回是結果不明,只送一次")
+    func stopOneDeadline() async throws {
+        let service = InMemoryHostService(features: ["agent_stop", "agent_stop_one"], handler: InMemoryHostService.rejectsUnhandled)
+        service.hold("agent.stop")
+        let sleeper = RecordingSleeper { $0 == .seconds(150) }
+        let connection = HTTPSHostConnection(transport: service, deviceToken: { "token-ok" }, sleep: sleeper.sleep)
+        let delivery = PromptDelivery(client: HerdrClient(connection: connection), sleep: sleeper.sleep)
+
+        let stopping = Task { await delivery.stopSubagent(paneID: "w1:p1", agentID: "a", session: nil) }
+        try await waitUntil { await sleeper.requested.contains(.seconds(150)) }
+
+        #expect(await stopping.value.outcome == .unconfirmed)
+        #expect(service.requests.filter { if case .agentStop = $0 { true } else { false } }.count <= 1)
+    }
+
     @Test(
         "停掉的那一個留下的背景指令與沒切回原本對話,照主機回報帶出來",
         arguments: [
@@ -65,8 +89,19 @@ struct SubagentStopTests {
 
         let report = AgentStopReport(wire)
 
-        #expect(report.leftCommands == commands)
-        #expect(report.isLeftOnAgent == isLeftOnAgent)
+        #expect(report.leftovers.commands == commands)
+        #expect(report.leftovers.isLeftOnAgent == isLeftOnAgent)
+    }
+
+    @Test("清單列的識別:有 agent_id 用它;沒有的同名列彼此不衝突,前面少一列時其他列不變")
+    func rowIdentity() {
+        let agents: [BackgroundAgentList.Agent] = [
+            .init(agentID: "a", name: "Review"), .init(name: "Review"), .init(agentID: "b", name: "Review"), .init(name: "Review"),
+        ]
+        let ids = BackgroundAgentList.rows(of: agents).map(\.id)
+
+        #expect(Set(ids).count == 4)
+        #expect(BackgroundAgentList.rows(of: Array(agents.dropFirst())).map(\.id) == Array(ids.dropFirst()))
     }
 
     // MARK: - wire

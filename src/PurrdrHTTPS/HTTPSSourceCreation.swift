@@ -95,6 +95,8 @@ extension HTTPSHostConnection: SourceCreating {
         if case .errorMessage(let message) = reply {
             switch message.code {
             case .readOnlyDevice: throw HostServiceError.readOnlyDevice
+            // 主機在做完前重啟:同一個識別碼 24 小時內只會回這個,可能已經建立。當成「不知道結果」,不沿用識別碼。
+            case .requestInterrupted: return .unconfirmed
             case .invalidMessage, .agentSourceUnavailable, .agentActionUnsupported:
                 throw CreationNotSent(Self.error(for: message) as? HostServiceError ?? .unexpectedResponse)
             default: throw HostRequestOutcomeUnknown(cause: Self.error(for: message))

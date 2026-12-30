@@ -65,17 +65,27 @@ public enum LeftCommands: Sendable, Equatable {
     case unknown
 }
 
-/// 只停一個的完整回報。
-public struct SubagentStopResult: Sendable, Equatable {
-    public var outcome: SubagentStopOutcome
-    public var leftCommands: LeftCommands?
+/// 只停一個之後,主機另外回報、使用者要知道的事。
+public struct StopLeftovers: Sendable, Equatable {
+    /// 停掉的那一個留下、還在跑的背景指令。
+    public var commands: LeftCommands?
     /// 主機切到它的對話去停它,沒能確認切回原本的對話。
     public var isLeftOnAgent: Bool
 
-    public init(outcome: SubagentStopOutcome, leftCommands: LeftCommands? = nil, isLeftOnAgent: Bool = false) {
-        self.outcome = outcome
-        self.leftCommands = leftCommands
+    public init(commands: LeftCommands? = nil, isLeftOnAgent: Bool = false) {
+        self.commands = commands
         self.isLeftOnAgent = isLeftOnAgent
+    }
+}
+
+/// 只停一個的完整回報。
+public struct SubagentStopResult: Sendable, Equatable {
+    public var outcome: SubagentStopOutcome
+    public var leftovers: StopLeftovers
+
+    public init(outcome: SubagentStopOutcome, leftovers: StopLeftovers = .init()) {
+        self.outcome = outcome
+        self.leftovers = leftovers
     }
 }
 
@@ -112,17 +122,11 @@ public struct AgentStopReport: Sendable, Equatable {
     public var backgroundAgents: Int
     /// 還在跑的背景 shell 指令個數;主機停不掉,只能告知。
     public var backgroundShells: Int
-    /// 只停一個:停掉的那一個留下的背景指令。
-    public var leftCommands: LeftCommands?
-    /// 只停一個:主機可能還停在它的對話。
-    public var isLeftOnAgent: Bool
+    /// 只停一個才有。
+    public var leftovers: StopLeftovers
 
-    public init(
-        outcome: Outcome, backgroundAgents: Int = 0, backgroundShells: Int = 0, leftCommands: LeftCommands? = nil,
-        isLeftOnAgent: Bool = false
-    ) {
-        self.leftCommands = leftCommands
-        self.isLeftOnAgent = isLeftOnAgent
+    public init(outcome: Outcome, backgroundAgents: Int = 0, backgroundShells: Int = 0, leftovers: StopLeftovers = .init()) {
+        self.leftovers = leftovers
         self.outcome = outcome
         self.backgroundAgents = backgroundAgents
         self.backgroundShells = backgroundShells
@@ -144,15 +148,15 @@ public struct AgentStopReport: Sendable, Equatable {
         }
         backgroundAgents = wire.backgroundAgents.map { Int($0) } ?? 0
         backgroundShells = wire.backgroundShells.map { Int($0) } ?? 0
-        leftCommands = nil
+        var commands: LeftCommands?
         if wire.leavesShells == true {
             if let count = wire.backgroundShells {
-                if count > 0 { leftCommands = .count(Int(count)) }
+                if count > 0 { commands = .count(Int(count)) }
             } else {
-                leftCommands = .unknown
+                commands = .unknown
             }
         }
-        isLeftOnAgent = wire.isLeftOnAgent == true
+        leftovers = .init(commands: commands, isLeftOnAgent: wire.isLeftOnAgent == true)
     }
 }
 

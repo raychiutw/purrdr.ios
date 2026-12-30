@@ -82,13 +82,18 @@ public final class SourceCreationModel {
     public var message = ""
     public private(set) var members: [String] = []
 
-    public private(set) var isLoading = false
+    public var isLoading: Bool { loadsInFlight > 0 }
+    private var loadsInFlight = 0
     public private(set) var isSubmitting = false
     public private(set) var isAddingFolder = false
     public private(set) var readOnlyReason: String?
     public private(set) var failure: DisplayedError?
-    /// 清單或選項讀不到。
-    public private(set) var loadFailure: DisplayedError?
+    /// 清單或選項讀不到。模型清單的錯誤只屬於問的那一題,換 Agent 或工作區就不再適用。
+    public var loadFailure: DisplayedError? {
+        listFailure ?? (choicesFailure?.query == choicesQuery ? choicesFailure?.error : nil)
+    }
+    private var listFailure: DisplayedError?
+    private var choicesFailure: (query: CreationOptionsQuery, error: DisplayedError)?
     public private(set) var notice: Notice?
     /// 剛加入成專案、而且還選著的資料夾。
     public private(set) var addedFolder: String?
@@ -173,15 +178,24 @@ public final class SourceCreationModel {
 
     // MARK: 讀取
 
-    @ObservationIgnored private var projectReadsSent = 0
-    @ObservationIgnored private var appliedProjectRead = 0
+    @ObservationIgnored private var loadOrder = ReadOrder()
+    @ObservationIgnored private var projectOrder = ReadOrder()
+    /// 目前套用的選項是第幾次重讀的;重讀之後模型清單要重問,之前問的不算。
+    @ObservationIgnored private var optionsRead = 0
+    private struct ChoicesQuestion: Hashable {
+        var query: CreationOptionsQuery
+        var optionsRead: Int
+    }
+    @ObservationIgnored private let choicesRequests = SharedRequests<ChoicesQuestion>()
 
     public func load() async {
         await loadAccess()
         guard unavailableReason == nil else { return }
-        isLoading = true
-        defer { isLoading = false }
-        loadFailure = nil
+        loadsInFlight += 1
+        defer { loadsInFlight -= 1 }
+        listFailure = nil
+        choicesFailure = nil
+        let read = loadOrder.issue()
         let creator = connect().creator
         do {
             switch kind {
@@ -190,11 +204,14 @@ public final class SourceCreationModel {
             case .bot: try? await loadProjects(creator)
             case .botGroup: break
             }
-            apply(try await creator.creationOptions(.init(sourceID: sourceID, kind: kind)))
+            let options = try await creator.creationOptions(.init(sourceID: sourceID, kind: kind))
+            guard loadOrder.accept(read) else { return }
+            optionsRead = read
+            apply(options)
             loadedQuery = nil
             await loadChoices()
         } catch {
-            failLoading(error)
+            if loadOrder.accept(read), let failure = loadError(error) { listFailure = failure }
         }
     }
 
@@ -206,22 +223,30 @@ public final class SourceCreationModel {
 
     public func loadChoices() async {
         guard let query = choicesQuery, query != loadedQuery else { return }
+        let question = ChoicesQuestion(query: query, optionsRead: optionsRead)
+        await choicesRequests.run(question) { await self.readChoices(question) }
+    }
+
+    private func readChoices(_ question: ChoicesQuestion) async {
+        let query = question.query
+        if choicesFailure?.query == query { choicesFailure = nil }
+        /// 期間換了 Agent、工作區或重讀過:這份不是現在要的。
+        var isCurrent: Bool { query == choicesQuery && question.optionsRead == optionsRead }
         do {
             let reply = try await connect().creator.creationOptions(query)
-            // 期間換了 Agent 或工作區:這份不是現在要的。
-            guard query == choicesQuery else { return }
+            guard isCurrent else { return }
             choices = reply.choices
             // 模型清單「這次不知道」的下次再問。
             if choices?.models != nil { loadedQuery = query }
             dropUnusableSelections()
         } catch {
-            if query == choicesQuery { failLoading(error) }
+            if isCurrent, let failure = loadError(error) { choicesFailure = (query, failure) }
         }
     }
 
-    private func failLoading(_ error: any Error) {
-        guard !(error is CancellationError) else { return }
-        loadFailure = DisplayedError(HostErrorText.message(for: error), category: "creation", code: "load")
+    private func loadError(_ error: any Error) -> DisplayedError? {
+        guard !(error is CancellationError) else { return nil }
+        return DisplayedError(HostErrorText.message(for: error), category: "creation", code: "load")
     }
 
     private func loadAccess() async {
@@ -232,13 +257,11 @@ public final class SourceCreationModel {
         folderCreationState = connections.folderGate?.state
     }
 
-    /// 同時可能有兩次讀取(重讀、加入資料夾):比已套用的更早發出的那一份是舊的,不用。
+    /// 重讀與加入資料夾可能同時在讀:比已套用的更早發出的那一份是舊的,不用。
     private func loadProjects(_ creator: any SourceCreating) async throws {
-        projectReadsSent += 1
-        let read = projectReadsSent
+        let read = projectOrder.issue()
         let loaded = try await creator.creationProjects(sourceID: sourceID)
-        guard read > appliedProjectRead else { return }
-        appliedProjectRead = read
+        guard projectOrder.accept(read) else { return }
         apply(projects: loaded)
     }
 

@@ -28,3 +28,28 @@ public struct BackgroundAgentList: Sendable, Equatable {
         agents = wire.agents.map { Agent(agentID: $0.agentId, name: $0.name, kind: $0.kind) }
     }
 }
+
+extension BackgroundAgentList {
+    /// 清單上的一列。主機的清單會重讀,列的識別不可跟著位置走。
+    public struct Row: Identifiable, Sendable, Equatable {
+        /// 有 `agent_id` 就用它;沒有的用說明與種類,同樣的再以第幾個分開。兩種不會互撞。
+        public enum ID: Hashable, Sendable {
+            case agent(String)
+            case unidentified(name: String, kind: String?, occurrence: Int)
+        }
+
+        public var id: ID
+        public var agent: Agent
+    }
+
+    public static func rows(of agents: [Agent]) -> [Row] {
+        var seen: [Row.ID: Int] = [:]
+        return agents.map { agent in
+            if let agentID = agent.agentID { return Row(id: .agent(agentID), agent: agent) }
+            let first = Row.ID.unidentified(name: agent.name, kind: agent.kind, occurrence: 0)
+            let occurrence = seen[first, default: 0]
+            seen[first] = occurrence + 1
+            return Row(id: .unidentified(name: agent.name, kind: agent.kind, occurrence: occurrence), agent: agent)
+        }
+    }
+}

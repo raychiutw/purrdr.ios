@@ -267,6 +267,14 @@ struct HTTPSSourceCreationTests {
         #expect(error is HostRequestOutcomeUnknown)
     }
 
+    @Test("主機服務在做完前重啟(request_interrupted):可能已經建立,是明確的「不知道結果」,不沿用識別碼重送")
+    func interrupted() async throws {
+        let service = Self.creating(outcome: .created)
+        service.fail("agent_source.create", code: .requestInterrupted)
+
+        #expect(try await service.connection().create(Self.chat) == .unconfirmed)
+    }
+
     @Test("唯讀裝置")
     func readOnly() async {
         let service = Self.creating(outcome: .created)

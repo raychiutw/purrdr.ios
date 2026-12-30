@@ -129,7 +129,8 @@ struct StoppableAgentRows: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        ForEach(Array(agents.enumerated()), id: \.offset) { index, agent in
+        ForEach(Array(BackgroundAgentList.rows(of: agents).enumerated()), id: \.element.id) { index, row in
+            let agent = row.agent
             if agent.agentID == nil {
                 content(agent)
             } else {
@@ -221,7 +222,7 @@ struct SubagentStopStatusRow: View {
                 }
             } icon: {
                 if let outcome = stop.outcome {
-                    let isClean = outcome == .stopped && !stop.isLeftOnAgent
+                    let isClean = outcome == .stopped && stop.result?.leftovers.isLeftOnAgent != true
                     Image(systemName: isClean ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
                         .foregroundStyle(isClean ? StopPhase.stopped.tone.style : StopPhase.stillWorking.tone.style)
                 } else {
@@ -294,12 +295,12 @@ extension SubagentStop {
     /// 停完之後主機另外回報、使用者要知道的事。
     var notes: [String] {
         var notes: [String] = []
-        switch leftCommands {
+        switch result?.leftovers.commands {
         case .count(let count)?: notes.append(String(localized: "Background commands it started are still running: \(count)"))
         case .unknown?: notes.append(String(localized: "Background commands it started aren’t stopped and may still be running."))
         case nil: break
         }
-        if isLeftOnAgent {
+        if result?.leftovers.isLeftOnAgent == true {
             // 指令名稱以引數帶入,不進翻譯。
             let command = "/subagents"
             notes.append(String(localized: "Your host may still be showing this subagent. In the terminal, use \(command) to switch back before you send a message."))

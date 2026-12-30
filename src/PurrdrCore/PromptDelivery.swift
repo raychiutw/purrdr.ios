@@ -279,7 +279,7 @@ public struct PromptDelivery: Sendable {
         case .unreadable: .unreadable
         case .notStopped, .accepted, .backgroundOnly: .unconfirmed
         }
-        return .init(outcome: outcome, leftCommands: report.leftCommands, isLeftOnAgent: report.isLeftOnAgent)
+        return .init(outcome: outcome, leftovers: report.leftovers)
     }
 
     /// `agent.stop` 失敗的分類,停全部與只停一個共用。
@@ -302,7 +302,7 @@ public struct PromptDelivery: Sendable {
             return .failure(.refused)
         } catch HerdrError.herdr(let code, _) where HerdrError.actionNotDoneCodes.contains(code) {
             return .failure(.refused)
-        } catch is HerdrError {
+        } catch HerdrError.herdr {
             return .failure(.notSent)
         } catch is RequestNotSentError {
             return .failure(.notSent)

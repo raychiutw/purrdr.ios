@@ -80,7 +80,7 @@ struct AgentStopSharedCasesTests {
             "Codex 只停一個:停了但切不回原本的那一段,說畫面還留在那裡": true,
         ]
         if let isLeftOnAgent = commands[name] {
-            return .init(outcome: .stopped, leftCommands: .count(1), isLeftOnAgent: isLeftOnAgent)
+            return .init(outcome: .stopped, leftovers: .init(commands: .count(1), isLeftOnAgent: isLeftOnAgent))
         }
         return outcomes.first { $0.value.contains(name) }.map { .init(outcome: $0.key) }
     }
