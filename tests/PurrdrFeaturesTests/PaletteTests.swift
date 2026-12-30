@@ -31,7 +31,7 @@ struct PaletteTests {
         switch-on tab-selected data-usage-wifi data-usage-cellular data-usage-other usage-track accent-wash accent-wash-strong search-highlight \
         needs-you-wash pressed-wash usage-track-ink media-backdrop on-media on-media-secondary on-media-caption on-media-dim photo-mark paper \
         on-fill avatar-dot-ring swipe-neutral terminal-key terminal-key-pressed terminal-key-locked terminal-key-locked-pressed \
-        terminal-key-ink-dimmed ink-placeholder capsule-wash destructive-wash diff-added diff-removed
+        terminal-key-ink-dimmed ink-placeholder capsule-wash destructive-wash
         """.split(separator: " ").map(String.init)
         #expect(Token.paletteCases.map(\.rawValue) == expected)
     }

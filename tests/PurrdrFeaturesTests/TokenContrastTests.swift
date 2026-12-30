@@ -94,30 +94,6 @@ struct TokenContrastTests {
         #expect(wash.opacity.light < 1 && wash.opacity.dark < 1, "淺色與深色是半透明底")
     }
 
-    /// 差異的整行底色(#1730,電腦版用):半透明,疊在聊天底上;字的對比由下面的「對比」驗。
-    @Test("差異行底色:四種外觀都是半透明,主要與次要文字都標在上面,用途寫明搭配 + −", arguments: [
-        ("diff-added", "+"), ("diff-removed", "−"),
-    ])
-    func diffLines(name: String, sign: String) throws {
-        let token = try #require(Token(rawValue: name))
-        #expect(token.spec.role == .surface)
-        for appearance in Appearance.allCases { #expect(appearance.value(of: token.opacity) < 1, "\(appearance)") }
-        #expect(token.spec.over == [.surfaceChat])
-        #expect(Token.ink.spec.on.contains(token) && Token.inkSecondary.spec.on.contains(token))
-        #expect(token.spec.usage.contains(sign) && token.spec.usage.contains("文字"))
-    }
-
-    /// 票上的參考值:淺色與深色的顏色與不透明度。
-    @Test("差異行底色用參考值", arguments: [
-        ("diff-added", [52, 150, 110], 0.15, [52, 150, 110], 0.26), ("diff-removed", [215, 0, 21], 0.09, [255, 90, 80], 0.20),
-    ])
-    func diffLineValues(name: String, light: [Int], lightAlpha: Double, dark: [Int], darkAlpha: Double) throws {
-        let token = try #require(Token(rawValue: name))
-        func parts(_ value: RGB) -> [Int] { [Int(value.red), Int(value.green), Int(value.blue)] }
-        #expect(parts(token.shade.light) == light && token.opacity.light == lightAlpha)
-        #expect(parts(token.shade.dark) == dark && token.opacity.dark == darkAlpha)
-    }
-
     @Test("例外的底色要是該 token 標註的底色,否則例外永遠不會被算到")
     func exceptionsNameDeclaredBackgrounds() {
         for exception in Self.exceptions + Self.trackExceptions {
