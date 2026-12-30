@@ -207,6 +207,20 @@ extension HostMember {
         return model
     }
 
+    /// 這台主機的 herdr 代為更新(#1733):每台主機只建一次,離開畫面後回來接得上;沒有主機服務連線時沒有。
+    /// 只給 HTTPS 與中繼主機用,SSH 主機由 Purrdr 更新。
+    package func herdrUpdateModel() -> HerdrRemoteUpdateModel? {
+        if let herdrUpdate { return herdrUpdate }
+        guard let connection = capabilities.hostServiceConnection.value else { return nil }
+        let model = HerdrRemoteUpdateModel(
+            host: connection,
+            reportUnknown: { [reporter = UnknownInterpretationReporter(), environment] kinds in
+                reporter.note(kinds: kinds, to: environment.diagnosticEvents())
+            })
+        herdrUpdate = model
+        return model
+    }
+
     /// 這台主機的 herdr 準備 model(#1580):每台主機只建一次;沒有主機服務連線時沒有。
     package func herdrSetupModel() -> HerdrSetupModel? {
         if let herdrSetup { return herdrSetup }

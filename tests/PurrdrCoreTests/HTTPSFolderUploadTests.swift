@@ -142,3 +142,20 @@ struct HTTPSFolderUploadTests {
         }
     }
 }
+
+extension HTTPSFolderUploadTests {
+    @Test("磁碟滿了、檔案正在使用:與 files.* 同一套錯誤型別,開始與分塊途中都一樣", arguments: [
+        ("folder.upload.start", HostServiceProtocol.ErrorCode.filesDiskFull, HostFileManagementError.diskFull),
+        ("folder.upload.start", .filesInUse, .inUse),
+        ("folder.upload.chunk", .filesDiskFull, .diskFull),
+    ])
+    func hostFileFailures(message: String, code: HostServiceProtocol.ErrorCode, expected: HostFileManagementError) async {
+        let host = Host()
+        let (connection, service) = Self.connection(host)
+        service.fail(message, code: code, message: "")
+        await #expect(throws: expected) {
+            _ = try await connection.uploadToFolder(
+                FolderUpload(folder: "/f", name: "a", originalSize: 1, encoding: .identity, transferSize: 1), payload: Data([1]))
+        }
+    }
+}

@@ -20,6 +20,9 @@ public actor DemoHost: HostChannel {
         case herdrMissing
         /// 同上,但第一次安裝失敗(下載不到),再試一次成功。
         case herdrSetupFails
+        /// herdr 太舊(#1733):主機可以代為更新,或由 Homebrew 安裝、只能在主機上自己更新。
+        case herdrOutdated
+        case herdrOutdatedByPackageManager
         /// Tailscale SSH check mode:第一個指令先要求重新驗證(經 `tailscaleCheck` 回報)。
         case tailscaleCheck(completesAfter: Duration?)
         /// 對話畫面定位對話紀錄的指令不回應(直到關閉):停在對話載入中(#114)。列表預覽、subagent 照常回應。

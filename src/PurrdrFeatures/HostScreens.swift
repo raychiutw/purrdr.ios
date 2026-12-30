@@ -86,8 +86,18 @@ public struct HostScreens {
             renameHost: { [weak hosts] id, name in try hosts?.rename(id, to: name) }, connectionTarget: connectionTarget, sleep: sleep)
         if let method, editing == nil || editor.isAddingConnection { editor.connectionMethod = method }
         editor.attachTraffic(hosts.trafficProvider)
+        editor.setReportUnknown(unknownReporter())
         if let id = editing?.id { editor.setOnHerdrUpdated { [weak hosts] in Task { await hosts?.rereadSnapshot(of: id) } } }
         return editor
+    }
+
+    /// 連線測試階段的 herdr 更新看不懂回應時記診斷。
+    private func unknownReporter() -> @MainActor (Set<InterpretationKind>) -> Void {
+        let reporter = UnknownInterpretationReporter()
+        return { [weak hosts] kinds in
+            guard let hosts else { return }
+            reporter.note(kinds: kinds, to: hosts.diagnosticEvents)
+        }
     }
 
     /// 所有新增入口(歡迎頁、主機清單「＋」、「⋯」選單)開的新增主機引導(#341)。
@@ -95,6 +105,7 @@ public struct HostScreens {
         let guide = AddHostGuideModel(
             store: hosts.store, dependencies: hosts.connectionDependencies, isSignedIn: hosts.guideSignedInCheck)
         guide.attachTraffic(hosts.trafficProvider)
+        guide.setReportUnknown(unknownReporter())
         guide.attachHostServiceInstaller { [hosts] in hosts.hostServiceInstaller(for: $0) }
         guide.attachAgentIntegration { [hosts] in hosts.agentIntegrationOffer(for: $0) }
         guide.attachHerdrSetup { [hosts] in hosts.member(for: .host($0.id)).herdrSetupModel() }

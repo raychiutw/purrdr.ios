@@ -736,6 +736,16 @@ struct AddHostGuideView: View {
             ConnectionFailureView(
                 message: message, diagnosis: model.failureDiagnosis, details: model.failureDetails,
                 area: "AddHostGuideView", idPrefix: "guide")
+        case .needsUpdate(let version) where model.herdrUpdate != nil:
+            VStack(alignment: .leading, spacing: 12) {
+                ErrorLabel(String(localized: "herdr on that host is too old."), area: "AddHostGuideView", error: HostProbeError.herdrOutdated(version))
+                    .accessibilityIdentifier("guide.result")
+                if let update = model.herdrUpdate { HerdrRemoteUpdateContent(model: update) }
+                Text("If it asks you to restart herdr, do that first. Then test the connection again.")
+                    .font(.footnote)
+                    .foregroundStyle(.palette(.inkSecondary))
+            }
+            .guideCard()
         case .needsUpdate(let version):
             ErrorLabel(HerdrTooOldText(phase: model.phase, canSave: model.canSave)?.message ?? String(localized: "herdr on that host is too old. Update herdr there, then try again."), area: "AddHostGuideView", error: HostProbeError.herdrOutdated(version))
                 .accessibilityIdentifier("guide.result")

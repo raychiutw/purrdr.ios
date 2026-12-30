@@ -1769,8 +1769,9 @@ public final class HostsModel {
         member.currentMember = { [weak self] in self?.member(for: host) }
         // 主機更新來源讀到的 Agent 列表交給離線佇列(#301):重連後的第一份就補送。
         let queue = offlineQueue(for: host)
-        member.list.updates.onSnapshot = { [weak queue, weak self] snapshot in
+        member.list.updates.onSnapshot = { [weak queue, weak member, weak self] snapshot in
             queue?.receive(snapshot)
+            member?.actions.confirmCloses(with: snapshot)
             // 通知要寫得出來源名稱(#1604):主機回報的來源交給 App Group 對應表。
             if case .host(let id) = host {
                 let names = Dictionary(snapshot.agentSources.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })

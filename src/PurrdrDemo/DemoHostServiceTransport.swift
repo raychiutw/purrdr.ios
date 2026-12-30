@@ -47,6 +47,8 @@ actor DemoHostServiceSession: WebSocketSession {
         var isReclaimed = false
     }
     private var uploads: [String: Upload] = [:]
+    /// 示範沒有回覆的 Workspace／Tab id(見 `noReplyName`)。
+    private var unanswered: Set<String> = []
     private var folderUploads: [String: FolderUploadState] = [:]
     /// 開著的 Agent 請求訂閱(串流識別碼 → 轉送它的工作與在 `DemoAgentRequests` 的訂閱)。
     private var requestStreams: [String: (forwarding: Task<Void, Never>, subscription: UUID)] = [:]
@@ -138,6 +140,24 @@ actor DemoHostServiceSession: WebSocketSession {
             let herdr = await host.protocolState.herdr
             reply(.herdrSetupResult(.init(
                 requestId: request.requestId, phase: herdr.phase, herdrState: herdr.readiness, failure: herdr.failure, detail: herdr.detail)))
+        case .herdrUpdateCheck(let request):
+            let herdr = await host.protocolState.herdr
+            let byPurrdr = herdr.outdated?.byPurrdr ?? true
+            reply(.herdrUpdateCheckResult(.init(
+                requestId: request.requestId, installedVersion: herdr.installedVersion, runningVersion: herdr.runningVersion,
+                latestVersion: DemoHerdr.newVersion, updateAvailable: herdr.installedVersion != DemoHerdr.newVersion,
+                method: byPurrdr ? .byPurrdr : .homebrew, command: byPurrdr ? nil : "brew upgrade herdr")))
+        case .herdrUpdate(let request):
+            await host.updateProtocolState { $0.herdr.startUpdate() }
+            let phase = await host.protocolState.herdr.updatePhase
+            reply(.herdrUpdateResult(.init(requestId: request.requestId, phase: phase, fromVersion: DemoHerdr.oldVersion)))
+        case .herdrUpdateStatus(let request):
+            await host.updateProtocolState { $0.herdr.advanceUpdate() }
+            let herdr = await host.protocolState.herdr
+            reply(.herdrUpdateStatusResult(.init(
+                requestId: request.requestId, phase: herdr.updatePhase,
+                fromVersion: herdr.updatePhase == .idle ? nil : DemoHerdr.oldVersion,
+                toVersion: herdr.updatePhase == .done ? DemoHerdr.newVersion : nil)))
         case .herdrSetupStatus(let request):
             await host.updateProtocolState { $0.herdr.advance() }
             let herdr = await host.protocolState.herdr
@@ -152,7 +172,8 @@ actor DemoHostServiceSession: WebSocketSession {
             case .unknown, .unrecognized: .unknown
             }
             var ades = [HostServiceProtocol.Ade(
-                id: "herdr", name: "herdr", state: state, version: state == .available || state == .notRunning ? "0.9.5" : nil)]
+                id: "herdr", name: "herdr", state: state,
+                version: state == .available || state == .notRunning ? await host.protocolState.herdr.runningVersion : nil)]
             if let source = host.agentSource {
                 ades.append(.init(
                     id: "orca", name: "Orca", state: .init(rawValue: source.rawValue) ?? .unknown, version: "1.4.324",
@@ -537,20 +558,26 @@ actor DemoHostServiceSession: WebSocketSession {
         // Workspace 與 Tab 的操作(#458、#537):Demo 的 herdr 支援改名、關閉、新增 Tab 與啟動 Agent,照轉;
         // 建立 Workspace／worktree 由 herdr 回 demo_unsupported(說明加自己的主機)。
         case .workspaceRename(let request):
+            markUnanswered(request.workspaceId, if: request.label == Self.noReplyName)
             await answer(request.requestId, method: "workspace.rename", params: ["workspace_id": request.workspaceId, "label": request.label]) { result in
-                .workspaceRenameResult(.init(requestId: request.requestId, label: (result["workspace"] as? [String: Any])?["label"] as? String))
+                if unanswered.contains(request.workspaceId) { return interrupted(request.requestId) }
+                return .workspaceRenameResult(.init(requestId: request.requestId, label: (result["workspace"] as? [String: Any])?["label"] as? String))
             }
         case .workspaceClose(let request):
             await answer(request.requestId, method: "workspace.close", params: ["workspace_id": request.workspaceId]) { _ in
-                .workspaceCloseResult(.init(requestId: request.requestId))
+                if unanswered.contains(request.workspaceId) { return interrupted(request.requestId) }
+                return .workspaceCloseResult(.init(requestId: request.requestId))
             }
         case .tabRename(let request):
+            markUnanswered(request.tabId, if: request.label == Self.noReplyName)
             await answer(request.requestId, method: "tab.rename", params: ["tab_id": request.tabId, "label": request.label]) { result in
-                .tabRenameResult(.init(requestId: request.requestId, label: (result["tab"] as? [String: Any])?["label"] as? String))
+                if unanswered.contains(request.tabId) { return interrupted(request.requestId) }
+                return .tabRenameResult(.init(requestId: request.requestId, label: (result["tab"] as? [String: Any])?["label"] as? String))
             }
         case .tabClose(let request):
             await answer(request.requestId, method: "tab.close", params: ["tab_id": request.tabId]) { _ in
-                .tabCloseResult(.init(requestId: request.requestId))
+                if unanswered.contains(request.tabId) { return interrupted(request.requestId) }
+                return .tabCloseResult(.init(requestId: request.requestId))
             }
         case .tabCreate(let request):
             var params: [String: Any] = ["workspace_id": request.workspaceId]
@@ -574,6 +601,7 @@ actor DemoHostServiceSession: WebSocketSession {
         case .workspaceCreate(let request):
             await answer(request.requestId, method: "workspace.create", params: ["cwd": request.cwd]) { _ in nil }
         case .worktreeCreate(let request):
+            if request.branch == Self.noReplyBranch { return reply(interrupted(request.requestId)) }
             await answer(request.requestId, method: "worktree.create", params: ["workspace_id": request.workspaceId]) { _ in nil }
         case .paneReportPresence(let request):
             // 純裝飾:Demo 沒有桌機側欄,收下即可。
@@ -626,6 +654,7 @@ actor DemoHostServiceSession: WebSocketSession {
     ) -> HostServiceProtocol.Welcome {
         var features = ["herdr_theme", "agent_requests", "agent_questions", "codex_launcher", "conversation_channel", "paged_tool_output", "you_should_know_actions", "folder_upload", "file_management", "pane_presence", "slash_list_context", "slash_list_agents", "authorized_key_restore", "device_revoke_self", "deny_reason", "push_preview", "push_shell_done", "screen_requests", "approval_completeness", "agent_controls", "agent_controls_switch", "agent_controls_switch_working", "agent_controls_ultracode", "agent_stop", "agent_stop_one", "pane_screen_state", "pane_screen_agents_status", "sessions_list_all", "agent_launch_options"]
         features.append("herdr_setup")
+        if herdr.outdated != nil { features.append("herdr_update") }
         features.append("ade_status")
         if includesAgentSources { features += ["agent_sources", "agent_terminal_fit", "agent_source_usage", "agent_source_controls", "agent_messages", "conversation_suggestion", "ade_creates", "agent_source_create"] }
         // 啟用 Agent(purrdr.host#378):開關送啟用與停用,主機把設定全部裝好或撤掉。
@@ -642,12 +671,25 @@ actor DemoHostServiceSession: WebSocketSession {
             requestId: hello.requestId, protocolVersion: HostServiceProtocol.version, herdrState: herdr.readiness, hostOs: "macos",
             hostServiceVersion: hostServiceVersion,
             herdr: herdr.readiness == .ready
-                ? .init(version: "0.9.5", protocol: 22, capabilities: []) : .init(version: "", protocol: 0, capabilities: []),
+                ? .init(version: herdr.runningVersion, protocol: 22, capabilities: []) : .init(version: "", protocol: 0, capabilities: []),
             readOnly: false, homeDirectory: homeDirectory,
             hostId: "demo-host", features: features)
     }
 
     /// 對 `DemoHost` 的 herdr 通道送一個請求，結果交給 `makeReply`;herdr 回錯誤時照實轉成協定錯誤。
+    /// 示範「沒有收到回覆」(#1735):改名成這個名稱的 Workspace／Tab,改名照做、但回 `request_interrupted`;之後關閉它也一樣。
+    /// 建立 worktree 用分支名 `no-reply`。
+    private static let noReplyName = "no reply"
+    private static let noReplyBranch = "no-reply"
+
+    private func markUnanswered(_ id: String, if condition: Bool) {
+        if condition { unanswered.insert(id) }
+    }
+
+    private func interrupted(_ requestID: String) -> HostServiceProtocol.ServerMessage {
+        .errorMessage(.init(requestId: requestID, code: .requestInterrupted, message: "interrupted"))
+    }
+
     private func answer(
         _ requestID: String, method: String, params: [String: Any],
         makeReply: ([String: Any]) -> HostServiceProtocol.ServerMessage?
@@ -1122,6 +1164,9 @@ actor DemoHostServiceSession: WebSocketSession {
             }
             guard request.size <= HostServiceProtocol.maximumFileSize else {
                 return .errorMessage(.init(requestId: request.requestId, code: .uploadTooLarge, message: "too large"))
+            }
+            guard await host.withFolders({ !$0.isDiskFull(folder: request.folder) }) else {
+                return .errorMessage(.init(requestId: request.requestId, code: .filesDiskFull, message: "disk full"))
             }
             guard folderUploads.count < 8 else {
                 return .errorMessage(.init(requestId: request.requestId, code: .invalidMessage, message: "too many uploads"))
