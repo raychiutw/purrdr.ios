@@ -109,6 +109,9 @@ struct ConversationReviewTests {
         #expect(second.comments.count == 1)
         #expect(second.isConversationChanged)
         #expect(!second.canSendReview)
+        // 寫了也送不出去,所以不收新的評論。
+        second.setComment("新的", on: try GitDiffLines.parse("@@ -1 +1 @@\n+b\n").element(at: 1), in: "b")
+        #expect(second.comments.map(\.body) == ["改"])
 
         second.comments.forEach { second.updateComment(id: $0.id, body: "") }
         let third = try #require(setup.model.makeChanges())

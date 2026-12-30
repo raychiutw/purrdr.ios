@@ -20790,6 +20790,17 @@
         }
       }
     },
+    "The conversation has changed. Go back and open the changes again to comment." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "對話已經換了。請返回後重新打開變更，再寫評論。"
+          }
+        }
+      }
+    },
     "The current model doesn’t offer that effort level, so nothing was changed." : {
       "extractionState" : "manual",
       "localizations" : {

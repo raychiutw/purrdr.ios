@@ -209,12 +209,12 @@ public final class ChangesModel {
         !comments.isEmpty && cwd == self.cwd && sessionID == self.sessionID
     }
 
-    /// 寫下或改寫某一行的評論;空白是刪除。標頭與附註不能評論。
+    /// 寫下或改寫某一行的評論;空白是刪除。標頭與附註不能評論;對話換了之後不收新的(寫了也送不出去)。
     public func setComment(_ body: String, on line: GitDiffLine, in path: String) {
         guard line.isCommentable else { return }
         if let existing = comment(on: line, in: path) {
             updateComment(id: existing.id, body: body)
-        } else if !Self.isBlank(body) {
+        } else if !Self.isBlank(body), !isConversationChanged {
             var lines: [GitDiffLine] = []
             if case .lines(let current)? = diffs[path] { lines = current }
             comments.append(GitReviewComment(
