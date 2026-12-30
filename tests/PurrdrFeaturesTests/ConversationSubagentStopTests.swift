@@ -116,7 +116,7 @@ struct ConversationSubagentStopTests {
     @Test("先確認、寫出是哪一個;確認後只停那一個,帶上 app 看到的 session,停完重讀清單")
     func confirmsThenStopsThatOne() async throws {
         let (connection, model) = await Self.working(
-            [Self.list(Self.two), Self.list([Self.two[0]])], reports: AgentStopReport(outcome: .stopped))
+            [Self.list(Self.two), Self.list([try Self.two.element(at: 0)])], reports: AgentStopReport(outcome: .stopped))
 
         model.requestSubagentStop(try Self.agent(model, 1))
 

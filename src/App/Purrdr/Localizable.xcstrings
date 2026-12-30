@@ -20670,7 +20670,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Agent 沒有接受這次變更,所以設定沒有改。"
+            "value" : "Agent 沒有接受這次變更，所以設定沒有改。"
           }
         }
       }
@@ -20725,7 +20725,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "變更已送出,但沒有得到確認,可能已經改了。請先看目前的設定,再決定要不要重選。"
+            "value" : "變更已送出，但沒有得到確認，可能已經改了。請先看目前的設定，再決定要不要重選。"
           }
         }
       }
@@ -27779,13 +27779,13 @@
         }
       }
     },
-    "Your host may still be showing this subagent. In the terminal, use /subagents to switch back before you send a message." : {
+    "Your host may still be showing this subagent. In the terminal, use %@ to switch back before you send a message." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "主機可能還停在這個子 Agent 的畫面。送訊息前，請在終端機用 /subagents 切回。"
+            "value" : "主機可能還停在這個子 Agent 的畫面。送訊息前，請在終端機用 %@ 切回。"
           }
         }
       }

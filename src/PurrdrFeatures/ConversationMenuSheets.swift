@@ -91,7 +91,7 @@ struct BackgroundAgentsContentView: View {
         .accessibilityIdentifier("status.backgroundAgents")
         .subagentStopConfirmation(model: model)
         .task { await model.openBackgroundAgents() }
-        .refreshable { await model.openBackgroundAgents() }
+        .pullToReload { await model.openBackgroundAgents() }
         .onDisappear {
             model.cancelSubagentStop()
             model.closeBackgroundAgents()
@@ -300,7 +300,9 @@ extension SubagentStop {
         case nil: break
         }
         if isLeftOnAgent {
-            notes.append(String(localized: "Your host may still be showing this subagent. In the terminal, use /subagents to switch back before you send a message."))
+            // 指令名稱以引數帶入,不進翻譯。
+            let command = "/subagents"
+            notes.append(String(localized: "Your host may still be showing this subagent. In the terminal, use \(command) to switch back before you send a message."))
         }
         return notes
     }
