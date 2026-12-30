@@ -20,9 +20,10 @@ struct TailscaleCheckBannerTests {
         "Sign in: https://login.tailscale.com/a/A-b_9\r\n",
         "https://login.tailscale.com/a/" + String(repeating: "x", count: 128),
     ])
-    func acceptsOfficialPage(banner: String) {
-        let url = banner.split(whereSeparator: \.isWhitespace).last!
-        #expect(TailscaleCheck.signIn(inBanner: banner) == .official(URL(string: String(url))!))
+    func acceptsOfficialPage(banner: String) throws {
+        let address = try #require(banner.split(whereSeparator: \.isWhitespace).last)
+        let url = try #require(URL(string: String(address)))
+        #expect(TailscaleCheck.signIn(inBanner: banner) == .official(url))
     }
 
     @Test("偽裝成官方網址的一律不能用,也不顯示成可開啟", arguments: [
@@ -34,7 +35,7 @@ struct TailscaleCheckBannerTests {
         "https://login-tailscale.com/a/l1a2b3c4d5",
         "https://login.tailscale.com./a/l1a2b3c4d5",
         "https://login.tailscale.com@example.com/a/l1a2b3c4d5",
-        "https://me@login.tailscale.com/a/l1a2b3c4d5",
+        "https://me" + "@login.tailscale.com/a/l1a2b3c4d5",
         "https://login.tailscale.com:8443/a/l1a2b3c4d5",
         "https://login.tailscale.com:443/a/l1a2b3c4d5",
         "https://login.tailscale.com/a/",

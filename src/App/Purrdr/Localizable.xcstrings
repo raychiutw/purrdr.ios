@@ -9821,7 +9821,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "如果你使用自己架設的 Tailscale 控制伺服器,請改用其他方式登入。"
+            "value" : "如果你用的是自己架設的 Tailscale 控制端，請改用其他方式登入。"
           }
         }
       }
@@ -22342,7 +22342,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "畫面請你重新啟動 herdr 時,先重新啟動,再測試一次連線。"
+            "value" : "畫面請你重新啟動 herdr 時，先重新啟動，再測試一次連線。"
           }
         }
       }
@@ -29236,7 +29236,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "「%@」要求你登入,但它給的登入網址不是 Tailscale 官方的,不能從這裡登入。"
+            "value" : "「%@」要求你登入，但它給的登入網址不是 Tailscale 官方的，不能從這裡登入。"
           }
         }
       }
