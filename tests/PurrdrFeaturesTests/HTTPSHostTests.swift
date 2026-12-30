@@ -279,6 +279,25 @@ struct HTTPSHostEditorTests {
         #expect((model.herdrUpdate != nil) == offered)
     }
 
+    @Test("更新 herdr 用的連線:離開編輯畫面後就關閉,不再重撥")
+    func leavingTheEditorClosesTheHerdrUpdateConnection() async throws {
+        let service = InMemoryHostService(herdrVersion: "0.9.4", features: ["herdr_update"]) { message in
+            guard case .agentsList(let request) = message else { return InMemoryHostService.rejectsUnhandled(message) }
+            return [.agentsListResult(.init(requestId: request.requestId, snapshot: HostSnapshot(version: "0.9.4", workspaces: [], agents: [])))]
+        }
+        let connection = service.connection()
+        let connections = HostServiceConnections()
+        connections.connections = [connection]
+        var model: HostEditorModel? = HostEditorModel(store: MemoryHostStore(), hostService: connections.access(), makeChannel: ChannelFactory().make)
+        Self.fill(try #require(model))
+        await model?.test()
+        #expect(await connection.hostAdvertises(.herdrUpdate) == true, "前提:測試後還能重撥")
+
+        model = nil
+
+        try await waitUntil { await connection.hostAdvertises(.herdrUpdate) != true }
+    }
+
     @Test("配對成功但沒儲存就取消：請主機撤銷剛拿到的權杖，主機不留沒用的權杖")
     func cancellingAfterPairingRevokesToken() async throws {
         let http = FakeHostServiceHTTP()

@@ -22270,13 +22270,13 @@
         }
       }
     },
-    "Then test the connection again." : {
+    "If it asks you to restart herdr, do that first. Then test the connection again." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "完成後再測試一次連線。"
+            "value" : "畫面請你重新啟動 herdr 時,先重新啟動,再測試一次連線。"
           }
         }
       }

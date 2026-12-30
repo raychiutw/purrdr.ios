@@ -116,6 +116,8 @@ package final class HostConnectionFlow {
     package private(set) var failureNeedsNewCode = false
     /// HTTPS 主機的 herdr 太舊、而主機服務能代為更新時(#1733);沒有這項能力是 `nil`,畫面維持原本的說明。
     package private(set) var herdrUpdate: HerdrRemoteUpdateModel?
+    /// 更新用的連線:換一次測試或這個流程不在了就永久關閉,不留著重撥的連線。
+    @ObservationIgnored private var herdrUpdateLease: HerdrUpdateLease?
     @ObservationIgnored package var reportUnknown: @MainActor (Set<InterpretationKind>) -> Void = { _ in }
 
     private func fail(_ error: any Error, connection: HostConfiguration.ConnectionMethod, authentication: HostConfiguration.OpenSSHAuthentication? = nil, host: String? = nil) {
@@ -337,6 +339,7 @@ package final class HostConnectionFlow {
         let current = beginAttempt()
         hostTookCode = false
         herdrUpdate = nil
+        herdrUpdateLease = nil
         phase = .testing
         // 手動配對(沒有 QR 的指紋)第一次連線:憑證不被系統信任就先問使用者,確認前不送配對碼。
         if pairingCode != nil, pairing?.address != address {
@@ -350,6 +353,7 @@ package final class HostConnectionFlow {
         let result: Result<HostServiceCheck, any Error>
         var identity: HostKeyFingerprint?
         var updater: (any HerdrUpdating)?
+        var lease: HerdrUpdateLease?
         do {
             guard var pairedToken = try await deviceToken(address: address, pairingCode: pairingCode, attempt: current) else { return }
             // 新裝置核准(#904):權杖還在等已核准的裝置或主機終端機確認時,停在「等待核准」直到有結果;不受連線測試的期限限制。
@@ -369,7 +373,10 @@ package final class HostConnectionFlow {
             do {
                 snapshot = try await withTestDeadline { try await HerdrClient(connection: connection).snapshot() }
                 // 主機能代為更新的話,之後同一條連線(斷開後會重撥)拿來查與更新。
-                if await connection.hostAdvertises(.herdrUpdate) == true { updater = connection as? any HerdrUpdating }
+                if await connection.hostAdvertises(.herdrUpdate) == true {
+                    updater = connection as? any HerdrUpdating
+                    lease = HerdrUpdateLease { Task { await (connection as? HTTPSHostConnection)?.retire() } }
+                }
                 await connection.disconnect()
             } catch HostServiceError.herdrUnavailable {
                 // 連上了、只差 herdr(#1580):測試通過,之後由「還差一步」安裝或啟動。
@@ -394,6 +401,7 @@ package final class HostConnectionFlow {
             testedIdentity = identity
             phase = .connected(check)
         case .failure(HostProbeError.herdrOutdated(let version)):
+            herdrUpdateLease = lease
             herdrUpdate = updater.map { HerdrRemoteUpdateModel(host: $0, sleep: sleep, reportUnknown: reportUnknown) }
             phase = .needsUpdate(version)
         // 身分和記下的不一樣:沿用 SSH 的「主機身分變了」畫面,不能略過(purrdr.ios#903)。
@@ -898,4 +906,11 @@ package enum DeviceApprovalFlowError: Error, Equatable {
         case .revoked: String(localized: "This device was removed from that host. Get a new pairing code to try again.")
         }
     }
+}
+
+/// 連線的持有期:最後一個持有者放掉時收尾一次。
+final class HerdrUpdateLease: Sendable {
+    private let onEnd: @Sendable () -> Void
+    init(onEnd: @escaping @Sendable () -> Void) { self.onEnd = onEnd }
+    deinit { onEnd() }
 }

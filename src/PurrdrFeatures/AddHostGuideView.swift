@@ -741,7 +741,7 @@ struct AddHostGuideView: View {
                 ErrorLabel(String(localized: "herdr on that host is too old."), area: "AddHostGuideView", error: HostProbeError.herdrOutdated(version))
                     .accessibilityIdentifier("guide.result")
                 if let update = model.herdrUpdate { HerdrRemoteUpdateContent(model: update) }
-                Text("Then test the connection again.")
+                Text("If it asks you to restart herdr, do that first. Then test the connection again.")
                     .font(.footnote)
                     .foregroundStyle(.palette(.inkSecondary))
             }
