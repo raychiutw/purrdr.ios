@@ -102,6 +102,7 @@ package final class HostMember {
     var agentIntegration: AgentIntegrationModel?
     /// 這台主機的 herdr 準備(#1580):新增主機引導與主機頁共用一份。
     var herdrSetup: HerdrSetupModel?
+    var herdrUpdate: HerdrRemoteUpdateModel?
     var adeStatus: ADEStatusModel?
     /// 對話來源能新增什麼(#1712)。
     var creationCatalog: CreationCatalogModel?

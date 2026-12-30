@@ -26,6 +26,10 @@ public enum LaunchFlag: String, CaseIterable, Sendable {
     case demoHerdrMissing = "-demoHerdrMissing"
     /// 同上,第一次安裝失敗、再試一次成功。
     case demoHerdrSetupFails = "-demoHerdrSetupFails"
+    /// herdr 太舊(#1733):主機可以代為更新。
+    case demoHerdrOutdated = "-demoHerdrOutdated"
+    /// 同上,由 Homebrew 安裝,只能在主機上自己更新。
+    case demoHerdrOutdatedByPackageManager = "-demoHerdrOutdatedByPackageManager"
     case demoLargeOutputOnPrompt = "-demoLargeOutputOnPrompt"
     case demoLongToolOutput = "-demoLongToolOutput"
     case demoFailover = "-demoFailover"

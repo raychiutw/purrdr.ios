@@ -69,14 +69,35 @@ struct HerdrUpdatePage: View {
     /// 第一次出現時才建立(父層重算不會重建)。
     @State private var model: HerdrUpdateModel?
 
+    /// HTTPS 與中繼主機經主機服務代為更新(#1733);SSH 主機、主機沒有這項能力時是 `nil`,維持原本的畫面。
+    private var remote: HerdrRemoteUpdateModel? {
+        guard overview.connection?.usesHostService == true,
+              let model = hosts.member(for: .host(host.id)).herdrUpdateModel(), model.status != .unsupported
+        else { return nil }
+        return model
+    }
+
     var body: some View {
-        content
+        page
             .task { if model == nil { model = HerdrUpdateModel(hosts: hosts, host: host, overview: overview) } }
     }
 
     @ViewBuilder
-    private var content: some View {
-        if let model { list(model) }
+    private var page: some View {
+        if let remote {
+            List {
+                Section {
+                    HerdrRemoteUpdateContent(model: remote)
+                        .onAppear { remote.onUpdated = { Task { await hosts.rereadSnapshot(of: host.id) } } }
+                }
+                .listRow()
+            }
+            .appGroupedList()
+            .pullToReload { await remote.refresh() }
+            .accessibilityIdentifier("herdrUpdate.page")
+        } else if let model {
+            list(model)
+        }
     }
 
     private func list(_ model: HerdrUpdateModel) -> some View {

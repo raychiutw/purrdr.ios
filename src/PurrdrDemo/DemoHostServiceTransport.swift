@@ -138,6 +138,24 @@ actor DemoHostServiceSession: WebSocketSession {
             let herdr = await host.protocolState.herdr
             reply(.herdrSetupResult(.init(
                 requestId: request.requestId, phase: herdr.phase, herdrState: herdr.readiness, failure: herdr.failure, detail: herdr.detail)))
+        case .herdrUpdateCheck(let request):
+            let herdr = await host.protocolState.herdr
+            let byPurrdr = herdr.outdated?.byPurrdr ?? true
+            reply(.herdrUpdateCheckResult(.init(
+                requestId: request.requestId, installedVersion: herdr.installedVersion, runningVersion: herdr.runningVersion,
+                latestVersion: DemoHerdr.newVersion, updateAvailable: herdr.installedVersion != DemoHerdr.newVersion,
+                method: byPurrdr ? .byPurrdr : .homebrew, command: byPurrdr ? nil : "brew upgrade herdr")))
+        case .herdrUpdate(let request):
+            await host.updateProtocolState { $0.herdr.startUpdate() }
+            let phase = await host.protocolState.herdr.updatePhase
+            reply(.herdrUpdateResult(.init(requestId: request.requestId, phase: phase, fromVersion: DemoHerdr.oldVersion)))
+        case .herdrUpdateStatus(let request):
+            await host.updateProtocolState { $0.herdr.advanceUpdate() }
+            let herdr = await host.protocolState.herdr
+            reply(.herdrUpdateStatusResult(.init(
+                requestId: request.requestId, phase: herdr.updatePhase,
+                fromVersion: herdr.updatePhase == .idle ? nil : DemoHerdr.oldVersion,
+                toVersion: herdr.updatePhase == .done ? DemoHerdr.newVersion : nil)))
         case .herdrSetupStatus(let request):
             await host.updateProtocolState { $0.herdr.advance() }
             let herdr = await host.protocolState.herdr
@@ -152,7 +170,8 @@ actor DemoHostServiceSession: WebSocketSession {
             case .unknown, .unrecognized: .unknown
             }
             var ades = [HostServiceProtocol.Ade(
-                id: "herdr", name: "herdr", state: state, version: state == .available || state == .notRunning ? "0.9.5" : nil)]
+                id: "herdr", name: "herdr", state: state,
+                version: state == .available || state == .notRunning ? await host.protocolState.herdr.runningVersion : nil)]
             if let source = host.agentSource {
                 ades.append(.init(
                     id: "orca", name: "Orca", state: .init(rawValue: source.rawValue) ?? .unknown, version: "1.4.324",
@@ -626,6 +645,7 @@ actor DemoHostServiceSession: WebSocketSession {
     ) -> HostServiceProtocol.Welcome {
         var features = ["herdr_theme", "agent_requests", "agent_questions", "codex_launcher", "conversation_channel", "paged_tool_output", "you_should_know_actions", "folder_upload", "file_management", "pane_presence", "slash_list_context", "slash_list_agents", "authorized_key_restore", "device_revoke_self", "deny_reason", "push_preview", "push_shell_done", "screen_requests", "approval_completeness", "agent_controls", "agent_controls_switch", "agent_controls_switch_working", "agent_controls_ultracode", "agent_stop", "agent_stop_one", "pane_screen_state", "pane_screen_agents_status", "sessions_list_all", "agent_launch_options"]
         features.append("herdr_setup")
+        if herdr.outdated != nil { features.append("herdr_update") }
         features.append("ade_status")
         if includesAgentSources { features += ["agent_sources", "agent_terminal_fit", "agent_source_usage", "agent_source_controls", "agent_messages", "conversation_suggestion", "ade_creates", "agent_source_create"] }
         // 啟用 Agent(purrdr.host#378):開關送啟用與停用,主機把設定全部裝好或撤掉。
@@ -642,7 +662,7 @@ actor DemoHostServiceSession: WebSocketSession {
             requestId: hello.requestId, protocolVersion: HostServiceProtocol.version, herdrState: herdr.readiness, hostOs: "macos",
             hostServiceVersion: hostServiceVersion,
             herdr: herdr.readiness == .ready
-                ? .init(version: "0.9.5", protocol: 22, capabilities: []) : .init(version: "", protocol: 0, capabilities: []),
+                ? .init(version: herdr.runningVersion, protocol: 22, capabilities: []) : .init(version: "", protocol: 0, capabilities: []),
             readOnly: false, homeDirectory: homeDirectory,
             hostId: "demo-host", features: features)
     }
