@@ -72,13 +72,13 @@ extension Token {
             TokenSpec(
                 source: .system(.label, approximation: Shade(0x000000, 0xFFFFFF, 0x000000, 0xFFFFFF), elevated: .init(dark: 0xFFFFFF, darkHighContrast: 0xFFFFFF)),
                 role: .text,
-                on: [.page, .surfaceChat, .surfaceCard, .surfaceField, .surfaceList, .surfaceSelected, .surfaceInset, .surfaceRaised, .bubbleAgent, .capsuleWash, .searchHighlight],
+                on: [.page, .surfaceChat, .surfaceCard, .surfaceField, .surfaceList, .surfaceSelected, .surfaceInset, .surfaceRaised, .bubbleAgent, .capsuleWash, .searchHighlight, .diffAddedWash, .diffRemovedWash],
                 usage: "主要文字")
         case .inkSecondary:
             TokenSpec(
                 source: .fixed(Shade(0x636366, 0x8D8D93, 0x48484A, 0xC7C7CC), elevated: .init(dark: 0x929298, darkHighContrast: 0xC7C7CC)),
                 role: .text,
-                on: [.page, .surfaceChat, .surfaceCard, .surfaceField, .surfaceList, .surfaceSelected, .surfaceRaised, .disabledFill],
+                on: [.page, .surfaceChat, .surfaceCard, .surfaceField, .surfaceList, .surfaceSelected, .surfaceRaised, .disabledFill, .diffAddedWash, .diffRemovedWash],
                 usage: "次要文字(副標、時間、狀態);停用按鈕的字")
         case .accent:
             // 淺色是 App 綠配黑字(增加對比也不變深);深色配白字,所以用同色系較深的綠,增加對比再更深。
@@ -274,6 +274,22 @@ extension Token {
                 source: .faded(.destructive, Opacity(0.075, 0.15, 0.02, 0.08)),
                 role: .surface, over: [.page, .surfaceChat, .surfaceCard, .surfaceRaised],
                 usage: "破壞性按鈕的淡紅底(上面的字用 `destructive`)")
+        case .diffAddedWash:
+            TokenSpec(
+                source: .fixed(
+                    Shade(0x34966E, 0x34966E, 0x34966E, 0x34966E),
+                    elevated: .init(dark: 0x226248, darkHighContrast: 0x24694D),
+                    opacity: Opacity(0.15, 0.26, 0.2, 0.32)),
+                role: .surface, over: [.surfaceChat],
+                usage: "檔案差異的新增行底(上面的字用 `ink` 或 `ink-secondary`;要搭配 + − 或文字,不只靠顏色)")
+        case .diffRemovedWash:
+            TokenSpec(
+                source: .fixed(
+                    Shade(0xD70015, 0xFF5A50, 0xD70015, 0xFF5A50),
+                    elevated: .init(dark: 0xBF443C, darkHighContrast: 0xCC4840),
+                    opacity: Opacity(0.09, 0.2, 0.12, 0.26)),
+                role: .surface, over: [.surfaceChat],
+                usage: "檔案差異的刪除行底(上面的字用 `ink` 或 `ink-secondary`;要搭配 + − 或文字,不只靠顏色)")
 
         }
     }
