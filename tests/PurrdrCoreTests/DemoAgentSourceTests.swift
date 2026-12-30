@@ -156,4 +156,32 @@ struct DemoAgentSourceTests {
         #expect(try await connection.readSnapshot().agents.first { $0.source != nil }?.status == .idle)
         await connection.disconnect()
     }
+
+    @Test("示範的來源聊天有模型清單;換模型下一輪生效,送出訊息後才換;推理強度立即生效")
+    func sourceControls() async throws {
+        let connection = Self.connection(.available)
+        let snapshot = try await connection.readSnapshot()
+        let paneID = try #require(snapshot.agents.first { $0.source?.capabilities.contains(.send) == true }).paneID
+        let before = try await connection.agentControls(paneID: paneID, source: .conversationSource)
+        let options = try #require(before.modelOptions)
+        #expect((2...3).contains(options.count))
+        let target = try #require(options.first { $0.value != before.model.knownValue })
+
+        let switched = try await connection.switchAgentControl(
+            paneID: paneID, control: .model, value: target.value, expecting: SendExpectation(), source: .conversationSource)
+        #expect(switched.outcome == .nextTurn)
+        #expect(switched.controls.model == before.model)
+
+        let effort = try await connection.switchAgentControl(
+            paneID: paneID, control: .effort, value: "high", expecting: SendExpectation(), source: .conversationSource)
+        #expect(effort.outcome == .switched)
+        #expect(effort.controls.effort.knownValue == "high")
+
+        _ = try await connection.sendPrompt(target: paneID, text: "Add the harvest months too.", wait: nil, expecting: .none)
+        let after = try await connection.agentControls(paneID: paneID, source: .conversationSource)
+        #expect(after.model.knownValue == target.value)
+        #expect(after.model.display == target.display)
+        await connection.disconnect()
+    }
+
 }

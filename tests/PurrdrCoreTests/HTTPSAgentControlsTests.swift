@@ -136,6 +136,63 @@ struct HTTPSAgentControlsTests {
         #expect(service.messages(ofType: "agent.controls").count == 1)
     }
 
+    // MARK: - 其他對話來源(purrdr.ios#1712、purrdr.host#523)
+
+    private static func sourceReply(modelOptions: String?) -> String {
+        let options = modelOptions.map { #","model_options":\#($0)"# } ?? ""
+        return #"{"type":"agent.controls.result","agent":"claude","model":{"state":"known","value":"a"},"effort":{"state":"unsupported"},"permission_mode":{"state":"unsupported"},"permission_mode_options":[],"effort_options":[]\#(options)}"#
+    }
+
+    enum ModelList: CaseIterable, Sendable { case listed, empty, omitted }
+
+    @Test("model_options:清單照原值、空的是不能切、省略是主機沒有清單", arguments: ModelList.allCases)
+    func readsModelOptions(_ list: ModelList) async throws {
+        let (wire, expected): (String?, [ReportedModelOption]?) = switch list {
+        case .listed: (#"[{"value":"a","display":"Model A"}]"#, [ReportedModelOption(value: "a", display: "Model A")])
+        case .empty: ("[]", [])
+        case .omitted: (nil, nil)
+        }
+        let service = try await Self.start(features: ["agent_source_controls"], reply: Self.sourceReply(modelOptions: wire))
+        defer { Task { await service.stop() } }
+
+        let controls = try await Self.connection(service).agentControls(paneID: "n:chat-1", source: .conversationSource)
+
+        #expect(controls.modelOptions == expected)
+    }
+
+    @Test("下一輪生效:outcome 是 nextTurn,內嵌的 controls 仍是舊值並帶清單(同步來的協定範例)")
+    func switchNextTurn() async throws {
+        let example = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "vendor/purrdr-host/protocol/examples/server.agent-controls-switch-result-next-turn.json")
+        let reply = try String(contentsOf: example, encoding: .utf8)
+        let service = try await Self.start(features: ["agent_source_controls"])
+        defer { Task { await service.stop() } }
+        service.update { $0.usageReplies = ["agent.controls.switch": [reply]] }
+
+        let result = try await Self.connection(service).switchAgentControl(
+            paneID: "n:chat-1", control: .model, value: "claude-haiku-5-5", expecting: SendExpectation(), source: .conversationSource)
+
+        #expect(result.outcome == .nextTurn)
+        #expect(result.controls.model.knownValue == "claude-opus-5-5")
+        #expect(result.controls.modelOptions?.map(\.value) == ["claude-opus-5-5", "claude-haiku-5-5"])
+    }
+
+    @Test("來源拒絕與結果不明各有自己的原因", arguments: [
+        ("refused", AgentControlSwitchResult.Reason.refused), ("unconfirmed", .unconfirmed),
+    ])
+    func sourceReasons(_ wire: String, _ reason: AgentControlSwitchResult.Reason) async throws {
+        let reply = Self.busyReply.replacingOccurrences(of: #""outcome":"busy","reason":"working""#, with: #""outcome":"not_applied","reason":"\#(wire)""#)
+        let service = try await Self.start(features: ["agent_source_controls"])
+        defer { Task { await service.stop() } }
+        service.update { $0.usageReplies = ["agent.controls.switch": [reply]] }
+
+        let result = try await Self.connection(service).switchAgentControl(
+            paneID: "n:chat-1", control: .model, value: "b", expecting: SendExpectation(), source: .conversationSource)
+
+        #expect(result.outcome == .notApplied)
+        #expect(result.reason == reason)
+    }
+
     // MARK: - Ultracode(purrdr.ios#1448)
 
     private static let ultracodeReply = #"{"type":"agent.controls.switch.result","control":"ultracode","requested":"on","outcome":"switched","controls":{"agent":"claude","model":{"state":"known","value":"claude-opus-5-5","source":"transcript"},"effort":{"state":"known","value":"medium","source":"transcript"},"permission_mode":{"state":"known","value":"normal","source":"screen"},"permission_mode_options":["normal"],"effort_options":["low"],"ultracode":{"state":"known","value":"on","source":"screen"}}}"#

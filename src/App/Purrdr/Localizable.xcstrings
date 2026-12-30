@@ -20592,6 +20592,17 @@
         }
       }
     },
+    "The agent turned down this change, so nothing was changed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent 沒有接受這次變更,所以設定沒有改。"
+          }
+        }
+      }
+    },
     "The agent won’t ask before it edits files or runs commands. Only use this in a folder you trust." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -20632,6 +20643,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這段聊天的 App 在主機上目前無法使用。請在主機上打開它，再試一次。"
+          }
+        }
+      }
+    },
+    "The change was sent but never confirmed, so it may already be in effect. Check the current setting before you pick again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "變更已送出,但沒有得到確認,可能已經改了。請先看目前的設定,再決定要不要重選。"
           }
         }
       }
