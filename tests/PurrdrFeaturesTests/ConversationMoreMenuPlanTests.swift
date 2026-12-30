@@ -40,6 +40,15 @@ struct ConversationMoreMenuPlanTests {
             ])
     }
 
+    @Test("還沒問過主機幾個背景子 Agent:列出項目,不寫個數")
+    func backgroundAgentsUnknownCount() {
+        var input = Self.full()
+        input.runningBackgroundAgents = nil
+        let entry = Self.entry(.backgroundAgents, input)
+        #expect(entry != nil)
+        #expect(entry?.subtitle == nil)
+    }
+
     @Test("沒有待辦與背景子 Agent 時第二段整段不列")
     func emptySecondGroupDropped() throws {
         var input = Self.full()

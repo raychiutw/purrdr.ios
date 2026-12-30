@@ -4,28 +4,30 @@ import PurrdrCore
 import PurrdrTestSupport
 import Testing
 
-/// 只停一個背景子 Agent(#1722):停止識別碼由連線給,確認後才送;清單變了不停到別的;結果只照主機回報。
+/// 只停一個背景子 Agent(#1722):清單與 agent_id 由主機的 `agent.background` 給,確認後才送;清單變了不停到別的;結果只照主機回報。
 @MainActor
 @Suite("對話:只停一個背景子 Agent")
 struct ConversationSubagentStopTests {
-    static func pane(_ rows: [(task: String, stopID: String?)]) -> ReportedScreenState {
-        .claude(agentsPane: ReportedAgentsPane(rows: rows.enumerated().map { index, row in
-            ReportedAgentsPane.Row(
-                id: index, state: .running, kind: "general-purpose", task: row.task, elapsedSeconds: 10, tokens: nil, stopID: row.stopID)
-        }))
+    private typealias Item = (name: String, id: String?)
+
+    private static let two: [Item] = [("Review tests", "a"), ("Check quoting", "b")]
+    private static let features: Set<HostServiceFeature> = [.agentStop, .agentStopOne, .paneScreenState, .paneScreenAgentsStatus]
+
+    private static func list(_ items: [Item], canStopOne: Bool = true) -> BackgroundAgentList {
+        BackgroundAgentList(canStopOne: canStopOne, agents: items.map { .init(agentID: $0.id, name: $0.name, kind: "general-purpose") })
     }
 
-    private static let two: [(task: String, stopID: String?)] = [("Review tests", "a"), ("Check quoting", "b")]
-
+    /// 開著背景子 Agent 清單的工作中聊天;`lists` 是主機依序回的清單。
     private static func working(
-        _ rows: [(task: String, stopID: String?)] = two, reports: AgentStopReport...,
+        _ lists: [BackgroundAgentList] = [list(two), list(two)], reports: AgentStopReport...,
         sleeper: RecordingSleeper = RecordingSleeper()
     ) async -> (FakeHostConnection, ConversationModel) {
         let (connection, model) = await ConversationSendExpectationTests.opened(status: "working", sleep: sleeper.sleep)
-        await connection.setAdvertisedFeatures([.agentStop, .paneScreenState, .paneScreenAgentsStatus])
-        await connection.setScreenState(pane(rows))
+        await connection.setAdvertisedFeatures(features)
+        for list in lists { await connection.stub(.agentBackground, list) }
         for report in reports { await connection.stub(.agentStop, report) }
         await model.poll()
+        await model.openBackgroundAgents()
         return (connection, model)
     }
 
@@ -33,24 +35,92 @@ struct ConversationSubagentStopTests {
         await connection.typedCalls.filter { $0.hasPrefix("stopAgent") }
     }
 
-    /// 清單換成 `rows` 後再讀一次(工作中約每 6 秒才讀畫面,這裡以手動重新整理代替等待)。
-    private static func replace(_ rows: [(task: String, stopID: String?)], _ connection: FakeHostConnection, _ model: ConversationModel) async {
-        await connection.setScreenState(pane(rows))
+    private static func listReads(_ connection: FakeHostConnection) async -> Int {
+        await connection.typedCalls.filter { $0.hasPrefix("backgroundAgents") }.count
+    }
+
+    private static func agent(_ model: ConversationModel, _ index: Int) throws -> BackgroundAgentList.Agent {
+        try #require(model.stoppableAgents?[index])
+    }
+
+    @Test("打開清單才讀;清單以主機的 agent.background 為準")
+    func readsOnOpenOnly() async throws {
+        let (connection, model) = await ConversationSendExpectationTests.opened(status: "working")
+        await connection.setAdvertisedFeatures(Self.features)
+        await connection.stub(.agentBackground, Self.list(Self.two))
+        await model.poll()
+        #expect(await Self.listReads(connection) == 0)
+
+        await model.openBackgroundAgents()
+
+        #expect(model.stoppableAgents?.map(\.name) == ["Review tests", "Check quoting"])
+        #expect(await Self.listReads(connection) == 1)
         await connection.expect(.snapshot, wire: ConversationSendExpectationTests.snapshot("idle"))
         await model.poll()
+        #expect(await Self.listReads(connection) == 1, "閒置輪詢不重讀")
     }
 
-    private static func row(_ model: ConversationModel, _ index: Int) throws -> ReportedAgentsPane.Row {
-        try #require(model.agentsPane?.rows[index])
+    @Test("主機說不能只停一個:沒有可停的清單,也不當成沒有背景 Agent")
+    func cannotStopOne() async throws {
+        let (connection, model) = await Self.working([Self.list([], canStopOne: false)])
+
+        #expect(model.stoppableAgents == nil)
+        #expect(model.backgroundReading == .loaded(Self.list([], canStopOne: false)))
+        #expect(await Self.stops(connection).isEmpty)
     }
 
-    @Test("先確認、寫出是哪一個;確認後只停那一個,帶上 app 看到的 session")
+    @Test("沒有畫面清單的 Codex:主機有能力就給入口,打開才問;主機沒有能力就沒有入口", arguments: [true, false])
+    func codexEntry(advertised: Bool) async throws {
+        let (connection, model) = await ConversationSendExpectationTests.opened(status: "working")
+        await connection.setAdvertisedFeatures(advertised ? Self.features : [.agentStop])
+        await connection.expect(.snapshot, wire: Fixtures.modifiedLine("session.snapshot.ndjson") {
+            SnapshotEdit.agent(ConversationSendExpectationTests.paneID, in: &$0) {
+                $0["agent"] = "codex"
+                $0["agent_session"] = ["source": "herdr:codex", "agent": "codex", "kind": "id", "value": Self.otherSession]
+            }
+        })
+        // 第一輪是 `opened` 放的 Claude 快照,第二輪換成 Codex。
+        await model.poll()
+        await model.poll()
+
+        #expect(model.agentKind == "codex")
+        #expect(model.offersBackgroundAgentList == advertised)
+        #expect(await Self.listReads(connection) == 0)
+    }
+
+    @Test("主機太舊:不讀清單,只有停止全部")
+    func oldHost() async throws {
+        let (connection, model) = await ConversationSendExpectationTests.opened(status: "working")
+        await connection.setAdvertisedFeatures([.agentStop, .paneScreenState, .paneScreenAgentsStatus])
+        await model.poll()
+
+        await model.openBackgroundAgents()
+
+        #expect(model.backgroundReading == nil)
+        #expect(await Self.listReads(connection) == 0)
+    }
+
+    @Test("讀不到清單:照實說讀不到,不顯示成空的")
+    func unreadableList() async throws {
+        let (connection, model) = await ConversationSendExpectationTests.opened(status: "working")
+        await connection.setAdvertisedFeatures(Self.features)
+        await connection.stub(.agentBackground, failure: TranscriptReadError.unreadable)
+        await model.poll()
+
+        await model.openBackgroundAgents()
+
+        #expect(model.backgroundReading == .unreadable)
+        #expect(model.stoppableAgents == nil)
+    }
+
+    @Test("先確認、寫出是哪一個;確認後只停那一個,帶上 app 看到的 session,停完重讀清單")
     func confirmsThenStopsThatOne() async throws {
-        let (connection, model) = await Self.working(reports: AgentStopReport(outcome: .stopped))
+        let (connection, model) = await Self.working(
+            [Self.list(Self.two), Self.list([Self.two[0]])], reports: AgentStopReport(outcome: .stopped))
 
-        model.requestSubagentStop(try Self.row(model, 1))
+        model.requestSubagentStop(try Self.agent(model, 1))
 
-        #expect(model.subagentStopRequest?.task == "Check quoting")
+        #expect(model.subagentStopRequest?.name == "Check quoting")
         #expect(await Self.stops(connection).isEmpty)
 
         let task = model.acceptSubagentStop()
@@ -59,17 +129,29 @@ struct ConversationSubagentStopTests {
         await task?.value
 
         #expect(model.subagentStop?.outcome == .stopped)
-        #expect(model.subagentStop?.request.task == "Check quoting")
+        #expect(model.subagentStop?.request.name == "Check quoting")
         #expect(await Self.stops(connection) == ["stopAgent w1:p6 subagent:b"])
         #expect(await connection.requests.contains { $0.contains(ConversationSendExpectationTests.session) && $0.contains("agent.stop") })
-        #expect(model.agentsPane?.rows.count == 2, "清單只照主機回報,不自己拿掉")
+        #expect(model.stoppableAgents?.map(\.name) == ["Review tests"])
+    }
+
+    @Test("停掉的那一個留下背景指令、沒切回原本的對話:帶到結果上")
+    func leftovers() async throws {
+        let (_, model) = await Self.working(
+            reports: AgentStopReport(outcome: .stopped, leftCommands: .count(1), isLeftOnAgent: true))
+        model.requestSubagentStop(try Self.agent(model, 0))
+
+        await model.acceptSubagentStop()?.value
+
+        #expect(model.subagentStop?.leftCommands == .count(1))
+        #expect(model.subagentStop?.isLeftOnAgent == true)
     }
 
     @Test("沒有識別碼的項目:不能單獨停")
     func rowWithoutIDCannotStop() async throws {
-        let (connection, model) = await Self.working([("Review tests", nil)])
+        let (connection, model) = await Self.working([Self.list([("Review tests", nil)])])
 
-        model.requestSubagentStop(try Self.row(model, 0))
+        model.requestSubagentStop(try Self.agent(model, 0))
 
         #expect(model.subagentStopRequest == nil)
         #expect(model.acceptSubagentStop() == nil)
@@ -79,7 +161,7 @@ struct ConversationSubagentStopTests {
     @Test("取消就不停")
     func cancel() async throws {
         let (connection, model) = await Self.working()
-        model.requestSubagentStop(try Self.row(model, 0))
+        model.requestSubagentStop(try Self.agent(model, 0))
 
         model.cancelSubagentStop()
 
@@ -87,48 +169,35 @@ struct ConversationSubagentStopTests {
         #expect(await Self.stops(connection).isEmpty)
     }
 
-    @Test("確認期間清單變了:那一個不在了就說明,不停別的")
+    @Test("確認期間清單重讀、那一個不在了:說明,不停別的")
     func targetGoneWhileConfirming() async throws {
-        let (connection, model) = await Self.working()
-        model.requestSubagentStop(try Self.row(model, 0))
+        let (connection, model) = await Self.working([Self.list(Self.two), Self.list([("Check quoting", "b")])])
+        model.requestSubagentStop(try Self.agent(model, 0))
 
-        await Self.replace([("Check quoting", "b")], connection, model)
+        await model.openBackgroundAgents()
         await model.acceptSubagentStop()?.value
 
         #expect(model.subagentStop?.outcome == .alreadyEnded)
         #expect(await Self.stops(connection).isEmpty)
     }
 
-    @Test("確認期間清單讀不懂了:照實說讀不到,不說已經結束")
+    @Test("確認期間清單讀不到了:照實說讀不到,不說已經結束")
     func listUnreadableWhileConfirming() async throws {
-        let (connection, model) = await Self.working()
-        model.requestSubagentStop(try Self.row(model, 0))
+        let (connection, model) = await Self.working([Self.list(Self.two)])
+        model.requestSubagentStop(try Self.agent(model, 0))
 
-        await connection.setScreenState(ReportedScreenState(agent: "claude", agentsPane: .unknown))
-        await connection.expect(.snapshot, wire: ConversationSendExpectationTests.snapshot("idle"))
-        await model.poll()
+        await connection.stub(.agentBackground, failure: TranscriptReadError.unreadable)
+        await model.openBackgroundAgents()
         await model.acceptSubagentStop()?.value
 
-        #expect(model.subagentStop?.outcome == .unreadable)
+        #expect(model.subagentStop?.outcome == .listUnavailable)
         #expect(await Self.stops(connection).isEmpty)
     }
 
-    @Test("確認期間同一個識別碼指到別的:什麼都不送")
-    func targetChangedWhileConfirming() async throws {
-        let (connection, model) = await Self.working()
-        model.requestSubagentStop(try Self.row(model, 0))
-
-        await Self.replace([("Write docs", "a")], connection, model)
-        await model.acceptSubagentStop()?.value
-
-        #expect(model.subagentStop?.outcome == .targetChanged)
-        #expect(await Self.stops(connection).isEmpty)
-    }
-
-    @Test("結果不明照實說,不自動再送")
+    @Test("結果不明照實說,不自動再送;清單重讀一次")
     func unconfirmedIsNotResent() async throws {
         let (connection, model) = await Self.working(reports: AgentStopReport(outcome: .notStopped), AgentStopReport(outcome: .stopped))
-        model.requestSubagentStop(try Self.row(model, 0))
+        model.requestSubagentStop(try Self.agent(model, 0))
 
         await model.acceptSubagentStop()?.value
         await connection.expect(.snapshot, wire: ConversationSendExpectationTests.snapshot("working"))
@@ -136,20 +205,21 @@ struct ConversationSubagentStopTests {
 
         #expect(model.subagentStop?.outcome == .unconfirmed)
         #expect(await Self.stops(connection).count == 1)
+        #expect(await Self.listReads(connection) == 2)
         model.dismissSubagentStop()
         #expect(model.subagentStop == nil)
     }
 
-    @Test("停止中連點與改點別的:只送一次,停止全部也不重疊")
+    @Test("停止中連點與改點別的:只送一次")
     func doubleTapSendsOnce() async throws {
         let (connection, model) = await Self.working(reports: AgentStopReport(outcome: .stopped), AgentStopReport(outcome: .stopped))
         await connection.hold("agent.stop")
-        model.requestSubagentStop(try Self.row(model, 0))
+        model.requestSubagentStop(try Self.agent(model, 0))
         let task = model.acceptSubagentStop()
         try await waitUntil { await connection.heldCount == 1 }
 
         #expect(model.acceptSubagentStop() == nil)
-        model.requestSubagentStop(try Self.row(model, 1))
+        model.requestSubagentStop(try Self.agent(model, 1))
         #expect(model.subagentStopRequest == nil)
         model.dismissSubagentStop()
         #expect(model.subagentStop != nil, "停止中不能收掉")
@@ -163,7 +233,7 @@ struct ConversationSubagentStopTests {
     func stopAllBlockedWhileStoppingOne() async throws {
         let (connection, model) = await Self.working(reports: AgentStopReport(outcome: .stopped), AgentStopReport(outcome: .stopped))
         await connection.hold("agent.stop")
-        model.requestSubagentStop(try Self.row(model, 0))
+        model.requestSubagentStop(try Self.agent(model, 0))
         let task = model.acceptSubagentStop()
         try await waitUntil { await connection.heldCount == 1 }
 
@@ -181,7 +251,7 @@ struct ConversationSubagentStopTests {
     @Test("停止全部進行中:清單停用並說明,也不能確認停一個")
     func stopOneBlockedWhileStoppingAll() async throws {
         let (connection, model) = await Self.working(reports: AgentStopReport(outcome: .stopped), AgentStopReport(outcome: .stopped))
-        model.requestSubagentStop(try Self.row(model, 0))
+        model.requestSubagentStop(try Self.agent(model, 0))
         await connection.hold("agent.stop")
         let stopping = Task { await model.stop() }
         try await waitUntil { await connection.heldCount == 1 }
@@ -198,75 +268,78 @@ struct ConversationSubagentStopTests {
 
     private static let otherSession = "00000000-0000-0000-0000-0000000000cc"
 
-    /// 換了 session 之後讀一次;`pane` 是新對話的窗格。
-    private static func switchSession(
-        _ pane: [(task: String, stopID: String?)], _ connection: FakeHostConnection, _ model: ConversationModel
-    ) async {
-        await connection.setScreenState(Self.pane(pane))
+    private static func switchSession(_ connection: FakeHostConnection, _ model: ConversationModel, status: String = "working") async {
         await connection.expect(.snapshot, wire: Fixtures.modifiedLine("session.snapshot.ndjson") {
             SnapshotEdit.agent(ConversationSendExpectationTests.paneID, in: &$0) {
-                $0["agent_status"] = "working"
+                $0["agent_status"] = status
                 $0["agent_session"] = ["source": "herdr:claude", "agent": "claude", "kind": "id", "value": otherSession]
             }
         })
         await model.poll()
     }
 
-    @Test("確認期間換了 session:不送,說明對象已變")
+    @Test("確認期間換了 session:不送,說明對話已換,清單重讀新對話的")
     func sessionChangedWhileConfirming() async throws {
-        let (connection, model) = await Self.working()
-        model.requestSubagentStop(try Self.row(model, 0))
+        let (connection, model) = await Self.working([Self.list(Self.two), Self.list([("Write docs", "c")])])
+        model.requestSubagentStop(try Self.agent(model, 0))
 
-        await Self.switchSession(Self.two, connection, model)
+        await Self.switchSession(connection, model)
         await model.acceptSubagentStop()?.value
 
-        #expect(model.subagentStop?.outcome == .targetChanged)
+        #expect(model.subagentStop?.outcome == .conversationChanged)
         #expect(await Self.stops(connection).isEmpty)
+        #expect(model.stoppableAgents?.map(\.name) == ["Write docs"])
     }
 
-    @Test("確認期間換了閒置的 session:說明留著,之後的輪詢不清掉")
-    func targetChangedNoticeStaysOnIdleSession() async throws {
+    @Test("換 session 的說明留到使用者收掉,之後的輪詢不清掉")
+    func changedNoticeStays() async throws {
         let (connection, model) = await Self.working()
-        // Agent 先閒置下來,清單還在;之後才換 session。
-        await Self.replace(Self.two, connection, model)
-        model.requestSubagentStop(try Self.row(model, 0))
+        model.requestSubagentStop(try Self.agent(model, 0))
 
-        for _ in ["換 session 的那一輪", "下一輪"] {
-            await connection.expect(.snapshot, wire: Fixtures.modifiedLine("session.snapshot.ndjson") {
-                SnapshotEdit.agent(ConversationSendExpectationTests.paneID, in: &$0) {
-                    $0["agent_status"] = "idle"
-                    $0["agent_session"] = ["source": "herdr:claude", "agent": "claude", "kind": "id", "value": Self.otherSession]
-                }
-            })
-            await model.poll()
-        }
+        for _ in ["換 session 的那一輪", "下一輪"] { await Self.switchSession(connection, model, status: "idle") }
 
-        #expect(model.subagentStop?.outcome == .targetChanged)
-        #expect(await Self.stops(connection).isEmpty)
+        #expect(model.subagentStop?.outcome == .conversationChanged)
     }
 
-    @Test("換 session 就丟掉舊清單與停止識別碼")
+    @Test("清單關著時換 session:丟掉舊清單,不讀")
     func sessionChangeDropsTheList() async throws {
         let (connection, model) = await Self.working()
+        model.closeBackgroundAgents()
 
-        // 工作中約每 6 秒才讀一次畫面,這一輪不讀窗格:舊清單只能靠換 session 丟掉。
-        await Self.switchSession(Self.two, connection, model)
+        await Self.switchSession(connection, model)
 
-        #expect(model.agentsPane == nil)
+        #expect(model.backgroundReading == nil)
+        #expect(await Self.listReads(connection) == 1)
+    }
+
+    @Test("晚到的舊回應丟掉:讀取期間換了 session")
+    func lateReplyIsDropped() async throws {
+        let (connection, model) = await Self.working([Self.list(Self.two), Self.list([("Stale", "s")]), Self.list([("Write docs", "c")])])
+        model.closeBackgroundAgents()
+        await connection.hold("agent.background")
+        let slow = Task { await model.openBackgroundAgents() }
+        try await waitUntil { await connection.heldCount == 1 }
+        model.closeBackgroundAgents()
+
+        await Self.switchSession(connection, model)
+        await connection.releaseHeld()
+        await slow.value
+
+        #expect(model.backgroundReading == nil)
     }
 
     @Test("停止期限到了主機還沒回:結果不明,只送過一次")
     func timeoutIsUnconfirmed() async throws {
-        let sleeper = RecordingSleeper { $0 == ConversationModel.stopTimeout }
+        let sleeper = RecordingSleeper { $0 == ConversationModel.subagentStopTimeout }
         let (connection, model) = await Self.working(sleeper: sleeper)
         await connection.stallAgentStop()
-        model.requestSubagentStop(try Self.row(model, 0))
+        model.requestSubagentStop(try Self.agent(model, 0))
 
         model.acceptSubagentStop()
         try await waitUntil { model.subagentStop?.outcome != nil }
 
         #expect(model.subagentStop?.outcome == .unconfirmed)
-        #expect(await sleeper.requested.contains(ConversationModel.stopTimeout))
+        #expect(await sleeper.requested.contains(ConversationModel.subagentStopTimeout))
         #expect(await Self.stops(connection).count == 1)
     }
 
@@ -274,14 +347,15 @@ struct ConversationSubagentStopTests {
     func readOnlyCannotStop() async throws {
         let (connection, model) = await ConversationSendExpectationTests.opened(status: "working")
         await connection.setReadOnlyDevice(true)
-        await connection.setAdvertisedFeatures([.agentStop, .paneScreenState, .paneScreenAgentsStatus])
-        await connection.setScreenState(Self.pane(Self.two))
+        await connection.setAdvertisedFeatures(Self.features)
+        await connection.stub(.agentBackground, Self.list(Self.two))
         await model.poll()
+        await model.openBackgroundAgents()
 
         #expect(model.isReadOnly)
-        #expect(model.agentsPane?.rows.count == 2)
+        #expect(model.stoppableAgents?.count == 2)
         #expect(model.subagentStopLock == .readOnly)
-        model.requestSubagentStop(try Self.row(model, 0))
+        model.requestSubagentStop(try Self.agent(model, 0))
         #expect(model.subagentStopRequest == nil)
         #expect(await Self.stops(connection).isEmpty)
     }
@@ -289,8 +363,7 @@ struct ConversationSubagentStopTests {
     @Test("Agent 在等你回覆:不能停")
     func blockedCannotStop() async throws {
         let (connection, model) = await Self.working()
-        let row = try Self.row(model, 0)
-        model.requestSubagentStop(row)
+        model.requestSubagentStop(try Self.agent(model, 0))
 
         await connection.expect(.snapshot, wire: ConversationSendExpectationTests.snapshot("blocked"))
         await model.poll()

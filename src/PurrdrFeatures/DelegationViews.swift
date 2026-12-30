@@ -547,7 +547,9 @@ struct WorkflowAgentRow: View {
 struct AgentsBarRow: View {
     private func detail(at date: Date) -> some View {
         let since = readAt.map { max(0, date.timeIntervalSince($0)) } ?? 0
-        return Text([DelegationText.elapsed(of: row, secondsSinceRead: since), row.tokens.map(DelegationText.tokens)].compactMap { $0 }.joined(separator: " · "))
+        // 在等自己開的背景工作的列沒有經過時間(主機固定給 0)。
+        let time = row.waitingOn.map { String(localized: "Waiting for \($0)") } ?? DelegationText.elapsed(of: row, secondsSinceRead: since)
+        return Text([time, row.tokens.map(DelegationText.tokens)].compactMap { $0 }.joined(separator: " · "))
             .font(.caption)
             .foregroundStyle(.palette(.inkSecondary))
             .monospacedDigit()
@@ -562,7 +564,8 @@ struct AgentsBarRow: View {
         HStack(alignment: .top, spacing: 8) {
             DelegationStatusIcon(status: row.state)
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(DelegationText.kind(row.kind)) · \(row.task)")
+                // 窄畫面讀不到任務時只寫種類。
+                Text(verbatim: [DelegationText.kind(row.kind), row.task].filter { !$0.isEmpty }.joined(separator: " · "))
                     .font(.footnote)
                     .multilineTextAlignment(.leading)
                 if scenePhase == .active {

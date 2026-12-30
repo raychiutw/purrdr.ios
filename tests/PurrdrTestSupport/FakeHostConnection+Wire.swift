@@ -47,6 +47,8 @@ extension FakeHostConnection {
             case .agentWait: stub(operation, try await client.waitForAgent(target: "w1:p1", until: [], timeout: .seconds(1)))
             case .agentStop:
                 preconditionFailure("agent.stop 不是 herdr 的方法,stub 直接給 AgentStopReport")
+            case .agentBackground:
+                preconditionFailure("agent.background 不是 herdr 的方法,stub 直接給 BackgroundAgentList")
             case .agentControls:
                 preconditionFailure("agent.controls 不是 herdr 的方法,stub 直接給 ReportedAgentControls")
             case .paneScreenState:
