@@ -14161,13 +14161,13 @@
         }
       }
     },
-    "Opens the Tailscale sign-in page in your browser." : {
+    "Opens the Tailscale sign-in page for “%@” in your browser." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在瀏覽器開啟 Tailscale 登入頁面。"
+            "value" : "在瀏覽器打開「%@」的 Tailscale 登入頁。"
           }
         }
       }
@@ -19611,6 +19611,17 @@
         }
       }
     },
+    "Stops connecting to “%@”." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止連接「%@」。"
+          }
+        }
+      }
+    },
     "Stored on this device only, counting since %@." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -23564,17 +23575,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機已經有位址相同的連線方式。"
-          }
-        }
-      }
-    },
-    "This host asks you to sign in to Tailscale again. Purrdr continues on its own after you sign in." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這台主機要求你重新登入 Tailscale。登入後 Purrdr 會自動繼續。"
           }
         }
       }
@@ -28819,6 +28819,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "年"
+          }
+        }
+      }
+    },
+    "“%@” asks you to sign in to Tailscale again. Purrdr continues on its own after you sign in." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」要求你重新登入 Tailscale。登入後 Purrdr 會自己繼續。"
           }
         }
       }

@@ -170,10 +170,13 @@ public actor SSHHostChannel: HostChannel {
         let task = Task { [endpoint, hostKeyPin, timeouts, group, credential, tailscaleCheck, scheduler, diagnostics, keepaliveCadence] in
             // 讀不到憑證(祕密不在、金鑰壞了)就不撥號。
             let user = try await credential()
-            let prompt: @Sendable (URL) -> Void = { url in tailscaleCheck?(TailscaleCheckPrompt(url: url, cancel: cancel)) }
+            let request = UUID()
+            let prompt: @Sendable (URL) -> Void = { url in
+                tailscaleCheck?(.waiting(TailscaleCheckPrompt(id: request, endpoint: endpoint, url: url, cancel: cancel)))
+            }
             var prompted = false
             // 與 event loop 轉過來的提示走同一條佇列,維持「提示在前、清除在後」的順序。
-            defer { if prompted { SSHCallbackQueue.async { tailscaleCheck?(nil) } } }
+            defer { if prompted { SSHCallbackQueue.async { tailscaleCheck?(.ended(request)) } } }
             while true {
                 do {
                     let (connection, checked) = try await SSHConnection.connect(

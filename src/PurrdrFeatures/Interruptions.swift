@@ -234,12 +234,15 @@ struct InterruptionOutlet: ViewModifier {
     var host: InterruptionTask?
     @State private var shown: AppInterruptionID?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.tailscaleCheckHosts) private var tailscaleCheckHosts
 
     private var isHosting: Bool { center.host == host }
 
     func body(content: Content) -> some View {
         let presentedAlert = center.presented.flatMap { id in center.content(for: id)?.alert.map { (id, $0) } }
         content
+            // Tailscale 登入提示不擋畫面,只跟著打斷的呈現位置畫(任務 sheet 開著時也看得到)。
+            .tailscaleCheckPrompt(isHosting ? tailscaleCheckHosts : nil)
             .safeAreaInset(edge: .bottom) {
                 if isHosting, let card = center.waitingCard {
                     InterruptionWaitingCard(card: card) { center.open(card.id) }

@@ -22,13 +22,19 @@ public enum TailscaleCheck {
     }
 }
 
-/// 等待中的 Tailscale SSH check mode:畫面顯示驗證網址，可一鍵開啟，也可取消等待。
+/// 等待中的 Tailscale SSH check mode:畫面寫出是哪一台主機要求、顯示驗證網址(可一鍵開啟)，也可取消等待。
 public struct TailscaleCheckPrompt: Sendable {
+    /// 同一次撥號(含等驗證時斷線重撥)的識別;`TailscaleCheckEvent.ended` 帶它指出哪一個結束。
+    public let id: UUID
+    /// 要求登入的主機;`nil` 是 Demo 主機(沒有 SSH 端點)。
+    public let endpoint: SSHEndpoint?
     /// 在瀏覽器開啟完成驗證的網址。
     public let url: URL
     private let cancelAction: @Sendable () async -> Void
 
-    public init(url: URL, cancel: @escaping @Sendable () async -> Void) {
+    public init(id: UUID = UUID(), endpoint: SSHEndpoint?, url: URL, cancel: @escaping @Sendable () async -> Void) {
+        self.id = id
+        self.endpoint = endpoint
         self.url = url
         cancelAction = cancel
     }
@@ -39,5 +45,18 @@ public struct TailscaleCheckPrompt: Sendable {
     }
 }
 
-/// 主機通道回報 check mode 狀態：開始等待時給提示，結束(完成、失敗或取消)時給 `nil`。
-public typealias TailscaleCheckObserver = @Sendable (TailscaleCheckPrompt?) -> Void
+/// 網址能讓打開的人代為登入,印出來(記錄、除錯輸出)時不帶它。
+extension TailscaleCheckPrompt: CustomStringConvertible, CustomReflectable {
+    public var description: String { "TailscaleCheckPrompt(\(id))" }
+    public var customMirror: Mirror { Mirror(self, children: ["id": id]) }
+}
+
+/// 主機通道回報的 check mode 狀態。
+public enum TailscaleCheckEvent: Sendable {
+    /// 開始等使用者登入(同一個 `id` 再回報代表網址換了)。
+    case waiting(TailscaleCheckPrompt)
+    /// 那一個等待結束(完成、失敗或取消)。
+    case ended(UUID)
+}
+
+public typealias TailscaleCheckObserver = @Sendable (TailscaleCheckEvent) -> Void

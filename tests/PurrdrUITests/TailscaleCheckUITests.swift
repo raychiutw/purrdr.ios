@@ -16,6 +16,9 @@ final class TailscaleCheckUITests: XCTestCase {
         let prompt = app.element("tailscaleCheck.prompt")
         XCTAssertTrue(prompt.waitUntilExists(timeout: 15), "沒有出現 Tailscale 驗證提示")
         XCTAssertTrue(app.staticTexts["Sign In to Tailscale"].exists)
+        XCTAssertTrue(
+            app.staticTexts.containing(NSPredicate(format: "label CONTAINS '“Demo Host” asks you to sign in'")).firstMatch.exists,
+            "提示沒有寫出是哪一台主機")
         let open = app.element("tailscaleCheck.open")
         let cancel = app.element("tailscaleCheck.cancel")
         XCTAssertTrue(open.waitUntilHittable(timeout: 5), "AX5 下開啟驗證頁的按鈕按不到")

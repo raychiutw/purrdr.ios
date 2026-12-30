@@ -38,6 +38,8 @@ struct TailscaleCheckChannelTests {
         #expect(result.stdout == "ok")
         try await waitUntil { prompts.urls.count >= 2 }  // 清除提示經背景佇列(#470)
         #expect(prompts.urls == [Self.url, nil], "先顯示驗證網址，完成後收起")
+        #expect(prompts.prompts.compactMap { $0 }.map(\.endpoint) == [server.endpoint], "寫出是哪一台主機要求")
+        #expect(prompts.endedIDs.withLock { $0 } == prompts.prompts.compactMap { $0?.id }, "結束的就是那一個")
         #expect(server.snapshot.connections == 1)
         #expect(server.snapshot.commands == ["x"])
         await channel.disconnect()
@@ -190,6 +192,7 @@ struct TailscaleCheckChannelTests {
 final class PromptLog: Sendable {
     private let state = Mutex<[TailscaleCheckPrompt?]>([])
     private let cancelsLaterPrompts: Bool
+    let endedIDs = Mutex<[UUID]>([])
 
     /// `cancellingLaterPrompts`:第一個之後的提示一出現就替使用者按取消(不該出現;出現了請求也會結束,由 `urls` 斷言抓到)。
     init(cancellingLaterPrompts: Bool = false) { cancelsLaterPrompts = cancellingLaterPrompts }
@@ -198,7 +201,14 @@ final class PromptLog: Sendable {
     var urls: [URL?] { prompts.map { $0?.url } }
 
     var observe: TailscaleCheckObserver {
-        { prompt in
+        { event in
+            let prompt: TailscaleCheckPrompt?
+            switch event {
+            case .waiting(let waiting): prompt = waiting
+            case .ended(let id):
+                prompt = nil
+                self.endedIDs.withLock { $0.append(id) }
+            }
             let count = self.state.withLock { $0.append(prompt); return $0.compactMap({ $0 }).count }
             if self.cancelsLaterPrompts, count > 1, let prompt { Task { await prompt.cancel() } }
         }
