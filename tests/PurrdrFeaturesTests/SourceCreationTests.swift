@@ -42,7 +42,32 @@ private actor FakeCreator: SourceCreating {
 
     func creationProjects(sourceID: String) async throws -> [CreationProject] {
         if let listFailure { throw listFailure }
-        return projects
+        let reply = projects
+        if holdsNextList {
+            holdsNextList = false
+            await withCheckedContinuation { continuation in
+                heldList = continuation
+                listIsHeld?.resume()
+                listIsHeld = nil
+            }
+        }
+        return reply
+    }
+
+    private var holdsNextList = false
+    private var heldList: CheckedContinuation<Void, Never>?
+    private var listIsHeld: CheckedContinuation<Void, Never>?
+
+    /// 下一次讀專案清單:內容照當時的,但等 `releaseList()` 才回。
+    func holdNextList() { holdsNextList = true }
+
+    func waitUntilListIsHeld() async {
+        if heldList == nil { await withCheckedContinuation { listIsHeld = $0 } }
+    }
+
+    func releaseList() {
+        heldList?.resume()
+        heldList = nil
     }
 
     func creationOptions(_ query: CreationOptionsQuery) async throws -> CreationOptions {
@@ -238,6 +263,24 @@ struct SourceCreationModelTests {
         #expect(await creator.addedPaths == ["/srv/notes"])
         #expect(model.projectID == "p2" && model.addedFolder == "/srv/notes" && model.failure == nil)
         #expect(model.selectedProject?.workspaces.map(\.id) == ["w2"])
+    }
+
+    @Test("加入資料夾之前發出、之後才回來的舊清單:不換掉剛加入的專案")
+    func lateListKeepsTheAddedFolder() async {
+        let notes = CreationProject(id: "p2", name: "notes", path: "/srv/notes", workspaces: [.init(id: "w2", name: "main")])
+        let creator = FakeCreator(addition: .added(projectID: "p2"))
+        let model = await model(.project, creator)
+        await creator.holdNextList()
+        let reload = Task { await model.load() }
+        await creator.waitUntilListIsHeld()
+        await creator.set(projects: [garden, notes])
+        await model.addFolder("/srv/notes")
+
+        await creator.releaseList()
+        await reload.value
+
+        #expect(model.projectID == "p2" && model.addedFolder == "/srv/notes")
+        #expect(model.projects.map(\.id) == ["p1", "p2"])
     }
 
     @Test("加不進去:說明原因,原本選的不變", arguments: [

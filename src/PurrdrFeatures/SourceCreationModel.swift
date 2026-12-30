@@ -173,6 +173,9 @@ public final class SourceCreationModel {
 
     // MARK: 讀取
 
+    @ObservationIgnored private var projectReadsSent = 0
+    @ObservationIgnored private var appliedProjectRead = 0
+
     public func load() async {
         await loadAccess()
         guard unavailableReason == nil else { return }
@@ -182,9 +185,9 @@ public final class SourceCreationModel {
         let creator = connect().creator
         do {
             switch kind {
-            case .project: apply(projects: try await creator.creationProjects(sourceID: sourceID))
+            case .project: try await loadProjects(creator)
             // Bot 的專案可以不指定:讀不到就不列。
-            case .bot: if let projects = try? await creator.creationProjects(sourceID: sourceID) { apply(projects: projects) }
+            case .bot: try? await loadProjects(creator)
             case .botGroup: break
             }
             apply(try await creator.creationOptions(.init(sourceID: sourceID, kind: kind)))
@@ -227,6 +230,16 @@ public final class SourceCreationModel {
         canBrowseFolders = await connections.folders?.browsingAvailability() == .available
         await connections.folderGate?.refresh()
         folderCreationState = connections.folderGate?.state
+    }
+
+    /// 同時可能有兩次讀取(重讀、加入資料夾):比已套用的更早發出的那一份是舊的,不用。
+    private func loadProjects(_ creator: any SourceCreating) async throws {
+        projectReadsSent += 1
+        let read = projectReadsSent
+        let loaded = try await creator.creationProjects(sourceID: sourceID)
+        guard read > appliedProjectRead else { return }
+        appliedProjectRead = read
+        apply(projects: loaded)
     }
 
     private func apply(projects loaded: [CreationProject]) {
@@ -318,7 +331,7 @@ public final class SourceCreationModel {
         do {
             switch try await creator.addCreationProject(sourceID: sourceID, path: path) {
             case .added(let id):
-                apply(projects: try await creator.creationProjects(sourceID: sourceID))
+                try await loadProjects(creator)
                 guard projects.contains(where: { $0.id == id }) else { return fail("folderNotAdded", notAdded) }
                 projectID = id
                 addedFolder = path
