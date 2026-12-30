@@ -77,10 +77,15 @@ struct AgentStopSharedCasesTests {
         if stopped.contains(name) { return .init(outcome: .stopped) }
         let commands: [String: Bool] = [
             "Codex 只停一個:切到那一個按 Esc,再切回原本的那一段": false, "Codex 只停一個:窄畫面的識別碼折成兩行": false,
+            "Codex 只停一個:狀態列看不出切回哪一段時,看清單上目前的是哪一段": false,
             "Codex 只停一個:停了但切不回原本的那一段,說畫面還留在那裡": true,
         ]
         if let isLeftOnAgent = commands[name] {
             return .init(outcome: .stopped, leftovers: .init(commands: .count(1), isLeftOnAgent: isLeftOnAgent))
+        }
+        // 沒停成也可能還留在那一段:照樣要提醒切回去。
+        if name == "Codex 只停一個:那一個正在等核准時不按鍵,說畫面還留在那裡" {
+            return .init(outcome: .unreadable, leftovers: .init(isLeftOnAgent: true))
         }
         return outcomes.first { $0.value.contains(name) }.map { .init(outcome: $0.key) }
     }
