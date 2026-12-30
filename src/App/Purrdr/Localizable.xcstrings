@@ -1552,6 +1552,17 @@
         }
       }
     },
+    "Another app on the host is using this, so this wasn’t done. Close that app, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機上有別的程式正在使用，這一項沒有做。請關掉那個程式再試一次。"
+          }
+        }
+      }
+    },
     "AWS key" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12324,6 +12335,17 @@
         }
       }
     },
+    "No reply from the host, so it’s not certain this finished. Purrdr won’t send it again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有收到主機的回覆，不確定有沒有完成。Purrdr 不會再送一次。"
+          }
+        }
+      }
+    },
     "No Subscription Needed" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12936,6 +12958,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未開始"
+          }
+        }
+      }
+    },
+    "Not Sure the Tab Closed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不確定 Tab 有沒有關閉"
+          }
+        }
+      }
+    },
+    "Not Sure the Workspace Closed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不確定 Workspace 有沒有關閉"
           }
         }
       }
@@ -22512,6 +22556,17 @@
         }
       }
     },
+    "This host is out of disk space, so this wasn’t done. Free up some space on the host first." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機的空間不足，這一項沒有做。請先在主機上清出空間。"
+          }
+        }
+      }
+    },
     "This Host’s Identity Changed" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -25072,6 +25127,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "沒有送到主機，什麼都沒有建立。"
+          }
+        }
+      }
+    },
+    "This wasn’t sent. You can try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這次沒有送出，可以再試一次。"
           }
         }
       }
