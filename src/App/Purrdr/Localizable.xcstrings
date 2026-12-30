@@ -424,11 +424,6 @@
         }
       }
     },
-    "%@ · %@" : {
-      "extractionState" : "manual",
-      "shouldTranslate" : false,
-      "localizations" : {}
-    },
     "%@ · %lld files" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3163,6 +3158,28 @@
         }
       }
     },
+    "Background commands it started are still running: %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它開的背景指令還在跑：%lld 個"
+          }
+        }
+      }
+    },
+    "Background commands it started aren’t stopped and may still be running." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它開的背景指令沒有跟著停，可能還在跑。"
+          }
+        }
+      }
+    },
     "Background commands still running: %lld. Stop them on your host." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3577,6 +3594,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法開啟。"
+          }
+        }
+      }
+    },
+    "Can’t be stopped on its own" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不能單獨停止"
           }
         }
       }
@@ -6239,6 +6267,28 @@
         }
       }
     },
+    "Couldn’t read the list of background agents. Nothing was stopped." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讀不到背景子 Agent 清單，沒有停任何一個。"
+          }
+        }
+      }
+    },
+    "Couldn’t read the list of background agents. Pull down to try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讀不到背景子 Agent 清單。下拉再試一次。"
+          }
+        }
+      }
+    },
     "Couldn’t read this device’s ID. Unlock this device and try again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6576,6 +6626,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "不確定有沒有送到，請看另一支裝置。"
+          }
+        }
+      }
+    },
+    "Couldn’t tell which subagent is “%@”. Nothing was stopped." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分不出哪一個是「%@」，沒有停任何一個。"
           }
         }
       }
@@ -12237,6 +12298,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "目前沒有需要顯示的 Agent"
+          }
+        }
+      }
+    },
+    "No background agents are running." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有背景子 Agent 在跑。"
           }
         }
       }
@@ -21549,17 +21621,6 @@
         }
       }
     },
-    "The list changed. Nothing was stopped." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "清單已經變了，沒有停止任何東西。"
-          }
-        }
-      }
-    },
     "The other device said no, so this one wasn’t added. Get a new pairing code to try again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -21930,6 +21991,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "主機上沒有這個資料夾。請確認位置，或在主機上選擇資料夾。"
+          }
+        }
+      }
+    },
+    "There’s unsent text in the input box on your host. Send or clear it first. Nothing was stopped." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機的輸入框裡有還沒送出的字。請先送出或清掉。沒有停任何一個。"
           }
         }
       }
@@ -22491,6 +22563,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這段對話還無法顯示。請在主機上更新這個 Agent 的 herdr 整合，再重新開啟聊天。"
+          }
+        }
+      }
+    },
+    "This chat can’t list its background agents. Check the terminal." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個聊天列不出背景子 Agent。請到終端機查看。"
           }
         }
       }
@@ -26610,6 +26693,17 @@
         }
       }
     },
+    "Waiting for %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在等 %@"
+          }
+        }
+      }
+    },
     "Waiting for Approval" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -27663,6 +27757,17 @@
         }
       }
     },
+    "Your host may still be showing this subagent. In the terminal, use /subagents to switch back before you send a message." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機可能還停在這個子 Agent 的畫面。送訊息前，請在終端機用 /subagents 切回。"
+          }
+        }
+      }
+    },
     "Your host shows a QR code. Scan it next." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -28509,6 +28614,17 @@
         }
       }
     },
+    "“%@” has already finished. Nothing was stopped." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」已經結束，沒有停任何一個。"
+          }
+        }
+      }
+    },
     "“%@” is %@. Downloading it through the relay uses part of your Cloudflare free quota." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -28527,17 +28643,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "「%1$@」大小為 %2$@。經中繼傳送會用掉一部分你 Cloudflare 帳號的免費額度。"
-          }
-        }
-      }
-    },
-    "“%@” is no longer in the list. Nothing was stopped." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「%@」已經不在清單上，沒有停止任何東西。"
           }
         }
       }
