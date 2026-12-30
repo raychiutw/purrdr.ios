@@ -96,7 +96,7 @@ struct NewItemChooserView: View {
 /// 專案、Bot、Bot 群組的表單(#1712)。和新增聊天一樣是推入的一頁;有未送出的輸入時離開先確認。
 struct SourceCreationView: View {
     /// 認得的權限模式(id 是 Claude Code 的模式代號)用 app 既有的名稱,其餘照主機給的。
-    static func permissionName(of mode: CreationChoice) -> String {
+    nonisolated static func permissionName(of mode: CreationChoice) -> String {
         if mode.id == "manual" { return String(localized: "Ask Every Time") }
         return AgentPermissionMode(rawValue: mode.id)?.displayName ?? mode.name
     }
