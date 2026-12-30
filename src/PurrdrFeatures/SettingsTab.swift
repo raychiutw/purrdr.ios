@@ -389,8 +389,6 @@ struct SettingsTab: View {
                     .scrollableEmptyState()
             }
         }
-        // 主機編輯器的「測試連線」也可能遇到 check mode。
-        .tailscaleCheckPrompt(hosts.tailscaleCheck)
     }
 
     // MARK: - 移除

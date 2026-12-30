@@ -347,8 +347,9 @@ public actor DemoHost: HostChannel {
         } else {
             let cancel: @Sendable () async -> Void = { [weak self] in await self?.cancelTailscaleCheck() }
             wait = Task { [tailscaleCheck] in
-                tailscaleCheck?(TailscaleCheckPrompt(url: Self.tailscaleCheckURL, cancel: cancel))
-                defer { tailscaleCheck?(nil) }
+                let request = UUID()
+                tailscaleCheck?(.waiting(TailscaleCheckPrompt(id: request, endpoint: nil, url: Self.tailscaleCheckURL, cancel: cancel)))
+                defer { tailscaleCheck?(.ended(request)) }
                 try await Task.sleep(for: completesAfter ?? .seconds(60 * 60))
             }
             checkWait = wait

@@ -105,11 +105,11 @@ public struct TopNavigationView: View {
             .environment(\.needsYouBanner, NeedsYouBannerContext(merged: hosts.agentList, open: actions.openBannerChat))
             // 選單列與快捷鍵作用在有焦點的視窗(`PurrdrCommands`)。
             .modifier(WindowCommandsModifier(navigation: navigation, hosts: hosts))
-            .tailscaleCheckPrompt(hosts.tailscaleCheck)
             // 新裝置要加入這台電腦時,請這支已核准的裝置確認(#904)。
             .deviceApprovalInterruptions(hosts.deviceApprovalSources, reopen: navigation.deviceApprovalReopen, center: navigation.interruptions)
             .rootPromptInterruptions(navigation: navigation, hosts: hosts, settings: settings)
             .interruptionOutlet(navigation.interruptions)
+            .environment(\.tailscaleCheckHosts, hosts)
             // 第一次開啟 app:開出歡迎頁(#34)。
             .task { navigation.observeDemoExit(of: hosts) }
             // 回到上次開著的聊天(#1707);通知與連結的目的地優先。

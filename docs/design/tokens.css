@@ -75,6 +75,8 @@
   --ink-placeholder: #636366;
   --capsule-wash: rgba(255, 255, 255, 0.75);
   --destructive-wash: rgba(199, 0, 20, 0.075);
+  --diff-added: rgba(52, 150, 110, 0.15);
+  --diff-removed: rgba(215, 0, 21, 0.09);
 }
 [data-theme="dark"] {
   --page: #000000;
@@ -152,6 +154,8 @@
   --ink-placeholder: #A4A4AB;
   --capsule-wash: rgba(255, 255, 255, 0.08);
   --destructive-wash: rgba(255, 138, 130, 0.15);
+  --diff-added: rgba(52, 150, 110, 0.26);
+  --diff-removed: rgba(255, 90, 80, 0.2);
 }
 /* 增加對比 */
 @media (prefers-contrast: more) {
@@ -212,6 +216,8 @@
   --ink-placeholder: #48484A;
   --capsule-wash: #FFFFFF;
   --destructive-wash: rgba(156, 0, 16, 0.02);
+  --diff-added: rgba(52, 150, 110, 0.2);
+  --diff-removed: rgba(215, 0, 21, 0.12);
 }
 [data-theme="dark"] {
   --page: #000000;
@@ -274,6 +280,8 @@
   --ink-placeholder: #DBDBDF;
   --capsule-wash: rgba(255, 255, 255, 0.1);
   --destructive-wash: rgba(255, 211, 207, 0.08);
+  --diff-added: rgba(52, 150, 110, 0.32);
+  --diff-removed: rgba(255, 90, 80, 0.28);
 }
 }
 /* 深色 sheet(elevated) */
@@ -288,6 +296,8 @@
   --ink-secondary: #929298;
   --disabled-fill: var(--surface-field);
   --terminal-key: #3A3A3C;
+  --diff-added: rgba(34, 98, 72, 0.26);
+  --diff-removed: rgba(191, 68, 60, 0.2);
 }
 @media (prefers-contrast: more) {
 [data-theme="dark"] [data-level="elevated"] {
@@ -299,5 +309,7 @@
   --surface-raised: #2E2E30;
   --disabled-fill: var(--surface-field);
   --terminal-key: #444446;
+  --diff-added: rgba(36, 105, 77, 0.32);
+  --diff-removed: rgba(191, 68, 60, 0.28);
 }
 }
