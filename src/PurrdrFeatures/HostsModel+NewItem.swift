@@ -1,0 +1,81 @@
+import PurrdrAgentFeatures
+import PurrdrCore
+
+extension HostsModel {
+    /// 一種新增在各主機上的結論(只看主機回報的能力,不看目前主機);讀的都是可觀察的狀態,畫面直接用。
+    public func newItemHosts(for kind: NewItemKind) -> NewItemHostList {
+        NewItemHostList(newItemHostOptions.map { (host: $0, support: NewItemSupport.of(kind, NewItemHostFacts(of: $0.id, in: self))) })
+    }
+
+    /// 還留著結果不明那一份的主機。
+    func newItemKeptHosts(for kind: NewItemKind) -> [HostSelection] {
+        guard case .source(let kind) = kind else { return [] }
+        return newItemHostOptions.map(\.id).filter { creationForms(for: $0).kept(kind) != nil }
+    }
+
+    /// 新增表單可以列的主機(還沒看能力)。
+    var newItemHostOptions: [HostOption] { hostOptions { _ in true } }
+
+    /// 讀一次各主機能新增什麼(工具清單與對話來源)。連不上的主機不擋其他台。
+    public func loadNewItemHosts() async {
+        await forEachNewItemHost { member in
+            await member.adeStatusModel()?.refresh()
+            await member.creationCatalogModel()?.load()
+        }
+    }
+
+    /// 畫面開著時持續讀各主機的工具清單。
+    package func watchNewItemTools() async {
+        await forEachNewItemHost { await $0.adeStatusModel()?.run() }
+    }
+
+    package func loadNewItemCatalogs() async {
+        await forEachNewItemHost { await $0.creationCatalogModel()?.load() }
+    }
+
+    /// 各主機同時跑;呼叫端取消時一起取消。
+    private func forEachNewItemHost(_ body: @escaping @MainActor (HostMember) async -> Void) async {
+        let tasks = newItemHostOptions.map { host in
+            let member = member(for: host.id)
+            return Task { await body(member) }
+        }
+        await withTaskCancellationHandler {
+            for task in tasks { await task.value }
+        } onCancel: {
+            tasks.forEach { $0.cancel() }
+        }
+    }
+}
+
+extension NewItemHostFacts {
+    /// 一台主機現在的狀態。
+    @MainActor fileprivate init(of host: HostSelection, in hosts: HostsModel) {
+        guard let overview = hosts.overview(for: host) else {
+            self.init(link: .connecting, hasConnected: false)
+            return
+        }
+        let list = hosts.agentList.list(for: host)
+        let link: Link = switch overview.status {
+        case .needsPairing: .needsPairing
+        case .needsReconfirmation: .needsReconfirmation
+        case .offline: .offline
+        case .connecting: .connecting
+        // 範例主機的狀態不看清單;清單還沒讀到前,有沒有對話來源還不知道。
+        default: list?.phase == .loading ? .connecting : .connected
+        }
+        var needsUpdate = hosts.hostServiceVersion(of: host).map { $0 < HostServiceRequirement.minimumVersion } ?? false
+        if case .hostServiceUpdateRequired? = list?.failureError as? HostServiceError { needsUpdate = true }
+        let catalog = hosts.member(for: host).creationCatalogModel()
+        let creation: Creation = if let loaded = catalog?.catalog {
+            .loaded(loaded)
+        } else if let catalog {
+            !catalog.isLoaded ? .reading : catalog.lastReadFailed ? .failed : .unsupported
+        } else {
+            .unsupported
+        }
+        self.init(
+            link: link, needsHostServiceUpdate: needsUpdate, hasConnected: list?.updates.lastLoadedAt != nil,
+            ades: overview.adesAreKnown || overview.adeReadFailed ? overview.ades : nil, hasSources: !overview.sources.isEmpty,
+            creation: creation)
+    }
+}

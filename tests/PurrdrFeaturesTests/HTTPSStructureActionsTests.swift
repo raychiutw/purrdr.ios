@@ -167,6 +167,6 @@ struct HTTPSStructureActionsTests {
         let model = HostsModel(store: store, demoChannel: InertHostChannel(), makeChannel: ChannelFactory().make)
         model.load()
 
-        #expect(model.screens.newChatHostPicker(preferring: .host(second.id)).selection == .host(second.id))
+        #expect(model.screens.newChatHost(preferring: .host(second.id)) == .host(second.id))
     }
 }

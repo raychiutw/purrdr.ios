@@ -42,38 +42,42 @@ struct NewChatBlocker: Equatable {
     }
 }
 
-/// 新增聊天頁在這台主機不能新增時的內容:原因、下一步,右上仍可換主機(#1716)。
+/// 新增聊天頁在沒有主機能新增時的內容:原因、下一步(#1716)。
 struct NewChatBlockedView: View {
     let blocker: NewChatBlocker
-    let hostPicker: HostPickerModel
+    /// 第一格仍是主機,換一台就能新增(#1741)。
+    let hostChoice: NewItemHostChoice
     /// 只有已存主機能去設定。
     let setUp: ((HostADEs.Tool) -> Void)?
 
     var body: some View {
-        ContentUnavailableView {
-            Label(blocker.title, systemImage: "wrench.and.screwdriver")
-        } description: {
-            Text(verbatim: blocker.message)
-        } actions: {
-            if let setUp {
-                ForEach(blocker.actions) { tool in
-                    Button("Set Up \(tool.name)") { setUp(tool) }
-                        .inlineButton(blocker.actions.count == 1 ? InlineButtonKind.primary : InlineButtonKind.secondary)
-                        .accessibilityIdentifier("newChat.setUp.\(tool.id)")
+        Form {
+            Group {
+                NewItemHostSection(choice: hostChoice)
+                Section {
+                    ContentUnavailableView {
+                        Label(blocker.title, systemImage: "wrench.and.screwdriver")
+                    } description: {
+                        Text(verbatim: blocker.message)
+                    } actions: {
+                        if let setUp {
+                            ForEach(blocker.actions) { tool in
+                                Button("Set Up \(tool.name)") { setUp(tool) } // listAction:exempt 說明列裡的主要按鈕,樣式由 inlineButton 給
+                                    .inlineButton(blocker.actions.count == 1 ? InlineButtonKind.primary : InlineButtonKind.secondary)
+                                    .accessibilityIdentifier("newChat.setUp.\(tool.id)")
+                            }
+                        }
+                    }
+                    .emptyStateLabels()
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("newChat.blocked")
                 }
             }
+            .listRow()
         }
-        .emptyStateLabels()
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("newChat.blocked")
-        .scrollableEmptyState()
+        .appGroupedList()
         .navigationTitle("New Chat")
         .hidesCollapsedTitle()
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                HostMenuButton(model: hostPicker, identifier: "newChat.host")
-            }
-        }
     }
 }
 

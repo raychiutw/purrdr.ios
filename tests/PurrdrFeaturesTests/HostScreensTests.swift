@@ -1,7 +1,7 @@
 import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
-import PurrdrFeatures
+@testable import PurrdrFeatures
 import PurrdrHTTPS
 import PurrdrTestSupport
 import Testing
@@ -26,10 +26,9 @@ struct HostScreensTests {
     @Test("新增聊天的主機挑選:所有已存主機都列(Demo 模式外不列範例主機);指定的主機優先,沒有就用選取中主機")
     func newChatPickerListsEveryHost() {
         let model = Self.model()
-        let picker = model.screens.newChatHostPicker()
-        #expect(Set(picker.options.map(\.id)) == [.host(Self.ssh.id), .host(Self.https.id)])
-        #expect(model.screens.newChatHostPicker(preferring: .host(Self.https.id)).selection == .host(Self.https.id))
-        #expect(model.screens.newChatHostPicker(preferring: .host(Self.ssh.id)).selection == .host(Self.ssh.id))
+        #expect(Set(model.newItemHostOptions.map(\.id)) == [.host(Self.ssh.id), .host(Self.https.id)])
+        #expect(model.screens.newChatHost(preferring: .host(Self.https.id)) == .host(Self.https.id))
+        #expect(model.screens.newChatHost(preferring: .host(Self.ssh.id)) == .host(Self.ssh.id))
     }
 
     @Test("頂列的主機選單:選一台只改選取中主機,不動聊天列表的目前主機(#390)")

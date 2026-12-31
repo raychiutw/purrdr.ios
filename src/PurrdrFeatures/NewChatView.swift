@@ -4,26 +4,26 @@ import PurrdrDesign
 import PurrdrSSH
 import SwiftUI
 
-/// 新增對話(#272,原型 purrdr-screens 定案版):標題列中間是主機挑選鈕，下面是 Agent(攤開的勾選列,#313)、資料夾、第一則訊息，
+/// 新增對話(#272,原型 purrdr-screens 定案版):第一格是主機，下面是 Agent(攤開的勾選列,#313)、資料夾、第一則訊息，
 /// 最下方「開始」。名稱由 herdr 用資料夾名，權限沿用 agent 自己的設定。
 ///
-/// 從聊天 tab 往右 push 進來(#621,spec #612):左上系統「<」離開、有大標題,選主機是右上電腦圖示選單。
+/// 從聊天 tab 往右 push 進來(#621,spec #612):左上系統「<」離開、有大標題,主機是表單第一格(#1741)。
 /// 資料夾瀏覽每往下一層也是 push。有未送出的輸入時離開先確認;開始中不能離開(主機上正在建立 workspace)。
-public struct NewChatView: View {
+struct NewChatView: View {
     @Bindable var model: NewChatModel
-    /// 右上電腦圖示選單的主機選擇(#245、#621)。
-    let hostPicker: HostPickerModel?
+    /// 表單第一格:主機(#1741)。
+    let hostChoice: NewItemHostChoice?
     /// 離開新增聊天(左上「<」、確認放棄後)。
     let onLeave: () -> Void
     /// 開始了：新 workspace 與沒送出的第一則訊息(agent 停在啟動問題時)。
     let onStarted: (CreatedWorkspace, String?) -> Void
 
-    public init(
-        model: NewChatModel, hostPicker: HostPickerModel? = nil, onLeave: @escaping () -> Void,
+    init(
+        model: NewChatModel, hostChoice: NewItemHostChoice? = nil, onLeave: @escaping () -> Void,
         onStarted: @escaping (CreatedWorkspace, String?) -> Void
     ) {
         self.model = model
-        self.hostPicker = hostPicker
+        self.hostChoice = hostChoice
         self.onLeave = onLeave
         self.onStarted = onStarted
     }
@@ -36,7 +36,7 @@ public struct NewChatView: View {
     /// 有輸入或正在開始時系統返回鈕換成會確認的「<」(同時關掉左緣滑動返回)。
     private var interceptsBack: Bool { model.hasUnsentInput || model.isStarting }
 
-    public var body: some View {
+    var body: some View {
         form
             // 離開(返回、確認放棄、開好聊天後被收掉):agent 沒啟動成功時建了一半的 Workspace／Tab 關掉(成功時沒有東西要關)。
             // 往下推資料夾瀏覽時也會經過這裡:此時只會關掉上次開始失敗留下的半成品,下一次開始本來就會重建,沒有副作用。
@@ -47,6 +47,9 @@ public struct NewChatView: View {
         Group {
             Form {
                 Group {
+                    if let hostChoice {
+                        NewItemHostSection(choice: hostChoice, isBusy: model.isStarting)
+                    }
                     modeSection
                     if model.mode == .newChat {
                         newChatSections
@@ -120,14 +123,6 @@ public struct NewChatView: View {
                                 Button("Discard", role: .destructive, action: onLeave)
                                 Button("Keep Editing", role: .cancel) {}
                             }
-                    }
-                }
-                if let hostPicker {
-                    ToolbarItem(placement: .primaryAction) {
-                        HostMenuButton(
-                            model: hostPicker, identifier: "newChat.host",
-                            discard: .init(hasInput: model.hasUnsentInput, title: "Discard this new chat?"))
-                            .disabled(model.isStarting)
                     }
                 }
             }

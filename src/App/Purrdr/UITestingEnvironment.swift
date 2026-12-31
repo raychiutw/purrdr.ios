@@ -177,7 +177,10 @@ enum UITestingEnvironment {
             // 檔案頁與資料夾瀏覽的內容來自 Demo 的主機服務(#783)。
             directory: HTTPSHostConnection(transport: DemoHostServiceTransport(host: demo), deviceToken: { "demo-device-token" }),
             // `-uiTestingRelayMode`:中繼配對與啟用走假的,不連網路(#1098)。
-            relayFakes: configuration.enablesRelayMode)
+            relayFakes: configuration.enablesRelayMode,
+            // 有示範的對話來源時,HTTPS 直連的主機是沒有它的那一台:兩台主機、其中一台沒有對應的工具(#1741)。
+            direct: configuration.demoAgentSource == nil
+                ? nil : HTTPSHostConnection(transport: DemoHostServiceTransport(host: DemoHost()), deviceToken: { "demo-device-token" }))
         let diagnostics = DiagnosticLog.system(category: "hosts")
         let connection = ConnectionCredentials.assemble(
             environment: RevocationEnvironment(

@@ -59,7 +59,6 @@ struct NewItemLabel: View {
 /// 沒經過「＋」選單進來(鍵盤快捷鍵等)、又不只一種可新增:先問要新增什麼。
 struct NewItemChooserView: View {
     let sections: [NewItemSection]
-    let hostPicker: HostPickerModel
     let choose: (NewItemChoice) -> Void
 
     var body: some View {
@@ -85,11 +84,6 @@ struct NewItemChooserView: View {
         .appGroupedList()
         .navigationTitle("New")
         .hidesCollapsedTitle()
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                HostMenuButton(model: hostPicker, identifier: "newChat.host")
-            }
-        }
     }
 }
 
@@ -106,31 +100,29 @@ struct SourceCreationView: View {
     let source: CreationSource?
     /// 只有一種能新增時,其他用不了的原因寫在表單最下面。
     let unavailable: [NewItemEntry]
-    let hostPicker: HostPickerModel
+    /// 表單第一格:主機(#1741)。
+    let hostChoice: NewItemHostChoice
     let onLeave: () -> Void
-    /// 換主機、確認捨棄:丟掉這一份表單。
-    let onDiscard: () -> Void
     let onCreated: (SourceCreationModel.Created) -> Void
     @State private var confirmingLeave = false
 
     init(
-        model: SourceCreationModel, source: CreationSource?, unavailable: [NewItemEntry], hostPicker: HostPickerModel,
-        onLeave: @escaping () -> Void, onDiscard: @escaping () -> Void, onCreated: @escaping (SourceCreationModel.Created) -> Void
+        model: SourceCreationModel, source: CreationSource?, unavailable: [NewItemEntry], hostChoice: NewItemHostChoice,
+        onLeave: @escaping () -> Void, onCreated: @escaping (SourceCreationModel.Created) -> Void
     ) {
         self.model = model
         self.source = source
         self.unavailable = unavailable
-        self.hostPicker = hostPicker
+        self.hostChoice = hostChoice
         self.onLeave = onLeave
-        self.onDiscard = onDiscard
         self.onCreated = onCreated
     }
 
     /// 有打了字會遺失才攔返回。
     private var interceptsBack: Bool { model.hasUnsentInput }
 
-    private var title: LocalizedStringKey {
-        switch model.kind {
+    static func title(of kind: CreationKind) -> LocalizedStringKey {
+        switch kind {
         case .project: "New in Project"
         case .bot: "New Bot"
         case .botGroup: "New Bot Group"
@@ -140,6 +132,7 @@ struct SourceCreationView: View {
     var body: some View {
         Form {
             Group {
+                NewItemHostSection(choice: hostChoice, isBusy: model.isSubmitting)
                 if let failure = model.loadFailure {
                     Section {
                         ErrorLabel(failure.text, area: "SourceCreationView", error: failure.descriptor)
@@ -191,7 +184,7 @@ struct SourceCreationView: View {
         .accessibilityIdentifier("newItem.page")
         .scrollDismissesKeyboard(.immediately)
         .appGroupedList()
-        .navigationTitle(title)
+        .navigationTitle(Self.title(of: model.kind))
         .hidesCollapsedTitle()
         #if os(iOS)
         .navigationBarTitleDisplayMode(.large)
@@ -221,15 +214,6 @@ struct SourceCreationView: View {
                             }
                         }
                 }
-            }
-            ToolbarItem(placement: .primaryAction) {
-                HostMenuButton(
-                    model: hostPicker, identifier: "newChat.host",
-                    discard: .init(
-                        hasInput: model.hasUnsentInput, title: "Discard what you entered?",
-                        warning: model.mayAlreadyBeCreated ? "It may already have been created. Check your chats first." : nil,
-                        action: onDiscard))
-                    .disabled(model.isSubmitting)
             }
         }
     }

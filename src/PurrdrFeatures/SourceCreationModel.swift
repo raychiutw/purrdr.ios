@@ -398,6 +398,18 @@ public final class SourceCreationModel {
         !trimmedName.isEmpty || !trimmedMessage.isEmpty || !trimmedWorkspaceName.isEmpty || !members.isEmpty
     }
 
+    var draft: NewItemDraft {
+        kind == .project ? NewItemDraft(message: message) : NewItemDraft(name: name)
+    }
+
+    func apply(_ draft: NewItemDraft) {
+        if kind == .project {
+            message = draft.message ?? message
+        } else {
+            name = draft.name ?? name
+        }
+    }
+
     private var item: CreationRequest.Item? {
         let agent = agents.first { $0.id == agentID }?.id
         let sentModel = modelChoices.contains { $0.value == model } ? model : nil
@@ -427,8 +439,11 @@ public final class SourceCreationModel {
         }
     }
 
+    /// 選好的主機現在能用(新增頁依 `NewItemHostList` 給)。
+    var hostAllowsSubmit = true
+
     public var canSubmit: Bool {
-        !isSubmitting && !isAddingFolder && !isLoading && notice == nil && readOnlyReason == nil && unavailableReason == nil
+        hostAllowsSubmit && !isSubmitting && !isAddingFolder && !isLoading && notice == nil && readOnlyReason == nil && unavailableReason == nil
             && loadFailure == nil && item != nil
     }
 

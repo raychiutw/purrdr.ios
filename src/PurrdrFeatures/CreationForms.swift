@@ -13,6 +13,11 @@ public final class CreationForms {
         forms = forms.filter { $0.value !== model }
     }
 
+    /// 結果不明或結果還沒看過、要原樣回來的那一份。
+    func kept(_ kind: CreationKind) -> SourceCreationModel? {
+        forms.sorted { $0.key < $1.key }.map(\.value).first { $0.kind == kind && ($0.mayAlreadyBeCreated || $0.holdsNotice) }
+    }
+
     public func model(
         kind: CreationKind, source: CreationSource, make: () -> SourceCreationModel?
     ) -> SourceCreationModel? {

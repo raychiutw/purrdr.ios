@@ -1,7 +1,7 @@
 import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
-import PurrdrFeatures
+@testable import PurrdrFeatures
 import PurrdrTestSupport
 import Testing
 
@@ -33,7 +33,7 @@ struct DemoModeTests {
     static func visibleHosts(_ model: HostsModel) -> Set<HostSelection> {
         var ids = Set<HostSelection>()
         ids.formUnion(model.screens.selectedHostPicker().options.map(\.id))
-        ids.formUnion(model.screens.newChatHostPicker().options.map(\.id))
+        ids.formUnion(model.newItemHostOptions.map(\.id))
         ids.formUnion(model.screens.planUsage().hosts.map(\.id))
         ids.formUnion(model.screens.dataUsage().hosts.map(\.id))
         ids.formUnion(model.screens.hostPicker(for: .files).options.map(\.id))

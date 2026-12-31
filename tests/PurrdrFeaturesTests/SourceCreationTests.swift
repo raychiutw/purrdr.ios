@@ -711,27 +711,8 @@ struct NewItemRouteTests {
         #expect(plan == .existing)
         #expect(overview?.sources.isEmpty == true)
         for preselected in [false, true] {
-            #expect(NewItemPlan.route(plan, choice: choice, hasPreselection: preselected, isCatalogLoading: false, heldForm: nil) == .chat)
+            #expect(NewItemPlan.route(plan, choice: choice, hasPreselection: preselected, isCatalogLoading: false) == .form(.chat))
         }
-    }
-
-    @Test("開著的表單在清單消失或重讀時留著;換選別種才換掉")
-    func heldFormStays() {
-        let bot = NewItemChoice.source(sourceID: "nimbus", kind: .bot)
-
-        #expect(NewItemPlan.route(.existing, choice: nil, hasPreselection: false, isCatalogLoading: false, heldForm: bot)
-            == .source(sourceID: "nimbus", kind: .bot))
-        #expect(NewItemPlan.route(.existing, choice: bot, hasPreselection: false, isCatalogLoading: true, heldForm: bot)
-            == .source(sourceID: "nimbus", kind: .bot))
-        #expect(NewItemPlan.route(.existing, choice: .chat, hasPreselection: false, isCatalogLoading: false, heldForm: bot) == .chat)
-    }
-
-    @Test("清單晚到:已開的新增聊天表單留著,不換成選擇頁")
-    func heldChatStays() {
-        let sections = [NewItemSection(id: "chat", title: nil, entries: [.init(.chat), .init(.source(sourceID: "nimbus", kind: .bot))])]
-
-        #expect(NewItemPlan.route(.menu(sections), choice: nil, hasPreselection: false, isCatalogLoading: false, heldForm: .chat) == .chat)
-        #expect(NewItemPlan.route(.existing, choice: nil, hasPreselection: false, isCatalogLoading: true, heldForm: .chat) == .chat)
     }
 
     @Test("全部用不了、也不能開聊天:走原本的設定引導")
@@ -747,9 +728,9 @@ struct NewItemRouteTests {
     func chooser() {
         let sections = [NewItemSection(id: "chat", title: nil, entries: [.init(.chat), .init(.source(sourceID: "nimbus", kind: .bot))])]
 
-        #expect(NewItemPlan.route(.menu(sections), choice: nil, hasPreselection: false, isCatalogLoading: false, heldForm: nil)
+        #expect(NewItemPlan.route(.menu(sections), choice: nil, hasPreselection: false, isCatalogLoading: false)
             == .chooser(sections))
-        #expect(NewItemPlan.route(.menu(sections), choice: nil, hasPreselection: true, isCatalogLoading: false, heldForm: nil) == .chat)
+        #expect(NewItemPlan.route(.menu(sections), choice: nil, hasPreselection: true, isCatalogLoading: false) == .form(.chat))
     }
 }
 
@@ -894,6 +875,18 @@ struct CreationPendingTests {
         _ = await first?.submit()
 
         #expect(await make(forms, creator)?.name == "")
+    }
+
+    @Test("結果不明的那一份不靠能新增什麼也拿得回來")
+    func keptWithoutCatalog() async {
+        let forms = CreationForms()
+        let first = await make(forms, FakeCreator([.success(.unconfirmed)]))
+        #expect(forms.kept(.bot) == nil)
+        first?.name = "Keeper"
+        _ = await first?.submit()
+
+        #expect(forms.kept(.bot) === first)
+        #expect(forms.kept(.project) == nil)
     }
 
     @Test("按捨棄:內容丟掉,下次是新的表單")

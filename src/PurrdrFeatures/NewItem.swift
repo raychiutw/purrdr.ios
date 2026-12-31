@@ -8,6 +8,15 @@ public enum NewItemChoice: Hashable, Sendable {
     case source(sourceID: String, kind: CreationKind)
 }
 
+extension NewItemChoice {
+    public var kind: NewItemKind {
+        switch self {
+        case .chat: .chat
+        case .source(_, let kind): .source(kind)
+        }
+    }
+}
+
 public struct NewItemEntry: Equatable, Sendable, Identifiable {
     public var choice: NewItemChoice
     /// 有值就不能選,畫面寫原因。
@@ -80,26 +89,23 @@ public enum NewItemPlan: Equatable, Sendable {
 /// 新增頁要畫什麼。
 public enum NewItemRoute: Equatable, Sendable {
     case loading
-    /// 原本的新增聊天(含缺工具時的設定步驟)。
-    case chat
-    case source(sourceID: String, kind: CreationKind)
+    /// `.chat` 含缺工具時的設定步驟。
+    case form(NewItemKind)
     case chooser([NewItemSection])
+
+    /// 要開哪一種表單;載入中與選單是 `nil`。
+    var kind: NewItemKind? {
+        if case .form(let kind) = self { kind } else { nil }
+    }
 }
 
 extension NewItemPlan {
     /// - Parameters:
     ///   - choice: 「＋」選的那一種。
-    ///   - heldForm: 這台主機上已經開著的表單:清單變了也留著它,輸入的內容才不會不見。
     ///   - isCatalogLoading: 有對話來源、但能新增什麼還沒讀到。
     public static func route(
-        _ plan: NewItemPlan, choice: NewItemChoice?, hasPreselection: Bool, isCatalogLoading: Bool, heldForm: NewItemChoice?
+        _ plan: NewItemPlan, choice: NewItemChoice?, hasPreselection: Bool, isCatalogLoading: Bool
     ) -> NewItemRoute {
-        if let heldForm, choice == nil || choice == heldForm {
-            switch heldForm {
-            case .chat: return .chat
-            case .source(let sourceID, let kind): return .source(sourceID: sourceID, kind: kind)
-            }
-        }
         if isCatalogLoading { return .loading }
         var picked: NewItemChoice?
         if let choice, plan.offers(choice) {
@@ -109,13 +115,12 @@ extension NewItemPlan {
             picked = .chat
         }
         switch plan {
-        case .existing: return .chat
+        case .existing: return .form(.chat)
         case .single(let only, _): picked = picked ?? only
         case .menu(let sections):
             if picked == nil { return .chooser(sections) }
         }
-        if case .source(let sourceID, let kind)? = picked { return .source(sourceID: sourceID, kind: kind) }
-        return .chat
+        return .form(picked?.kind ?? .chat)
     }
 }
 
@@ -125,6 +130,8 @@ extension NewItemPlan {
 public final class CreationCatalogModel {
     public private(set) var catalog: CreationCatalog?
     public private(set) var isLoaded = false
+    /// 最近一次是讀失敗(和主機沒有這項能力的 `nil` 分開)。
+    public private(set) var lastReadFailed = false
     public let creator: any SourceCreating
 
     public init(creator: any SourceCreating) {
@@ -135,9 +142,12 @@ public final class CreationCatalogModel {
     public func load() async {
         do {
             catalog = try await creator.creationCatalog()
+            lastReadFailed = false
         } catch is CancellationError {
             return
-        } catch {}
+        } catch {
+            lastReadFailed = true
+        }
         isLoaded = true
     }
 
