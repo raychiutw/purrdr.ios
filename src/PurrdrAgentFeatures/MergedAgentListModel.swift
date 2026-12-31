@@ -101,8 +101,14 @@ public final class MergedAgentListModel {
     /// 選取中主機在前，其他依主機清單順序。
     public private(set) var sources: [Source] = []
     public private(set) var selected: HostSelection = .demo
-    /// 搜尋字串(所有主機共用)。空白時列出全部。
+    /// 聊天分頁的搜尋字串(所有主機共用)。空白時列出全部。
     public var query = ""
+    /// Bot 分頁的搜尋字串;兩個分頁各自搜尋,排序與目前主機共用。
+    public var botQuery = ""
+    public subscript(queryIn kind: ChatListKind) -> String {
+        get { kind == .chats ? query : botQuery }
+        set { if kind == .chats { query = newValue } else { botQuery = newValue } }
+    }
     /// 目前開著的聊天(iPhone 推入的對話、iPad 每個視窗開在旁邊或新視窗開的):永遠不算未讀，也不算進需處理數量
     /// (行為規格 F2.6、F2.8)。以次數記：同一個聊天開在兩個視窗，關掉一個仍算開著。
     private var visibleCounts: [ChatRoute: Int] = [:]
@@ -302,7 +308,21 @@ public final class MergedAgentListModel {
     /// 需要處理的 workspace 數(導覽入口的數字;不設 app 圖示徽章)。
     public var attentionCount: Int { ChatUnread.attentionCount(sources: projectionSources, visible: visibleChats) }
 
-    /// 「需要你」(blocked)的 Agent 數:聊天 tab 的 badge(#390)。所有主機合計,不受主機篩選影響;
+    /// 一個分頁的「需要你」數:分頁各算自己的,加起來是 `needsYouCount()`。
+    public func needsYouCount(in kind: ChatListKind) -> Int {
+        sources.reduce(0) { count, source in
+            count + (source.list.snapshot?.agents.count { $0.effectiveStatus == .blocked && ChatListKind($0.botKind) == kind } ?? 0)
+        }
+    }
+
+    /// 這個聊天(或終端機)在哪個分頁;列表還沒讀到它時是 `nil`。
+    public func listKind(of route: ChatRoute) -> ChatListKind? {
+        guard let snapshot = snapshot(for: route.host) else { return nil }
+        if let agent = snapshot.agents.first(where: { $0.paneID == route.paneID }) { return ChatListKind(agent.botKind) }
+        return snapshot.terminalPanes.contains { $0.id == route.paneID } ? .chats : nil
+    }
+
+    /// 「需要你」(blocked)的 Agent 數(兩個分頁合計)。所有主機合計,不受主機篩選影響;
     /// `excluding` 是要排除的聊天(目前沒有畫面使用;返回鈕旁的「另外 N 個」徽章已移除,通知方式重新設計中)。
     public func needsYouCount(excluding route: ChatRoute? = nil) -> Int {
         sources.reduce(0) { count, source in
@@ -366,12 +386,10 @@ public final class MergedAgentListModel {
         }.min()
     }
 
-    /// 一次投影的結果(#583):Spaces 段落、需要你段落與「離開期間」的列共用。
+    /// 一次投影的結果(#583):一個分頁的 Spaces 段落、需要你段落與「離開期間」的列共用。
     private struct Projection {
         var spaces: [SpacesSection]
         var pinned: [SpacesTab]
-        /// 所有主機的所有 Tab(不受目前主機與搜尋影響):即時動態的選擇要對得到聊天。
-        var all: [SpacesTab]
         /// 已釘選以外的聊天,依聊天排序排好(#1225);需要你的聊天只在這裡,不另成段落。
         var rows: [SpacesTab]
         /// 最新轉變成需要你的那一列的 Tab id(「剛剛」標記);沒有時 `nil`。
@@ -379,39 +397,54 @@ public final class MergedAgentListModel {
         var away: [ChatRoute]
     }
 
-    private struct ProjectionKey: Equatable {
+    private struct BaseKey: Equatable {
         var sources: [AgentListProjection.Source]
+        var visible: Set<ChatRoute>
+    }
+
+    private struct ProjectionKey: Equatable {
+        var base: BaseKey
         var selected: HostSelection
         var currentHost: HostSelection?
         var query: String
-        var visible: Set<ChatRoute>
         var chatSort: ChatSortOrder
         var justNow: ChatRoute?
     }
 
-    @ObservationIgnored private var projectionCache: (key: ProjectionKey, value: Projection)?
+    @ObservationIgnored private var baseCache: (key: BaseKey, value: [SpacesSection])?
+    @ObservationIgnored private var projectionCache: [ChatListKind: (key: ProjectionKey, value: Projection)] = [:]
     /// 實際投影(重算)的次數;測試以它確認「一次 body 只投影一次、輸入沒變不重算」。
     @ObservationIgnored package private(set) var projectionCount = 0
-    /// 基礎投影(所有主機的 Spaces 段落)實際計算的次數;有主機篩選時一次重算也只算一次(#583)。
+    /// 基礎投影(所有主機的 Spaces 段落)實際計算的次數;有主機篩選、兩個分頁時也只算一次(#583)。
     @ObservationIgnored package private(set) var basePassCount = 0
+
+    private func base(_ key: BaseKey) -> [SpacesSection] {
+        if let cache = baseCache, cache.key == key { return cache.value }
+        basePassCount += 1
+        let value = AgentListProjection.allSpacesSections(sources: key.sources, visible: key.visible)
+        baseCache = (key, value)
+        return value
+    }
 
     /// 以輸入(各主機的快照、預覽、偏好、搜尋、目前主機、需要你順序…)比對的投影快取:輸入沒變直接回上次結果。
     /// 讀輸入仍會登記觀察,所以來源變了畫面照常更新。
-    private var projection: Projection {
+    private func projection(_ kind: ChatListKind) -> Projection {
         let all = projectionSources
+        let query = self[queryIn: kind]
         let key = ProjectionKey(
-            sources: all, selected: selected, currentHost: currentHost, query: query, visible: visibleChats,
+            base: BaseKey(sources: all, visible: visibleChats), selected: selected, currentHost: currentHost, query: query,
             chatSort: chatSort, justNow: needsYou.latest?.route)
-        if let cache = projectionCache, cache.key == key { return cache.value }
+        if let cache = projectionCache[kind], cache.key == key { return cache.value }
         projectionCount += 1
         let filtered = currentHost.map { host in all.filter { $0.host == host } } ?? all
         // 基礎投影只算一次:Spaces(依主機篩選)與已釘選組(不受主機篩選)各自在它上面過濾(#583)。
-        basePassCount += 1
-        let base = AgentListProjection.allSpacesSections(sources: all, visible: key.visible)
+        let base = AgentListProjection.sections(base(key.base), in: kind)
         let spaces = AgentListProjection.filter(currentHost.map { host in base.filter { $0.host == host } } ?? base, query: query)
         let away = filtered.flatMap { source in
-            (source.snapshot?.agents ?? []).filter { ChatUnread.State(agent: $0, source: source, visible: key.visible).isAway }
-                .map { ChatRoute(host: source.host, paneID: $0.paneID) }
+            (source.snapshot?.agents ?? []).filter {
+                ChatListKind($0.botKind) == kind && ChatUnread.State(agent: $0, source: source, visible: key.base.visible).isAway
+            }
+            .map { ChatRoute(host: source.host, paneID: $0.paneID) }
         }
         // 已釘選組不受主機篩選影響(ADR-0032),只套用搜尋;在排序(之後的聊天排序)之前就從全部 Tab 切出來。
         let allPinned = AgentListProjection.pinnedTabs(from: AgentListProjection.filter(base, query: query).flatMap(\.tabs))
@@ -425,9 +458,14 @@ public final class MergedAgentListModel {
         let listed = base.flatMap(\.tabs).filter { $0.pinnedAt != nil || isInRows($0) }
         let isMixed = Set(listed.compactMap(\.location?.source)).count > 1
         let labeled = { (tabs: [SpacesTab]) in
-            isMixed ? tabs : tabs.map { tab in
+            tabs.map { tab in
                 var tab = tab
-                tab.location?.source = nil
+                // Bot 分頁的第二行寫種類,取代來源(#1739)。
+                switch tab.botKind {
+                case .bot: tab.location?.source = String(localized: "Bot")
+                case .botGroup: tab.location?.source = String(localized: "Bot Group")
+                case nil: if !isMixed { tab.location?.source = nil }
+                }
                 return tab
             }
         }
@@ -436,20 +474,38 @@ public final class MergedAgentListModel {
         let justNowTabID = key.justNow.flatMap { route in
             (rows + pinned).first { $0.host == route.host && $0.blockedPaneIDs.contains(route.paneID) }?.id
         }
-        let value = Projection(spaces: spaces, pinned: pinned, all: base.flatMap(\.tabs), rows: rows, justNowTabID: justNowTabID, away: away)
-        projectionCache = (key, value)
+        let value = Projection(spaces: spaces, pinned: pinned, rows: rows, justNowTabID: justNowTabID, away: away)
+        projectionCache[kind] = (key, value)
         return value
     }
 
     /// Spaces(#275、#501 起聊天唯一的呈現):每個「主機 · workspace」一段，段內每個 Tab 一列;套用目前主機與搜尋(主機、workspace、Tab 名稱,#391)。
-    public var spacesSections: [SpacesSection] { projection.spaces }
+    public func spacesSections(in kind: ChatListKind) -> [SpacesSection] { projection(kind).spaces }
 
     /// 已釘選組(#1226、ADR-0032):列表最上面,不受目前主機篩選影響,依釘選順序(新釘的在最後);沒有釘選時是空的。
     /// 這些 Tab 同時還在 `spacesSections` 裡(畫面列出時略過 `pinnedAt` 有值的)。
-    public var pinnedTabs: [SpacesTab] { projection.pinned }
+    public func pinnedTabs(in kind: ChatListKind) -> [SpacesTab] { projection(kind).pinned }
 
-    /// 所有主機的所有 Tab(不受目前主機、搜尋與排序影響;Demo 模式只有範例主機):即時動態把選擇對回聊天用(#1228)。
-    public var allTabs: [SpacesTab] { projection.all }
+    /// 已釘選組以外的聊天,依聊天排序(#1225)排好的單一列表:套用目前主機與搜尋,但別台主機需要你的聊天仍在(不受主機篩選)。
+    public func chatRows(in kind: ChatListKind) -> [SpacesTab] { projection(kind).rows }
+
+    /// 最新轉變成需要你的那一列(`needsYou.latest`)的 Tab id,畫面標「剛剛」;沒有時 `nil`。
+    public func justNowTabID(in kind: ChatListKind) -> String? { projection(kind).justNowTabID }
+
+    /// 有「離開期間」徽章的聊天(套用目前主機);變動時才重算輪數(#308)。
+    public func awayRoutes(in kind: ChatListKind) -> [ChatRoute] { projection(kind).away }
+
+    // 不帶分頁的是聊天分頁。
+    public var spacesSections: [SpacesSection] { spacesSections(in: .chats) }
+    public var pinnedTabs: [SpacesTab] { pinnedTabs(in: .chats) }
+    public var chatRows: [SpacesTab] { chatRows(in: .chats) }
+    public var justNowTabID: String? { justNowTabID(in: .chats) }
+    public var awayRoutes: [ChatRoute] { awayRoutes(in: .chats) }
+
+    /// 所有主機的所有 Tab(兩個分頁;不受目前主機、搜尋與排序影響;Demo 模式只有範例主機):即時動態把選擇對回聊天用(#1228)。
+    public var allTabs: [SpacesTab] {
+        base(BaseKey(sources: projectionSources, visible: visibleChats)).flatMap(\.tabs)
+    }
 
     /// 使用者選進即時動態的聊天(#1228、ADR-0032);app 組裝時換成存本機的實作,預設只在記憶體。
     public var liveActivity = LiveActivitySelection()
@@ -457,17 +513,12 @@ public final class MergedAgentListModel {
     /// 聊天列「未看過的動態」(粗體 Tab 名稱)的記錄與判定;app 組裝時換成存本機的實作,預設只在記憶體。
     public var chatSeen = ChatSeenModel()
 
-    /// 已釘選組以外的聊天,依聊天排序(#1225)排好的單一列表:套用目前主機與搜尋,但別台主機需要你的聊天仍在(不受主機篩選)。
-    public var chatRows: [SpacesTab] { projection.rows }
+    /// 任何一台主機有這個分頁的 Agent(不看搜尋)。
+    public func hasAgents(in kind: ChatListKind) -> Bool {
+        sources.contains { source in source.list.snapshot?.agents.contains { ChatListKind($0.botKind) == kind } == true }
+    }
 
-    /// 最新轉變成需要你的那一列(`needsYou.latest`)的 Tab id,畫面標「剛剛」;沒有時 `nil`。
-    public var justNowTabID: String? { projection.justNowTabID }
-
-    /// 有「離開期間」徽章的聊天(套用目前主機);變動時才重算輪數(#308)。
-    public var awayRoutes: [ChatRoute] { projection.away }
-
-    /// 任何一台主機有 Agent(不看搜尋)。沒有時不顯示搜尋欄。
-    public var hasAgents: Bool { sources.contains { $0.list.hasAgents } }
+    public var hasAgents: Bool { hasAgents(in: .chats) }
 
     /// 讀不到的主機(保留它最後的列)。
     public var failures: [HostFailure] {
@@ -526,14 +577,18 @@ public final class MergedAgentListModel {
         }
     }
 
-    public var content: Content {
+    public var content: Content { content(in: .chats) }
+
+    /// 一個分頁畫面要呈現的內容。Bot 分頁不看終端機與 herdr 是否就緒。
+    public func content(in kind: ChatListKind) -> Content {
         if isAwaitingFirstHost { return .noHosts }
-        if hasAgents { return .list }
+        if hasAgents(in: kind) { return .list }
         if !isNetworkAvailable { return .offline }
         if let message = allFailedMessage { return .failed(message) }
         if sources.contains(where: { $0.list.phase == .loading }) { return .loading }
         // 有主機讀不到時留在列表，錯誤顯示在那台主機的一行(#221),不換成「沒有 Agent」說明。
         if !failures.isEmpty { return .list }
+        guard kind == .chats else { return .empty }
         if hasTerminals { return .list }
         if let waiting = hostsNotReady.first { return .herdrNotReady(waiting) }
         return .empty

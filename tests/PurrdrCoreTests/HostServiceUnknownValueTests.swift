@@ -52,6 +52,19 @@ struct HostServiceUnknownValueTests {
         #expect(snapshot.agents.map(\.status) == [.unknown])
     }
 
+    @Test("不認得或沒帶的對話種類當一般聊天(#1739)")
+    func unrecognizedChatKindStaysAChat() throws {
+        let json = #"{"type":"agents.list.result","request_id":"r1","workspaces":[],"agents":[{"pane_id":"n:1","workspace_id":"","tab_id":"","status":"idle","chat_kind":"bot"},{"pane_id":"n:2","workspace_id":"","tab_id":"","status":"idle","chat_kind":"bot_group"},{"pane_id":"n:3","workspace_id":"","tab_id":"","status":"idle","chat_kind":"swarm"},{"pane_id":"n:4","workspace_id":"","tab_id":"","status":"idle","group_name":"Crew"}]}"#
+        guard case .agentsListResult(let result) = try JSONDecoder().decode(HostServiceProtocol.ServerMessage.self, from: Data(json.utf8)) else {
+            Issue.record("不是 agents.list.result")
+            return
+        }
+
+        let snapshot = HTTPSHostConnection.snapshot(from: result, version: "0.0.0")
+
+        #expect(snapshot.agents.map(\.botKind) == [.bot, .botGroup, nil, nil])
+    }
+
     private static func panesResult(activity: String?) throws -> HostServiceProtocol.AgentsListResult {
         let field = activity.map { ",\"shell_activity\":\"\($0)\"" } ?? ""
         let json = "{\"type\":\"agents.list.result\",\"request_id\":\"r1\",\"workspaces\":[{\"workspace_id\":\"w1\",\"label\":\"garden\"}],"
