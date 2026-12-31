@@ -953,12 +953,21 @@ final class DailySmokeUITests: XCTestCase {
             app.buttons["welcome.demo"].tap()
             XCTAssertTrue(app.reveal(app.element("spaces.tab.demo/w1:t1")), "沒有回到列表")
         }
-        step("「＋」先選要新增什麼(#1712)") {
+        step("「＋」各分頁只給自己的種類(#1712、#1739)") {
             app.buttons["toolbar.newChat"].firstMatch.tapWhenReady()
-            XCTAssertTrue(app.buttons["Bot Group"].firstMatch.waitUntilExists(timeout: 10), "「＋」沒有選單")
-            XCTAssertTrue(app.buttons["Project"].firstMatch.exists && app.buttons["Bot"].firstMatch.exists, "選單少了種類")
+            XCTAssertTrue(app.element("newItem.project").waitUntilExists(timeout: 10), "聊天分頁的「＋」沒有選單")
+            XCTAssertTrue(app.element("newItem.chat").exists, "選單少了新聊天")
+            XCTAssertFalse(app.element("newItem.bot").exists || app.element("newItem.botGroup").exists, "聊天分頁不該有 Bot")
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72)).tap()
-            XCTAssertTrue(app.buttons["Bot Group"].firstMatch.waitUntilGone(timeout: 5), "選單沒有收起")
+            XCTAssertTrue(app.element("newItem.project").waitUntilGone(timeout: 5), "選單沒有收起")
+            app.openTab(.bots)
+            app.buttons["toolbar.newChat"].firstMatch.tapWhenReady()
+            XCTAssertTrue(app.element("newItem.botGroup").waitUntilExists(timeout: 10), "Bot 分頁的「＋」沒有選單")
+            XCTAssertTrue(app.element("newItem.bot").exists, "選單少了 Bot")
+            XCTAssertFalse(app.element("newItem.project").exists, "Bot 分頁不該有專案")
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72)).tap()
+            XCTAssertTrue(app.element("newItem.botGroup").waitUntilGone(timeout: 5), "選單沒有收起")
+            app.openTab(.chats)
         }
         step("其他來源的對話:列上寫明來源,長按沒有改名與關閉(#1601)") {
             let row = app.element("spaces.tab.demo/orca:demo-1")
@@ -1062,8 +1071,12 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.reveal(app.element("spaces.tab.demo/w1:t1")), "沒有回到列表")
         }
         step("群組聊天:輸入框寫明群組,打字後說明整個群組都看得到,送得出去(#1698)") {
+            // 群組成員在 Bot 分頁,第二行寫種類(#1739)。
+            XCTAssertFalse(app.element("spaces.tab.demo/orca:demo-3").exists, "群組成員不該在聊天分頁")
+            app.openTab(.bots)
             let row = app.element("spaces.tab.demo/orca:demo-3")
             XCTAssertTrue(app.reveal(row), "沒有群組成員那一列")
+            XCTAssertTrue(row.label.contains("Bot Group"), "沒寫是 Bot 群組:\(row.label)")
             row.tapWhenReady()
             let text = app.element("composer.text")
             XCTAssertTrue(text.waitUntilExists(timeout: 10), "沒有輸入框")
@@ -1084,10 +1097,12 @@ final class DailySmokeUITests: XCTestCase {
             let reply = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'the group didn’t actually get this'")).firstMatch
             XCTAssertTrue(reply.waitUntilExists(timeout: 10), "送出後沒有回覆")
             app.goBackOnePage()
+            XCTAssertTrue(app.reveal(row), "返回沒有回到 Bot 列表")
+            app.openTab(.chats)
             XCTAssertTrue(app.reveal(app.element("spaces.tab.demo/w1:t1")), "沒有回到列表")
         }
         step("每個 tab 都有結束 Demo 的膠囊;主機 tab 沒有「移除範例主機」") {
-            for tab in [AppTab.chats, .files, .traffic, .settings] {
+            for tab in [AppTab.chats, .bots, .files, .traffic, .settings] {
                 app.openTab(tab)
                 XCTAssertTrue(app.demoExitCapsule.waitUntilExists(timeout: 10), "\(tab.rawValue) 沒有結束 Demo 的膠囊")
             }

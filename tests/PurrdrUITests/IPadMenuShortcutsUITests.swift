@@ -1,6 +1,6 @@
 import XCTest
 
-/// iPad 選單列的快捷鍵(#522、spec #517):Command-1 到 4 切 tab、Option-Command-I 開關聊天面板。
+/// iPad 選單列的快捷鍵(#522、spec #517):Command-1 到 5 切 tab、Option-Command-I 開關聊天面板。
 /// 選單項目的清單與停用條件在單元測試(`KeyboardMenuTests`);這裡驗硬體鍵盤真的觸發。
 final class IPadMenuShortcutsUITests: XCTestCase {
     override func setUpWithError() throws {
@@ -25,8 +25,8 @@ final class IPadMenuShortcutsUITests: XCTestCase {
         app.typeKey("i", modifierFlags: [.command, .option])
         XCTAssertTrue(UITestWait.until(timeout: 5) { !app.element("conversation.panel").exists }, "再按一次沒有收起面板")
 
-        // Command-2、3、4、1:切到檔案、流量、設定、聊天。
-        for (key, label) in [("2", "Files"), ("3", "Traffic"), ("4", "Settings"), ("1", "Chats")] {
+        // Command-2、3、4、5、1:切到 Bot、檔案、流量、設定、聊天。
+        for (key, label) in [("2", "Bot"), ("3", "Files"), ("4", "Traffic"), ("5", "Settings"), ("1", "Chats")] {
             app.typeKey(key, modifierFlags: .command)
             // iPad 寬視窗的 tab bar 是浮動工具列,不在 `tabBars` 底下(同 `openTab`)。
             let tab = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch

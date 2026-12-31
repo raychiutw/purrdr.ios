@@ -88,19 +88,23 @@ final class HerdrSetupUITests: XCTestCase {
         XCTAssertTrue(app.buttons["herdrSetup.primary"].waitUntilExists(timeout: 10))
     }
 
-    /// 只有 Orca 的主機(#1716):聊天照常、herdr 那一列只寫沒有安裝、看得到 Agent 設定;「＋」直接列出那個工具能新增的。
+    /// 只有 Orca 的主機(#1716):聊天照常、herdr 那一列只寫沒有安裝、看得到 Agent 設定;「＋」列出那個工具能新增的(聊天分頁只有專案、直接進表單;Bot 分頁是 Bot 與群組)。
     @MainActor
     func testOrcaOnlyHostWorksAndOffersItsItems() {
         let app = XCUIApplication.launchUITesting(flags: [.seedHost, .demoHerdrMissing, .demoAgentSources])
         let row = app.element("spaces.tab.5EED0000-0000-4000-8000-000000000001/orca:demo-1")
         XCTAssertTrue(app.reveal(row), "列表上沒有 Orca 那一列\n\(app.debugDescription)")
 
-        app.buttons["toolbar.newChat"].tapWhenReady()
-        let project = app.buttons["Project"].firstMatch
-        XCTAssertTrue(project.waitUntilExists(timeout: 10), "「＋」沒有列出能新增的\n\(app.debugDescription)")
-        XCTAssertTrue(app.buttons["Bot"].exists && app.buttons["Bot Group"].exists)
-        project.tap()
-        XCTAssertTrue(app.element("newItem.page").waitUntilExists(timeout: 10), "沒有打開表單")
+        app.openTab(.bots)
+        app.buttons["toolbar.newChat"].firstMatch.tapWhenReady()
+        XCTAssertTrue(app.element("newItem.bot").waitUntilExists(timeout: 10), "「＋」沒有列出能新增的\n\(app.debugDescription)")
+        XCTAssertTrue(app.element("newItem.botGroup").exists)
+        XCTAssertFalse(app.element("newItem.project").exists, "Bot 分頁不該有專案")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72)).tap()
+        XCTAssertTrue(app.element("newItem.bot").waitUntilGone(timeout: 5), "選單沒有收起")
+
+        app.openNewChat()
+        XCTAssertTrue(app.element("newItem.page").waitUntilExists(timeout: 10), "只有一種時沒有直接打開表單")
 
         app.navigationBars.buttons.firstMatch.tap()
         app.openHostDetail()
