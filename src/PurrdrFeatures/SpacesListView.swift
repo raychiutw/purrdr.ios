@@ -9,6 +9,8 @@ import SwiftUI
 struct SpacesSectionsContent: View {
     /// 最上面的「已釘選」組(#1226):沒有釘選時是空的、整組不畫。
     var pinned: [SpacesTab] = []
+    /// 聊天還是 Bot 分頁(#1739)。
+    var kind = ChatListKind.chats
     let model: MergedAgentListModel
     let presentation: WorkspacePresentation
     /// 把 Tab 開在新視窗(支援多視窗時才有)。
@@ -32,8 +34,8 @@ struct SpacesSectionsContent: View {
         // 原本標題上的「在此新增聊天、重新命名、關閉」在列的長按選單。
         // 已釘選的列在最上面的「已釘選」組,這裡不重複列。
         Section {
-            ForEach(model.chatRows) { tab in
-                actionableRow(tab, justNow: tab.id == model.justNowTabID)
+            ForEach(model.chatRows(in: kind)) { tab in
+                actionableRow(tab, justNow: tab.id == model.justNowTabID(in: kind))
             }
         }
         // confirmationDialog:anchor 從列的長按選單觸發,沒有單一的按鈕可掛,掛在列表區塊(iOS 26 是置中的 popover)
@@ -94,7 +96,7 @@ struct SpacesSectionsContent: View {
     private var pinnedSection: some View {
         Section {
             ForEach(pinned) { tab in
-                actionableRow(tab, justNow: tab.id == model.justNowTabID)
+                actionableRow(tab, justNow: tab.id == model.justNowTabID(in: kind))
             }
         } header: {
             Text("Pinned")
@@ -115,7 +117,7 @@ struct SpacesSectionsContent: View {
     }
 
     private func chatRow(_ tab: SpacesTab, justNow: Bool) -> some View {
-        ChatRowView(content: ChatRowContent(tab: tab, hasUnseenActivity: model.chatSeen.hasUnseenActivity(tab), query: model.query),
+        ChatRowView(content: ChatRowContent(tab: tab, hasUnseenActivity: model.chatSeen.hasUnseenActivity(tab), query: model[queryIn: kind]),
             justNowText: justNow ? JustNowLabel.text : nil)
     }
 

@@ -10,6 +10,14 @@ public enum NewItemKind: Hashable, Sendable {
     public static let project = Self.source(.project)
     public static let bot = Self.source(.bot)
     public static let botGroup = Self.source(.botGroup)
+
+    /// 在哪個聊天分頁新增。
+    var listKind: ChatListKind {
+        switch self {
+        case .chat, .source(.project): .chats
+        case .source(.bot), .source(.botGroup): .bots
+        }
+    }
 }
 
 /// 有這個工具、但現在不能選的原因。

@@ -26,7 +26,7 @@ extension TopLevelTab {
     /// 這個 tab 的頂列規格(設計稿最終定稿)。`plus` 決定控制項的形狀,內容端(`TopBarContent.plus`)提供對應的按鈕。
     public var topBar: TopBarSpec {
         switch self {
-        case .chats: TopBarSpec(plus: .newChat, hasHostScope: true, hasSearch: true)
+        case .chats, .bots: TopBarSpec(plus: .newChat, hasHostScope: true, hasSearch: true)
         case .files: TopBarSpec(plus: .upload, hasHostScope: true, hasSearch: true)
         case .traffic: TopBarSpec(plus: nil, hasHostScope: true, hasSearch: false)
         case .settings: TopBarSpec(plus: .addHost, hasHostScope: false, hasSearch: false)
@@ -52,17 +52,17 @@ public struct TopBarHostScope: Equatable, Sendable {
 
     /// 電腦圖示(各 tab);聊天 tab 改篩選圖示(無圓框),篩選中改主色(#1255、#1366)。
     public func symbolName(for tab: TopLevelTab) -> String {
-        guard tab == .chats else { return "desktopcomputer" }
+        guard tab.chatListKind != nil else { return "desktopcomputer" }
         return "line.3.horizontal.decrease"
     }
 
     /// 聊天 tab 的篩選圖示在篩選中變主色(圖示本身沒有實心版本)。
-    public func tintsSymbol(for tab: TopLevelTab) -> Bool { tab == .chats && filteredHostName != nil }
+    public func tintsSymbol(for tab: TopLevelTab) -> Bool { tab.chatListKind != nil && filteredHostName != nil }
 
     public var showsDot: Bool { !isSelection && filteredHostName != nil }
 
     /// 小圓點只給仍用電腦圖示的 tab(流量);聊天改用實心篩選圖示表示篩選中(#1255)。
-    public func showsDot(for tab: TopLevelTab) -> Bool { tab != .chats && showsDot }
+    public func showsDot(for tab: TopLevelTab) -> Bool { tab.chatListKind == nil && showsDot }
 
     /// VoiceOver 念的主機範圍(小圓點只是視覺,名字放在這裡)。
     public var accessibilityLabel: String {

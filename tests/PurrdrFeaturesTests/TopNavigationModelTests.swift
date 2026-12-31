@@ -93,9 +93,9 @@ struct TopNavigationModelTests {
         #expect(model.pendingSettingsHost == nil)
     }
 
-    @Test("頂層有 4 個 tab:聊天、檔案、流量、設定(#848),預設停在聊天")
-    func fourTabsStartOnChats() {
-        #expect(TopLevelTab.allCases == [.chats, .files, .traffic, .settings])
+    @Test("頂層有 5 個 tab:聊天、Bot、檔案、流量、設定(#848、#1739),預設停在聊天")
+    func fiveTabsStartOnChats() {
+        #expect(TopLevelTab.allCases == [.chats, .bots, .files, .traffic, .settings])
         #expect(TopNavigationModel().tab == .chats)
     }
 

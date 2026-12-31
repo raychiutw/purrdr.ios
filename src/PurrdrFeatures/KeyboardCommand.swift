@@ -9,6 +9,7 @@ public enum KeyboardCommand: CaseIterable, Sendable {
     case newChat
     case settings
     case showChats
+    case showBots
     case showFiles
     case showTraffic
     case showSettingsTab
@@ -51,9 +52,10 @@ extension KeyboardCommand {
         case .newChat: KeyboardShortcut("n", modifiers: .command)
         case .settings: KeyboardShortcut(",", modifiers: [.command, .option])
         case .showChats: KeyboardShortcut("1", modifiers: .command)
-        case .showFiles: KeyboardShortcut("2", modifiers: .command)
-        case .showTraffic: KeyboardShortcut("3", modifiers: .command)
-        case .showSettingsTab: KeyboardShortcut("4", modifiers: .command)
+        case .showBots: KeyboardShortcut("2", modifiers: .command)
+        case .showFiles: KeyboardShortcut("3", modifiers: .command)
+        case .showTraffic: KeyboardShortcut("4", modifiers: .command)
+        case .showSettingsTab: KeyboardShortcut("5", modifiers: .command)
         case .toggleConversationPanel: KeyboardShortcut("i", modifiers: [.command, .option])
         case .openInNewWindow: KeyboardShortcut("o", modifiers: [.command, .option])
         }
@@ -70,6 +72,7 @@ extension KeyboardCommand {
         // 選單列的「Settings…」保留給系統的設定 app 頁面，app 內設定另列一項(HIG 檢核清單 20.9)。
         case .settings: "App Settings…"
         case .showChats: "Chats"
+        case .showBots: "Bot"
         case .showFiles: "Files"
         case .showTraffic: "Traffic"
         case .showSettingsTab: "Settings"
@@ -82,7 +85,7 @@ extension KeyboardCommand {
     public func isEnabled(in context: KeyboardCommandContext) -> Bool {
         switch self {
         case .openInNewWindow: context.hasSelectedChat && context.supportsMultipleWindows
-        case .toggleConversationPanel: context.tab == .chats && context.hasSelectedConversation
+        case .toggleConversationPanel: context.tab.chatListKind != nil && context.hasSelectedConversation
         default: true
         }
     }
@@ -96,6 +99,7 @@ extension KeyboardCommand {
     public func titleText(in context: KeyboardCommandContext) -> String {
         return switch self {
         case .showChats: "Chats"
+        case .showBots: "Bot"
         case .showFiles: "Files"
         case .showTraffic: "Traffic"
         case .showSettingsTab: "Settings"
@@ -111,7 +115,7 @@ extension KeyboardCommand {
     }
 
     /// 「顯示方式」選單的項目與順序(#522)。
-    public static let viewMenu: [KeyboardCommand] = [.showChats, .showFiles, .showTraffic, .showSettingsTab, .toggleConversationPanel]
+    public static let viewMenu: [KeyboardCommand] = [.showChats, .showBots, .showFiles, .showTraffic, .showSettingsTab, .toggleConversationPanel]
     /// 「Agent」選單的項目與順序。
     public static let agentMenu: [KeyboardCommand] = [.nextAgent, .previousAgent, .search, .openTerminal, .openInNewWindow]
 
@@ -119,6 +123,7 @@ extension KeyboardCommand {
     public var tab: TopLevelTab? {
         switch self {
         case .showChats: .chats
+        case .showBots: .bots
         case .showFiles: .files
         case .showTraffic: .traffic
         case .showSettingsTab: .settings
