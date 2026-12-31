@@ -26,6 +26,16 @@ extension HostsModel {
         return newItemHostOptions.map(\.id).filter { creationForms(for: $0).kept(kind) != nil }
     }
 
+    /// Bot 分頁沒有主機能用 Bot 時的提示(#1740)。
+    public var botSetup: BotSetup {
+        let kept = newItemKeptHosts(for: .bot) + newItemKeptHosts(for: .botGroup)
+        return BotSetup.of(newItemHostOptions.map { host in
+            BotSetupHost(
+                host: host, facts: NewItemHostFacts(of: host.id, in: self),
+                isReadOnly: overview(for: host.id)?.isReadOnlyDevice == true, keepsDraft: kept.contains(host.id))
+        })
+    }
+
     /// 新增表單可以列的主機(還沒看能力)。
     var newItemHostOptions: [HostOption] { hostOptions { _ in true } }
 

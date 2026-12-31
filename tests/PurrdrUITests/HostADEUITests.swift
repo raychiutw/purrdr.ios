@@ -72,12 +72,15 @@ final class HostADEUITests: XCTestCase {
         assertCommand(app, "herdr")
     }
 
-    /// 沒裝:先請使用者安裝,配對步驟收在「已經安裝了？」。
+    /// 沒裝:Bot 分頁提示安裝、按鈕直接到步驟頁(#1740);步驟先請使用者安裝,配對步驟收在「已經安裝了？」。
     @MainActor
     func testMissingADEAsksToInstallFirst() {
-        let (app, row) = openHost(.seedHost)
-        XCTAssertTrue(row.label.contains("Not Installed"), row.label)
-        row.tap()
+        let app = XCUIApplication.launchUITesting(flags: [.seedHost], contentSize: Self.xxxl)
+        app.openTab(.bots)
+        XCTAssertTrue(app.staticTexts["Install Orca to Use Bots"].waitUntilExists(timeout: 15), "Bot 分頁沒有安裝提示")
+        let install = app.buttons["agentList.botSetup.action"].firstMatch
+        XCTAssertTrue(app.scrollIntoView(install, search: .down, limit: 8, timeout: 5), "提示沒有按鈕")
+        install.tap()
         XCTAssertTrue(app.element("ade.page").waitUntilExists(timeout: 10))
         assertCommand(app, "https://github.com/stablyai/orca/releases/latest")
         XCTAssertFalse(app.staticTexts["purrdr orca connect"].exists, "還沒裝就給了配對指令")
