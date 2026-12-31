@@ -224,7 +224,9 @@ public struct TopNavigationView: View {
             // 在列表的 body 裡讀:清單讀到或變了,「＋」跟著換。
             newItems: { hosts.newItemKinds(in: $0) },
             newItem: actions.newItem,
-            isReadingNewItems: { hosts.isReadingNewItemKinds(in: $0) })
+            isReadingNewItems: { hosts.isReadingNewItemKinds(in: $0) },
+            botSetup: { hosts.botSetup },
+            watchBotSetup: { await hosts.watchNewItemTools() })
         @Bindable var pane = pane
         let tools = HostToolsAccess(hosts: hosts)
         return AgentListView(
@@ -343,7 +345,7 @@ private struct RootTabs<Chats: View>: View {
                 SettingsTab(
                     hosts: hosts, member: member, plus: plus, hostSync: hostSync, importURL: $navigation.pendingHostImport,
                     hostServiceID: $navigation.pendingHostService, addHost: $navigation.pendingAddHost, openAllUsage: $navigation.pendingAllUsage,
-                    openAgentsHostID: $navigation.pendingAgentSettings, openHerdrHostID: $navigation.pendingHerdrSetup, openADEPage: $navigation.pendingADEPage,
+                    openAgentsHostID: $navigation.pendingAgentSettings, openHerdrHostID: $navigation.pendingHerdrSetup, openADEPage: $navigation.pendingADEPage, openConnectionsHostID: $navigation.pendingConnections,
                     openHostID: $navigation.pendingSettingsHost, openAccountPage: $navigation.pendingAccount,
                     openPlusPage: $navigation.pendingPlus,
                     settings: generalSettings, isSelected: navigation.tab == .settings, interruptions: navigation.interruptions)
@@ -635,11 +637,15 @@ private struct HostsWatch: Equatable {
 private struct CreationWatch: Equatable {
     let host: HostSelection
     let sources: [AgentSourceStatus]
+    /// 工具裝好或連接好了:能新增什麼要重讀。
+    let ades: [ADEStatus]?
     let isActive: Bool
 
     @MainActor init(host: HostSelection, hosts: HostsModel, isActive: Bool) {
         self.host = host
-        sources = hosts.overview(for: host)?.sources ?? []
+        let overview = hosts.overview(for: host)
+        sources = overview?.sources ?? []
+        ades = overview?.reportedADEs
         self.isActive = isActive
     }
 }

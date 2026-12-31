@@ -435,7 +435,23 @@ public final class TopNavigationModel {
     /// 到那台主機設定這個工具的頁面。
     package func openToolSetup(_ tool: HostADEs.Tool, of id: UUID) {
         if tool.startsChats { return openHerdrSetup(of: id) }
-        pendingADEPage = ADEPageRequest(host: id, ade: tool.id)
+        openToolSetup(tool, on: .host(id))
+    }
+
+    /// 範例主機也有工具的步驟頁(只有 Bot 分頁的提示會走到);herdr 那一頁只給已存主機。
+    package func openToolSetup(_ tool: HostADEs.Tool, on host: HostSelection) {
+        if tool.startsChats, case .host(let id) = host { return openHerdrSetup(of: id) }
+        pendingADEPage = ADEPageRequest(host: host, ade: tool.id)
+        tab = .settings
+        sheet = nil
+    }
+
+    /// 要直接開某台主機的連線方式頁;設定 tab 開啟後清掉。
+    public var pendingConnections: UUID?
+
+    /// 開某台主機的連線方式頁:切到設定 tab,路徑 [主機詳細頁, 連線方式](ADR-0029)。
+    public func openConnections(of id: UUID) {
+        pendingConnections = id
         tab = .settings
         sheet = nil
     }
@@ -636,7 +652,7 @@ public struct DeviceApprovalReopen: Equatable, Sendable {
 
 extension TopNavigationModel {
     public struct ADEPageRequest: Equatable, Sendable {
-        public var host: UUID
+        public var host: HostSelection
         public var ade: String
     }
 }

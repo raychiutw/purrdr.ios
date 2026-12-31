@@ -114,6 +114,17 @@ package final class ChatPane {
         navigation?.openAddHost()
     }
 
+    /// Bot 分頁提示的按鈕(#1740):都落在那台主機的設定頁。
+    package func openBotSetup(_ action: BotSetupAction, on host: HostSelection) {
+        switch action {
+        case .toolSetup(let tool): navigation?.openToolSetup(tool, on: host)
+        case .hostService:
+            if case .host(let id) = host { navigation?.openHostService(id) }
+        case .connection:
+            if case .host(let id) = host { navigation?.openConnections(of: id) }
+        }
+    }
+
     package func openToolSetup(_ tool: HostADEs.Tool, of id: UUID) {
         navigation?.openToolSetup(tool, of: id)
     }

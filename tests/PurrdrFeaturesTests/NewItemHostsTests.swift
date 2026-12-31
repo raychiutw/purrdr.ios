@@ -483,3 +483,53 @@ struct NewItemPlusActionTests {
         #expect(NewItemPlusAction.of(kinds: kinds, isReading: isReading) == expected)
     }
 }
+
+@MainActor
+@Suite("Bot 分頁提示:從主機回報的狀態算")
+struct BotSetupModelTests {
+    /// 一台配好對的主機,對話來源照 `demo`。
+    static func model(_ demo: DemoHost) async -> HostsModel {
+        let host = NewItemHostsModelTests.mini
+        let store = MemoryHostStore()
+        store.hosts = [host]
+        let access = HostServiceAccess.ungated(
+            tokens: InMemoryDeviceTokenStore(tokens: [host.id: "token"]),
+            pairing: HostServicePairing.untimed(http: FakeHostServiceHTTP()), deviceName: "iPhone"
+        ) { _, _ in
+            HTTPSHostConnection(transport: DemoHostServiceTransport(host: demo), deviceToken: { "token" })
+        }
+        let model = HostsModel(store: store, demoChannel: InertHostChannel(), hostService: access, makeChannel: ChannelFactory().make)
+        model.load()
+        await model.agentList.load()
+        await model.loadNewItemHosts()
+        return model
+    }
+
+    @Test("裝了沒配對:提示連接;能用:不提示")
+    func promptFollowsTheHost() async throws {
+        let unpaired = await Self.model(DemoHost(hasUnpairedOrca: true))
+        guard case .prompt(let prompt) = unpaired.botSetup else {
+            Issue.record("沒有提示:\(unpaired.botSetup)")
+            return
+        }
+        #expect(prompt.kind == .connect(name: "Orca"))
+        #expect(prompt.rows.map(\.id) == [.host(NewItemHostsModelTests.mini.id)])
+
+        let connected = await Self.model(DemoHost(agentSource: .available))
+        #expect(connected.botSetup == .none)
+    }
+
+    @Test("連接頁、安裝步驟頁與主機服務頁:各自切到設定 tab")
+    func destinations() throws {
+        let host = UUID()
+        let tool = try #require(BotSetupTests.ades(.notInstalled).sourceTool)
+
+        let navigation = TopNavigationModel()
+        navigation.openConnections(of: host)
+        #expect(navigation.pendingConnections == host)
+        #expect(navigation.tab == .settings)
+
+        navigation.openToolSetup(tool, on: .demo)
+        #expect(navigation.pendingADEPage == .init(host: .demo, ade: "orca"))
+    }
+}

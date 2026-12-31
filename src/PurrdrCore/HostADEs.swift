@@ -135,6 +135,11 @@ public struct HostADEs: Sendable, Equatable {
         return hasUsableTool ? .onHost(tools.filter(\.isUsable)) : .setUp(nextStep)
     }
 
+    /// 對話來源的工具(在主機上自己安裝、以配對連結連接):Bot 由它提供。
+    public var sourceTool: Tool? {
+        tools.first { if case .byLink = $0.setup { true } else { false } }
+    }
+
     /// Purrdr 代為安裝、啟動與更新的那個工具。
     public var purrdrManaged: Tool? { tools.first(where: \.startsChats) }
 }

@@ -35,6 +35,7 @@ struct SettingsTab: View {
     /// 要直接開某台主機的 herdr 頁(聊天列表的「完成設定」,#1580);開啟後清掉。
     @Binding var openHerdrHostID: UUID?
     @Binding var openADEPage: TopNavigationModel.ADEPageRequest?
+    @Binding var openConnectionsHostID: UUID?
     /// 要直接開某台主機的詳細頁(`purrdr://settings/host/<id>`);開啟後清掉。
     @Binding var openHostID: UUID?
     /// 要直接開帳號頁(點了每日上限通知);開啟後清掉。
@@ -124,6 +125,8 @@ struct SettingsTab: View {
         .onAppear(perform: openPendingADE)
         .onChange(of: openHerdrHostID) { openPendingHerdr() }
         .onChange(of: openADEPage) { openPendingADE() }
+        .onAppear(perform: openPendingConnections)
+        .onChange(of: openConnectionsHostID) { openPendingConnections() }
         .onAppear(perform: openPendingHost)
         .onChange(of: openHostID) { openPendingHost() }
         .onAppear(perform: openPendingAccount)
@@ -460,9 +463,17 @@ struct SettingsTab: View {
     private func openPendingADE() {
         guard let request = openADEPage else { return }
         openADEPage = nil
-        guard hosts.canOpenInSettings(request.host) else { return }
+        guard hosts.settingsHostSelections.contains(request.host) else { return }
         closeModals()
-        flow.path = [.host(.host(request.host)), .ade(.host(request.host), request.ade)]
+        flow.path = [.host(request.host), .ade(request.host, request.ade)]
+    }
+
+    private func openPendingConnections() {
+        guard let id = openConnectionsHostID else { return }
+        openConnectionsHostID = nil
+        guard hosts.canOpenInSettings(id) else { return }
+        closeModals()
+        flow.path = [.host(.host(id)), .connectionMethods(id)]
     }
 
     private func openPendingAccount() {

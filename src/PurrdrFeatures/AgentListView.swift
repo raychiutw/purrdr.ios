@@ -19,15 +19,23 @@ package struct ChatTopBarActions {
     var newItem: (NewItemKind) -> Void
     /// 還有主機在讀,可能多出別的種類。
     var isReadingNewItems: (ChatListKind) -> Bool
+    /// Bot 分頁沒有主機能用 Bot 時的提示(#1740)。
+    var botSetup: () -> BotSetup
+    /// 提示開著時持續讀各主機的工具清單,在主機上做完步驟就跟著換。
+    var watchBotSetup: () async -> Void
 
     package init(
         newChat: @escaping () -> Void, newChatInWorkspace: @escaping (HostSelection, String) -> Void,
         canNewChatInWorkspace: @escaping (HostSelection) -> Bool, addHost: @escaping () -> Void,
         newItems: @escaping (ChatListKind) -> [NewItemKind] = { _ in [] },
         newItem: @escaping (NewItemKind) -> Void = { _ in },
-        isReadingNewItems: @escaping (ChatListKind) -> Bool = { _ in false }
+        isReadingNewItems: @escaping (ChatListKind) -> Bool = { _ in false },
+        botSetup: @escaping () -> BotSetup = { .none },
+        watchBotSetup: @escaping () async -> Void
     ) {
         self.isReadingNewItems = isReadingNewItems
+        self.botSetup = botSetup
+        self.watchBotSetup = watchBotSetup
         self.newItems = newItems
         self.newItem = newItem
         self.newChat = newChat
@@ -228,6 +236,29 @@ public struct AgentListView: View {
 
     @ViewBuilder
     private var listState: some View {
+        switch shownBotSetup {
+        case .none: chatState
+        case .reading: loadingList
+        case .prompt(let prompt):
+            BotSetupEmptyState(prompt: prompt) { window?.openBotSetup($0, on: $1) }
+                .pullToReload(reload)
+                .task(id: scenePhase == .active) {
+                    if scenePhase == .active { await topBarActions.watchBotSetup() }
+                }
+        }
+    }
+
+    /// 只有 Bot 分頁、一個 Bot 都沒有、也有主機和網路時才看提示;其餘照分頁內容。
+    private var shownBotSetup: BotSetup {
+        guard kind == .bots, !model.hasAgents(in: .bots) else { return .none }
+        switch model.content(in: kind) {
+        case .noHosts, .offline: return .none
+        default: return topBarActions.botSetup()
+        }
+    }
+
+    @ViewBuilder
+    private var chatState: some View {
         switch model.content(in: kind) {
         case .loading:
             loadingList

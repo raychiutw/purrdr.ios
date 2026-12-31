@@ -191,6 +191,17 @@
         }
       }
     },
+    "%@ isn’t connected yet." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 還沒連接。"
+          }
+        }
+      }
+    },
     "%@ isn’t installed on this host yet." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3378,6 +3389,17 @@
         }
       }
     },
+    "Bots remember what you tell them and can work on a schedule." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bot 會記得你交代過的事，也能自己定時做事。"
+          }
+        }
+      }
+    },
     "Branch" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5035,6 +5057,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "確認是你本人以開啟 App 鎖。"
+          }
+        }
+      }
+    },
+    "Connect %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連接 %@"
+          }
+        }
+      }
+    },
+    "Connect %@ to Use Bots" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連接 %@ 就能使用 Bot"
           }
         }
       }
@@ -10079,6 +10123,28 @@
         }
       }
     },
+    "Install %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "安裝 %@"
+          }
+        }
+      }
+    },
+    "Install %@ to Use Bots" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "安裝 %@ 就能使用 Bot"
+          }
+        }
+      }
+    },
     "Install Homebrew first if that Mac doesn’t have it." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14091,6 +14157,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打開聊天"
+          }
+        }
+      }
+    },
+    "Open Connection Settings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打開連線設定"
           }
         }
       }
@@ -18144,6 +18221,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "設定這台主機"
+          }
+        }
+      }
+    },
+    "Set Up a Host to Use Bots" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完成主機設定就能使用 Bot"
           }
         }
       }
@@ -23216,6 +23304,28 @@
         }
       }
     },
+    "This device can only view this host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置只能查看這台主機。"
+          }
+        }
+      }
+    },
+    "This device can only view. Do this from a device with full access." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置只能查看。請用有完整權限的裝置操作。"
+          }
+        }
+      }
+    },
     "This device can’t change the host. These switches only affect this phone." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -23234,6 +23344,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這支裝置無法產生金鑰。請匯入金鑰或改用密碼。"
+          }
+        }
+      }
+    },
+    "This device can’t open that host yet." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置還打不開那台主機。"
           }
         }
       }
@@ -25890,6 +26011,17 @@
         }
       }
     },
+    "Turn On a Host to Use Bots" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打開主機就能使用 Bot"
+          }
+        }
+      }
+    },
     "Turn automatic updates off." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -25963,6 +26095,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開啟這台主機的通知後才會顯示。"
+          }
+        }
+      }
+    },
+    "Turn on the host and check that it’s online." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打開主機，確認它有連上網路。"
           }
         }
       }
@@ -26319,6 +26462,17 @@
         }
       }
     },
+    "Update Host Service" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新主機服務"
+          }
+        }
+      }
+    },
     "Update Needed" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -26447,6 +26601,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "更新主機服務才能管理檔案"
+          }
+        }
+      }
+    },
+    "Update the Host Service to Use Bots" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新主機服務就能使用 Bot"
           }
         }
       }
