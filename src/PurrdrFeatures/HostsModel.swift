@@ -1693,7 +1693,7 @@ public final class HostsModel {
             version: HostServiceRequirement.minimumVersion.description, update: HostServiceUpdates.commands(installed: installed))
     }
 
-    private func hostServiceVersion(of host: HostSelection) -> HostServiceVersion? {
+    func hostServiceVersion(of host: HostSelection) -> HostServiceVersion? {
         guard case .host(let id) = host else { return nil }
         return state(for: id).parsedHostServiceVersion
     }

@@ -125,6 +125,8 @@ extension NewItemPlan {
 public final class CreationCatalogModel {
     public private(set) var catalog: CreationCatalog?
     public private(set) var isLoaded = false
+    /// 最近一次是讀失敗(和主機沒有這項能力的 `nil` 分開)。
+    public private(set) var lastReadFailed = false
     public let creator: any SourceCreating
 
     public init(creator: any SourceCreating) {
@@ -135,9 +137,12 @@ public final class CreationCatalogModel {
     public func load() async {
         do {
             catalog = try await creator.creationCatalog()
+            lastReadFailed = false
         } catch is CancellationError {
             return
-        } catch {}
+        } catch {
+            lastReadFailed = true
+        }
         isLoaded = true
     }
 

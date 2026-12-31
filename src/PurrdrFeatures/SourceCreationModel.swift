@@ -398,6 +398,19 @@ public final class SourceCreationModel {
         !trimmedName.isEmpty || !trimmedMessage.isEmpty || !trimmedWorkspaceName.isEmpty || !members.isEmpty
     }
 
+    var draft: NewItemDraft {
+        kind == .project ? NewItemDraft(message: message, newWorkspaceName: newWorkspaceName) : NewItemDraft(name: name)
+    }
+
+    func apply(_ draft: NewItemDraft) {
+        if kind == .project {
+            message = draft.message ?? message
+            newWorkspaceName = draft.newWorkspaceName ?? newWorkspaceName
+        } else {
+            name = draft.name ?? name
+        }
+    }
+
     private var item: CreationRequest.Item? {
         let agent = agents.first { $0.id == agentID }?.id
         let sentModel = modelChoices.contains { $0.value == model } ? model : nil

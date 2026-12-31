@@ -290,6 +290,16 @@ public final class NewChatModel {
         [folder, workspaceName, tabName, message].contains { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     }
 
+    var draft: NewItemDraft {
+        NewItemDraft(message: message, workspaceName: workspaceName, tabName: tabName)
+    }
+
+    func apply(_ draft: NewItemDraft) {
+        message = draft.message ?? message
+        workspaceName = draft.workspaceName ?? workspaceName
+        tabName = draft.tabName ?? tabName
+    }
+
     private var trimmedFolder: String {
         // 既有 Workspace:沿用它的工作目錄(續接過去的聊天要用它)。
         if let selectedWorkspace { return selectedWorkspace.folder ?? "" }
