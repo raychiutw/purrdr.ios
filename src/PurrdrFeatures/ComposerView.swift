@@ -469,7 +469,7 @@ struct ComposerStopButton: View {
         .disabled(model.isStoppingSubagent)
         .accessibilityLabel(Text("Stop \(model.agentName)"))
         .accessibilityHint(model.isStoppingSubagent
-            ? Text("Stopping one subagent…")
+            ? Text("Stopping one background agent…")
             : model.features.forceQuit
             ? Text("Interrupts the agent’s current turn. Touch and hold for Force Quit.")
             : Text("Interrupts the agent’s current turn."))
