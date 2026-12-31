@@ -57,24 +57,6 @@ struct HostPickerModelTests {
         #expect(shell.selection == .demo)
     }
 
-    @Test("表單有輸入時換主機:先等確認;確認才換,取消不換")
-    func switchingWithInputAsksFirst() {
-        let picker = HostPickerModel.newChat(options: Self.options, currentHost: Self.mac, selection: Self.mac)
-
-        picker.choose(Self.mac, discardsInput: true)
-        #expect(picker.pendingSelection == nil)
-
-        picker.choose(Self.linux, discardsInput: true)
-        #expect(picker.selection == Self.mac)
-        #expect(picker.pendingSelection == Self.linux)
-        picker.cancelPendingSelection()
-        #expect(picker.pendingSelection == nil && picker.selection == Self.mac)
-
-        picker.choose(Self.linux, discardsInput: true)
-        picker.confirmPendingSelection()
-        #expect(picker.pendingSelection == nil && picker.selection == Self.linux)
-    }
-
     @Test("選不在選項裡的主機不採用、不記住")
     func selectingUnlistedHostIsIgnored() {
         let store = InMemoryHostPickerStore()

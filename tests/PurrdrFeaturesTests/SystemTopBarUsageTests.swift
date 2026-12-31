@@ -104,17 +104,19 @@ struct FilesPushUsageTests {
     }
 }
 
-/// 新增聊天與登入 Shell:新增聊天是 push、選主機是右上電腦圖示選單,沒有標題膠囊(#621、spec #612)。
+/// 新增聊天是 push、電腦是表單第一格(#1741);登入 Shell 用右上電腦圖示選單,沒有標題膠囊(#621、spec #612)。
 @Suite("新增聊天 push 與選主機選單")
 struct NewChatPushUsageTests {
-    @Test("標題膠囊 SheetHostPicker 不存在,新增聊天與登入 Shell 用右上電腦圖示選單")
+    @Test("標題膠囊 SheetHostPicker 不存在;新增聊天的電腦在表單第一格,登入 Shell 用右上電腦圖示選單")
     func hostPickerIsToolbarMenu() throws {
         for file in SourceScan.files(.features) {
             #expect(!file.contains("*SheetHostPicker*"), "\(file.name) 還在用標題膠囊選主機")
         }
         #expect(try SourceScan.file("HostPickerViews.swift").contains("struct HostMenuButton"))
         let chat = try SourceScan.file("NewChatView.swift")
-        #expect(chat.contains("HostMenuButton("))
+        #expect(chat.contains("NewItemComputerSection("))
+        #expect(!chat.contains("HostMenuButton("), "新增表單右上沒有主機切換(#1741)")
+        #expect(!(try SourceScan.file("SourceCreationView.swift")).contains("HostMenuButton("))
         #expect(!chat.contains("placement: .principal"), "新增聊天標題用系統大標題,不放自畫的主機鈕")
         #expect(try SourceScan.file("PaneTerminalView.swift").contains("HostMenuButton("))
     }

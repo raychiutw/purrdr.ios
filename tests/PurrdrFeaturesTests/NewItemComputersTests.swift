@@ -91,6 +91,14 @@ struct NewItemComputerListTests {
         #expect(Self.list([(Self.mini, .reading)]).computers.isEmpty)
     }
 
+    @Test("選好的那一台一直列著,就算正在重新讀取;順序不變")
+    func selectedRowStays() {
+        let list = Self.list([(Self.mini, .reading), (Self.station, .available), (Self.book, .absent)])
+
+        #expect(list.rows(selected: Self.mini).map(\.id) == [Self.mini, Self.station])
+        #expect(list.rows(selected: nil).map(\.id) == [Self.station])
+    }
+
     struct Case: CustomTestStringConvertible, Sendable {
         var name: String
         var supports: [(HostSelection, NewItemSupport)]
@@ -129,7 +137,7 @@ struct NewItemPageModelTests {
 
     static func chat() -> NewChatModel {
         NewChatModel(
-            launcher: NewChatLauncher(client: HerdrClient(channel: FakeHost()), folders: StubNewChatFolders()),
+            launcher: NewChatLauncher(client: HerdrClient(connection: FakeHostConnection()), folders: StubNewChatFolders()),
             folders: StubNewChatFolders())
     }
 
@@ -155,6 +163,17 @@ struct NewItemPageModelTests {
         #expect(page.selection == Self.mini)
         #expect(page.chatForm(on: Self.mini) === form)
         #expect(form.message == "整理發版說明")
+    }
+
+    @Test("開著哪一種新增,換電腦、換到不能開表單的電腦都不變")
+    func kindStaysAcrossHosts() {
+        let page = NewItemPageModel(preselected: Self.mini)
+        #expect(page.heldKind == nil)
+        page.hold(source: Self.source(.bot), on: Self.mini)
+
+        _ = page.select(Self.station)
+
+        #expect(page.heldKind == .bot)
     }
 
     @Test("選好的電腦從清單上刪掉了:重新選")
@@ -198,13 +217,13 @@ struct NewItemPageModelTests {
     func switchingKeepsSourceName(_ kind: CreationKind) {
         let page = NewItemPageModel(preselected: Self.mini)
         let old = Self.source(kind)
-        page.hold(source: old, choice: .source(sourceID: "nimbus", kind: kind), on: Self.mini)
+        page.hold(source: old, on: Self.mini)
         old.name = "值班員"
         old.toggleMember("docs")
 
         let released = page.select(Self.station)
         let new = Self.source(kind)
-        page.hold(source: new, choice: .source(sourceID: "nimbus", kind: kind), on: Self.station)
+        page.hold(source: new, on: Self.station)
 
         #expect(released === old)
         #expect(new.name == "值班員")

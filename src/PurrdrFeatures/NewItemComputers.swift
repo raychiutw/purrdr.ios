@@ -172,28 +172,33 @@ public struct NewItemComputerList: Equatable, Sendable {
         case none
     }
 
-    /// 有對應工具的電腦。
-    public private(set) var computers: [NewItemComputer] = []
-    private var reading: Set<HostSelection> = []
-    /// 清單上所有電腦(含沒有工具的):選好的那台還在不在看它。
-    package private(set) var known: Set<HostSelection> = []
-
-    public var isReading: Bool { !reading.isEmpty }
+    private var entries: [(host: HostOption, support: NewItemSupport)]
 
     public init(_ supports: [(host: HostOption, support: NewItemSupport)]) {
-        for (host, support) in supports {
-            known.insert(host.id)
-            switch support {
-            case .available: computers.append(NewItemComputer(host: host))
-            case .unavailable(let reason): computers.append(NewItemComputer(host: host, reason: reason))
-            case .reading: reading.insert(host.id)
-            case .absent: break
+        entries = supports
+    }
+
+    /// 有對應工具的電腦。
+    public var computers: [NewItemComputer] { rows(selected: nil) }
+
+    /// 畫面列的電腦:有對應工具的,加上選好的那一台(正在重讀時也不消失)。
+    public func rows(selected: HostSelection?) -> [NewItemComputer] {
+        entries.compactMap { entry in
+            switch entry.support {
+            case .available: NewItemComputer(host: entry.host)
+            case .unavailable(let reason): NewItemComputer(host: entry.host, reason: reason)
+            case .reading, .absent: entry.host.id == selected ? NewItemComputer(host: entry.host) : nil
             }
         }
     }
 
+    /// 清單上所有電腦(含沒有工具的):選好的那台還在不在看它。
+    package var known: Set<HostSelection> { Set(entries.map(\.host.id)) }
+
+    public var isReading: Bool { entries.contains { $0.support == .reading } }
+
     public static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.computers == rhs.computers && lhs.reading == rhs.reading && lhs.known == rhs.known
+        lhs.entries.map(\.host) == rhs.entries.map(\.host) && lhs.entries.map(\.support) == rhs.entries.map(\.support)
     }
 
     /// 能選的電腦,照清單順序。
@@ -201,7 +206,7 @@ public struct NewItemComputerList: Equatable, Sendable {
 
     /// 預設選哪一台:目前主機;它不能用就第一台能用的。目前主機還在讀就等它,不先跳到別台。
     public func pick(preferred: HostSelection) -> Pick {
-        if reading.contains(preferred) { return .reading }
+        if entries.contains(where: { $0.host.id == preferred && $0.support == .reading }) { return .reading }
         if usable.contains(preferred) { return .host(preferred) }
         if let first = usable.first { return .host(first) }
         return isReading ? .reading : .none
@@ -233,8 +238,10 @@ struct NewItemDraft: Equatable {
 @Observable
 public final class NewItemPageModel {
     public private(set) var selection: HostSelection?
+    /// 這一頁開的是哪一種:清單晚到、重讀、換電腦都不換。
+    public private(set) var heldKind: NewItemKind?
     private var chat: (host: HostSelection, model: NewChatModel)?
-    private var source: (host: HostSelection, choice: NewItemChoice, model: SourceCreationModel)?
+    private var source: (host: HostSelection, model: SourceCreationModel)?
     private var carried = NewItemDraft()
 
     /// - Parameter preselected: 從某台電腦的 Workspace 按新增時的那一台。
@@ -269,20 +276,24 @@ public final class NewItemPageModel {
         guard chatForm(on: host) == nil else { return }
         model.apply(carried)
         chat = (host, model)
+        heldKind = .chat
     }
 
-    public func hold(source model: SourceCreationModel, choice: NewItemChoice, on host: HostSelection) {
-        guard sourceForm(on: host, choice: choice) == nil else { return }
+    public func hold(source model: SourceCreationModel, on host: HostSelection) {
+        guard sourceForm(on: host, kind: model.kind) == nil else { return }
         // 結果不明的那一份原樣回來:內容與請求要對得上。
         if !model.mayAlreadyBeCreated, !model.holdsNotice { model.apply(carried) }
-        source = (host, choice, model)
+        source = (host, model)
+        heldKind = NewItemKind(model.kind)
     }
 
     public func chatForm(on host: HostSelection) -> NewChatModel? {
         chat?.host == host ? chat?.model : nil
     }
 
-    public func sourceForm(on host: HostSelection, choice: NewItemChoice) -> SourceCreationModel? {
-        source?.host == host && source?.choice == choice ? source?.model : nil
+    public func sourceForm(on host: HostSelection, kind: CreationKind) -> SourceCreationModel? {
+        source?.host == host && source?.model.kind == kind ? source?.model : nil
     }
+
+
 }

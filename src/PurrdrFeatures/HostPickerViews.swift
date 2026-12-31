@@ -7,8 +7,6 @@ struct HostSelectionMenu: View {
     var addHost: (() -> Void)?
     /// 選到需要重新確認的主機(#572)時呼叫(帶那台主機的 id):主機 tab 開編輯頁走確認流程。
     var reconfirm: ((UUID) -> Void)?
-    /// 換主機會丟掉輸入:先記下選擇,由掛選單的畫面確認。
-    var discardsInput = false
 
     var body: some View {
         Picker(selection: selection) {
@@ -28,29 +26,19 @@ struct HostSelectionMenu: View {
 
     private var selection: Binding<HostSelection> {
         Binding { model.selection } set: { host in
-            if let id = model.choose(host, discardsInput: discardsInput) { reconfirm?(id) }
+            if let id = model.choose(host) { reconfirm?(id) }
         }
     }
 }
 
-/// 新增聊天與登入 Shell 右上的電腦圖示選單(#621):選這個畫面用哪一台主機。全 app 選主機只有這一種長相
-/// (同頂列的電腦圖示),系統工具列按鈕、不自畫膠囊。
+/// 登入 Shell 右上的電腦圖示選單(#621):選這個畫面用哪一台主機,同頂列的電腦圖示,系統工具列按鈕、不自畫膠囊。
 struct HostMenuButton: View {
     let model: HostPickerModel
     let identifier: String
-    /// 這一頁是表單時:換主機會丟掉輸入,和返回鈕用同一句話確認。
-    var discard: DiscardInput?
-
-    struct DiscardInput {
-        let hasInput: Bool
-        let title: LocalizedStringKey
-        var warning: LocalizedStringKey?
-        var action: () -> Void = {}
-    }
 
     var body: some View {
         Menu {
-            HostSelectionMenu(model: model, discardsInput: discard?.hasInput == true)
+            HostSelectionMenu(model: model)
         } label: {
             Image(systemName: "desktopcomputer")
         }
@@ -58,19 +46,6 @@ struct HostMenuButton: View {
         .iconMonochrome()
         .accessibilityLabel(Text("Host: \(name)"))
         .accessibilityIdentifier(identifier)
-        .confirmationDialog(
-            discard?.title ?? "Discard what you entered?",
-            isPresented: Binding { model.pendingSelection != nil } set: { if !$0 { model.cancelPendingSelection() } },
-            titleVisibility: .visible
-        ) {
-            Button("Discard", role: .destructive) {
-                discard?.action()
-                model.confirmPendingSelection()
-            }
-            Button("Keep Editing", role: .cancel) {}
-        } message: {
-            if let warning = discard?.warning { Text(warning) }
-        }
     }
 
     private var name: String { model.selectedOption?.name ?? "" }

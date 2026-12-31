@@ -96,13 +96,15 @@ struct LaunchEnvironment {
 
 /// Demo 的示範主機(#34,App Review 也看得到):「Studio Mac」(內容同 Demo 主機)與一律連不上的「Build Box」,
 /// 演出多主機合併列表與連線中斷。只在 Demo 主機出現在列表時出現,不是已存主機。
+/// Demo 主機有示範的對話來源時(只有 UI 測試),Studio Mac 沒有:兩台電腦、一台沒有對應的工具(#1741)。
 @MainActor
 enum DemoCompanions {
     static func make(_ demo: DemoHost) -> [DemoCompanionHost] {
-        [
+        let studio = demo.agentSource == nil ? demo : DemoHost()
+        return [
             DemoCompanionHost(
-                id: UUID(uuidString: "DE300000-0000-4000-8000-000000000001")!, name: "Studio Mac", icon: .macMini, channel: demo,
-                hostService: DemoHostServiceTransport(host: demo)),
+                id: UUID(uuidString: "DE300000-0000-4000-8000-000000000001")!, name: "Studio Mac", icon: .macMini, channel: studio,
+                hostService: DemoHostServiceTransport(host: studio)),
             DemoCompanionHost(
                 id: UUID(uuidString: "DE300000-0000-4000-8000-000000000002")!, name: "Build Box", icon: .rack,
                 channel: DemoUnreachableChannel(), hostService: DemoUnreachableHostServiceTransport()),

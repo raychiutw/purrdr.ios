@@ -8,6 +8,15 @@ public enum NewItemChoice: Hashable, Sendable {
     case source(sourceID: String, kind: CreationKind)
 }
 
+extension NewItemChoice {
+    public var kind: NewItemKind {
+        switch self {
+        case .chat: .chat
+        case .source(_, let kind): NewItemKind(kind)
+        }
+    }
+}
+
 public struct NewItemEntry: Equatable, Sendable, Identifiable {
     public var choice: NewItemChoice
     /// 有值就不能選,畫面寫原因。
@@ -89,17 +98,10 @@ public enum NewItemRoute: Equatable, Sendable {
 extension NewItemPlan {
     /// - Parameters:
     ///   - choice: 「＋」選的那一種。
-    ///   - heldForm: 這台主機上已經開著的表單:清單變了也留著它,輸入的內容才不會不見。
     ///   - isCatalogLoading: 有對話來源、但能新增什麼還沒讀到。
     public static func route(
-        _ plan: NewItemPlan, choice: NewItemChoice?, hasPreselection: Bool, isCatalogLoading: Bool, heldForm: NewItemChoice?
+        _ plan: NewItemPlan, choice: NewItemChoice?, hasPreselection: Bool, isCatalogLoading: Bool
     ) -> NewItemRoute {
-        if let heldForm, choice == nil || choice == heldForm {
-            switch heldForm {
-            case .chat: return .chat
-            case .source(let sourceID, let kind): return .source(sourceID: sourceID, kind: kind)
-            }
-        }
         if isCatalogLoading { return .loading }
         var picked: NewItemChoice?
         if let choice, plan.offers(choice) {
