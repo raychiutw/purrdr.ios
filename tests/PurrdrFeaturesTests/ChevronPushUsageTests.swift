@@ -28,8 +28,8 @@ struct ChevronPushUsageTests {
     @Test("聊天 tab 窄視窗是 NavigationStack(path:),列表不帶 selection")
     func chatsStackUsesPath() throws {
         let top = try SourceScan.file("TopNavigationView.swift")
-        #expect(top.contains("NavigationStack(path: $navigation.chatsPath)"))
-        #expect(!top.contains(".navigationDestination(item: $navigation.selectedChat)"), "item 與 value 不混用")
+        #expect(top.contains("NavigationStack(path: $pane.chatsPath)"))
+        #expect(!top.contains(".navigationDestination(item: $pane.selectedChat)"), "item 與 value 不混用")
         let list = try SourceScan.file("AgentListView.swift")
         #expect(list.contains("window != nil && !pushesChats"), "窄視窗的 List 不能有 selection(push 後第一下返回會被吃掉)")
         #expect(!list.contains("*listSizeClass*"), "推入或選取看視窗層級 size class,列表欄自己的環境值在 split view 欄內可能是 compact")
