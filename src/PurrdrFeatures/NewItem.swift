@@ -8,7 +8,7 @@ public enum NewItemRoute: Equatable, Sendable {
     /// `.chat` 含缺工具時的設定步驟。
     case form(NewItemKind)
     /// 沒經過「＋」選單進來(鍵盤快捷鍵等)、又不只一種可新增:先問。
-    case chooser([NewItemKind])
+    case chooser([NewItemKind], isReading: Bool)
 
     /// 要開哪一種表單;載入中與選單是 `nil`。
     var kind: NewItemKind? {
@@ -27,10 +27,25 @@ public enum NewItemRoute: Equatable, Sendable {
         if let chosen { return .form(chosen) }
         if let held { return .form(held) }
         if hasPreselection { return .form(.chat) }
-        if offered.count > 1 { return .chooser(offered) }
+        // 還在讀時,已知的那幾種先能點,不替使用者決定開哪一種。
+        if offered.count > 1 || (isReading && !offered.isEmpty) { return .chooser(offered, isReading: isReading) }
         if isReading { return .loading }
         // 一種都沒有(只會發生在聊天分頁):原本的新增聊天會說明怎麼設定。
         return .form(offered.first ?? .chat)
+    }
+}
+
+/// 頂列「＋」按下去做什麼。
+public enum NewItemPlusAction: Equatable, Sendable {
+    /// 選單;`isReading` 多一列載入中。
+    case menu([NewItemKind], isReading: Bool)
+    case form(NewItemKind)
+    /// 一種都還不知道:開新增頁,由它說明或載入。
+    case page
+
+    public static func of(kinds: [NewItemKind], isReading: Bool) -> NewItemPlusAction {
+        if kinds.count > 1 || (isReading && !kinds.isEmpty) { return .menu(kinds, isReading: isReading) }
+        return kinds.first.map(NewItemPlusAction.form) ?? .page
     }
 }
 

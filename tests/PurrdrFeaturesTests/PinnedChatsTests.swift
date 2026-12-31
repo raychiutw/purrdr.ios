@@ -12,7 +12,7 @@ struct PinnedChatsTests {
     typealias Fixture = UnreadPinnedTests
 
     static func panes(_ model: MergedAgentListModel) -> [String] {
-        model.pinnedTabs.compactMap { $0.agent.map { "\($0.host.storedValue)/\($0.paneID)" } }
+        model.pinnedTabs(in: .chats).compactMap { $0.agent.map { "\($0.host.storedValue)/\($0.paneID)" } }
     }
 
     @Test("沒有釘選時整組是空的")
@@ -21,7 +21,7 @@ struct PinnedChatsTests {
         let studio = await Fixture.host(Fixture.studio, clock: clock)
         let model = Fixture.merged([studio])
         await model.load()
-        #expect(model.pinnedTabs.isEmpty)
+        #expect(model.pinnedTabs(in: .chats).isEmpty)
     }
 
     @Test("依釘選順序,新釘的排最後(與列表順序、狀態無關)")
@@ -41,7 +41,7 @@ struct PinnedChatsTests {
 
         let host = Fixture.studio.storedValue
         #expect(Self.panes(model) == ["\(host)/w1:pB", "\(host)/w1:p6", "\(host)/w1:pA"])
-        #expect(model.pinnedTabs.allSatisfy { $0.pinnedAt != nil })
+        #expect(model.pinnedTabs(in: .chats).allSatisfy { $0.pinnedAt != nil })
     }
 
     @Test("取消釘選後離開該組;再釘一次排最後")
@@ -91,10 +91,10 @@ struct PinnedChatsTests {
         await model.load()
         studio.source.actions.togglePin(sessionID: Fixture.sessionA)
         studio.source.actions.togglePin(sessionID: Fixture.sessionB)
-        #expect(model.pinnedTabs.count == 2)
+        #expect(model.pinnedTabs(in: .chats).count == 2)
 
         model.query = "zzz-no-such-chat"
-        #expect(model.pinnedTabs.isEmpty)
+        #expect(model.pinnedTabs(in: .chats).isEmpty)
     }
 
     @Test("列內容帶釘選旗標,VoiceOver 念出「已釘選」")
@@ -105,10 +105,10 @@ struct PinnedChatsTests {
         await model.load()
         studio.source.actions.togglePin(sessionID: Fixture.sessionA)
 
-        let pinned = try model.pinnedTabs.element(at: 0)
+        let pinned = try model.pinnedTabs(in: .chats).element(at: 0)
         #expect(ChatRowContent(tab: pinned).isPinned)
         #expect(ChatRowView.accessibilityText(pinned).contains("Pinned"))
-        let other = model.spacesSections.flatMap(\.tabs).first { $0.pinnedAt == nil }!
+        let other = model.spacesSections(in: .chats).flatMap(\.tabs).first { $0.pinnedAt == nil }!
         #expect(!ChatRowContent(tab: other).isPinned)
         #expect(!ChatRowView.accessibilityText(other).contains("Pinned"))
     }
@@ -146,10 +146,10 @@ struct PinnedChatsTests {
         let model = Fixture.merged([studio])
         await model.load()
         model.needsYou.apply(.init(hosts: [.init(host: Fixture.studio, blocked: [.init(paneID: "w1:p6", isMuted: false)])], current: []))
-        #expect(model.chatRows.first?.agent?.paneID == "w1:p6", "未釘選時需要你的排在列表最前(確認測試不是恆真)")
+        #expect(model.chatRows(in: .chats).first?.agent?.paneID == "w1:p6", "未釘選時需要你的排在列表最前(確認測試不是恆真)")
         studio.source.actions.togglePin(sessionID: Fixture.sessionP6)
 
-        #expect(!model.chatRows.contains { $0.agent?.paneID == "w1:p6" }, "釘選後不在排序列表")
+        #expect(!model.chatRows(in: .chats).contains { $0.agent?.paneID == "w1:p6" }, "釘選後不在排序列表")
         #expect(Self.panes(model) == ["\(Fixture.studio.storedValue)/w1:p6"])
     }
 

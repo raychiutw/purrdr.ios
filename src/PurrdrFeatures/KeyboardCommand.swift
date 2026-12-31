@@ -109,7 +109,7 @@ extension KeyboardCommand {
         case .previousAgent: "Previous Agent"
         case .search: "Search"
         case .openTerminal: "Open Terminal"
-        case .newChat: "New Chat"
+        case .newChat: context.tab == .bots ? "New Bot" : "New Chat"
         case .settings: "App Settings…"
         }
     }

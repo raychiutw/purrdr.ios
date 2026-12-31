@@ -93,7 +93,7 @@ public struct SpacesTab: Identifiable, Equatable, Sendable {
     /// 沒有 Workspace 與 Tab 的對話。
     public var isStandalone: Bool { agent?.isStandalone == true }
     /// 這一列在哪個分頁(#1739):看代表 Agent 的種類;只有終端機的列在聊天。
-    public var listKind = ChatListKind.chats
+    public var listKind: ChatListKind { ChatListKind(botKind) }
     /// Bot 分頁第二行的種類;聊天分頁的列是 `nil`。
     var botKind: BotChatKind?
 
@@ -257,7 +257,6 @@ extension AgentListProjection {
             blockedPaneIDs: agents.filter { $0.effectiveStatus == .blocked }.map(\.paneID),
             shellActivity: agents.isEmpty ? pane.flatMap { shellActivity(of: [$0]) } : nil)
         row.botKind = agents.first?.botKind
-        row.listKind = ChatListKind(row.botKind)
         markReadState(&row, agents: agents, source: source, visible: visible)
         return row
     }
@@ -298,8 +297,7 @@ extension AgentListProjection {
                 blockedPaneIDs: tabAgents.filter { $0.effectiveStatus == .blocked }.map(\.paneID),
                 shellActivity: tabAgents.isEmpty ? shellActivity(of: tabPanes) : nil)
             row.botKind = tabAgents.first?.botKind
-            row.listKind = ChatListKind(row.botKind)
-            markReadState(&row, agents: tabAgents, source: source, visible: visible)
+                markReadState(&row, agents: tabAgents, source: source, visible: visible)
             return row
         }
         let known = Set(tabs.map(\.id))

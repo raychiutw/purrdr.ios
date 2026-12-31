@@ -17,13 +17,17 @@ package struct ChatTopBarActions {
     /// 這個分頁的「＋」現在能列的種類(看所有主機,#1739);不只一種是選單。
     var newItems: (ChatListKind) -> [NewItemKind]
     var newItem: (NewItemKind) -> Void
+    /// 還有主機在讀,可能多出別的種類。
+    var isReadingNewItems: (ChatListKind) -> Bool
 
     package init(
         newChat: @escaping () -> Void, newChatInWorkspace: @escaping (HostSelection, String) -> Void,
         canNewChatInWorkspace: @escaping (HostSelection) -> Bool, addHost: @escaping () -> Void,
         newItems: @escaping (ChatListKind) -> [NewItemKind] = { _ in [] },
-        newItem: @escaping (NewItemKind) -> Void = { _ in }
+        newItem: @escaping (NewItemKind) -> Void = { _ in },
+        isReadingNewItems: @escaping (ChatListKind) -> Bool = { _ in false }
     ) {
+        self.isReadingNewItems = isReadingNewItems
         self.newItems = newItems
         self.newItem = newItem
         self.newChat = newChat
@@ -114,9 +118,6 @@ public struct AgentListView: View {
                     .onChange(of: window.reselections) {
                         if let chat = window.selectedChat { model.chatReopened(chat) }
                     }
-                    .onChange(of: window.selectedChat, initial: true) { old, new in
-                        window.reportVisibleChat(new, to: model)
-                    }
             } else {
                 content
                     .navigationDestination(for: ChatRoute.self) { route in
@@ -161,14 +162,15 @@ public struct AgentListView: View {
     private var topBarContent: TopBarContent {
         let filtered = model.currentHost.flatMap { model.hostLabel(of: $0) }
         let newItems = topBarActions.newItems(kind)
+        let isReading = topBarActions.isReadingNewItems(kind)
         let plus = NewItemPlusButton(
-            title: kind == .chats ? "New Chat" : "New Bot", identifier: "toolbar.newChat", kinds: newItems,
+            title: kind.newItemTitle, identifier: "toolbar.newChat", kinds: newItems, isReading: isReading,
             choose: topBarActions.newItem, action: topBarActions.newChat)
         return TopBarContent(
-            tab: kind.tab, title: kind == .chats ? "Chats" : "Bot",
+            tab: kind.tab, title: kind.title,
             hostScope: TopBarHostScope(filteredHostName: filtered?.name),
             hostMenu: AnyView(CurrentHostMenu(list: model, addHost: topBarActions.addHost)),
-            plus: kind == .bots && newItems.isEmpty ? nil : AnyView(plus),
+            plus: kind.alwaysOffersNewItem || !newItems.isEmpty || isReading ? AnyView(plus) : nil,
             search: TopBarContent.Search(text: $model[queryIn: kind], focus: $searchFocused, identifier: "agentList.search", prompt: "Search Tabs, Workspaces, Hosts"))
     }
 
@@ -279,12 +281,7 @@ public struct AgentListView: View {
             .scrollableEmptyState()
             .pullToReload(reload)
         case .empty:
-            ContentUnavailableView(
-                kind == .chats ? "No Agents" : "No Bots",
-                systemImage: kind == .chats ? "bubble.left.and.text.bubble.right" : "person.crop.circle",
-                description: kind == .chats
-                    ? Text("Agents you start on your hosts appear here.") : Text("Bots and bot groups from your hosts appear here.")
-            )
+            ContentUnavailableView(kind.emptyTitle, systemImage: kind.emptySymbol, description: Text(kind.emptyDescription))
             .emptyStateLabels()
             .scrollableEmptyState()
             .pullToReload(reload)
@@ -335,7 +332,7 @@ public struct AgentListView: View {
                     .accessibilityIdentifier("agentList.offlineBanner")
             }
         }
-        let waiting = kind == .chats ? model.hostsNotReady : []
+        let waiting = kind.showsHostSetup ? model.hostsNotReady : []
         if !waiting.isEmpty {
             Section {
                 ForEach(waiting, id: \.host) { waiting in
@@ -443,8 +440,8 @@ public struct AgentListView: View {
             // 系統空狀態(ContentUnavailableView)放在列裡,與下面的「連線中斷」區塊同時出現時也不疊在一起。
             Section {
                 ContentUnavailableView(
-                    kind == .chats ? "No Agents" : "No Bots", systemImage: "bubble.left.and.bubble.right",
-                    description: kind == .chats ? Text("No agents on \(filtered.name).") : Text("No bots on \(filtered.name)."))
+                    kind.emptyTitle, systemImage: "bubble.left.and.bubble.right",
+                    description: kind.noneText(onHost: filtered.name))
                     .emptyStateLabels()
                     .accessibilityIdentifier("agentList.filterEmpty")
                     .clearRow()

@@ -27,13 +27,13 @@ struct WindowDetail: View {
                 }
             }
             .appNavigationBackground()
-            .navigationDestination(isPresented: $pane.isNewChatOpen) {
+            .navigationDestination(isPresented: $pane.isNewItemOpen) {
                 if let newChat { newChat() }
             }
         }
         // 換一個聊天(或版面圖)就整個重建(對話 model、推入的終端機)。
         .id(pane.sidebarSelection)
-        .onChange(of: pane.sidebarSelection) { pane.isNewChatOpen = false }
+        .onChange(of: pane.sidebarSelection) { pane.isNewItemOpen = false }
     }
 }
 

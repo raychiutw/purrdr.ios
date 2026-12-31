@@ -45,9 +45,12 @@ public struct ChatSeenRecord: Codable, Equatable, Sendable {
     /// 還沒看過動態的 Tab key。
     public var unseen: Set<String> = []
 
+    /// 上次知道在 Bot 分頁的 pane:主機還沒讀到、或 Agent 暫時不在快照時,靠它決定落點(#1739)。
+    public var botPanes: Set<String> = []
+
     public init() {}
 
-    private enum CodingKeys: String, CodingKey { case initialized, doneBaselined, known, unseen }
+    private enum CodingKeys: String, CodingKey { case initialized, doneBaselined, known, unseen, botPanes }
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -55,6 +58,14 @@ public struct ChatSeenRecord: Codable, Equatable, Sendable {
         doneBaselined = try c.decodeIfPresent(Bool.self, forKey: .doneBaselined) ?? initialized
         known = try c.decodeIfPresent([String: ChatActivity].self, forKey: .known) ?? [:]
         unseen = try c.decodeIfPresent(Set<String>.self, forKey: .unseen) ?? []
+        botPanes = try c.decodeIfPresent(Set<String>.self, forKey: .botPanes) ?? []
+    }
+
+    /// 主機回報的種類為準;沒回報到的 pane 保留上次知道的。
+    public mutating func remember(_ kinds: [String: ChatListKind]) {
+        for (paneID, kind) in kinds {
+            if kind == .bots { botPanes.insert(paneID) } else { botPanes.remove(paneID) }
+        }
     }
 
     public struct Observed: Equatable, Sendable {
@@ -187,7 +198,10 @@ public final class ChatSeenModel {
         public var tabs: [SpacesTab]
         /// 這台主機的預覽讀完第一輪了(`AgentListModel.previewsAreSettled`);沒讀完時完成的動態不判定。
         public var previewsSettled: Bool
-        public init(host: HostSelection, tabs: [SpacesTab], previewsSettled: Bool = true) {
+        /// 快照裡每個 Agent 的 pane 在哪個分頁。
+        public var paneKinds: [String: ChatListKind]
+        public init(host: HostSelection, tabs: [SpacesTab], previewsSettled: Bool = true, paneKinds: [String: ChatListKind] = [:]) {
+            self.paneKinds = paneKinds
             self.host = host
             self.tabs = tabs
             self.previewsSettled = previewsSettled
@@ -202,6 +216,7 @@ public final class ChatSeenModel {
             updated.observe(input.tabs.map { tab in
                 .init(key: tab.key, activity: ChatActivity(tab: tab), isVisible: Self.isVisible(tab, in: visible))
             }, previewsSettled: input.previewsSettled)
+            updated.remember(input.paneKinds)
             commit(updated, hostKey: hostKey)
         }
     }
@@ -210,6 +225,11 @@ public final class ChatSeenModel {
         if case .pane(let route) = tab.target, visible.contains(route) { return true }
         if let agent = tab.agent { return visible.contains(agent.route) }
         return false
+    }
+
+    /// 這支手機上次知道這個 pane 在 Bot 分頁;沒記過是 `nil`。
+    public func rememberedKind(of route: ChatRoute) -> ChatListKind? {
+        record(route.host.storedValue).botPanes.contains(route.paneID) ? .bots : nil
     }
 
     /// 打開這個聊天:標記已看過。
@@ -260,7 +280,11 @@ extension MergedAgentListModel {
         let tabs = Dictionary(grouping: allTabs, by: \.host)
         return ChatSeenInput(
             hosts: sources.filter { $0.list.snapshot != nil }.map {
-                .init(host: $0.host, tabs: tabs[$0.host] ?? [], previewsSettled: $0.list.previewsAreSettled)
+                .init(
+                    host: $0.host, tabs: tabs[$0.host] ?? [], previewsSettled: $0.list.previewsAreSettled,
+                    paneKinds: Dictionary(
+                        ($0.list.snapshot?.agents ?? []).map { ($0.paneID, ChatListKind($0.botKind)) },
+                        uniquingKeysWith: { first, _ in first }))
             },
             visible: visibleChats)
     }

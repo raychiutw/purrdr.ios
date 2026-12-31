@@ -1,13 +1,13 @@
 import Foundation
 import PurrdrNotificationContent
 
-/// 在某個 Pane 裡被 herdr 偵測到的 coding agent 程序(GLOSSARY「Agent」)。
 /// Bot 分頁的對話種類。
 public enum BotChatKind: Hashable, Sendable {
     case bot
     case botGroup
 }
 
+/// 在某個 Pane 裡被 herdr 偵測到的 coding agent 程序(GLOSSARY「Agent」)。
 public struct Agent: Sendable, Equatable, Identifiable {
     /// Pane id(例如 `w1:pA`)。同一台主機內唯一。
     public var paneID: String

@@ -11,16 +11,16 @@ struct TopNavigationModelTests {
     @Test("建立中離開新增頁(之後又開一次):回來的結果不算這一次,不跳進新聊天")
     func resultAfterLeavingDoesNotOpen() {
         let model = TopNavigationModel()
-        model.openNewChat()
-        let visit = model.newChatVisit
-        model.isNewChatOpen = false
-        #expect(!model.finishNewChat(startedIn: visit))
+        model.openNewItem()
+        let visit = model.pane(.chats).newItemVisit
+        model.pane(.chats).isNewItemOpen = false
+        #expect(!model.pane(.chats).finishNewItem(startedIn: visit))
 
-        model.openNewChat()
-        #expect(!model.finishNewChat(startedIn: visit))
-        #expect(model.isNewChatOpen)
-        #expect(model.finishNewChat(startedIn: model.newChatVisit))
-        #expect(!model.isNewChatOpen)
+        model.openNewItem()
+        #expect(!model.pane(.chats).finishNewItem(startedIn: visit))
+        #expect(model.pane(.chats).isNewItemOpen)
+        #expect(model.pane(.chats).finishNewItem(startedIn: model.pane(.chats).newItemVisit))
+        #expect(!model.pane(.chats).isNewItemOpen)
     }
 
     @Test("深層連結 purrdr://settings 切到設定 tab,收起 sheet,不開帳號 sheet(#852)")
@@ -106,13 +106,13 @@ struct TopNavigationModelTests {
 
         model.startNewChat(inWorkspace: "w2", on: host)
 
-        #expect(model.isNewChatOpen)
+        #expect(model.pane(.chats).isNewItemOpen)
         #expect(model.tab == .chats)
         #expect(model.sheet == nil, "新增聊天是 push,不是 sheet")
-        #expect(model.newChatPreselection == NewChatPreselection(host: host, workspaceID: "w2"))
+        #expect(model.pane(.chats).newItemPreselection == NewChatPreselection(host: host, workspaceID: "w2"))
 
-        model.isNewChatOpen = false
-        #expect(model.newChatPreselection == nil)
+        model.pane(.chats).isNewItemOpen = false
+        #expect(model.pane(.chats).newItemPreselection == nil)
     }
 
     @Test("一般的新增聊天(快捷鍵)沒有預選,並切到聊天 tab")
@@ -120,10 +120,10 @@ struct TopNavigationModelTests {
         let model = TopNavigationModel()
         model.tab = .files
         model.perform(.newChat, visibleAgents: [])
-        #expect(model.isNewChatOpen)
+        #expect(model.pane(.chats).isNewItemOpen)
         #expect(model.tab == .chats)
         #expect(model.sheet == nil)
-        #expect(model.newChatPreselection == nil)
+        #expect(model.pane(.chats).newItemPreselection == nil)
     }
 
     @Test("新增主機…:切到設定 tab 並直接進新增主機引導")
@@ -416,16 +416,18 @@ struct TopNavigationModelTests {
         #expect(model.tab == .settings)
     }
 
-    @Test("同一個聊天重複回報只計一次,離開後不留在「開著」(#641:列表堆疊重建會再觸發一次 initial)")
-    func reportingVisibleChatIsIdempotent() {
-        let window = TopNavigationModel()
-        let list = MergedAgentListModel()
-        let chat = ChatRoute(host: .demo, paneID: "w3:p1")
-        window.reportVisibleChat(chat, to: list)
-        window.reportVisibleChat(chat, to: list)
-        #expect(list.visibleChats == [chat])
-        window.reportVisibleChat(nil, to: list)
-        #expect(list.visibleChats.isEmpty, "重複回報不能讓離開後仍算開著")
+    @Test("同一個聊天重複打開只計一次,離開後不留在「開著」(#641)")
+    func reportingVisibleChatIsIdempotent() async {
+        let (window, hosts) = await BotTabNavigationTests.make()
+        // 導覽只弱持有主機清單。
+        defer { withExtendedLifetime(hosts) {} }
+        let chat = BotTabNavigationTests.chat
+        window.openChat(chat)
+        window.openChat(chat)
+        window.visibleChatMayHaveChanged()
+        #expect(hosts.agentList.visibleChats == [chat])
+        window.back()
+        #expect(hosts.agentList.visibleChats.isEmpty, "重複回報不能讓離開後仍算開著")
     }
 
     // MARK: - 導覽動作(#685)

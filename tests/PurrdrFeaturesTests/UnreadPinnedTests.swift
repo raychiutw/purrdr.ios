@@ -384,7 +384,7 @@ struct UnreadPinnedTests {
         let studio = await Self.host(Self.studio, clock: clock)
         let model = Self.merged([studio])
         await model.load()
-        let tabKeys = { model.spacesSections.flatMap(\.tabs).map(\.key) }
+        let tabKeys = { model.spacesSections(in: .chats).flatMap(\.tabs).map(\.key) }
         #expect(tabKeys().contains("w1:tA"))
 
         await studio.fake.expect(Self.bridge, reply: FakeReply(stdout: Data(#"{"id":"purrdr:tab.close","result":{"type":"ok"}}"#.utf8 + [0x0A]), trigger: .afterStdinLine))

@@ -54,6 +54,7 @@ struct NewItemLabel: View {
 /// 沒經過「＋」選單進來(鍵盤快捷鍵等)、又不只一種可新增:先問要新增什麼。
 struct NewItemChooserView: View {
     let kinds: [NewItemKind]
+    var isReading = false
     let choose: (NewItemKind) -> Void
 
     var body: some View {
@@ -63,6 +64,10 @@ struct NewItemChooserView: View {
                     Button { choose(kind) } label: { NewItemLabel(kind: kind) }
                         .listAction()
                         .accessibilityIdentifier(kind.identifier)
+                }
+                if isReading {
+                    ProgressView("Loading…")
+                        .accessibilityIdentifier("newItem.chooser.loading")
                 }
             }
             .listRow()

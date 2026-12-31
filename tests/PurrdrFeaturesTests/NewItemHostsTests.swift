@@ -456,14 +456,30 @@ struct NewItemRouteTests {
         Case(testDescription: "開著的表單", held: .bot, offered: [.bot, .botGroup], list: .bots, expected: .form(.bot)),
         Case(testDescription: "在此新增聊天", preselected: true, offered: [.chat, .project], expected: .form(.chat)),
         Case(testDescription: "只有一種", offered: [.botGroup], list: .bots, expected: .form(.botGroup)),
-        Case(testDescription: "兩種", offered: [.bot, .botGroup], list: .bots, expected: .chooser([.bot, .botGroup])),
+        Case(testDescription: "兩種", offered: [.bot, .botGroup], list: .bots, expected: .chooser([.bot, .botGroup], isReading: false)),
         Case(testDescription: "聊天分頁一種都沒有:原本的設定引導", expected: .form(.chat)),
-        Case(testDescription: "可能還有別種,先等", offered: [.chat], isReading: true, expected: .loading),
-        Case(testDescription: "已經要問了,不用等", offered: [.chat, .project], isReading: true, expected: .chooser([.chat, .project])),
+        Case(testDescription: "可能還有別種:先給選擇,不直接進唯一已知的表單", offered: [.chat], isReading: true, expected: .chooser([.chat], isReading: true)),
+        Case(testDescription: "一種都還不知道:載入中", isReading: true, expected: .loading),
+        Case(testDescription: "已經要問了,不用等", offered: [.chat, .project], isReading: true, expected: .chooser([.chat, .project], isReading: true)),
     ])
     func route(_ item: Case) {
         #expect(NewItemRoute.of(
             chosen: item.chosen, held: item.held, hasPreselection: item.preselected, offered: item.offered,
             isReading: item.isReading) == item.expected)
+    }
+}
+
+/// 頂列「＋」按下去做什麼。
+@Suite("新增:「＋」")
+struct NewItemPlusActionTests {
+    @Test("還在讀就不直接進唯一已知的表單;讀完只有一種才直接進", arguments: [
+        ([NewItemKind.bot], false, NewItemPlusAction.form(.bot)),
+        ([.bot], true, .menu([.bot], isReading: true)),
+        ([.bot, .botGroup], false, .menu([.bot, .botGroup], isReading: false)),
+        ([], true, .page),
+        ([], false, .page),
+    ])
+    func action(kinds: [NewItemKind], isReading: Bool, expected: NewItemPlusAction) {
+        #expect(NewItemPlusAction.of(kinds: kinds, isReading: isReading) == expected)
     }
 }

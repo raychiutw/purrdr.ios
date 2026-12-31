@@ -39,6 +39,7 @@ public final class TopNavigationModel {
             guard tab != oldValue else { return }
             if let kind = tab.chatListKind { chatKind = kind }
             paneNavigated()
+            visibleChatMayHaveChanged()
         }
     }
     /// 目前(或最後一次)在哪個聊天分頁;下面沒指明分頁的屬性都是它的。
@@ -92,18 +93,6 @@ public final class TopNavigationModel {
         set { current.selectedChat = newValue }
     }
 
-    var selectedLayout: SpacesLayoutRoute? {
-        get { current.selectedLayout }
-        set { current.selectedLayout = newValue }
-    }
-
-    var sidebarSelection: SidebarSelection? {
-        get { current.sidebarSelection }
-        set { current.sidebarSelection = newValue }
-    }
-
-    var reselections: Int { current.reselections }
-
     package var chatsPath: [ChatsDestination] {
         get { current.chatsPath }
         set { current.chatsPath = newValue }
@@ -117,38 +106,27 @@ public final class TopNavigationModel {
         }
     }
 
-    public var isNewChatOpen: Bool {
-        get { current.isNewChatOpen }
-        set { current.isNewChatOpen = newValue }
-    }
-    public var newChatVisit: Int { current.newChatVisit }
-    public var newChatPreselection: NewChatPreselection? {
-        get { current.newChatPreselection }
-        set { current.newChatPreselection = newValue }
-    }
-    public var newItemChoice: NewItemKind? {
-        get { current.newItemChoice }
-        set { current.newItemChoice = newValue }
-    }
-    public func finishNewChat(startedIn visit: Int) -> Bool { current.finishNewChat(startedIn: visit) }
+    // MARK: - 正開著的聊天
 
-    public var isSearchFocused: Bool {
-        get { current.isSearchFocused }
-        set { current.isSearchFocused = newValue }
-    }
-    public var openedTerminal: ChatRoute? {
-        get { current.openedTerminal }
-        set { current.openedTerminal = newValue }
-    }
-    public var conversationPanelToggleCount: Int { current.conversationPanelToggleCount }
-
-    /// 要求目前的聊天開關面板(快捷鍵用)。
-    public func toggleConversationPanel() {
-        current.toggleConversationPanel()
+    /// 畫面上看得到的那個聊天:選中的分頁開著的那一個。不在聊天分頁、或被新增頁蓋住時沒有。
+    /// 「正開著」只由這裡決定,畫面不各自回報。
+    package var visibleChat: ChatRoute? {
+        guard let kind = tab.chatListKind else { return nil }
+        let pane = pane(kind)
+        return pane.isNewItemOpen ? nil : pane.selectedChat
     }
 
-    package func reportVisibleChat(_ chat: ChatRoute?, to list: MergedAgentListModel) {
-        current.reportVisibleChat(chat, to: list)
+    /// 這個視窗已經回報給列表「開著」的聊天:換了才記上一個離開、新的出現,同一個聊天只計一次(#641)。
+    @ObservationIgnored private var reportedChat: ChatRoute?
+
+    /// 分頁、選取或新增頁變了就呼叫。
+    func visibleChatMayHaveChanged() {
+        guard !isMovingChat, let list = hosts?.agentList else { return }
+        let chat = visibleChat
+        guard chat != reportedChat else { return }
+        if let reportedChat { list.chatDisappeared(reportedChat) }
+        if let chat { list.chatAppeared(chat) }
+        reportedChat = chat
     }
 
     // MARK: - 導覽動作(#685)
@@ -192,16 +170,27 @@ public final class TopNavigationModel {
     }
 
     /// 冷啟動的通知、還原上次的聊天:打開時還不知道種類,知道了就移到它的分頁。這不算使用者導覽。
+    /// 不換掉使用者正在看的:那個聊天沒在看,而目標分頁正顯示中或已經開著別的聊天時,只把它從原分頁收掉。
     package func placeSelectedChats() {
         guard let chat = misplacedChat, let source = pane(showing: chat), let kind = listKind(of: chat) else { return }
-        let terminal = source.openedTerminal
+        let target = pane(kind)
         let isShown = tab.chatListKind == source.kind
-        isMovingChat = true
-        defer { isMovingChat = false }
-        source.selectedChat = nil
-        if isShown { tab = kind.tab } else if chatKind == source.kind { chatKind = kind }
-        pane(kind).selectedChat = chat
-        pane(kind).openedTerminal = terminal
+        if !isShown, tab == kind.tab || (target.selectedChat != nil && target.selectedChat != chat) {
+            isMovingChat = true
+            source.selectedChat = nil
+            isMovingChat = false
+            hosts?.recordOpenChat(from: chat, to: nil)
+        } else {
+            let terminal = source.openedTerminal
+            isMovingChat = true
+            // 先開在目標分頁、切過去,最後才清原分頁:畫面上的聊天不會先退回列表。
+            target.selectedChat = chat
+            target.openedTerminal = terminal
+            if isShown { tab = kind.tab } else if chatKind == source.kind, tab.chatListKind == nil { chatKind = kind }
+            source.selectedChat = nil
+            isMovingChat = false
+        }
+        visibleChatMayHaveChanged()
     }
 
     @ObservationIgnored private var isMovingChat = false
@@ -287,8 +276,11 @@ public final class TopNavigationModel {
     }
 
     func chatSelectionChanged(from old: ChatRoute?, to new: ChatRoute?) {
-        hosts?.recordOpenChat(from: old, to: new)
-        if !isMovingChat { restoration.selectionChanged(to: new) }
+        if !isMovingChat {
+            hosts?.recordOpenChat(from: old, to: new)
+            restoration.selectionChanged(to: new)
+        }
+        visibleChatMayHaveChanged()
     }
 
     /// 快照能下結論(聊天在,或清單完整而確定不在)才停;herdr 或來源還沒就緒、主機連不上就跟著即時更新繼續看,
@@ -478,19 +470,19 @@ public final class TopNavigationModel {
     }
 
     /// 「＋」與快捷鍵:切到那一種的聊天分頁,把新增頁推進來(#621)。沒指定種類時照目前的聊天分頁。
-    public func openNewChat(_ choice: NewItemKind? = nil) {
+    public func openNewItem(_ choice: NewItemKind? = nil) {
         let kind = choice?.listKind ?? tab.chatListKind ?? .chats
         // Bot 分頁上沒有任何主機能新增時,快捷鍵不做事(那裡也沒有「＋」)。
-        if choice == nil, kind == .bots, hosts?.newItemKinds(in: .bots).isEmpty == true { return }
+        if choice == nil, !kind.alwaysOffersNewItem, hosts?.newItemKinds(in: kind).isEmpty == true, hosts?.isReadingNewItemKinds(in: kind) == false { return }
         tab = kind.tab
-        newItemChoice = choice
-        isNewChatOpen = true
+        current.newItemChoice = choice
+        current.isNewItemOpen = true
     }
 
     /// 列長按選單的「在此新增聊天」:推入新增聊天,預選那台主機與 Workspace。
     public func startNewChat(inWorkspace workspaceID: String, on host: HostSelection) {
-        openNewChat(.chat)
-        newChatPreselection = NewChatPreselection(host: host, workspaceID: workspaceID)
+        openNewItem(.chat)
+        current.newItemPreselection = NewChatPreselection(host: host, workspaceID: workspaceID)
     }
 
     /// 執行鍵盤快捷鍵。`visibleAgents` 是列表目前看得到的 Agent,依畫面順序。
@@ -498,16 +490,16 @@ public final class TopNavigationModel {
         switch command {
         case .nextAgent: selectAdjacentAgent(offset: 1, in: visibleAgents)
         case .previousAgent: selectAdjacentAgent(offset: -1, in: visibleAgents)
-        case .search: isSearchFocused = true
-        case .openTerminal: if let selectedChat { openedTerminal = selectedChat }
-        case .newChat: openNewChat()
+        case .search: current.isSearchFocused = true
+        case .openTerminal: if let selectedChat { current.openedTerminal = selectedChat }
+        case .newChat: openNewItem()
         case .settings:
             // 設定 tab(#852):帳號與 App 設定都在裡面。
             tab = .settings
             sheet = nil
         case .showChats, .showBots, .showFiles, .showTraffic, .showSettingsTab:
             if let tab = command.tab { self.tab = tab }
-        case .toggleConversationPanel: toggleConversationPanel()
+        case .toggleConversationPanel: current.toggleConversationPanel()
         case .openInNewWindow:
             // 開視窗要 `openWindow`(畫面的環境值),由 `TopNavigationView` 的 `WindowCommands` 處理。
             break
@@ -647,8 +639,4 @@ extension TopNavigationModel {
         public var host: UUID
         public var ade: String
     }
-}
-
-extension ChatListKind {
-    public var tab: TopLevelTab { self == .chats ? .chats : .bots }
 }

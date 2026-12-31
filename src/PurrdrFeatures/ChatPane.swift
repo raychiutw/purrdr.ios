@@ -126,19 +126,7 @@ package final class ChatPane {
     func clear() {
         chatsPath = []
         selectedChat = nil
-        isNewChatOpen = false
-    }
-
-    /// 這個視窗已經回報給列表「開著」的聊天。列表的 `onChange(initial: true)` 在堆疊重建、路徑變動時會再觸發一次,
-    /// 所以開著與離開的計次以這裡為準,同一個聊天只計一次(#641:否則返回後聊天被當成還開著,「需要你」段落少一列)。
-    private var reportedChat: ChatRoute?
-
-    /// 把選取的聊天回報給列表(冪等):換了才記上一個離開、新的出現。
-    package func reportVisibleChat(_ chat: ChatRoute?, to list: MergedAgentListModel) {
-        guard chat != reportedChat else { return }
-        if let reportedChat { list.chatDisappeared(reportedChat) }
-        if let chat { list.chatAppeared(chat) }
-        reportedChat = chat
+        isNewItemOpen = false
     }
 
     /// 搜尋欄是否有焦點(Command-F)。
@@ -155,23 +143,24 @@ package final class ChatPane {
     }
 
     /// 新增聊天是不是推入在這個分頁上(#621:push,不是 sheet;左上「<」離開)。
-    package var isNewChatOpen = false {
+    package var isNewItemOpen = false {
         didSet {
-            if isNewChatOpen { navigation?.paneNavigated() } else { newChatPreselection = nil; newItemChoice = nil }
-            if oldValue, !isNewChatOpen { newChatVisit &+= 1 }
+            if isNewItemOpen { navigation?.paneNavigated() } else { newItemPreselection = nil; newItemChoice = nil }
+            if oldValue, !isNewItemOpen { newItemVisit &+= 1 }
+            navigation?.visibleChatMayHaveChanged()
         }
     }
     /// 新增頁每離開一次加一:建立中的頁面記下當時的值,結果回來時比對。
-    package private(set) var newChatVisit = 0
-    package var newChatPreselection: NewChatPreselection?
+    package private(set) var newItemVisit = 0
+    package var newItemPreselection: NewChatPreselection?
     /// 「＋」選的那一種(#1712)。
     package var newItemChoice: NewItemKind?
 
     /// 建立成功回來:還在同一次開著的新增頁才收掉它並回傳 `true`(呼叫端打開新聊天);
     /// 使用者已經離開就留在目前的畫面。
-    package func finishNewChat(startedIn visit: Int) -> Bool {
-        guard visit == newChatVisit else { return false }
-        isNewChatOpen = false
+    package func finishNewItem(startedIn visit: Int) -> Bool {
+        guard visit == newItemVisit else { return false }
+        isNewItemOpen = false
         return true
     }
 }

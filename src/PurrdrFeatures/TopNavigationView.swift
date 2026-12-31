@@ -205,7 +205,7 @@ public struct TopNavigationView: View {
             .environment(\.isSplitViewSidebar, true)
             .navigationSplitViewColumnWidth(min: 320, ideal: 380, max: 460)
         } detail: {
-            WindowDetail(hosts: hosts, pane: pane, newChat: { AnyView(newChatPage(pane)) })
+            WindowDetail(hosts: hosts, pane: pane, newChat: { AnyView(newItemPage(pane)) })
         }
     }
 
@@ -223,7 +223,8 @@ public struct TopNavigationView: View {
             addHost: actions.addHost,
             // 在列表的 body 裡讀:清單讀到或變了,「＋」跟著換。
             newItems: { hosts.newItemKinds(in: $0) },
-            newItem: actions.newItem)
+            newItem: actions.newItem,
+            isReadingNewItems: { hosts.isReadingNewItemKinds(in: $0) })
         @Bindable var pane = pane
         let tools = HostToolsAccess(hosts: hosts)
         return AgentListView(
@@ -242,24 +243,24 @@ public struct TopNavigationView: View {
         }
         // 新增聊天從右推入(#621):左上「<」離開;開好後先退回列表再開新聊天。
         // 窄視窗推進列表堆疊;寬視窗推進對話欄的堆疊(`WindowDetail`),所以這裡只在窄視窗開。
-        .navigationDestination(isPresented: sizeClass == .compact ? $pane.isNewChatOpen : .constant(false)) {
-            newChatPage(pane)
+        .navigationDestination(isPresented: sizeClass == .compact ? $pane.isNewItemOpen : .constant(false)) {
+            newItemPage(pane)
         }
     }
 
-    private func newChatPage(_ pane: ChatPane) -> some View {
-        NewChatPage(
-            hosts: hosts, list: pane.kind, preferred: hosts.screens.newChatHost(preferring: pane.newChatPreselection?.host),
-            preselection: pane.newChatPreselection, choice: pane.newItemChoice,
+    private func newItemPage(_ pane: ChatPane) -> some View {
+        NewItemPage(
+            hosts: hosts, list: pane.kind, preferred: hosts.screens.newChatHost(preferring: pane.newItemPreselection?.host),
+            preselection: pane.newItemPreselection, choice: pane.newItemChoice,
             choose: { pane.newItemChoice = $0 },
-            currentVisit: { pane.newChatVisit }
+            currentVisit: { pane.newItemVisit }
         ) {
-            pane.isNewChatOpen = false
+            pane.isNewItemOpen = false
         } onStarted: { workspace, host, unsentMessage, visit in
             // agent 停在啟動問題時沒送的第一則訊息：放進聊天的輸入框，回答後自己送(#272)。
             if let unsentMessage { hosts.member(for: host).keepDraft(unsentMessage, paneID: workspace.rootPaneID) }
             // 建立中就離開的:留在目前的畫面,新聊天出現在列表就好。
-            let stayed = pane.finishNewChat(startedIn: visit)
+            let stayed = pane.finishNewItem(startedIn: visit)
             Task {
                 let route = await hosts.startedChat(workspace, on: host)
                 if stayed { navigation.openChat(route) }
@@ -267,7 +268,7 @@ public struct TopNavigationView: View {
             return stayed
         } setUpTool: { tool, host in
             guard case .host(let id) = host, hosts.canOpenInSettings(id) else { return }
-            pane.isNewChatOpen = false
+            pane.isNewItemOpen = false
             navigation.openToolSetup(tool, of: id)
         }
         .appNavigationBackground()
@@ -427,8 +428,8 @@ final class RootActions {
 
     init(navigation: TopNavigationModel, hosts: HostsModel) {
         openBannerChat = { [weak navigation] in navigation?.openChat($0) }
-        newChat = { [weak navigation] in navigation?.openNewChat() }
-        newItem = { [weak navigation] in navigation?.openNewChat($0) }
+        newChat = { [weak navigation] in navigation?.openNewItem() }
+        newItem = { [weak navigation] in navigation?.openNewItem($0) }
         newChatInWorkspace = { [weak navigation] in navigation?.startNewChat(inWorkspace: $1, on: $0) }
         canNewChatInWorkspace = { [weak hosts] in hosts?.supportsNewChatInWorkspace($0) ?? false }
         addHost = { [weak navigation] in navigation?.openAddHost() }
@@ -442,7 +443,7 @@ final class RootActions {
 }
 
 /// 新增頁(#245、#621、#1741):第一格是主機,換主機就在那台主機重建表單。
-private struct NewChatPage: View {
+private struct NewItemPage: View {
     let hosts: HostsModel
     let list: ChatListKind
     /// 目前主機;推入時記下,預設選它。
@@ -490,8 +491,8 @@ private struct NewChatPage: View {
             switch route {
             case .loading:
                 PageSkeleton(identifier: "newItem.loading")
-            case .chooser(let kinds):
-                NewItemChooserView(kinds: kinds, choose: choose)
+            case .chooser(let kinds, let isReading):
+                NewItemChooserView(kinds: kinds, isReading: isReading, choose: choose)
             case .form(let kind):
                 if let hostList { form(kind, hostList) }
             }

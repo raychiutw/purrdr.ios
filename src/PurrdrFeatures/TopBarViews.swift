@@ -176,18 +176,20 @@ struct TopBarPlusButton: View {
 struct NewItemPlusButton: View {
     let title: LocalizedStringKey
     let identifier: String
-    /// 不只一種才出選單;只有一種直接開它;沒有(聊天分頁)照原本的新增聊天。
     let kinds: [NewItemKind]
+    var isReading = false
     let choose: (NewItemKind) -> Void
     let action: () -> Void
 
     var body: some View {
-        if kinds.count > 1 {
+        switch NewItemPlusAction.of(kinds: kinds, isReading: isReading) {
+        case .menu(let kinds, let isReading):
             Menu {
                 ForEach(kinds, id: \.self) { kind in
                     Button { choose(kind) } label: { NewItemLabel(kind: kind) }
                         .accessibilityIdentifier(kind.identifier)
                 }
+                if isReading { Button("Loading…") {}.disabled(true) }
             } label: {
                 Image(systemName: "plus")
                     .brandSolidLabel()
@@ -197,10 +199,10 @@ struct NewItemPlusButton: View {
             .buttonBorderShape(.circle)
             .accessibilityLabel(Text(title))
             .accessibilityIdentifier(identifier)
-        } else {
-            TopBarPlusButton(title: title, identifier: identifier) {
-                if let only = kinds.first { choose(only) } else { action() }
-            }
+        case .form(let kind):
+            TopBarPlusButton(title: title, identifier: identifier) { choose(kind) }
+        case .page:
+            TopBarPlusButton(title: title, identifier: identifier, action: action)
         }
     }
 }

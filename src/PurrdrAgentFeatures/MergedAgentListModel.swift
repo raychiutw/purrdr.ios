@@ -187,7 +187,7 @@ public final class MergedAgentListModel {
     public var loadingRowCount: Int { SkeletonLoading.rowCount(lastCount: skeletonRowCounts.load(.agentList)) }
 
     /// 列表有列時記住列數,下次冷啟動的骨架照這個數量。
-    public func rememberRowCount() { rememberRowCount(of: spacesSections) }
+    public func rememberRowCount() { rememberRowCount(of: spacesSections(in: .chats)) }
 
     /// 列的總數(骨架列數與「列數變了」的判斷共用)。
     public static func rowCount(of sections: [SpacesSection]) -> Int { sections.reduce(0) { $0 + $1.tabs.count } }
@@ -315,11 +315,13 @@ public final class MergedAgentListModel {
         }
     }
 
-    /// 這個聊天(或終端機)在哪個分頁;列表還沒讀到它時是 `nil`。
+    /// 這個聊天(或終端機)在哪個分頁,唯一的判斷處:主機回報的 Agent 為準;沒有 Agent(還沒讀到、暫時消失)時用上次知道的;
+    /// 都沒有時終端機屬聊天分頁,其餘是 `nil`。
     public func listKind(of route: ChatRoute) -> ChatListKind? {
-        guard let snapshot = snapshot(for: route.host) else { return nil }
-        if let agent = snapshot.agents.first(where: { $0.paneID == route.paneID }) { return ChatListKind(agent.botKind) }
-        return snapshot.terminalPanes.contains { $0.id == route.paneID } ? .chats : nil
+        let snapshot = snapshot(for: route.host)
+        if let agent = snapshot?.agents.first(where: { $0.paneID == route.paneID }) { return ChatListKind(agent.botKind) }
+        if let remembered = chatSeen.rememberedKind(of: route) { return remembered }
+        return snapshot?.terminalPanes.contains { $0.id == route.paneID } == true ? .chats : nil
     }
 
     /// 「需要你」(blocked)的 Agent 數(兩個分頁合計)。所有主機合計,不受主機篩選影響;
@@ -496,11 +498,6 @@ public final class MergedAgentListModel {
     public func awayRoutes(in kind: ChatListKind) -> [ChatRoute] { projection(kind).away }
 
     // 不帶分頁的是聊天分頁。
-    public var spacesSections: [SpacesSection] { spacesSections(in: .chats) }
-    public var pinnedTabs: [SpacesTab] { pinnedTabs(in: .chats) }
-    public var chatRows: [SpacesTab] { chatRows(in: .chats) }
-    public var justNowTabID: String? { justNowTabID(in: .chats) }
-    public var awayRoutes: [ChatRoute] { awayRoutes(in: .chats) }
 
     /// 所有主機的所有 Tab(兩個分頁;不受目前主機、搜尋與排序影響;Demo 模式只有範例主機):即時動態把選擇對回聊天用(#1228)。
     public var allTabs: [SpacesTab] {
@@ -518,7 +515,6 @@ public final class MergedAgentListModel {
         sources.contains { source in source.list.snapshot?.agents.contains { ChatListKind($0.botKind) == kind } == true }
     }
 
-    public var hasAgents: Bool { hasAgents(in: .chats) }
 
     /// 讀不到的主機(保留它最後的列)。
     public var failures: [HostFailure] {
@@ -577,7 +573,6 @@ public final class MergedAgentListModel {
         }
     }
 
-    public var content: Content { content(in: .chats) }
 
     /// 一個分頁畫面要呈現的內容。Bot 分頁不看終端機與 herdr 是否就緒。
     public func content(in kind: ChatListKind) -> Content {
