@@ -254,7 +254,7 @@ public struct TopNavigationView: View {
 
     private var newChatPage: some View {
         NewChatPage(
-            hosts: hosts, preferred: hosts.screens.newChatHostPicker(preferring: navigation.newChatPreselection?.host).selection,
+            hosts: hosts, preferred: hosts.screens.newChatHost(preferring: navigation.newChatPreselection?.host),
             preselection: navigation.newChatPreselection, choice: navigation.newItemChoice,
             choose: { navigation.newItemChoice = $0 },
             currentVisit: { navigation.newChatVisit }
@@ -495,7 +495,7 @@ private struct NewChatPage: View {
         }
         .onChange(of: PageState(kind: route.kind, list: list, selection: page.selection), initial: true) {
             guard let kind = route.kind, let list else { return }
-            page.settle(list, preferred: preferred)
+            page.settle(list, preferred: preferred, kept: hosts.newItemKeptHosts(for: kind))
             open(kind)
         }
         // 能新增什麼是非同步讀到的,讀到了再開表單。
@@ -510,32 +510,16 @@ private struct NewChatPage: View {
         }
     }
 
-    private enum Route {
-        case loading
-        case chooser([NewItemSection])
-        case form(NewItemKind)
-
-        var kind: NewItemKind? {
-            if case .form(let kind) = self { kind } else { nil }
-        }
-    }
-
     /// 要開哪一種:「＋」選的、或開著的表單;都沒有(鍵盤快捷鍵、在此新增聊天)照目前主機能新增什麼。
-    private var route: Route {
+    private var route: NewItemRoute {
         if let choice { return .form(choice.kind) }
         if let kind = page.heldKind { return .form(kind) }
         let overview = hosts.overview(for: preferred)
         let catalog = hosts.member(for: preferred).creationCatalogModel()
-        let route = NewItemPlan.route(
+        return NewItemPlan.route(
             plan(preferred), choice: nil, hasPreselection: preselection != nil,
             // 有對話來源的主機要先知道能新增什麼,免得先畫出聊天表單又換掉。
             isCatalogLoading: catalog?.isLoaded == false && overview?.sources.isEmpty == false)
-        return switch route {
-        case .loading: .loading
-        case .chat: .form(.chat)
-        case .source(_, let kind): .form(NewItemKind(kind))
-        case .chooser(let sections): .chooser(sections)
-        }
     }
 
     private func plan(_ host: HostSelection) -> NewItemPlan {
@@ -545,7 +529,7 @@ private struct NewChatPage: View {
     }
 
     private func hostChoice(_ kind: NewItemKind, _ list: NewItemHostList) -> NewItemHostChoice {
-        NewItemHostChoice(list: list, selection: page.selection) { host in
+        NewItemHostChoice(list: list, selection: page.selection, preferred: preferred) { host in
             let previous = page.selection
             // 這一台上沒送出的那份表單丟掉,打的字已經帶走;結果不明的留著。
             if let released = page.select(host), let previous { hosts.creationForms(for: previous).discard(released) }
@@ -555,11 +539,15 @@ private struct NewChatPage: View {
 
     @ViewBuilder
     private func form(_ kind: NewItemKind, _ list: NewItemHostList) -> some View {
-        if let creationKind = kind.creationKind {
-            sourceForm(creationKind, hostChoice(kind, list))
-        } else {
-            chatForm(hostChoice(kind, list))
+        let choice = hostChoice(kind, list)
+        switch kind {
+        case .chat: chatForm(choice)
+        case .source(let kind): sourceForm(kind, choice)
         }
+    }
+
+    private func content(_ choice: NewItemHostChoice, hasForm: Bool, formHasInput: Bool = false, isBlocked: Bool = false) -> NewItemContent {
+        .of(selection: page.selection, list: choice.list, hasForm: hasForm, formHasInput: formHasInput, isBlocked: isBlocked)
     }
 
     @ViewBuilder
@@ -567,22 +555,26 @@ private struct NewChatPage: View {
         let host = page.selection
         let target = host ?? preferred
         let form = host.flatMap { page.chatForm(on: $0) }
-        if host == nil, choice.list.isReading {
-            PageSkeleton(identifier: "newItem.loading")
-        } else if let blocker = blocker(target), form?.hasUnsentInput != true, host != nil || choice.list.usable.isEmpty {
-            // 不能新增時先說明,不讓使用者填完才失敗(#1716);打了字就留著表單,原因寫在主機那一列。
-            NewChatBlockedView(blocker: blocker, hostChoice: choice, setUp: canSetUp(target) ? { setUpTool($0, target) } : nil)
-        } else if let host, let form {
-            NewChatView(model: form, hostChoice: choice, onLeave: onLeave) { _ = onStarted($0, host, $1, visit) }
-                .id(ObjectIdentifier(form))
-        } else {
-            NewItemHostsOnlyView(title: "New Chat", choice: choice)
+        let blocker = blocker(target)
+        switch content(choice, hasForm: form != nil, formHasInput: form?.hasUnsentInput == true, isBlocked: blocker != nil) {
+        case .blocked:
+            if let blocker {
+                NewChatBlockedView(blocker: blocker, hostChoice: choice, setUp: canSetUp(target) ? { setUpTool($0, target) } : nil)
+            }
+        case .form:
+            if let host, let form {
+                NewChatView(model: form, hostChoice: choice, onLeave: onLeave) { _ = onStarted($0, host, $1, visit) }
+                    .id(ObjectIdentifier(form))
+            }
+        case .loadingRest: NewItemHostsOnlyView(title: "New Chat", choice: choice, isLoading: true)
+        case .hostsOnly: NewItemHostsOnlyView(title: "New Chat", choice: choice)
         }
     }
 
     @ViewBuilder
     private func sourceForm(_ kind: CreationKind, _ choice: NewItemHostChoice) -> some View {
-        if let host = page.selection, let model = page.sourceForm(on: host, kind: kind) {
+        let model = page.selection.flatMap { page.sourceForm(on: $0, kind: kind) }
+        if let host = page.selection, let model {
             SourceCreationView(
                 model: model, source: hosts.member(for: host).creationCatalogModel()?.source(model.sourceID),
                 unavailable: unavailable(in: plan(host)), hostChoice: choice,
@@ -598,10 +590,9 @@ private struct NewChatPage: View {
                 }
             }
             .id(ObjectIdentifier(model))
-        } else if choice.list.isReading || page.selection.map(choice.list.usable.contains) == true {
-            PageSkeleton(identifier: "newItem.loading")
         } else {
-            NewItemHostsOnlyView(title: SourceCreationView.title(of: kind), choice: choice)
+            NewItemHostsOnlyView(
+                title: SourceCreationView.title(of: kind), choice: choice, isLoading: content(choice, hasForm: false) == .loadingRest)
         }
     }
 
@@ -613,16 +604,23 @@ private struct NewChatPage: View {
     private func open(_ kind: NewItemKind) {
         guard let host = page.selection else { return }
         let member = hosts.member(for: host)
-        guard let creationKind = kind.creationKind else {
+        guard case .source(let creationKind) = kind else {
             guard page.chatForm(on: host) == nil, blocker(host) == nil else { return }
             // 預選只在主機沒被改掉時有效。
             let preselected = preselection.flatMap { $0.host == host ? $0.workspaceID : nil }
             page.hold(chat: member.newChat(preselectingWorkspace: preselected), on: host)
             return
         }
-        guard page.sourceForm(on: host, kind: creationKind) == nil, let catalog = member.creationCatalogModel() else { return }
+        guard page.sourceForm(on: host, kind: creationKind) == nil else { return }
+        let catalog = member.creationCatalogModel()
         let preferredSource: String? = if case .source(let id, _)? = choice { id } else { nil }
-        guard let sourceID = catalog.catalog?.sourceID(offering: creationKind, preferring: preferredSource),
+        // 結果不明的那一份先拿回來:來源現在不能用也要還原,原因一起顯示。
+        if let kept = hosts.creationForms(for: host).kept(creationKind), preferredSource == nil || preferredSource == kept.sourceID {
+            kept.update(catalog?.source(kept.sourceID))
+            page.hold(source: kept, on: host)
+            return
+        }
+        guard let catalog, let sourceID = catalog.catalog?.sourceID(offering: creationKind, preferring: preferredSource),
               let source = catalog.source(sourceID),
               let model = member.sourceCreation(kind: creationKind, source: source)
         else { return }

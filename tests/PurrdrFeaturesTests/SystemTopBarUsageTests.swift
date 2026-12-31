@@ -117,6 +117,10 @@ struct NewChatPushUsageTests {
         #expect(chat.contains("NewItemHostSection("))
         #expect(!chat.contains("HostMenuButton("), "新增表單右上沒有主機切換(#1741)")
         #expect(!(try SourceScan.file("SourceCreationView.swift")).contains("HostMenuButton("))
+        // 主機圖示「無」留空位,不代畫桌機(DESIGN「主機圖示」)。
+        let section = try SourceScan.file("NewItemHostViews.swift")
+        #expect(section.contains("HostIconBadge("))
+        #expect(!section.contains(#""desktopcomputer""#))
         #expect(!chat.contains("placement: .principal"), "新增聊天標題用系統大標題,不放自畫的主機鈕")
         #expect(try SourceScan.file("PaneTerminalView.swift").contains("HostMenuButton("))
     }

@@ -3,29 +3,13 @@ import PurrdrAgentFeatures
 import PurrdrCore
 
 /// 按「＋」能新增的種類。
-public enum NewItemKind: Hashable, CaseIterable, Sendable {
+public enum NewItemKind: Hashable, Sendable {
     case chat
-    case project
-    case bot
-    case botGroup
+    case source(CreationKind)
 
-    public init(_ kind: CreationKind) {
-        self = switch kind {
-        case .project: .project
-        case .bot: .bot
-        case .botGroup: .botGroup
-        }
-    }
-
-    /// 對話來源的種類;`.chat` 沒有。
-    public var creationKind: CreationKind? {
-        switch self {
-        case .chat: nil
-        case .project: .project
-        case .bot: .bot
-        case .botGroup: .botGroup
-        }
-    }
+    public static let project = Self.source(.project)
+    public static let bot = Self.source(.bot)
+    public static let botGroup = Self.source(.botGroup)
 }
 
 /// 有這個工具、但現在不能選的原因。
@@ -37,6 +21,10 @@ public enum NewItemHostReason: Equatable, Sendable {
     case toolTooOld(name: String)
     case toolNotReady(name: String)
     case source(CreationUnavailableReason)
+    /// 選好之後那台沒有工具了。
+    case toolMissing
+    /// 選好的那台正在重新讀取。
+    case connecting
 }
 
 /// 一台主機對一種新增的結論。
@@ -107,14 +95,17 @@ extension NewItemSupport {
         case .connecting: return .reading
         default: break
         }
-        return kind.creationKind.map(facts.source) ?? facts.chat
+        return switch kind {
+        case .chat: facts.chat
+        case .source(let kind): facts.source(kind)
+        }
     }
 }
 
 extension NewItemHostFacts {
     /// 手上讀到的內容看得出沒有這個工具。
     fileprivate func lacks(_ kind: NewItemKind) -> Bool {
-        guard let kind = kind.creationKind else {
+        guard case .source(let kind) = kind else {
             guard let ades else { return false }
             guard let tool = ades.purrdrManaged else { return true }
             return tool.status.state == .notInstalled
@@ -182,14 +173,22 @@ public struct NewItemHostList: Equatable, Sendable {
     public var hosts: [NewItemHost] { rows(selected: nil) }
 
     /// 畫面列的主機:有對應工具的,加上選好的那一台(正在重讀時也不消失)。
-    public func rows(selected: HostSelection?) -> [NewItemHost] {
+    /// - Parameter preferred: 還沒選、正在等它讀完的那一台,先列出來。
+    public func rows(selected: HostSelection?, waitingFor preferred: HostSelection? = nil) -> [NewItemHost] {
         entries.compactMap { entry in
-            switch entry.support {
+            let isShown = entry.host.id == selected || (selected == nil && entry.host.id == preferred && entry.support == .reading)
+            return switch entry.support {
             case .available: NewItemHost(host: entry.host)
             case .unavailable(let reason): NewItemHost(host: entry.host, reason: reason)
-            case .reading, .absent: entry.host.id == selected ? NewItemHost(host: entry.host) : nil
+            case .reading: isShown ? NewItemHost(host: entry.host, reason: .connecting) : nil
+            case .absent: isShown ? NewItemHost(host: entry.host, reason: .toolMissing) : nil
             }
         }
+    }
+
+    /// 這台主機現在能不能送出:聊天與專案、Bot、Bot 群組共用。
+    func allowsSubmit(on host: HostSelection) -> Bool {
+        entries.contains { $0.host.id == host && $0.support == .available }
     }
 
     /// 清單上所有主機(含沒有工具的):選好的那台還在不在看它。
@@ -213,21 +212,15 @@ public struct NewItemHostList: Equatable, Sendable {
     }
 }
 
-/// 使用者自己打的字:換主機時帶到新的表單。`nil` 是那一種表單沒有這一欄。
+/// 換主機時帶到新表單的:名稱與第一則訊息;其餘回到那台主機的預設。`nil` 是那一種表單沒有這一欄。
 struct NewItemDraft: Equatable {
     var name: String?
     var message: String?
-    var workspaceName: String?
-    var tabName: String?
-    var newWorkspaceName: String?
 
     /// `other` 有的欄位蓋過來,沒有的留著。
     mutating func merge(_ other: NewItemDraft) {
         name = other.name ?? name
         message = other.message ?? message
-        workspaceName = other.workspaceName ?? workspaceName
-        tabName = other.tabName ?? tabName
-        newWorkspaceName = other.newWorkspaceName ?? newWorkspaceName
     }
 }
 
@@ -243,17 +236,31 @@ public final class NewItemPageModel {
     private var chat: (host: HostSelection, model: NewChatModel)?
     private var source: (host: HostSelection, model: SourceCreationModel)?
     private var carried = NewItemDraft()
+    private var list: NewItemHostList?
 
     /// - Parameter preselected: 從某台主機的 Workspace 按新增時的那一台。
     public init(preselected: HostSelection?) {
         selection = preselected
     }
 
-    /// 清單變了:還沒選(或選的那台刪掉了)才挑預設。
-    public func settle(_ list: NewItemHostList, preferred: HostSelection) {
+    /// 清單變了:表單跟著能不能送;還沒選(或選的那台刪掉了)才挑預設。
+    /// - Parameter kept: 還留著結果不明那一份的主機,回來時先選它。
+    public func settle(_ list: NewItemHostList, preferred: HostSelection, kept: [HostSelection] = []) {
+        self.list = list
+        defer { gateForms() }
         if let selection, list.known.contains(selection) { return }
         if selection != nil { _ = leaveForms() }
-        selection = if case .host(let host) = list.pick(preferred: preferred) { host } else { nil }
+        if let host = kept.contains(preferred) ? preferred : kept.first(where: list.known.contains) {
+            selection = host
+        } else {
+            selection = if case .host(let host) = list.pick(preferred: preferred) { host } else { nil }
+        }
+    }
+
+    private func gateForms() {
+        guard let list else { return }
+        if let chat { chat.model.hostAllowsSubmit = list.allowsSubmit(on: chat.host) }
+        if let source { source.model.hostAllowsSubmit = list.allowsSubmit(on: source.host) }
     }
 
     /// 使用者換主機。回傳可以丟掉的對話來源表單(結果不明的那一份不回,留著)。
@@ -277,6 +284,7 @@ public final class NewItemPageModel {
         model.apply(carried)
         chat = (host, model)
         heldKind = .chat
+        gateForms()
     }
 
     public func hold(source model: SourceCreationModel, on host: HostSelection) {
@@ -284,7 +292,8 @@ public final class NewItemPageModel {
         // 結果不明的那一份原樣回來:內容與請求要對得上。
         if !model.mayAlreadyBeCreated, !model.holdsNotice { model.apply(carried) }
         source = (host, model)
-        heldKind = NewItemKind(model.kind)
+        heldKind = .source(model.kind)
+        gateForms()
     }
 
     public func chatForm(on host: HostSelection) -> NewChatModel? {
@@ -294,6 +303,23 @@ public final class NewItemPageModel {
     public func sourceForm(on host: HostSelection, kind: CreationKind) -> SourceCreationModel? {
         source?.host == host && source?.model.kind == kind ? source?.model : nil
     }
+}
 
+/// 選好主機之後,第一格下面放什麼。
+enum NewItemContent: Equatable {
+    case form
+    /// 聊天:不能新增時的說明與設定。
+    case blocked
+    /// 主機欄位先出現,其餘還在讀。
+    case loadingRest
+    case hostsOnly
 
+    static func of(selection: HostSelection?, list: NewItemHostList, hasForm: Bool, formHasInput: Bool, isBlocked: Bool) -> NewItemContent {
+        if selection == nil, list.isReading { return .loadingRest }
+        // 不能新增時先說明,不讓使用者填完才失敗(#1716);打了字就留著表單,原因寫在主機那一列。
+        if isBlocked, !formHasInput, selection != nil || list.usable.isEmpty { return .blocked }
+        guard let selection else { return .hostsOnly }
+        if hasForm { return .form }
+        return list.usable.contains(selection) ? .loadingRest : .hostsOnly
+    }
 }

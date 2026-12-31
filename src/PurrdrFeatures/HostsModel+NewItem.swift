@@ -4,7 +4,13 @@ import PurrdrCore
 extension HostsModel {
     /// 一種新增在各主機上的結論(只看主機回報的能力,不看目前主機);讀的都是可觀察的狀態,畫面直接用。
     public func newItemHosts(for kind: NewItemKind) -> NewItemHostList {
-        NewItemHostList(newItemHostOptions.map { (host: $0, support: NewItemSupport.of(kind, newItemFacts($0.id))) })
+        NewItemHostList(newItemHostOptions.map { (host: $0, support: NewItemSupport.of(kind, NewItemHostFacts(of: $0.id, in: self))) })
+    }
+
+    /// 還留著結果不明那一份的主機。
+    func newItemKeptHosts(for kind: NewItemKind) -> [HostSelection] {
+        guard case .source(let kind) = kind else { return [] }
+        return newItemHostOptions.map(\.id).filter { creationForms(for: $0).kept(kind) != nil }
     }
 
     /// 新增表單可以列的主機(還沒看能力)。
@@ -39,11 +45,17 @@ extension HostsModel {
             tasks.forEach { $0.cancel() }
         }
     }
+}
 
-    private func newItemFacts(_ host: HostSelection) -> NewItemHostFacts {
-        guard let overview = overview(for: host) else { return NewItemHostFacts(link: .connecting, hasConnected: false) }
-        let list = agentList.list(for: host)
-        let link: NewItemHostFacts.Link = switch overview.status {
+extension NewItemHostFacts {
+    /// 一台主機現在的狀態。
+    @MainActor fileprivate init(of host: HostSelection, in hosts: HostsModel) {
+        guard let overview = hosts.overview(for: host) else {
+            self.init(link: .connecting, hasConnected: false)
+            return
+        }
+        let list = hosts.agentList.list(for: host)
+        let link: Link = switch overview.status {
         case .needsPairing: .needsPairing
         case .needsReconfirmation: .needsReconfirmation
         case .offline: .offline
@@ -51,17 +63,17 @@ extension HostsModel {
         // 範例主機的狀態不看清單;清單還沒讀到前,有沒有對話來源還不知道。
         default: list?.phase == .loading ? .connecting : .connected
         }
-        var needsUpdate = hostServiceVersion(of: host).map { $0 < HostServiceRequirement.minimumVersion } ?? false
+        var needsUpdate = hosts.hostServiceVersion(of: host).map { $0 < HostServiceRequirement.minimumVersion } ?? false
         if case .hostServiceUpdateRequired? = list?.failureError as? HostServiceError { needsUpdate = true }
-        let catalog = member(for: host).creationCatalogModel()
-        let creation: NewItemHostFacts.Creation = if let loaded = catalog?.catalog {
+        let catalog = hosts.member(for: host).creationCatalogModel()
+        let creation: Creation = if let loaded = catalog?.catalog {
             .loaded(loaded)
         } else if let catalog {
             !catalog.isLoaded ? .reading : catalog.lastReadFailed ? .failed : .unsupported
         } else {
             .unsupported
         }
-        return NewItemHostFacts(
+        self.init(
             link: link, needsHostServiceUpdate: needsUpdate, hasConnected: list?.updates.lastLoadedAt != nil,
             ades: overview.adesAreKnown || overview.adeReadFailed ? overview.ades : nil, hasSources: !overview.sources.isEmpty,
             creation: creation)

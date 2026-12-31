@@ -45,7 +45,7 @@ public final class UserDefaultsHostPickerStore: HostPickerStore {
     private static func key(_ scope: HostPickerScope) -> String { "hostPicker.\(scope.rawValue)" }
 }
 
-/// 登入 Shell、檔案的主機挑選鈕與新增頁的預設主機(#245):只換這個畫面用的主機，不改選取中主機。
+/// 登入 Shell、檔案的主機挑選鈕(#245):只換這個畫面用的主機，不改選取中主機。
 @MainActor
 @Observable
 public final class HostPickerModel {
@@ -68,11 +68,6 @@ public final class HostPickerModel {
         preferring: HostSelection? = nil
     ) -> HostPickerModel {
         HostPickerModel(options: options, preferred: [preferring, store.load(scope), fallback]) { store.save($0, for: scope) }
-    }
-
-    /// 新增聊天：預設聊天列表篩選的主機(`nil` 是所有主機)，所有主機時用選取中主機;不記住。
-    public static func newChat(options: [HostOption], currentHost: HostSelection?, selection: HostSelection) -> HostPickerModel {
-        HostPickerModel(options: options, preferred: [currentHost, selection])
     }
 
     public var selectedOption: HostOption? { options.first { $0.id == selection } }

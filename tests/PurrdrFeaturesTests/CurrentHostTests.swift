@@ -125,9 +125,9 @@ struct CurrentHostTests {
     func newChatStartsOnCurrentHost() {
         let model = Self.model()
         model.select(.host(Self.ssh.id))
-        #expect(model.screens.newChatHostPicker().selection == .host(Self.ssh.id))
+        #expect(model.screens.newChatHost() == .host(Self.ssh.id))
 
         model.agentList.currentHost = .host(Self.https.id)
-        #expect(model.screens.newChatHostPicker().selection == .host(Self.https.id))
+        #expect(model.screens.newChatHost() == .host(Self.https.id))
     }
 }

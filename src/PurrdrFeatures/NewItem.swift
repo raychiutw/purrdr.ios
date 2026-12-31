@@ -12,7 +12,7 @@ extension NewItemChoice {
     public var kind: NewItemKind {
         switch self {
         case .chat: .chat
-        case .source(_, let kind): NewItemKind(kind)
+        case .source(_, let kind): .source(kind)
         }
     }
 }
@@ -89,10 +89,14 @@ public enum NewItemPlan: Equatable, Sendable {
 /// 新增頁要畫什麼。
 public enum NewItemRoute: Equatable, Sendable {
     case loading
-    /// 原本的新增聊天(含缺工具時的設定步驟)。
-    case chat
-    case source(sourceID: String, kind: CreationKind)
+    /// `.chat` 含缺工具時的設定步驟。
+    case form(NewItemKind)
     case chooser([NewItemSection])
+
+    /// 要開哪一種表單;載入中與選單是 `nil`。
+    var kind: NewItemKind? {
+        if case .form(let kind) = self { kind } else { nil }
+    }
 }
 
 extension NewItemPlan {
@@ -111,13 +115,12 @@ extension NewItemPlan {
             picked = .chat
         }
         switch plan {
-        case .existing: return .chat
+        case .existing: return .form(.chat)
         case .single(let only, _): picked = picked ?? only
         case .menu(let sections):
             if picked == nil { return .chooser(sections) }
         }
-        if case .source(let sourceID, let kind)? = picked { return .source(sourceID: sourceID, kind: kind) }
-        return .chat
+        return .form(picked?.kind ?? .chat)
     }
 }
 

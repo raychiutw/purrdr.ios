@@ -1,7 +1,7 @@
 import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
-import PurrdrFeatures
+@testable import PurrdrFeatures
 import PurrdrHTTPS
 import PurrdrTestSupport
 import Testing
@@ -37,7 +37,7 @@ struct HostPickerHostsTests {
     func newChatListsEveryHost() {
         let model = Self.model()
 
-        #expect(model.screens.newChatHostPicker().options.map(\.name) == ["Box", "Studio"])
+        #expect(model.newItemHostOptions.map(\.name) == ["Box", "Studio"])
     }
 
     @Test("登入 Shell 換電腦不改選取中主機，下次打開選回同一台")
@@ -69,13 +69,13 @@ struct HostPickerHostsTests {
     func newChatFollowsListHostFilter() {
         let model = Self.model()
         model.select(.host(Self.ssh.id))
-        #expect(model.screens.newChatHostPicker().selection == .host(Self.ssh.id))
+        #expect(model.screens.newChatHost() == .host(Self.ssh.id))
 
         model.agentList.currentHost = .host(Self.https.id)
-        #expect(model.screens.newChatHostPicker().selection == .host(Self.https.id))
+        #expect(model.screens.newChatHost() == .host(Self.https.id))
 
         model.agentList.currentHost = nil
-        #expect(model.screens.newChatHostPicker().selection == .host(Self.https.id))
+        #expect(model.screens.newChatHost() == .host(Self.https.id))
     }
 
     @Test("聊天列表篩選選某台主機時設成選取中主機;選回所有主機時選取中主機不變")

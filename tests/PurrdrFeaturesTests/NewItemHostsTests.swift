@@ -99,6 +99,58 @@ struct NewItemHostListTests {
         #expect(list.rows(selected: nil).map(\.id) == [Self.station])
     }
 
+    @Test("選好之後失去工具、正在重讀:那一列寫原因,不像可以選")
+    func selectedRowWithoutSupportHasAReason() {
+        let list = Self.list([(Self.mini, .absent), (Self.station, .reading)])
+
+        #expect(list.rows(selected: Self.mini).map(\.reason) == [.toolMissing])
+        #expect(list.rows(selected: Self.station).map(\.reason) == [.connecting])
+    }
+
+    @Test("還在讀目前主機:欄位先列出它(連線中),能用的主機照樣可選")
+    func waitingHostIsListed() {
+        let list = Self.list([(Self.mini, .reading), (Self.station, .available)])
+
+        let rows = list.rows(selected: nil, waitingFor: Self.mini)
+
+        #expect(rows.map(\.id) == [Self.mini, Self.station])
+        #expect(rows.map(\.reason) == [.connecting, nil])
+    }
+
+    struct ContentCase: CustomTestStringConvertible, Sendable {
+        var name: String
+        var selection: HostSelection?
+        var supports: [(HostSelection, NewItemSupport)]
+        var hasForm = false
+        var formHasInput = false
+        var isBlocked = false
+        var expected: NewItemContent
+        var testDescription: String { name }
+    }
+
+    nonisolated static let contents: [ContentCase] = [
+        .init(name: "目前主機還在連線:主機欄位先出現,其餘骨架", selection: nil,
+              supports: [(mini, .reading), (station, .available)], expected: .loadingRest),
+        .init(name: "有表單:表單", selection: mini, supports: [(mini, .available)], hasForm: true, expected: .form),
+        .init(name: "不能新增、沒打字:說明", selection: mini, supports: [(mini, .unavailable(.toolNotReady(name: "herdr")))],
+              hasForm: true, isBlocked: true, expected: .blocked),
+        .init(name: "不能新增但打了字:留著表單", selection: mini, supports: [(mini, .unavailable(.toolNotReady(name: "herdr")))],
+              hasForm: true, formHasInput: true, isBlocked: true, expected: .form),
+        .init(name: "沒有能用的主機、目前主機要設定:說明", selection: nil, supports: [(mini, .absent)], isBlocked: true,
+              expected: .blocked),
+        .init(name: "選好了、表單還沒建好", selection: mini, supports: [(mini, .available)], expected: .loadingRest),
+        .init(name: "沒有能開表單的主機", selection: nil, supports: [(mini, .unavailable(.offline))], expected: .hostsOnly),
+    ]
+
+    @Test("第一格下面放什麼", arguments: contents)
+    func content(_ item: ContentCase) {
+        let content = NewItemContent.of(
+            selection: item.selection, list: Self.list(item.supports), hasForm: item.hasForm, formHasInput: item.formHasInput,
+            isBlocked: item.isBlocked)
+
+        #expect(content == item.expected)
+    }
+
     struct Case: CustomTestStringConvertible, Sendable {
         var name: String
         var supports: [(HostSelection, NewItemSupport)]
@@ -194,13 +246,62 @@ struct NewItemPageModelTests {
         #expect(page.selection == Self.station)
     }
 
-    @Test("換主機:聊天保留第一則訊息與自己打的名稱,其餘回到那台的預設")
+    struct GateCase: CustomTestStringConvertible, Sendable {
+        var name: String
+        var support: NewItemSupport
+        var testDescription: String { name }
+    }
+
+    nonisolated static let gates: [GateCase] = [
+        .init(name: "離線", support: .unavailable(.offline)),
+        .init(name: "工具太舊", support: .unavailable(.toolTooOld(name: "herdr"))),
+        .init(name: "工具沒啟動", support: .unavailable(.toolNotReady(name: "herdr"))),
+        .init(name: "沒有工具了", support: .absent),
+        .init(name: "重新讀取中", support: .reading),
+    ]
+
+    @Test("選到的主機不能用:聊天與來源表單都不能送;恢復就能送", arguments: gates)
+    func submitFollowsTheSelectedHost(_ item: GateCase) {
+        let chatPage = NewItemPageModel(preselected: Self.mini)
+        let chat = Self.chat()
+        chat.folder = "~/purrdr"
+        chatPage.settle(Self.list([(Self.mini, item.support)]), preferred: Self.mini)
+        chatPage.hold(chat: chat, on: Self.mini)
+        let sourcePage = NewItemPageModel(preselected: Self.mini)
+        let group = Self.source(.botGroup)
+        group.name = "值班"
+        group.toggleMember("docs")
+        sourcePage.hold(source: group, on: Self.mini)
+        sourcePage.settle(Self.list([(Self.mini, item.support)]), preferred: Self.mini)
+
+        #expect(!chat.canStart)
+        #expect(!group.canSubmit)
+
+        chatPage.settle(Self.list([(Self.mini, .available)]), preferred: Self.mini)
+        sourcePage.settle(Self.list([(Self.mini, .available)]), preferred: Self.mini)
+
+        #expect(chat.canStart)
+        #expect(group.canSubmit)
+    }
+
+    @Test("有結果不明的那一份:回來時選它那台,就算現在不能用")
+    func keptFormSelectsItsHost() {
+        let page = NewItemPageModel(preselected: nil)
+
+        page.settle(
+            Self.list([(Self.mini, .available), (Self.station, .unavailable(.offline))]), preferred: Self.mini, kept: [Self.station])
+
+        #expect(page.selection == Self.station)
+    }
+
+    @Test("換主機:只保留第一則訊息,名稱類回到那台的預設")
     func switchingKeepsChatText() {
         let page = NewItemPageModel(preselected: Self.mini)
         let old = Self.chat()
         page.hold(chat: old, on: Self.mini)
         old.message = "修正登入流程"
         old.tabName = "login"
+        old.workspaceName = "web"
         old.folder = "~/purrdr"
 
         _ = page.select(Self.station)
@@ -209,7 +310,8 @@ struct NewItemPageModelTests {
 
         #expect(page.selection == Self.station)
         #expect(new.message == "修正登入流程")
-        #expect(new.tabName == "login")
+        #expect(new.tabName == "")
+        #expect(new.workspaceName == "")
         #expect(new.folder == "")
     }
 
@@ -228,6 +330,22 @@ struct NewItemPageModelTests {
         #expect(released === old)
         #expect(new.name == "值班員")
         #expect(new.members == [])
+    }
+
+    @Test("換主機:專案只保留第一則訊息,新工作區名稱回到預設")
+    func switchingResetsWorkspaceName() {
+        let page = NewItemPageModel(preselected: Self.mini)
+        let old = Self.source(.project)
+        page.hold(source: old, on: Self.mini)
+        old.message = "種番茄"
+        old.newWorkspaceName = "planting"
+
+        _ = page.select(Self.station)
+        let new = Self.source(.project)
+        page.hold(source: new, on: Self.station)
+
+        #expect(new.message == "種番茄")
+        #expect(new.newWorkspaceName == "")
     }
 
     @Test("中間經過不能新增的主機,打好的字仍在")

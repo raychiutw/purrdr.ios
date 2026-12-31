@@ -711,7 +711,7 @@ struct NewItemRouteTests {
         #expect(plan == .existing)
         #expect(overview?.sources.isEmpty == true)
         for preselected in [false, true] {
-            #expect(NewItemPlan.route(plan, choice: choice, hasPreselection: preselected, isCatalogLoading: false) == .chat)
+            #expect(NewItemPlan.route(plan, choice: choice, hasPreselection: preselected, isCatalogLoading: false) == .form(.chat))
         }
     }
 
@@ -730,7 +730,7 @@ struct NewItemRouteTests {
 
         #expect(NewItemPlan.route(.menu(sections), choice: nil, hasPreselection: false, isCatalogLoading: false)
             == .chooser(sections))
-        #expect(NewItemPlan.route(.menu(sections), choice: nil, hasPreselection: true, isCatalogLoading: false) == .chat)
+        #expect(NewItemPlan.route(.menu(sections), choice: nil, hasPreselection: true, isCatalogLoading: false) == .form(.chat))
     }
 }
 
@@ -875,6 +875,18 @@ struct CreationPendingTests {
         _ = await first?.submit()
 
         #expect(await make(forms, creator)?.name == "")
+    }
+
+    @Test("結果不明的那一份不靠能新增什麼也拿得回來")
+    func keptWithoutCatalog() async {
+        let forms = CreationForms()
+        let first = await make(forms, FakeCreator([.success(.unconfirmed)]))
+        #expect(forms.kept(.bot) == nil)
+        first?.name = "Keeper"
+        _ = await first?.submit()
+
+        #expect(forms.kept(.bot) === first)
+        #expect(forms.kept(.project) == nil)
     }
 
     @Test("按捨棄:內容丟掉,下次是新的表單")

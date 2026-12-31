@@ -22578,6 +22578,17 @@
         }
       }
     },
+    "This host can’t create this right now." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機現在不能新增這一種。"
+          }
+        }
+      }
+    },
     "This host is out of disk space, so this wasn’t done. Free up some space on the host first." : {
       "extractionState" : "manual",
       "localizations" : {

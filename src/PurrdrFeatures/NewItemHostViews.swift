@@ -12,6 +12,8 @@ extension NewItemHostReason {
         case .toolTooOld(let name): String(localized: "\(name) on that host is too old to start a chat.")
         case .toolNotReady(let name): String(localized: "\(name) isn’t ready on that host yet.")
         case .source(let reason): reason.text
+        case .toolMissing: String(localized: "This host can’t create this right now.")
+        case .connecting: String(localized: "Connecting…")
         }
     }
 }
@@ -20,6 +22,8 @@ extension NewItemHostReason {
 struct NewItemHostChoice {
     let list: NewItemHostList
     let selection: HostSelection?
+    /// 預設要選的那一台;還在讀時先列出來。
+    let preferred: HostSelection
     let select: (HostSelection) -> Void
 }
 
@@ -31,7 +35,7 @@ struct NewItemHostSection: View {
 
     var body: some View {
         Section {
-            ForEach(choice.list.rows(selected: choice.selection)) { row in
+            ForEach(choice.list.rows(selected: choice.selection, waitingFor: choice.preferred)) { row in
                 let isSelected = row.id == choice.selection
                 Button {
                     choice.select(row.id)
@@ -42,7 +46,7 @@ struct NewItemHostSection: View {
                                 title: Text(verbatim: row.host.name),
                                 detail: row.reason.map { .init(text: $0.text, font: .footnote) })
                         } icon: {
-                            Image(symbolName: row.host.icon.symbol ?? "desktopcomputer")
+                            HostIconBadge(row.host.icon, diameter: 28)
                         }
                         Spacer(minLength: 8)
                         // iconColor:exempt 勾選列尾的選中打勾
@@ -64,11 +68,16 @@ struct NewItemHostSection: View {
 struct NewItemHostsOnlyView: View {
     let title: LocalizedStringKey
     let choice: NewItemHostChoice
+    /// 主機欄位以外的還沒讀到。
+    var isLoading = false
 
     var body: some View {
         Form {
             Group {
                 NewItemHostSection(choice: choice)
+                if isLoading {
+                    Section { RowsSkeleton(identifier: "newItem.loading") }
+                }
             }
             .listRow()
         }
