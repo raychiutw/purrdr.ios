@@ -26528,6 +26528,17 @@
         }
       }
     },
+    "Update the host service on this host to see context for this chat." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請更新這台主機的主機服務，才能看這個聊天的 Context。"
+          }
+        }
+      }
+    },
     "Update the host service on this host to see plan usage for this chat." : {
       "extractionState" : "manual",
       "localizations" : {
