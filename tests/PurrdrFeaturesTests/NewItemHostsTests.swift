@@ -410,6 +410,32 @@ struct NewItemHostsModelTests {
         #expect(model.newItemKinds(in: .chats) == [.chat, .project])
         #expect(model.newItemKinds(in: .bots) == [.bot, .botGroup])
     }
+
+    @Test("Demo 主機的群組成員與新增的 Bot、Bot 群組在 Bot 分頁,新增的專案在聊天分頁")
+    func demoChatKinds() async throws {
+        let model = await Self.model()
+        let host = HostSelection.host(Self.mini.id)
+        #expect(model.agentList.chatRows(in: .bots).map(\.title) == ["Watering rota"])
+
+        let member = model.member(for: host)
+        let source = try #require(member.creationCatalogModel()?.catalog?.sources.first)
+        for kind in [CreationKind.bot, .botGroup] {
+            let latest = try #require(member.creationCatalogModel()?.source(source.id))
+            let form = try #require(member.sourceCreation(kind: kind, source: latest))
+            await form.load()
+            form.name = kind == .bot ? "Weeder" : "Night Crew"
+            if kind == .botGroup {
+                let first = try #require(form.bots.first)
+                form.toggleMember(first.id)
+            }
+            _ = try #require(await form.submit())
+        }
+        await model.agentList.reload()
+
+        let titles = Set(model.agentList.chatRows(in: .bots).map(\.title))
+        #expect(titles == ["Watering rota", "Weeder", "Night Crew"])
+        #expect(!model.agentList.chatRows(in: .chats).contains { titles.contains($0.title) })
+    }
 }
 
 @Suite("新增頁要畫什麼")
