@@ -23,7 +23,7 @@ struct ChatRowsFilterTests {
         return (model, studio, lab)
     }
 
-    static func ids(_ model: MergedAgentListModel) -> [String] { model.chatRows.map(\.id) }
+    static func ids(_ model: MergedAgentListModel) -> [String] { model.chatRows(in: .chats).map(\.id) }
     static var labP6: String { "\(Fixture.lab.storedValue)/w1:t6" }
 
     @Test("篩選 Studio 時,Lab 需要你的聊天仍在列表;Lab 非需要你的不在")
@@ -52,7 +52,7 @@ struct ChatRowsFilterTests {
         lab.source.actions.togglePin(sessionID: Fixture.sessionP6)
 
         #expect(!Self.ids(model).contains(Self.labP6))
-        #expect(model.pinnedTabs.map(\.id) == [Self.labP6])
+        #expect(model.pinnedTabs(in: .chats).map(\.id) == [Self.labP6])
     }
 
     @Test("搜尋照搜尋規則:需要你的列不符合搜尋字串就不列")
@@ -60,7 +60,7 @@ struct ChatRowsFilterTests {
         let (model, _, _) = await Self.twoHosts()
         model.currentHost = Fixture.studio
         model.query = "查無此聊天 zzz"
-        #expect(model.chatRows.isEmpty)
+        #expect(model.chatRows(in: .chats).isEmpty)
     }
 
     @Test("釘選組在名稱與主機排序、主機篩選下只出現一次、順序不變")
@@ -68,14 +68,14 @@ struct ChatRowsFilterTests {
         let (model, studio, lab) = await Self.twoHosts()
         lab.source.actions.togglePin(sessionID: Fixture.sessionP6)
         studio.source.actions.togglePin(sessionID: Fixture.sessionA)
-        let pinned = model.pinnedTabs.map(\.id)
+        let pinned = model.pinnedTabs(in: .chats).map(\.id)
         #expect(pinned.count == 2)
 
         for order in ChatSortOrder.allCases {
             model.chatSort = order
             for host in [nil, Fixture.studio, Fixture.lab] as [HostSelection?] {
                 model.currentHost = host
-                #expect(model.pinnedTabs.map(\.id) == pinned, "\(order) / \(String(describing: host))")
+                #expect(model.pinnedTabs(in: .chats).map(\.id) == pinned, "\(order) / \(String(describing: host))")
                 #expect(Set(Self.ids(model)).isDisjoint(with: pinned), "釘選的不該又出現在列表")
             }
         }
@@ -106,7 +106,7 @@ struct ChatRowsFilterTests {
         let (model, _, _) = await Self.twoHosts()
         Self.transition(model, host: Fixture.lab, pane: "w1:p6")
         model.currentHost = Fixture.studio
-        #expect(model.justNowTabID == Self.labP6)
+        #expect(model.justNowTabID(in: .chats) == Self.labP6)
     }
 
     @Test("「剛剛」:已釘選的列也有標記")
@@ -114,19 +114,19 @@ struct ChatRowsFilterTests {
         let (model, _, lab) = await Self.twoHosts()
         lab.source.actions.togglePin(sessionID: Fixture.sessionP6)
         Self.transition(model, host: Fixture.lab, pane: "w1:p6")
-        #expect(model.justNowTabID == Self.labP6)
-        #expect(model.pinnedTabs.map(\.id) == [Self.labP6])
+        #expect(model.justNowTabID(in: .chats) == Self.labP6)
+        #expect(model.pinnedTabs(in: .chats).map(\.id) == [Self.labP6])
     }
 
     @Test("「剛剛」:靜音的沒有標記;被搜尋濾掉的沒有標記")
     func justNowMutedOrSearchedOut() async {
         let (model, _, _) = await Self.twoHosts()
         Self.transition(model, host: Fixture.lab, pane: "w1:p6", muted: true)
-        #expect(model.justNowTabID == nil)
+        #expect(model.justNowTabID(in: .chats) == nil)
 
         Self.transition(model, host: Fixture.lab, pane: "w1:p6")
-        #expect(model.justNowTabID == Self.labP6)
+        #expect(model.justNowTabID(in: .chats) == Self.labP6)
         model.query = "查無此聊天 zzz"
-        #expect(model.justNowTabID == nil)
+        #expect(model.justNowTabID(in: .chats) == nil)
     }
 }

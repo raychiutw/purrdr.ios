@@ -1588,7 +1588,7 @@ actor DemoHostServiceSession: WebSocketSession {
             sessionTitle: "Watering rota", cwd: DemoTranscripts.groupMember.cwd,
             session: .init(source: "orca", agent: "claude", kind: "id", value: DemoTranscripts.groupMember.sessionID),
             source: "orca", sourceName: "Orca", capabilities: isAvailable ? [.read, .postToGroup] : [],
-            groupName: DemoTranscripts.groupName, conversation: isAvailable ? DemoTranscripts.groupReference : nil))
+            chatKind: .botGroup, groupName: DemoTranscripts.groupName, conversation: isAvailable ? DemoTranscripts.groupReference : nil))
         result.agentSources = [.init(id: "orca", name: "Orca", state: state)]
     }
 
@@ -1606,7 +1606,7 @@ actor DemoHostServiceSession: WebSocketSession {
                 session: .init(source: "orca", agent: chat.agent, kind: "id", value: session.sessionID),
                 source: "orca", sourceName: "Orca",
                 capabilities: !isAvailable ? [] : chat.opensTerminal ? [.terminal] : [.read, chat.groupName == nil ? .send : .postToGroup, .stop],
-                groupName: chat.groupName,
+                chatKind: chat.kind, groupName: chat.groupName,
                 conversation: isAvailable && !chat.opensTerminal ? DemoCreations.referencePrefix + String(chat.number) : nil))
         }
     }

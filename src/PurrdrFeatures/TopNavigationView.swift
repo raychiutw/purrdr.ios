@@ -6,7 +6,7 @@ import SwiftUI
 
 /// 一個視窗的頂層導覽(#37 故事 21、#31)。
 ///
-/// 底部 4 個 tab:聊天、檔案、流量、設定(#376、#848);帳號頁在設定 tab 的堆疊裡(#852),付費牆與歡迎頁以 sheet 開啟,新增聊天(#621)從聊天 tab 推入。
+/// 底部 5 個 tab:聊天、Bot、檔案、流量、設定(#376、#848、#1739);帳號頁在設定 tab 的堆疊裡(#852),付費牆與歡迎頁以 sheet 開啟,新增聊天(#621)從聊天 tab 推入。
 /// 聊天 tab 依可用寬度排版(size class,不看裝置):寬視窗是兩欄 `NavigationSplitView`:Agent 列表(Spaces)→ 對話(#518;主機只看列表頂列的電腦圖示);
 /// 窄的視窗(iPhone、iPad 窄視窗、iPhone Duo 外螢幕)是 `NavigationStack`,從 Agent 列表開始，點列推入對話(對話與終端機隱藏 tab bar)。
 /// 導覽狀態每個視窗一份(`TopNavigationModel`);Agent 列表本身(`AgentListView`)不知道有哪些 sheet。
@@ -112,6 +112,8 @@ public struct TopNavigationView: View {
             .environment(\.tailscaleCheckHosts, hosts)
             // 第一次開啟 app:開出歡迎頁(#34)。
             .task { navigation.observeDemoExit(of: hosts) }
+            // 打開時還不知道種類的聊天,讀到列表後移到它的分頁(#1739)。
+            .onChange(of: navigation.misplacedChat, initial: true) { navigation.placeSelectedChats() }
             // 回到上次開著的聊天(#1707);通知與連結的目的地優先。
             .task { navigation.restoreLastChat() }
             .task { if let welcome { navigation.launched(welcome: welcome) } }
@@ -167,12 +169,12 @@ public struct TopNavigationView: View {
     /// 聊天 tab:窄視窗是一般 `NavigationStack`(列表為根、聊天推入,轉場與主機 tab 的子頁一樣順),
     /// 寬視窗是兩欄。選取的聊天(`navigation.selectedChat`)兩種排版共用,縮放視窗時不丟失。
     @ViewBuilder
-    private var chatsRoot: some View {
+    private func chatsRoot(_ pane: ChatPane) -> some View {
         Group {
             if sizeClass == .compact {
-                compactStack
+                compactStack(pane)
             } else {
-                splitView
+                splitView(pane)
             }
         }
         // 路徑與選取的對齊由 `TopNavigationModel` 維持(#685);這裡只告訴它聊天是推入路徑還是列表欄選取。
@@ -180,38 +182,38 @@ public struct TopNavigationView: View {
     }
 
     /// 窄視窗:Agent 列表為根,選到的聊天(對話或 Pane 終端機)推入;返回時選取清成 `nil`。
-    private var compactStack: some View {
-        @Bindable var navigation = navigation
-        return NavigationStack(path: $navigation.chatsPath) {
-            agentList
+    private func compactStack(_ pane: ChatPane) -> some View {
+        @Bindable var pane = pane
+        return NavigationStack(path: $pane.chatsPath) {
+            agentList(pane)
         }
-        .tabBarHidden(for: navigation.chatsPath)
+        .tabBarHidden(for: pane.chatsPath)
     }
 
     /// 窄視窗路徑上的聊天內容。
-    private func compactChatDestination(_ route: ChatRoute) -> AnyView {
-        AnyView(CompactChatPage(hosts: hosts, navigation: navigation, pushedRoute: route))
+    private func compactChatDestination(_ route: ChatRoute, in pane: ChatPane) -> AnyView {
+        AnyView(CompactChatPage(hosts: hosts, pane: pane, pushedRoute: route))
     }
 
     /// 兩欄(寬視窗)。
-    private var splitView: some View {
-        @Bindable var navigation = navigation
-        return NavigationSplitView(columnVisibility: $columns) {
+    private func splitView(_ pane: ChatPane) -> some View {
+        NavigationSplitView(columnVisibility: $columns) {
             // 所有主機合併的 Agent 列表(#39)。換選取中主機不重建列表，只改排序與主機名標示。
             // 列表欄本身就是 NavigationSplitView 的導覽欄:不再包 `NavigationStack`(巢狀會讓 `List(selection:)` 點列不選取),
             // 版面圖與新增聊天以系統 `NavigationLink`／`navigationDestination` 推進這一欄;聊天由選取顯示在對話欄。
-            agentList
+            agentList(pane)
             .environment(\.isSplitViewSidebar, true)
             .navigationSplitViewColumnWidth(min: 320, ideal: 380, max: 460)
         } detail: {
-            WindowDetail(hosts: hosts, navigation: navigation, newChat: { AnyView(newChatPage) })
+            WindowDetail(hosts: hosts, pane: pane, newChat: { AnyView(newItemPage(pane)) })
         }
     }
 
     /// 所有主機合併的 Agent 列表(#39)。
-    private var agentList: some View {
+    private func agentList(_ pane: ChatPane) -> some View {
         let hosts = hosts
-        let chatDestination: (ChatRoute) -> AnyView = sizeClass == .compact ? { compactChatDestination($0) } : { _ in AnyView(EmptyView()) }
+        let chatDestination: (ChatRoute) -> AnyView = sizeClass == .compact
+            ? { compactChatDestination($0, in: pane) } : { _ in AnyView(EmptyView()) }
         // 閉包是 `RootActions` 上的穩定物件,不在每次 body 重算時產生新的(#581)。
         let open = supportsMultipleWindows ? actions.openInNewWindow : nil
         let topBar = ChatTopBarActions(
@@ -220,19 +222,13 @@ public struct TopNavigationView: View {
             canNewChatInWorkspace: actions.canNewChatInWorkspace,
             addHost: actions.addHost,
             // 在列表的 body 裡讀:清單讀到或變了,「＋」跟著換。
-            newItems: { current in
-                let host = current ?? hosts.selection
-                guard case .menu(let sections) = NewItemPlan.make(
-                    chatToolName: NewItemPlan.chatToolName(hosts.overview(for: host)),
-                    catalog: hosts.member(for: host).creationCatalogModel()?.catalog)
-                else { return nil }
-                return sections
-            },
-            newItem: actions.newItem)
-        @Bindable var navigation = navigation
+            newItems: { hosts.newItemKinds(in: $0) },
+            newItem: actions.newItem,
+            isReadingNewItems: { hosts.isReadingNewItemKinds(in: $0) })
+        @Bindable var pane = pane
         let tools = HostToolsAccess(hosts: hosts)
         return AgentListView(
-            model: hosts.agentList, window: navigation, openInNewWindow: open, topBar: topBar, chatDestination: chatDestination,
+            model: hosts.agentList, window: pane, openInNewWindow: open, topBar: topBar, chatDestination: chatDestination,
             pushesChats: sizeClass == .compact,
             prefetchConversations: actions.prefetchConversations
         ) { route, sessionID in
@@ -241,30 +237,30 @@ public struct TopNavigationView: View {
             hosts.member(for: route.host).terminal(paneID: route.paneID, title: title, isSourceTerminal: isSourceTerminal)
         }
         .environment(\.hostTools, tools)
-        // 「＋」按下去之前就要知道有哪些能新增(#1712)。
-        .task(id: CreationWatch(host: hosts.agentList.currentHost ?? hosts.selection, hosts: hosts, isActive: scenePhase == .active)) {
-            if scenePhase == .active { await hosts.member(for: hosts.agentList.currentHost ?? hosts.selection).creationCatalogModel()?.load() }
+        // 「＋」按下去之前就要知道各主機能新增什麼(#1712、#1739)。
+        .task(id: hosts.newItemHostOptions.map { CreationWatch(host: $0.id, hosts: hosts, isActive: scenePhase == .active) }) {
+            if scenePhase == .active { await hosts.loadNewItemHosts() }
         }
         // 新增聊天從右推入(#621):左上「<」離開;開好後先退回列表再開新聊天。
         // 窄視窗推進列表堆疊;寬視窗推進對話欄的堆疊(`WindowDetail`),所以這裡只在窄視窗開。
-        .navigationDestination(isPresented: sizeClass == .compact ? $navigation.isNewChatOpen : .constant(false)) {
-            newChatPage
+        .navigationDestination(isPresented: sizeClass == .compact ? $pane.isNewItemOpen : .constant(false)) {
+            newItemPage(pane)
         }
     }
 
-    private var newChatPage: some View {
-        NewChatPage(
-            hosts: hosts, preferred: hosts.screens.newChatHost(preferring: navigation.newChatPreselection?.host),
-            preselection: navigation.newChatPreselection, choice: navigation.newItemChoice,
-            choose: { navigation.newItemChoice = $0 },
-            currentVisit: { navigation.newChatVisit }
+    private func newItemPage(_ pane: ChatPane) -> some View {
+        NewItemPage(
+            hosts: hosts, list: pane.kind, preferred: hosts.screens.newChatHost(preferring: pane.newItemPreselection?.host),
+            preselection: pane.newItemPreselection, choice: pane.newItemChoice,
+            choose: { pane.newItemChoice = $0 },
+            currentVisit: { pane.newItemVisit }
         ) {
-            navigation.isNewChatOpen = false
+            pane.isNewItemOpen = false
         } onStarted: { workspace, host, unsentMessage, visit in
             // agent 停在啟動問題時沒送的第一則訊息：放進聊天的輸入框，回答後自己送(#272)。
             if let unsentMessage { hosts.member(for: host).keepDraft(unsentMessage, paneID: workspace.rootPaneID) }
             // 建立中就離開的:留在目前的畫面,新聊天出現在列表就好。
-            let stayed = navigation.finishNewChat(startedIn: visit)
+            let stayed = pane.finishNewItem(startedIn: visit)
             Task {
                 let route = await hosts.startedChat(workspace, on: host)
                 if stayed { navigation.openChat(route) }
@@ -272,7 +268,7 @@ public struct TopNavigationView: View {
             return stayed
         } setUpTool: { tool, host in
             guard case .host(let id) = host, hosts.canOpenInSettings(id) else { return }
-            navigation.isNewChatOpen = false
+            pane.isNewItemOpen = false
             navigation.openToolSetup(tool, of: id)
         }
         .appNavigationBackground()
@@ -284,12 +280,13 @@ public struct TopNavigationView: View {
         Task { await hostSync?.sync() }
     }
 
-    /// 4 個 tab。徽章數字在小 View `RootTabs` 讀(#581)。
+    /// 5 個 tab。徽章數字在小 View `RootTabs` 讀(#581)。
     private var tabs: some View {
         RootTabs(
             navigation: navigation, hosts: hosts, member: member, plus: plus, hostSync: hostSync, badge: badge,
             generalSettings: generalSettings, endDemo: { endDemoMode() },
-            chats: chatsRoot.tint(AccentTintStyle()))
+            chats: chatsRoot(navigation.pane(.chats)).tint(AccentTintStyle()),
+            bots: chatsRoot(navigation.pane(.bots)).tint(AccentTintStyle()))
     }
 
     /// 設定 tab 一般設定各頁用的 App 設定內容(外觀、App 鎖、歡迎頁、Demo 模式)。
@@ -303,7 +300,7 @@ public struct TopNavigationView: View {
     }
 }
 
-/// 4 個 tab 的容器。只有它讀聊天 tab 的徽章數字(`NeedsYouBadge`):數量變了只重算這一層,根畫面不重算(#581)。
+/// 5 個 tab 的容器。只有它讀聊天 tab 的徽章數字(`NeedsYouBadge`):數量變了只重算這一層,根畫面不重算(#581)。
 /// 每個 tab 的頂列一致:中間是這頁看什麼,右上依 tab 不同;帳號在設定 tab(#852)。
 private struct RootTabs<Chats: View>: View {
     let navigation: TopNavigationModel
@@ -316,6 +313,7 @@ private struct RootTabs<Chats: View>: View {
     /// 結束 Demo 模式(確認後)。
     let endDemo: () -> Void
     let chats: Chats
+    let bots: Chats
 
     @State private var confirmingEndDemo = false
 
@@ -329,6 +327,10 @@ private struct RootTabs<Chats: View>: View {
                 chats
             }
             .badge(badge.count)
+            Tab("Bot", systemImage: "person.crop.circle.fill", value: TopLevelTab.bots) {
+                bots
+            }
+            .badge(badge.botCount)
             Tab("Files", systemImage: "folder.fill", value: TopLevelTab.files) {
                 FilesTab(hosts: hosts, addHost: { navigation.openAddHost() }, isSelected: navigation.tab == .files, reveal: $navigation.pendingFilesReveal)
                     .tint(AccentTintStyle())
@@ -404,7 +406,7 @@ private struct WindowCommandsModifier: ViewModifier {
                 return
             }
             // 執行時才算完整投影(切換聊天的快捷鍵),不在 body 裡讀。
-            navigation.perform(command, visibleAgents: navigation.visibleAgents(hosts.agentList.spacesSections))
+            navigation.perform(command, visibleAgents: navigation.visibleAgents(hosts.agentList.spacesSections(in: navigation.chatKind)))
         }, context: context)
     }
 }
@@ -414,7 +416,7 @@ private struct WindowCommandsModifier: ViewModifier {
 final class RootActions {
     let openBannerChat: @MainActor (ChatRoute) -> Void
     let newChat: () -> Void
-    let newItem: (NewItemChoice) -> Void
+    let newItem: (NewItemKind) -> Void
     let newChatInWorkspace: (HostSelection, String) -> Void
     let canNewChatInWorkspace: (HostSelection) -> Bool
     let addHost: () -> Void
@@ -426,8 +428,8 @@ final class RootActions {
 
     init(navigation: TopNavigationModel, hosts: HostsModel) {
         openBannerChat = { [weak navigation] in navigation?.openChat($0) }
-        newChat = { [weak navigation] in navigation?.openNewChat() }
-        newItem = { [weak navigation] in navigation?.openNewChat($0) }
+        newChat = { [weak navigation] in navigation?.openNewItem() }
+        newItem = { [weak navigation] in navigation?.openNewItem($0) }
         newChatInWorkspace = { [weak navigation] in navigation?.startNewChat(inWorkspace: $1, on: $0) }
         canNewChatInWorkspace = { [weak hosts] in hosts?.supportsNewChatInWorkspace($0) ?? false }
         addHost = { [weak navigation] in navigation?.openAddHost() }
@@ -441,16 +443,17 @@ final class RootActions {
 }
 
 /// 新增頁(#245、#621、#1741):第一格是主機,換主機就在那台主機重建表單。
-private struct NewChatPage: View {
+private struct NewItemPage: View {
     let hosts: HostsModel
+    let list: ChatListKind
     /// 目前主機;推入時記下,預設選它。
     @State private var preferred: HostSelection
     /// 選好的主機與開著的表單:清單晚到、重讀、斷線重連都沿用,輸入的內容才不會不見。
     @State private var page: NewItemPageModel
     let preselection: NewChatPreselection?
     /// 「＋」選的那一種(#1712)。
-    let choice: NewItemChoice?
-    let choose: (NewItemChoice) -> Void
+    let choice: NewItemKind?
+    let choose: (NewItemKind) -> Void
     let onLeave: () -> Void
     /// 結果回傳有沒有打開新聊天;`Int` 是這一頁開著的那一次。
     let onStarted: (CreatedWorkspace, HostSelection, String?, Int) -> Bool
@@ -459,14 +462,15 @@ private struct NewChatPage: View {
     @State private var visit: Int
 
     init(
-        hosts: HostsModel, preferred: HostSelection, preselection: NewChatPreselection?, choice: NewItemChoice?,
-        choose: @escaping (NewItemChoice) -> Void, currentVisit: () -> Int, onLeave: @escaping () -> Void,
+        hosts: HostsModel, list: ChatListKind, preferred: HostSelection, preselection: NewChatPreselection?, choice: NewItemKind?,
+        choose: @escaping (NewItemKind) -> Void, currentVisit: () -> Int, onLeave: @escaping () -> Void,
         onStarted: @escaping (CreatedWorkspace, HostSelection, String?, Int) -> Bool,
         setUpTool: @escaping (HostADEs.Tool, HostSelection) -> Void
     ) {
         self.setUpTool = setUpTool
         _visit = State(initialValue: currentVisit())
         self.hosts = hosts
+        self.list = list
         _preferred = State(initialValue: preferred)
         _page = State(wrappedValue: NewItemPageModel(preselected: preselection?.host))
         self.preselection = preselection
@@ -482,20 +486,20 @@ private struct NewChatPage: View {
 
     var body: some View {
         let route = route
-        let list = route.kind.map { hosts.newItemHosts(for: $0) }
+        let hostList = route.kind.map { hosts.newItemHosts(for: $0) }
         Group {
             switch route {
             case .loading:
                 PageSkeleton(identifier: "newItem.loading")
-            case .chooser(let sections):
-                NewItemChooserView(sections: sections, choose: choose)
+            case .chooser(let kinds, let isReading):
+                NewItemChooserView(kinds: kinds, isReading: isReading, choose: choose)
             case .form(let kind):
-                if let list { form(kind, list) }
+                if let hostList { form(kind, hostList) }
             }
         }
-        .onChange(of: PageState(kind: route.kind, list: list, selection: page.selection), initial: true) {
-            guard let kind = route.kind, let list else { return }
-            page.settle(list, preferred: preferred, kept: hosts.newItemKeptHosts(for: kind))
+        .onChange(of: PageState(kind: route.kind, list: hostList, selection: page.selection), initial: true) {
+            guard let kind = route.kind, let hostList else { return }
+            page.settle(hostList, preferred: preferred, kept: hosts.newItemKeptHosts(for: kind))
             open(kind)
         }
         // 能新增什麼是非同步讀到的,讀到了再開表單。
@@ -510,22 +514,11 @@ private struct NewChatPage: View {
         }
     }
 
-    /// 要開哪一種:「＋」選的、或開著的表單;都沒有(鍵盤快捷鍵、在此新增聊天)照目前主機能新增什麼。
+    /// 要開哪一種:「＋」選的、或開著的表單;都沒有(鍵盤快捷鍵、在此新增聊天)看這個分頁能新增什麼。
     private var route: NewItemRoute {
-        if let choice { return .form(choice.kind) }
-        if let kind = page.heldKind { return .form(kind) }
-        let overview = hosts.overview(for: preferred)
-        let catalog = hosts.member(for: preferred).creationCatalogModel()
-        return NewItemPlan.route(
-            plan(preferred), choice: nil, hasPreselection: preselection != nil,
-            // 有對話來源的主機要先知道能新增什麼,免得先畫出聊天表單又換掉。
-            isCatalogLoading: catalog?.isLoaded == false && overview?.sources.isEmpty == false)
-    }
-
-    private func plan(_ host: HostSelection) -> NewItemPlan {
-        NewItemPlan.make(
-            chatToolName: NewItemPlan.chatToolName(hosts.overview(for: host)),
-            catalog: hosts.member(for: host).creationCatalogModel()?.catalog)
+        NewItemRoute.of(
+            chosen: choice, held: page.heldKind, hasPreselection: preselection != nil, offered: hosts.newItemKinds(in: list),
+            isReading: hosts.isReadingNewItemKinds(in: list))
     }
 
     private func hostChoice(_ kind: NewItemKind, _ list: NewItemHostList) -> NewItemHostChoice {
@@ -577,7 +570,7 @@ private struct NewChatPage: View {
         if let host = page.selection, let model {
             SourceCreationView(
                 model: model, source: hosts.member(for: host).creationCatalogModel()?.source(model.sourceID),
-                unavailable: unavailable(in: plan(host)), hostChoice: choice,
+                hostChoice: choice,
                 onLeave: {
                     hosts.creationForms(for: host).discard(model)
                     onLeave()
@@ -613,22 +606,17 @@ private struct NewChatPage: View {
         }
         guard page.sourceForm(on: host, kind: creationKind) == nil else { return }
         let catalog = member.creationCatalogModel()
-        let preferredSource: String? = if case .source(let id, _)? = choice { id } else { nil }
         // 結果不明的那一份先拿回來:來源現在不能用也要還原,原因一起顯示。
-        if let kept = hosts.creationForms(for: host).kept(creationKind), preferredSource == nil || preferredSource == kept.sourceID {
+        if let kept = hosts.creationForms(for: host).kept(creationKind) {
             kept.update(catalog?.source(kept.sourceID))
             page.hold(source: kept, on: host)
             return
         }
-        guard let catalog, let sourceID = catalog.catalog?.sourceID(offering: creationKind, preferring: preferredSource),
+        guard let catalog, let sourceID = catalog.catalog?.sourceID(offering: creationKind),
               let source = catalog.source(sourceID),
               let model = member.sourceCreation(kind: creationKind, source: source)
         else { return }
         page.hold(source: model, on: host)
-    }
-
-    private func unavailable(in plan: NewItemPlan) -> [NewItemEntry] {
-        if case .single(_, let entries) = plan { entries } else { [] }
     }
 }
 
@@ -695,16 +683,16 @@ struct CurrentHostMenu: View {
 /// 返回時 `selectedChat` 先清成 `nil`,轉場中仍顯示原本那個。
 private struct CompactChatPage: View {
     let hosts: HostsModel
-    let navigation: TopNavigationModel
+    let pane: ChatPane
     let pushedRoute: ChatRoute
     @State private var shown: ChatRoute?
 
     var body: some View {
         let route = shown ?? pushedRoute
-        WindowDetailContent(hosts: hosts, navigation: navigation, route: route)
+        WindowDetailContent(hosts: hosts, pane: pane, route: route)
             .appNavigationBackground()
             .id(route)
-            .onChange(of: navigation.selectedChat) { _, chat in
+            .onChange(of: pane.selectedChat) { _, chat in
                 if let chat { shown = chat }
             }
     }

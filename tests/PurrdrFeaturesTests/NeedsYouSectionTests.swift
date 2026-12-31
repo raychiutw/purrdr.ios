@@ -34,7 +34,7 @@ struct NeedsYouSectionTests {
             hosts: [.init(host: .demo, blocked: panes.map { .init(paneID: $0, isMuted: muted.contains($0)) })], current: current))
     }
 
-    static func keys(_ model: HostsModel) -> [String] { model.agentList.chatRows.map(\.key) }
+    static func keys(_ model: HostsModel) -> [String] { model.agentList.chatRows(in: .chats).map(\.key) }
 
     @Test("需要你的聊天只在單一列表裡,排在沒有需要你的前面(沒有獨立段落)")
     func blockedChatsLeadTheSingleList() async {
@@ -50,14 +50,14 @@ struct NeedsYouSectionTests {
     func noneBlocked() async {
         let model = await Self.model(blocked: [])
 
-        #expect(Self.keys(model).count == model.agentList.spacesSections.flatMap(\.tabs).count)
+        #expect(Self.keys(model).count == model.agentList.spacesSections(in: .chats).flatMap(\.tabs).count)
         #expect(Set(Self.keys(model).prefix(2)) == ["w1:tA", "w1:tB"], "進行中的在閒置前面")
     }
 
     @Test("搜尋套用在單一列表;主機篩選不濾掉需要你的")
     func searchAndHostFilterApply() async throws {
         let model = await Self.model()
-        let target = try #require(model.agentList.chatRows.first { $0.key == "w1:tB" })
+        let target = try #require(model.agentList.chatRows(in: .chats).first { $0.key == "w1:tB" })
 
         model.agentList.query = try #require(target.searchTerms.first)
         #expect(Self.keys(model) == ["w1:tB"])
@@ -75,7 +75,7 @@ struct NeedsYouSectionTests {
         let model = await Self.model()
         Self.order(model, ["w1:pA", "w1:pB"])
 
-        #expect(model.agentList.justNowTabID == "\(HostSelection.demo.storedValue)/w1:tB")
+        #expect(model.agentList.justNowTabID(in: .chats) == "\(HostSelection.demo.storedValue)/w1:tB")
     }
 
     @Test("「剛剛」:一開始就需要你的(不是看著它轉變的)沒有標記")
@@ -85,7 +85,7 @@ struct NeedsYouSectionTests {
             hosts: [.init(host: .demo, blocked: [.init(paneID: "w1:pA", isMuted: false), .init(paneID: "w1:pB", isMuted: false)])],
             current: []))
 
-        #expect(model.agentList.justNowTabID == nil)
+        #expect(model.agentList.justNowTabID(in: .chats) == nil)
     }
 
     @Test("聊天排序改變列表順序(需要你優先 → 名稱)")
@@ -95,7 +95,7 @@ struct NeedsYouSectionTests {
         model.agentList.chatSort = .name
 
         #expect(Self.keys(model).count == first.count)
-        #expect(model.agentList.chatRows.map { $0.tabName ?? $0.contentTitle } == model.agentList.chatRows.map { $0.tabName ?? $0.contentTitle }.sorted {
+        #expect(model.agentList.chatRows(in: .chats).map { $0.tabName ?? $0.contentTitle } == model.agentList.chatRows(in: .chats).map { $0.tabName ?? $0.contentTitle }.sorted {
             $0.compare($1, options: [.caseInsensitive, .diacriticInsensitive, .numeric]) == .orderedAscending
         })
     }

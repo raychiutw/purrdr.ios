@@ -104,7 +104,7 @@ struct RealHerdrTabRefreshTests {
 
     /// 聊天列表(Spaces 段落)有沒有這個 Tab 的列。
     private static func listShows(_ tabID: String, _ model: MergedAgentListModel) -> Bool {
-        model.spacesSections.flatMap(\.tabs).contains { $0.key == tabID }
+        model.spacesSections(in: .chats).flatMap(\.tabs).contains { $0.key == tabID }
     }
 
     /// 執行 `herdr --session <session> …`;`tab create` 回新 Tab 的 id,其他回空字串。

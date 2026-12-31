@@ -7,40 +7,40 @@ import SwiftUI
 /// 兩欄的對話欄：選取的 Agent 對話(可切到它的終端機模式);沒選時「選一個對話」(行為規格 F20)。
 struct WindowDetail: View {
     let hosts: HostsModel
-    let navigation: TopNavigationModel
+    let pane: ChatPane
     /// 新增聊天頁(#621):寬視窗推進這一欄(對話欄)的堆疊,左上系統返回離開。
     var newChat: (() -> AnyView)?
 
     var body: some View {
-        @Bindable var navigation = navigation
+        @Bindable var pane = pane
         NavigationStack {
             Group {
-                if let layout = navigation.selectedLayout {
+                if let layout = pane.selectedLayout {
                     // 列表欄選了多 Pane 的 Tab:版面圖顯示在對話欄;選了 Pane 就換成那個聊天。
                     SpacesLayoutDestination(route: layout, snapshot: hosts.agentList.snapshot(for: layout.host), popsOnChoose: false) { host, target in
                         switch target {
-                        case .chat(let paneID), .terminal(let paneID): navigation.openChat(ChatRoute(host: host, paneID: paneID))
+                        case .chat(let paneID), .terminal(let paneID): pane.openChat(ChatRoute(host: host, paneID: paneID))
                         }
                     }
                 } else {
-                    WindowDetailContent(hosts: hosts, navigation: navigation, route: navigation.selectedChat)
+                    WindowDetailContent(hosts: hosts, pane: pane, route: pane.selectedChat)
                 }
             }
             .appNavigationBackground()
-            .navigationDestination(isPresented: $navigation.isNewChatOpen) {
+            .navigationDestination(isPresented: $pane.isNewItemOpen) {
                 if let newChat { newChat() }
             }
         }
         // 換一個聊天(或版面圖)就整個重建(對話 model、推入的終端機)。
-        .id(navigation.sidebarSelection)
-        .onChange(of: navigation.sidebarSelection) { navigation.isNewChatOpen = false }
+        .id(pane.sidebarSelection)
+        .onChange(of: pane.sidebarSelection) { pane.isNewItemOpen = false }
     }
 }
 
 /// 選取的聊天內容(不含導覽層):寬視窗放在對話欄的 `NavigationStack`,窄視窗是 Agent 列表推入的目的地。
 struct WindowDetailContent: View {
     let hosts: HostsModel
-    let navigation: TopNavigationModel
+    let pane: ChatPane
     /// 顯示的聊天。窄視窗返回時 `selectedChat` 先清成 `nil`,轉場中推入的畫面要繼續顯示原本那個,所以由呼叫端傳入。
     let route: ChatRoute?
 
@@ -51,7 +51,7 @@ struct WindowDetailContent: View {
         } else if let route {
             ConversationScreen(
                 model: hosts.member(for: route.host).conversation(route, sessionID: hosts.agentList.sessionID(of: route)),
-                makeTerminal: { hosts.member(for: route.host).terminal(paneID: $0, title: $1, isSourceTerminal: $2) }, window: navigation, route: route,
+                makeTerminal: { hosts.member(for: route.host).terminal(paneID: $0, title: $1, isSourceTerminal: $2) }, window: pane, route: route,
                 // 上次用的模式(聊天或終端機,#1193);切換時即時記下。
                 initialMode: hosts.chatMode(for: route), modeChanged: { hosts.setChatMode($0, for: route) })
                 .environment(\.usageHost, route.host)

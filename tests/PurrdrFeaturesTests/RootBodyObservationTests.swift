@@ -84,7 +84,7 @@ struct RootBodyObservationTests {
     func windowTargetMatchesFullProjection() async {
         let model = await Self.model(first: [], second: [])
         let merged = model.agentList
-        let tabs = merged.spacesSections.flatMap(\.tabs)
+        let tabs = merged.spacesSections(in: .chats).flatMap(\.tabs)
         #expect(!tabs.isEmpty)
         for tab in tabs {
             guard case .pane(let route) = tab.target else { continue }

@@ -71,7 +71,7 @@ struct AgentMailTests {
                 }
             }
         }
-        #expect(mails == 17)
+        #expect(mails == 22)
         #expect(quiets == 3)
     }
 

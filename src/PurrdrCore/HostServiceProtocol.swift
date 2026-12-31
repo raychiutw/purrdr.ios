@@ -2113,12 +2113,14 @@ extension HostServiceProtocol {
         public var sourceName: String?
         /// 這段對話現在做得到什麼。有 source 就有(可能是空的,來源不能用時一定是空的);沒列的 app 不顯示入口,送了也會被拒。herdr 的 Agent 不帶,app 照舊判斷,不可當成沒有能力。
         public var capabilities: [AgentCapability]?
+        /// 這段對話是 Bot 的,還是 Bot 群組成員的(raychiutw/purrdr.host#604)。只有其他來源的對話可能帶;專案聊天、命令列(終端機)對話、herdr 的 Agent、判斷不出來與舊版主機服務都不帶,app 沒收到就當一般聊天。新版本可能有新的值,不認得的也當一般聊天。
+        public var chatKind: AgentChatKind?
         /// 這段對話所屬群組的名稱(raychiutw/purrdr.host#499)。不能從手機在群組發言時也會帶,能不能發言只看 capabilities 的 post_to_group。
         public var groupName: String?
         /// 讀這段對話用的不透明參照,交給 conversation.open、conversation.older、conversation.previews 的 conversation。只有 capabilities 含 read 時有。只在這條連線有效,重連後以新的 agents.list 為準;同一條連線上同一段對話的值不變。app 不解析、不保存。
         public var conversation: String?
 
-        public init(paneId: String, workspaceId: String, tabId: String, agent: String? = nil, status: AgentStatus, title: String? = nil, titleIsDefault: Bool? = nil, sessionTitle: String? = nil, cwd: String? = nil, session: AgentSession? = nil, source: String? = nil, sourceName: String? = nil, capabilities: [AgentCapability]? = nil, groupName: String? = nil, conversation: String? = nil) {
+        public init(paneId: String, workspaceId: String, tabId: String, agent: String? = nil, status: AgentStatus, title: String? = nil, titleIsDefault: Bool? = nil, sessionTitle: String? = nil, cwd: String? = nil, session: AgentSession? = nil, source: String? = nil, sourceName: String? = nil, capabilities: [AgentCapability]? = nil, chatKind: AgentChatKind? = nil, groupName: String? = nil, conversation: String? = nil) {
             self.paneId = paneId
             self.workspaceId = workspaceId
             self.tabId = tabId
@@ -2132,6 +2134,7 @@ extension HostServiceProtocol {
             self.source = source
             self.sourceName = sourceName
             self.capabilities = capabilities
+            self.chatKind = chatKind
             self.groupName = groupName
             self.conversation = conversation
         }
@@ -2150,6 +2153,7 @@ extension HostServiceProtocol {
             case source
             case sourceName = "source_name"
             case capabilities
+            case chatKind = "chat_kind"
             case groupName = "group_name"
             case conversation
         }
@@ -2171,6 +2175,21 @@ extension HostServiceProtocol {
         public init(from decoder: any Decoder) throws {
             let value = try decoder.singleValueContainer().decode(String.self)
             self = AgentCapability(rawValue: value) ?? .unrecognized
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    /// Agent 來源的對話屬於哪一種(raychiutw/purrdr.host#604):bot 是一個 Bot 自己的對話(巡視等背景工作各自一段,也算);bot_group 是 Bot 群組或它的討論串裡某個成員的對話。依來源的 Bot 與群組資料判斷,不看標題或訊息文字。
+    public enum AgentChatKind: String, Codable, Sendable, CaseIterable {
+        case bot
+        case botGroup = "bot_group"
+        /// 不認得的值(較新版本才有)。
+        case unrecognized
+
+        public init(from decoder: any Decoder) throws {
+            let value = try decoder.singleValueContainer().decode(String.self)
+            self = AgentChatKind(rawValue: value) ?? .unrecognized
         }
     }
 }
@@ -3925,18 +3944,21 @@ extension HostServiceProtocol {
 }
 
 extension HostServiceProtocol {
-    /// 對話的進度(最新值)。context 採主機服務口徑(ADR-0023,同 transcript.update.context,另加 Pi/OMP:contextSnapshot.promptTokens,沒有就 input + cacheRead + cacheWrite,中斷或出錯的輪次不算);Grok 沒有。todos 是最新一份整份清單(Claude 的 TodoWrite、Codex 的 update_plan)。
+    /// 對話的進度(最新值)。context 採主機服務口徑(ADR-0023,同 transcript.update.context,另加 Pi/OMP:contextSnapshot.promptTokens,沒有就 input + cacheRead + cacheWrite,中斷或出錯的輪次不算);Grok 沒有。todos 是最新一份整份清單(Claude 的 TodoWrite 或 Task 工具、Codex 的 update_plan);Task 工具只記改了什麼,主機沒讀到全部時不帶,herdr 對話的列表預覽接著上次讀,一律不帶。
     public struct ConversationProgress: Codable, Sendable, Equatable {
         public var context: TranscriptContext?
         public var todos: [ConversationTodo]?
+        /// 主機看得出這段對話有沒有列待辦(目前只有直接呼叫工具的 Codex):true 而沒有 todos 就是還沒列過,主機從頭讀過才會這樣說。false 是列過但主機說不準現在的內容,之前的清單不算數。沒有這欄又沒有 todos 時,不知道有沒有。
+        public var todosKnown: Bool?
         /// Claude 的目前權限模式(對話紀錄最後一筆 permission-mode 行或使用者行的 permissionMode;default、manual 也算 normal,bypass 算 bypassPermissions;認不得的值略過)。
         public var permissionMode: String?
         /// 這段對話讀過的範圍內曾出現的權限模式(依首次出現的順序);app 看過 bypassPermissions 或 auto 才把它加進 Shift+Tab 輪替。範圍是這次讀的快照加上之前最多 4 MiB,與之後追蹤到的全部。
         public var observedPermissionModes: [String]?
 
-        public init(context: TranscriptContext? = nil, todos: [ConversationTodo]? = nil, permissionMode: String? = nil, observedPermissionModes: [String]? = nil) {
+        public init(context: TranscriptContext? = nil, todos: [ConversationTodo]? = nil, todosKnown: Bool? = nil, permissionMode: String? = nil, observedPermissionModes: [String]? = nil) {
             self.context = context
             self.todos = todos
+            self.todosKnown = todosKnown
             self.permissionMode = permissionMode
             self.observedPermissionModes = observedPermissionModes
         }
@@ -3944,6 +3966,7 @@ extension HostServiceProtocol {
         private enum CodingKeys: String, CodingKey {
             case context
             case todos
+            case todosKnown = "todos_known"
             case permissionMode = "permission_mode"
             case observedPermissionModes = "observed_permission_modes"
         }
@@ -5558,7 +5581,7 @@ extension HostServiceProtocol {
 }
 
 extension HostServiceProtocol {
-    /// 關閉 tab(herdr tab.close):裡面的 pane 與程序都會停止。關掉 workspace 的最後一個 tab 時,herdr 連 workspace 一起關(實測 herdr 0.9.5:仍回成功、不回錯誤);若那是 herdr 唯一的 workspace,herdr 會另開一個空的新 workspace(新的 workspace_id)。app 要關最後一個 tab 前應先提示使用者「會一併關閉這個 Workspace」。tab 不存在時以 herdr_error 回報(herdr_code tab_not_found)。
+    /// 關閉 tab(herdr tab.close):裡面的 pane 與程序都會停止。關掉 workspace 的最後一個 tab 時,herdr 連 workspace 一起關(實測 herdr 0.9.5:仍回成功、不回錯誤);若那是 herdr 唯一的 workspace,herdr 會另開一個空的新 workspace(新的 workspace_id)。app 要關最後一個 tab 前應先提示使用者「會一併關閉這個 Workspace」。關掉最後一個 tab 會連同 repo 的 worktree workspace 一起關時不關,回報和 workspace.close 相同的錯誤與 open_worktrees;主機送出前先確認,確認不了就不關。tab 不存在時以 herdr_error 回報(herdr_code tab_not_found)。
     public struct TabClose: Codable, Sendable, Equatable {
         public var requestId: String
         public var tabId: String
@@ -5591,7 +5614,7 @@ extension HostServiceProtocol {
 }
 
 extension HostServiceProtocol {
-    /// 關閉 workspace(herdr workspace.close):裡面的 tab、pane 與程序都會停止。不連同 worktree 群組一起關，同 repo 的 worktree workspace 還開著時以 herdr_error 回報(herdr_code workspace_group_close_required)。
+    /// 關閉 workspace(herdr workspace.close):裡面的 tab、pane 與程序都會停止。不連同 worktree 群組一起關，同 repo 的 worktree workspace 還開著時以 herdr_error 回報(herdr_code workspace_group_close_required),擋住的在 open_worktrees。herdr 0.9.0 之前會一起關掉它們,主機先確認並以同一個錯誤擋下;確認不了就不關。
     public struct WorkspaceClose: Codable, Sendable, Equatable {
         public var requestId: String
         public var workspaceId: String
@@ -9365,12 +9388,15 @@ extension HostServiceProtocol {
         public var reason: String?
         /// 原因的安全摘要(英文,給人看;已去控制字元、家目錄換成 ~、最多 400 字元)。
         public var message: String?
+        /// reason 是 agent_integration_herdr_too_old 時,至少需要的 herdr 版本(正式版,例如 0.7.5)。省略是主機說不出來,或主機較舊。
+        public var minimumHerdrVersion: String?
 
-        public init(item: String, state: AgentActivationItemState, reason: String? = nil, message: String? = nil) {
+        public init(item: String, state: AgentActivationItemState, reason: String? = nil, message: String? = nil, minimumHerdrVersion: String? = nil) {
             self.item = item
             self.state = state
             self.reason = reason
             self.message = message
+            self.minimumHerdrVersion = minimumHerdrVersion
         }
 
         private enum CodingKeys: String, CodingKey {
@@ -9378,6 +9404,7 @@ extension HostServiceProtocol {
             case state
             case reason
             case message
+            case minimumHerdrVersion = "minimum_herdr_version"
         }
     }
 }
@@ -12943,22 +12970,28 @@ extension HostServiceProtocol {
         public var message: String
         /// code 是 herdr_error 時，herdr 原本的錯誤碼。
         public var herdrCode: String?
+        /// code 是 herdr_capability_missing 或 agent_integration_herdr_too_old 時,至少需要的 herdr 版本(正式版,例如 0.7.5)。省略是主機說不出來,或主機較舊。
+        public var minimumHerdrVersion: String?
         /// code 是 herdr_unavailable 或 may_have_reached_herdr 是 false,且這條連線的 hello 帶 accepts_herdr_state 時,herdr 目前的狀態。
         public var herdrState: HerdrReadiness?
         /// 會改變主機的請求沒有完成時,它有沒有可能已經送到 herdr:false 是確定沒有(連不上 herdr,或送出前就停下來),什麼都沒做,可以再送,帶同一個 idempotency_key 也會重新執行;true 是可能已經做了,不可直接重送。省略是主機沒有說:舊版主機服務、herdr 以錯誤碼拒絕了這個改變(herdr_code),或與 herdr 無關的錯誤。
         public var mayHaveReachedHerdr: Bool?
+        /// herdr_code 是 workspace_group_close_required 或 confirmation_required 時,同一個 repo 還開著而擋住關閉的 worktree:各自的 Workspace 與它的名稱,至少一個。省略是主機說不準有哪些,或主機較舊。
+        public var openWorktrees: [Workspace]?
         /// code 是 device_approval_closed 時,true 是這次的驗證碼不對而且錯滿 5 次,這筆因此作廢。省略是別的原因已經結束,或主機較舊而沒有說。
         public var codeAttemptsExceeded: Bool?
         /// code 是 protocol_version_unsupported 時，主機服務支援的協定版本。
         public var supportedProtocolVersions: [Int]?
 
-        public init(requestId: String? = nil, code: ErrorCode, message: String, herdrCode: String? = nil, herdrState: HerdrReadiness? = nil, mayHaveReachedHerdr: Bool? = nil, codeAttemptsExceeded: Bool? = nil, supportedProtocolVersions: [Int]? = nil) {
+        public init(requestId: String? = nil, code: ErrorCode, message: String, herdrCode: String? = nil, minimumHerdrVersion: String? = nil, herdrState: HerdrReadiness? = nil, mayHaveReachedHerdr: Bool? = nil, openWorktrees: [Workspace]? = nil, codeAttemptsExceeded: Bool? = nil, supportedProtocolVersions: [Int]? = nil) {
             self.requestId = requestId
             self.code = code
             self.message = message
             self.herdrCode = herdrCode
+            self.minimumHerdrVersion = minimumHerdrVersion
             self.herdrState = herdrState
             self.mayHaveReachedHerdr = mayHaveReachedHerdr
+            self.openWorktrees = openWorktrees
             self.codeAttemptsExceeded = codeAttemptsExceeded
             self.supportedProtocolVersions = supportedProtocolVersions
         }
@@ -12968,8 +13001,10 @@ extension HostServiceProtocol {
             case code
             case message
             case herdrCode = "herdr_code"
+            case minimumHerdrVersion = "minimum_herdr_version"
             case herdrState = "herdr_state"
             case mayHaveReachedHerdr = "may_have_reached_herdr"
+            case openWorktrees = "open_worktrees"
             case codeAttemptsExceeded = "code_attempts_exceeded"
             case supportedProtocolVersions = "supported_protocol_versions"
         }

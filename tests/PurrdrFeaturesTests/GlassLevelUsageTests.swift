@@ -51,7 +51,7 @@ struct GlassLevelUsageTests {
 
     @Test("新增聊天是 push 的頁面(#621),不是部分高度的 sheet")
     func newChatIsPushedPage() throws {
-        #expect(try SourceScan.file("TopNavigationView.swift").contains("NewChatPage"))
+        #expect(try SourceScan.file("TopNavigationView.swift").contains("NewItemPage"))
         #expect(!(try SourceScan.file("NewChatView.swift")).contains("appSheet(detents:"))
     }
 

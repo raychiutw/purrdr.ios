@@ -70,7 +70,7 @@ struct AgentListLoadingTests {
         defer { loading.cancel() }
         try await waitUntil { await MainActor.run { model.list(for: Self.studio)?.phase == .loaded } }
 
-        #expect(model.content == .list)
+        #expect(model.content(in: .chats) == .list)
         #expect(model.hostStatuses(at: clock.now) == [HostLoadStatus(host: Self.lab, name: "Lab", icon: .macMini, state: .connecting)])
     }
 
@@ -101,7 +101,7 @@ struct AgentListLoadingTests {
 
         await model.load()
 
-        #expect(model.content == .list)
+        #expect(model.content(in: .chats) == .list)
         #expect(model.failures.map(\.host) == [Self.lab])
     }
 
@@ -116,7 +116,7 @@ struct AgentListLoadingTests {
 
         await model.load()
 
-        guard case .failed = model.content else {
+        guard case .failed = model.content(in: .chats) else {
             Issue.record("沒有佔滿畫面的錯誤：\(model.content)")
             return
         }
@@ -132,7 +132,7 @@ struct AgentListLoadingTests {
 
         model.isNetworkAvailable = false
 
-        #expect(model.content == .offline)
+        #expect(model.content(in: .chats) == .offline)
     }
 
     @Test("裝置沒有網路但已有列：保留列，不顯示各主機的「連線中」")
@@ -149,7 +149,7 @@ struct AgentListLoadingTests {
 
         model.isNetworkAvailable = false
 
-        #expect(model.content == .list)
+        #expect(model.content(in: .chats) == .list)
         #expect(model.hostStatuses(at: clock.now).isEmpty)
         #expect(model.sections.flatMap(\.rows).count == 3)
     }
@@ -171,7 +171,7 @@ struct AgentListLoadingTests {
         #expect(model.failures.isEmpty)
         #expect(model.hostStatuses(at: clock.now).map(\.state) == [.connecting])
         #expect(model.sections.flatMap(\.rows).count == 3)
-        #expect(model.content == .list)
+        #expect(model.content(in: .chats) == .list)
     }
 
     @Test("仍在連線時按再試一次：丟掉卡住的連線重新開始，狀態回到「連線中」")

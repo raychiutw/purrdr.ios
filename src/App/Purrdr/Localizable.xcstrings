@@ -1552,17 +1552,6 @@
         }
       }
     },
-    "Another app on the host is using this, so this wasn’t done. Close that app, then try again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "主機上有別的程式正在使用，這一項沒有做。請關掉那個程式再試一次。"
-          }
-        }
-      }
-    },
     "AWS key" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2597,6 +2586,17 @@
         }
       }
     },
+    "Another app on the host is using this, so this wasn’t done. Close that app, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機上有別的程式正在使用，這一項沒有做。請關掉那個程式再試一次。"
+          }
+        }
+      }
+    },
     "Another device changed this host. Check it before connecting. Nothing is sent until you do." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3363,6 +3363,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "兩種登入方式現在都會登入同一個會員,主機與通知裝置也已合在一起。"
+          }
+        }
+      }
+    },
+    "Bots and bot groups from your hosts appear here." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機上的 Bot 與 Bot 群組會顯示在這裡。"
           }
         }
       }
@@ -9650,6 +9661,17 @@
         }
       }
     },
+    "If it asks you to restart herdr, do that first. Then test the connection again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "畫面請你重新啟動 herdr 時，先重新啟動，再測試一次連線。"
+          }
+        }
+      }
+    },
     "If it keeps failing, check this host is the one you added in Settings > Hosts." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12225,6 +12247,17 @@
         }
       }
     },
+    "No Bots" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有 Bot"
+          }
+        }
+      }
+    },
     "No Changes" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12346,17 +12379,6 @@
         }
       }
     },
-    "No reply from the host, so it’s not certain this finished. Purrdr won’t send it again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "沒有收到主機的回覆，不確定有沒有完成。Purrdr 不會再送一次。"
-          }
-        }
-      }
-    },
     "No Subscription Needed" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12441,6 +12463,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "沒有背景子 Agent 在跑。"
+          }
+        }
+      }
+    },
+    "No bots on %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 上沒有 Bot。"
           }
         }
       }
@@ -12606,6 +12639,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "還沒有用量。連上主機後，會自動讀取 Claude Code 與 Codex 的用量。"
+          }
+        }
+      }
+    },
+    "No reply from the host, so it’s not certain this finished. Purrdr won’t send it again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有收到主機的回覆，不確定有沒有完成。Purrdr 不會再送一次。"
           }
         }
       }
@@ -12819,6 +12863,28 @@
         }
       }
     },
+    "Not Sure the Tab Closed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不確定 Tab 有沒有關閉"
+          }
+        }
+      }
+    },
+    "Not Sure the Workspace Closed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不確定 Workspace 有沒有關閉"
+          }
+        }
+      }
+    },
     "Not a Git Repository" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12969,28 +13035,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未開始"
-          }
-        }
-      }
-    },
-    "Not Sure the Tab Closed" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不確定 Tab 有沒有關閉"
-          }
-        }
-      }
-    },
-    "Not Sure the Workspace Closed" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不確定 Workspace 有沒有關閉"
           }
         }
       }
@@ -22336,17 +22380,6 @@
         }
       }
     },
-    "If it asks you to restart herdr, do that first. Then test the connection again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "畫面請你重新啟動 herdr 時，先重新啟動，再測試一次連線。"
-          }
-        }
-      }
-    },
     "Then type this on that host and press Enter." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -22574,28 +22607,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這個資料夾是空的"
-          }
-        }
-      }
-    },
-    "This host can’t create this right now." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這台主機現在不能新增這一種。"
-          }
-        }
-      }
-    },
-    "This host is out of disk space, so this wasn’t done. Free up some space on the host first." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "主機的空間不足，這一項沒有做。請先在主機上清出空間。"
           }
         }
       }
@@ -23854,6 +23865,17 @@
         }
       }
     },
+    "This host can’t create this right now." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機現在不能新增這一種。"
+          }
+        }
+      }
+    },
     "This host can’t find Claude Code. Install Claude Code there first." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -24103,6 +24125,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機以下面的代碼辨識。"
+          }
+        }
+      }
+    },
+    "This host is out of disk space, so this wasn’t done. Free up some space on the host first." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機的空間不足，這一項沒有做。請先在主機上清出空間。"
           }
         }
       }

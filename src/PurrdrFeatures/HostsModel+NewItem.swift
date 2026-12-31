@@ -7,6 +7,19 @@ extension HostsModel {
         NewItemHostList(newItemHostOptions.map { (host: $0, support: NewItemSupport.of(kind, NewItemHostFacts(of: $0.id, in: self))) })
     }
 
+    /// 一個分頁的「＋」現在列哪幾種:任何一台主機有對應工具,或還留著結果不明的那一份。
+    public func newItemKinds(in list: ChatListKind) -> [NewItemKind] {
+        NewItemKind.kinds(in: list).filter { !newItemHosts(for: $0).hosts.isEmpty || !newItemKeptHosts(for: $0).isEmpty }
+    }
+
+    /// 可能還會多出一種:要等它讀完才知道「＋」該不該問。
+    func isReadingNewItemKinds(in list: ChatListKind) -> Bool {
+        NewItemKind.kinds(in: list).contains { kind in
+            let hosts = newItemHosts(for: kind)
+            return hosts.hosts.isEmpty && hosts.isReading
+        }
+    }
+
     /// 還留著結果不明那一份的主機。
     func newItemKeptHosts(for kind: NewItemKind) -> [HostSelection] {
         guard case .source(let kind) = kind else { return [] }

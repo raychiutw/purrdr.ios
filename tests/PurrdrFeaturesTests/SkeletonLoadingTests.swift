@@ -63,9 +63,9 @@ struct SkeletonLoadingTests {
                 AgentListLoadingTests.studio, name: "Studio", connection: await AgentListLoadingTests.healthy().connection(), clock: clock)
         ], selected: AgentListLoadingTests.studio)
         await fresh.load()
-        #expect(fresh.content == .list)
+        #expect(fresh.content(in: .chats) == .list)
         // 聊天只有 Spaces(#501):列數是 Tab 列的數量。
-        let tabCount = fresh.spacesSections.reduce(0) { $0 + $1.tabs.count }
+        let tabCount = fresh.spacesSections(in: .chats).reduce(0) { $0 + $1.tabs.count }
         #expect(tabCount > 0)
         fresh.rememberRowCount()
         #expect(fresh.loadingRowCount == tabCount)

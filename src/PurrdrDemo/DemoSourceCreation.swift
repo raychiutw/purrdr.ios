@@ -8,6 +8,8 @@ struct DemoCreations {
         var title: String
         var agent: String
         var groupName: String?
+        /// Bot、Bot 群組建的聊天;專案的是 `nil`。
+        var kind: HostServiceProtocol.AgentChatKind?
         /// 打開方式選了命令列:只有終端機,讀不了對話。
         var opensTerminal = false
         var isWorking = false
@@ -107,13 +109,14 @@ extension DemoHost {
                 reply.reason = .nameTaken
             } else {
                 creations.bots.append(.init(id: "bot-\(creations.bots.count + 1)", name: bot.name))
-                reply = await addChat(request.requestId, title: bot.name, agent: bot.agent)
+                reply = await addChat(request.requestId, title: bot.name, agent: bot.agent, kind: .bot)
             }
         } else if let group = request.botGroup {
             if group.name.contains("/") {
                 reply.reason = .invalidName
             } else {
-                reply = await addChat(request.requestId, title: group.name, agent: "claude", groupName: group.name)
+                reply = await addChat(
+                    request.requestId, title: group.name, agent: "claude", groupName: group.name, kind: .botGroup)
             }
         }
         creations.replies[request.idempotencyKey] = reply
@@ -122,11 +125,12 @@ extension DemoHost {
 
     /// 示範「第一則訊息沒送到」:訊息裡有 `DemoCreations.lostMessageMarker`。
     private func addChat(
-        _ requestID: String, title: String, agent: String, groupName: String? = nil, firstMessage: String? = nil,
+        _ requestID: String, title: String, agent: String, groupName: String? = nil, kind: HostServiceProtocol.AgentChatKind? = nil,
+        firstMessage: String? = nil,
         opensTerminal: Bool = false
     ) async -> HostServiceProtocol.AgentSourceCreateResult {
         let number = creations.chats.count + 1
-        creations.chats.append(.init(number: number, title: title, agent: agent, groupName: groupName, opensTerminal: opensTerminal))
+        creations.chats.append(.init(number: number, title: title, agent: agent, groupName: groupName, kind: kind, opensTerminal: opensTerminal))
         let session = DemoCreations.session(number)
         var delivery: HostServiceProtocol.AgentSourceFirstMessage?
         if let firstMessage {

@@ -2,125 +2,50 @@ import Foundation
 import Observation
 import PurrdrCore
 
-/// 按「＋」能新增的一項:原本的新聊天,或某個對話來源的專案、Bot、Bot 群組。
-public enum NewItemChoice: Hashable, Sendable {
-    case chat
-    case source(sourceID: String, kind: CreationKind)
-}
-
-extension NewItemChoice {
-    public var kind: NewItemKind {
-        switch self {
-        case .chat: .chat
-        case .source(_, let kind): .source(kind)
-        }
-    }
-}
-
-public struct NewItemEntry: Equatable, Sendable, Identifiable {
-    public var choice: NewItemChoice
-    /// 有值就不能選,畫面寫原因。
-    public var unavailable: CreationUnavailableReason?
-    public var id: NewItemChoice { choice }
-
-    public init(_ choice: NewItemChoice, unavailable: CreationUnavailableReason? = nil) {
-        self.choice = choice
-        self.unavailable = unavailable
-    }
-}
-
-public struct NewItemSection: Equatable, Sendable, Identifiable {
-    public var id: String
-    /// 工具名稱;只有一段時不顯示。
-    public var title: String?
-    public var entries: [NewItemEntry]
-
-    public init(id: String, title: String?, entries: [NewItemEntry]) {
-        self.id = id
-        self.title = title
-        self.entries = entries
-    }
-}
-
-/// 按「＋」之後怎麼走。
-public enum NewItemPlan: Equatable, Sendable {
-    /// 沒有對話來源可以新增:照原本的新增聊天(含主機缺工具時的設定步驟)。
-    case existing
-    /// 只有一種:不出選單、直接進表單。`unavailable` 是其他用不了的,表單附原因。
-    case single(NewItemChoice, unavailable: [NewItemEntry])
-    case menu([NewItemSection])
-
-    /// - Parameters:
-    ///   - chatToolName: 可以開原本的新聊天時,那個工具的名稱;不能開是 `nil`。
-    public static func make(chatToolName: String?, catalog: CreationCatalog?) -> NewItemPlan {
-        var sections: [NewItemSection] = []
-        for source in catalog?.sources ?? [] {
-            let entries = source.offers.map { NewItemEntry(.source(sourceID: source.id, kind: $0.kind), unavailable: $0.unavailable) }
-            if !entries.isEmpty { sections.append(.init(id: "source.\(source.id)", title: source.name, entries: entries)) }
-        }
-        // 一種都用不了、也開不了聊天:走原本的設定引導,不給全灰的選單。
-        guard !sections.isEmpty, chatToolName != nil || sections.flatMap(\.entries).contains(where: { $0.unavailable == nil })
-        else { return .existing }
-        if let chatToolName { sections.insert(.init(id: "chat", title: chatToolName, entries: [NewItemEntry(.chat)]), at: 0) }
-        let entries = sections.flatMap(\.entries)
-        let available = entries.filter { $0.unavailable == nil }
-        if available.count == 1 { return .single(available[0].choice, unavailable: entries.filter { $0.unavailable != nil }) }
-        if sections.count == 1 { sections[0].title = nil }
-        return .menu(sections)
-    }
-
-    /// 這台主機能開原本的新聊天時,那個工具的名稱;不能開(缺工具、只有對話來源)是 `nil`。
-    static func chatToolName(_ overview: HostOverview?) -> String? {
-        guard let overview else { return String(localized: "Chats") }
-        // 和新增聊天頁的阻擋同一條規則。
-        guard NewChatBlocker(overview) == nil else { return nil }
-        return overview.ades.purrdrManaged?.name ?? String(localized: "Chats")
-    }
-
-    public func offers(_ choice: NewItemChoice) -> Bool {
-        switch self {
-        case .existing: choice == .chat
-        case .single(let only, _): only == choice
-        case .menu(let sections): sections.contains { $0.entries.contains { $0.choice == choice && $0.unavailable == nil } }
-        }
-    }
-}
-
 /// 新增頁要畫什麼。
 public enum NewItemRoute: Equatable, Sendable {
     case loading
     /// `.chat` 含缺工具時的設定步驟。
     case form(NewItemKind)
-    case chooser([NewItemSection])
+    /// 沒經過「＋」選單進來(鍵盤快捷鍵等)、又不只一種可新增:先問。
+    case chooser([NewItemKind], isReading: Bool)
 
     /// 要開哪一種表單;載入中與選單是 `nil`。
     var kind: NewItemKind? {
         if case .form(let kind) = self { kind } else { nil }
     }
+
+    /// - Parameters:
+    ///   - chosen: 「＋」選的那一種。
+    ///   - held: 開著的表單:清單晚到、重讀都不換。
+    ///   - hasPreselection: 「在此新增聊天」進來的。
+    ///   - offered: 這個分頁現在能列的種類(`HostsModel.newItemKinds(in:)`)。
+    ///   - isReading: 還有主機在讀,可能多出別的種類。
+    public static func of(
+        chosen: NewItemKind?, held: NewItemKind?, hasPreselection: Bool, offered: [NewItemKind], isReading: Bool
+    ) -> NewItemRoute {
+        if let chosen { return .form(chosen) }
+        if let held { return .form(held) }
+        if hasPreselection { return .form(.chat) }
+        // 還在讀時,已知的那幾種先能點,不替使用者決定開哪一種。
+        if offered.count > 1 || (isReading && !offered.isEmpty) { return .chooser(offered, isReading: isReading) }
+        if isReading { return .loading }
+        // 一種都沒有(只會發生在聊天分頁):原本的新增聊天會說明怎麼設定。
+        return .form(offered.first ?? .chat)
+    }
 }
 
-extension NewItemPlan {
-    /// - Parameters:
-    ///   - choice: 「＋」選的那一種。
-    ///   - isCatalogLoading: 有對話來源、但能新增什麼還沒讀到。
-    public static func route(
-        _ plan: NewItemPlan, choice: NewItemChoice?, hasPreselection: Bool, isCatalogLoading: Bool
-    ) -> NewItemRoute {
-        if isCatalogLoading { return .loading }
-        var picked: NewItemChoice?
-        if let choice, plan.offers(choice) {
-            picked = choice
-        } else if hasPreselection, plan.offers(.chat) {
-            // 「在此新增聊天」進來的。
-            picked = .chat
-        }
-        switch plan {
-        case .existing: return .form(.chat)
-        case .single(let only, _): picked = picked ?? only
-        case .menu(let sections):
-            if picked == nil { return .chooser(sections) }
-        }
-        return .form(picked?.kind ?? .chat)
+/// 頂列「＋」按下去做什麼。
+public enum NewItemPlusAction: Equatable, Sendable {
+    /// 選單;`isReading` 多一列載入中。
+    case menu([NewItemKind], isReading: Bool)
+    case form(NewItemKind)
+    /// 一種都還不知道:開新增頁,由它說明或載入。
+    case page
+
+    public static func of(kinds: [NewItemKind], isReading: Bool) -> NewItemPlusAction {
+        if kinds.count > 1 || (isReading && !kinds.isEmpty) { return .menu(kinds, isReading: isReading) }
+        return kinds.first.map(NewItemPlusAction.form) ?? .page
     }
 }
 

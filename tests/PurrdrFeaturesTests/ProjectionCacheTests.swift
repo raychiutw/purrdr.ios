@@ -15,10 +15,10 @@ struct ProjectionCacheTests {
         let list = model.agentList
         let before = list.projectionCount
 
-        _ = list.spacesSections
-        _ = list.chatRows
-        _ = list.awayRoutes
-        _ = list.spacesSections
+        _ = list.spacesSections(in: .chats)
+        _ = list.chatRows(in: .chats)
+        _ = list.awayRoutes(in: .chats)
+        _ = list.spacesSections(in: .chats)
 
         #expect(list.projectionCount - before == 1)
     }
@@ -27,26 +27,26 @@ struct ProjectionCacheTests {
     func recomputesOnlyWhenInputsChange() async {
         let model = await NeedsYouSectionTests.model()
         let list = model.agentList
-        _ = list.spacesSections
+        _ = list.spacesSections(in: .chats)
         let base = list.projectionCount
 
-        _ = list.spacesSections
+        _ = list.spacesSections(in: .chats)
         #expect(list.projectionCount == base, "相同輸入直接用快取")
 
         list.query = "zzz"
-        _ = list.spacesSections
+        _ = list.spacesSections(in: .chats)
         #expect(list.projectionCount == base + 1, "搜尋變了要重算")
-        _ = list.chatRows
+        _ = list.chatRows(in: .chats)
         #expect(list.projectionCount == base + 1)
 
         list.query = ""
-        _ = list.chatRows
+        _ = list.chatRows(in: .chats)
         #expect(list.projectionCount == base + 2)
         list.chatSort = .name
-        _ = list.chatRows
+        _ = list.chatRows(in: .chats)
         #expect(list.projectionCount == base + 3, "聊天排序變了要重算")
         NeedsYouSectionTests.order(model, ["w1:pA", "w1:pB"])
-        _ = list.justNowTabID
+        _ = list.justNowTabID(in: .chats)
         #expect(list.projectionCount == base + 4, "最新轉變的需要你變了要重算")
     }
 
@@ -58,9 +58,9 @@ struct ProjectionCacheTests {
         list.currentHost = host
         let before = list.basePassCount
 
-        _ = list.spacesSections
-        _ = list.chatRows
-        _ = list.awayRoutes
+        _ = list.spacesSections(in: .chats)
+        _ = list.chatRows(in: .chats)
+        _ = list.awayRoutes(in: .chats)
 
         #expect(list.basePassCount - before == 1)
     }
@@ -82,7 +82,7 @@ struct ProjectionCacheTests {
     func resultsAreCorrect() async {
         let model = await NeedsYouSectionTests.model()
         let list = model.agentList
-        #expect(list.chatRows.count == list.spacesSections.flatMap(\.tabs).count)
-        #expect(list.spacesSections.flatMap(\.tabs).contains { !$0.blockedPaneIDs.isEmpty })
+        #expect(list.chatRows(in: .chats).count == list.spacesSections(in: .chats).flatMap(\.tabs).count)
+        #expect(list.spacesSections(in: .chats).flatMap(\.tabs).contains { !$0.blockedPaneIDs.isEmpty })
     }
 }

@@ -86,6 +86,7 @@ extension HostServiceProtocol.AgentsListResult {
                     session: agent.session.map { .init(source: "herdr", agent: agent.kind, kind: $0.kind, value: $0.value) },
                     source: agent.source?.name, sourceName: agent.source?.name,
                     capabilities: agent.source?.capabilities.compactMap { HostServiceProtocol.AgentCapability(rawValue: $0.rawValue) },
+                    chatKind: agent.botKind.map { $0 == .bot ? .bot : .botGroup }, groupName: agent.source?.groupName,
                     conversation: agent.conversationReference)
             },
             agentSources: snapshot.agentSources.isEmpty ? nil : snapshot.agentSources.map { source in

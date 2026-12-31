@@ -188,9 +188,10 @@ extension XCUIApplication {
     }
 }
 
-/// 頂層 tab(#848:聊天、檔案、流量、設定;名稱是 tab bar 按鈕的英文標籤)。
+/// 頂層 tab(#848、#1739:聊天、Bot、檔案、流量、設定;名稱是 tab bar 按鈕的英文標籤)。
 enum AppTab: String {
     case chats = "Chats"
+    case bots = "Bot"
     case files = "Files"
     case traffic = "Traffic"
     case settings = "Settings"
@@ -199,6 +200,7 @@ enum AppTab: String {
     var traditionalChinese: String {
         switch self {
         case .chats: "聊天"
+        case .bots: "Bot"
         case .files: "檔案"
         case .traffic: "流量"
         case .settings: "設定"

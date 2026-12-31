@@ -355,6 +355,15 @@ extension HTTPSHostConnection {
         return expectation
     }
 
+    /// 不認得的種類當一般聊天。
+    private static func botKind(_ kind: HostServiceProtocol.AgentChatKind?) -> BotChatKind? {
+        switch kind {
+        case .bot: .bot
+        case .botGroup: .botGroup
+        case .unrecognized, nil: nil
+        }
+    }
+
     /// - Parameter shellActivityEnabled: `welcome.features` 有 `shell_activity`(#1011);沒宣告時忽略 `panes[].shell_activity`。
     static func snapshot(from result: HostServiceProtocol.AgentsListResult, version: String, shellActivityEnabled: Bool = false) -> HostSnapshot {
         func nonEmpty(_ value: String?) -> String? { value.flatMap { $0.isEmpty ? nil : $0 } }
@@ -379,7 +388,8 @@ extension HTTPSHostConnection {
                             name: nonEmpty(agent.sourceName) ?? id,
                             capabilities: Set((agent.capabilities ?? []).compactMap { ConversationCapability(rawValue: $0.rawValue) }),
                             groupName: nonEmpty(agent.groupName))
-                    })
+                    },
+                    botKind: botKind(agent.chatKind))
             },
             // 0.17.0 起一律帶 tabs、panes、layouts;更舊的主機服務沒有,tabs、panes 留空、layouts 為 nil(與 SSH 的「沒回報」相同)。
             tabs: (result.tabs ?? []).map { tab in

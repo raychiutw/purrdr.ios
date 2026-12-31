@@ -133,7 +133,7 @@ struct MultiHostTests {
         #expect(Self.rows(model).allSatisfy { $0.host == .host(Self.studio.id) })
         #expect(model.agentList.failures == [HostFailure(host: .host(Self.lab.id), name: "Lab", message: Self.timedOut)])
         #expect(model.agentList.failures.first?.text == "Lab: \(Self.timedOut)")
-        #expect(model.agentList.content == .list)
+        #expect(model.agentList.content(in: .chats) == .list)
     }
 
     @Test("選取中主機連不上、但其他台有列時，不佔滿畫面：列照常顯示，錯誤在列表下方")
@@ -145,7 +145,7 @@ struct MultiHostTests {
 
         await model.agentList.load()
 
-        #expect(model.agentList.content == .list)
+        #expect(model.agentList.content(in: .chats) == .list)
         #expect(Self.rows(model).count == 3)
         #expect(model.agentList.failures.map(\.name) == ["Lab"])
     }
@@ -165,7 +165,7 @@ struct MultiHostTests {
 
         await model.agentList.load()
 
-        #expect(model.agentList.content == .list)
+        #expect(model.agentList.content(in: .chats) == .list)
         #expect(model.agentList.failures.map(\.name) == ["Lab"])
     }
 

@@ -17,7 +17,7 @@ struct ChatsSwitchSearchTests {
 
         model.query = "garden"
 
-        let sections = model.spacesSections
+        let sections = model.spacesSections(in: .chats)
         #expect(!sections.isEmpty)
         #expect(sections.allSatisfy { $0.workspace == "garden-journal" })
         #expect(sections.allSatisfy { $0.tabs.count == 3 }, "workspace 名稱符合時段內的 Tab 不被濾掉")
@@ -29,7 +29,7 @@ struct ChatsSwitchSearchTests {
 
         model.query = "食譜"
 
-        let sections = model.spacesSections
+        let sections = model.spacesSections(in: .chats)
         #expect(!sections.isEmpty)
         #expect(sections.flatMap(\.tabs).allSatisfy { $0.title.contains("食譜") })
         #expect(sections.flatMap(\.tabs).count == 2, "兩台主機各一個符合的 Tab")
@@ -38,13 +38,13 @@ struct ChatsSwitchSearchTests {
     @Test("Spaces 檢視搜尋找不到：沒有任何段落;清掉搜尋回到全部")
     func spacesSearchWithoutMatchAndCleared() async {
         let model = await AgentListHostFilterTests.loadedModel()
-        let all = model.spacesSections
+        let all = model.spacesSections(in: .chats)
 
         model.query = "zzz-沒有這個"
-        #expect(model.spacesSections.isEmpty)
+        #expect(model.spacesSections(in: .chats).isEmpty)
 
         model.query = "  "
-        #expect(model.spacesSections == all)
+        #expect(model.spacesSections(in: .chats) == all)
     }
 
     @Test("搜尋範圍是目前主機：選某台只搜那台，所有主機搜全部")
@@ -52,20 +52,20 @@ struct ChatsSwitchSearchTests {
         let model = await AgentListHostFilterTests.loadedModel()
 
         model.query = "garden"
-        #expect(Set(model.spacesSections.map(\.host)) == [Self.studio, Self.lab])
+        #expect(Set(model.spacesSections(in: .chats).map(\.host)) == [Self.studio, Self.lab])
 
         model.currentHost = Self.lab
-        #expect(Set(model.spacesSections.map(\.host)) == [Self.lab])
+        #expect(Set(model.spacesSections(in: .chats).map(\.host)) == [Self.lab])
     }
 
     @Test("搜尋主機名稱(原 Agents 檢視的情境)：主機名稱符合時那台主機的所有段落整段保留")
     func spacesSearchMatchesHostName() async {
         let model = await AgentListHostFilterTests.loadedModel()
-        let labTabs = model.spacesSections.filter { $0.host == Self.lab }.flatMap(\.tabs).count
+        let labTabs = model.spacesSections(in: .chats).filter { $0.host == Self.lab }.flatMap(\.tabs).count
 
         model.query = "lab"
 
-        let sections = model.spacesSections
+        let sections = model.spacesSections(in: .chats)
         #expect(!sections.isEmpty)
         #expect(sections.allSatisfy { $0.host == Self.lab })
         #expect(sections.flatMap(\.tabs).count == labTabs, "主機名稱符合時段內的 Tab 不被濾掉")
@@ -76,12 +76,12 @@ struct ChatsSwitchSearchTests {
         let model = await AgentListHostFilterTests.loadedModel { response in
             SnapshotEdit.tab("w1:tA", in: &response) { $0["label"] = "CSV 匯出" }
         }
-        let tab = try #require(model.spacesSections.first?.tabs.first { $0.title == "CSV 匯出" })
+        let tab = try #require(model.spacesSections(in: .chats).first?.tabs.first { $0.title == "CSV 匯出" })
         let agentTitle = try #require(tab.searchTerms.first { $0 != "CSV 匯出" })
 
         model.query = agentTitle
 
-        #expect(model.spacesSections.flatMap(\.tabs).contains { $0.id == tab.id })
+        #expect(model.spacesSections(in: .chats).flatMap(\.tabs).contains { $0.id == tab.id })
     }
 
     @Test("沒有 Agents／Spaces 切換:沒有檢視模式可選，列表永遠訂閱版面事件、內容是 Spaces")
@@ -89,6 +89,6 @@ struct ChatsSwitchSearchTests {
         let model = await AgentListHostFilterTests.loadedModel()
 
         #expect(model.list(for: Self.studio)?.subscribesToLayout == true)
-        #expect(model.content == .list)
+        #expect(model.content(in: .chats) == .list)
     }
 }

@@ -26,7 +26,7 @@ final class DemoModeUITests: XCTestCase {
         demo.tap()
 
         XCTAssertTrue(app.reveal(app.element("spaces.tab.demo/w1:t1")), "進入 Demo 後聊天列表沒有範例")
-        for tab in [AppTab.chats, .files, .traffic, .settings] {
+        for tab in [AppTab.chats, .bots, .files, .traffic, .settings] {
             app.openTab(tab)
             let capsule = app.demoExitCapsule
             XCTAssertTrue(capsule.waitUntilExists(timeout: 10), "\(tab.rawValue) 沒有結束膠囊")
@@ -35,7 +35,13 @@ final class DemoModeUITests: XCTestCase {
             if tabBar.exists {
                 XCTAssertLessThanOrEqual(capsule.frame.maxY, tabBar.frame.minY + 1, "\(tab.rawValue) 的結束膠囊沒有在 tab 膠囊上方")
             }
-            app.assertLastRowClearsDemoCapsule(tab)
+            // 這個情境的 Demo 沒有 Bot:Bot 分頁是空狀態、沒有列可捲。
+            if tab == .bots {
+                XCTAssertTrue(app.staticTexts["No Bots"].waitUntilExists(timeout: 10), "Bot 分頁沒有空狀態")
+                XCTAssertLessThanOrEqual(app.staticTexts["No Bots"].frame.maxY, capsule.frame.minY + 1, "空狀態被結束膠囊蓋住")
+            } else {
+                app.assertLastRowClearsDemoCapsule(tab)
+            }
         }
 
         app.openTab(.chats)

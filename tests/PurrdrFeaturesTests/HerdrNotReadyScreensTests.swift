@@ -87,7 +87,7 @@ struct HerdrNotReadyScreensTests {
         await model.load()
 
         let waiting = MergedAgentListModel.HostNotReady(host: .demo, name: "Studio", reason: .notInstalled)
-        #expect(model.content == .herdrNotReady(waiting))
+        #expect(model.content(in: .chats) == .herdrNotReady(waiting))
         #expect(model.hostsNotReady == [waiting])
         #expect(model.failures.isEmpty)
     }
@@ -104,7 +104,7 @@ struct HerdrNotReadyScreensTests {
 
         await model.load()
 
-        #expect(model.content == .list)
+        #expect(model.content(in: .chats) == .list)
         #expect(model.hostsNotReady.map(\.name) == ["Lab"])
     }
 }

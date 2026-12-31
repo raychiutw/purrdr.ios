@@ -400,4 +400,86 @@ struct NewItemHostsModelTests {
             #expect(!model.newItemHosts(for: kind).isReading)
         }
     }
+
+    @Test("「＋」各分頁只有自己的種類,看所有主機、不看目前主機")
+    func kindsPerTab() async {
+        let model = await Self.model()
+        // 目前主機是沒有對話來源的那一台。
+        model.agentList.currentHost = .host(Self.station.id)
+
+        #expect(model.newItemKinds(in: .chats) == [.chat, .project])
+        #expect(model.newItemKinds(in: .bots) == [.bot, .botGroup])
+    }
+
+    @Test("Demo 主機的群組成員與新增的 Bot、Bot 群組在 Bot 分頁,新增的專案在聊天分頁")
+    func demoChatKinds() async throws {
+        let model = await Self.model()
+        let host = HostSelection.host(Self.mini.id)
+        #expect(model.agentList.chatRows(in: .bots).map(\.title) == ["Watering rota"])
+
+        let member = model.member(for: host)
+        let source = try #require(member.creationCatalogModel()?.catalog?.sources.first)
+        for kind in [CreationKind.bot, .botGroup] {
+            let latest = try #require(member.creationCatalogModel()?.source(source.id))
+            let form = try #require(member.sourceCreation(kind: kind, source: latest))
+            await form.load()
+            form.name = kind == .bot ? "Weeder" : "Night Crew"
+            if kind == .botGroup {
+                let first = try #require(form.bots.first)
+                form.toggleMember(first.id)
+            }
+            _ = try #require(await form.submit())
+        }
+        await model.agentList.reload()
+
+        let titles = Set(model.agentList.chatRows(in: .bots).map(\.title))
+        #expect(titles == ["Watering rota", "Weeder", "Night Crew"])
+        #expect(!model.agentList.chatRows(in: .chats).contains { titles.contains($0.title) })
+    }
+}
+
+@Suite("新增頁要畫什麼")
+struct NewItemRouteTests {
+    struct Case: CustomTestStringConvertible, Sendable {
+        var testDescription: String
+        var chosen: NewItemKind?
+        var held: NewItemKind?
+        var preselected = false
+        var offered: [NewItemKind] = []
+        var isReading = false
+        var list = ChatListKind.chats
+        var expected: NewItemRoute
+    }
+
+    @Test("「＋」選的或開著的直接進表單;只有一種不問;不只一種先問", arguments: [
+        Case(testDescription: "選單選的", chosen: .project, offered: [.chat, .project], expected: .form(.project)),
+        Case(testDescription: "開著的表單", held: .bot, offered: [.bot, .botGroup], list: .bots, expected: .form(.bot)),
+        Case(testDescription: "在此新增聊天", preselected: true, offered: [.chat, .project], expected: .form(.chat)),
+        Case(testDescription: "只有一種", offered: [.botGroup], list: .bots, expected: .form(.botGroup)),
+        Case(testDescription: "兩種", offered: [.bot, .botGroup], list: .bots, expected: .chooser([.bot, .botGroup], isReading: false)),
+        Case(testDescription: "聊天分頁一種都沒有:原本的設定引導", expected: .form(.chat)),
+        Case(testDescription: "可能還有別種:先給選擇,不直接進唯一已知的表單", offered: [.chat], isReading: true, expected: .chooser([.chat], isReading: true)),
+        Case(testDescription: "一種都還不知道:載入中", isReading: true, expected: .loading),
+        Case(testDescription: "已經要問了,不用等", offered: [.chat, .project], isReading: true, expected: .chooser([.chat, .project], isReading: true)),
+    ])
+    func route(_ item: Case) {
+        #expect(NewItemRoute.of(
+            chosen: item.chosen, held: item.held, hasPreselection: item.preselected, offered: item.offered,
+            isReading: item.isReading) == item.expected)
+    }
+}
+
+/// 頂列「＋」按下去做什麼。
+@Suite("新增:「＋」")
+struct NewItemPlusActionTests {
+    @Test("還在讀就不直接進唯一已知的表單;讀完只有一種才直接進", arguments: [
+        ([NewItemKind.bot], false, NewItemPlusAction.form(.bot)),
+        ([.bot], true, .menu([.bot], isReading: true)),
+        ([.bot, .botGroup], false, .menu([.bot, .botGroup], isReading: false)),
+        ([], true, .page),
+        ([], false, .page),
+    ])
+    func action(kinds: [NewItemKind], isReading: Bool, expected: NewItemPlusAction) {
+        #expect(NewItemPlusAction.of(kinds: kinds, isReading: isReading) == expected)
+    }
 }

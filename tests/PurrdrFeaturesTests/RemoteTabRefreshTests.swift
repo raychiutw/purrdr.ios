@@ -44,7 +44,7 @@ struct RemoteTabRefreshTests {
             selected: host)
         let task = Task { await model.run() }
         defer { task.cancel() }
-        let listed: @MainActor @Sendable () -> Bool = { model.spacesSections.flatMap(\.tabs).contains { $0.key == "w1:tZ" } }
+        let listed: @MainActor @Sendable () -> Bool = { model.spacesSections(in: .chats).flatMap(\.tabs).contains { $0.key == "w1:tZ" } }
         try await waitUntil { await connection.requests.count == 3 }
         #expect(!listed())
 
