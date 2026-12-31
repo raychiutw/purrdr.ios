@@ -98,7 +98,7 @@ final class HerdrSetupUITests: XCTestCase {
         app.openTab(.bots)
         app.buttons["toolbar.newChat"].firstMatch.tapWhenReady()
         XCTAssertTrue(app.element("newItem.bot").waitUntilExists(timeout: 10), "「＋」沒有列出能新增的\n\(app.debugDescription)")
-        XCTAssertTrue(app.element("newItem.botGroup").exists)
+        XCTAssertTrue(app.element("newItem.bot_group").exists)
         XCTAssertFalse(app.element("newItem.project").exists, "Bot 分頁不該有專案")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72)).tap()
         XCTAssertTrue(app.element("newItem.bot").waitUntilGone(timeout: 5), "選單沒有收起")

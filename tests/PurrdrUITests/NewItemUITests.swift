@@ -57,7 +57,7 @@ final class NewItemUITests: XCTestCase {
         XCTAssertTrue(composer.waitUntilExists(timeout: 15), "新增 Bot 後沒有打開對話")
         app.goBackOnePage()
 
-        choose("newItem.botGroup", on: .bots, in: app)
+        choose("newItem.bot_group", on: .bots, in: app)
         XCTAssertTrue(name.waitUntilExists(timeout: 10), "沒有名稱欄")
         name.tap()
         name.typeEnglish("Crew")
