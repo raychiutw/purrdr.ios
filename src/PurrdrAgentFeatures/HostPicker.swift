@@ -45,7 +45,7 @@ public final class UserDefaultsHostPickerStore: HostPickerStore {
     private static func key(_ scope: HostPickerScope) -> String { "hostPicker.\(scope.rawValue)" }
 }
 
-/// 登入 Shell、檔案的主機挑選鈕與新增頁的預設電腦(#245):只換這個畫面用的電腦，不改選取中主機。
+/// 登入 Shell、檔案的主機挑選鈕與新增頁的預設主機(#245):只換這個畫面用的主機，不改選取中主機。
 @MainActor
 @Observable
 public final class HostPickerModel {

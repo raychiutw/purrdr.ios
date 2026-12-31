@@ -558,7 +558,7 @@ final class DailySmokeUITests: XCTestCase {
             let page = app.element("newChat.page")
             XCTAssertTrue(page.waitUntilExists(timeout: 10), "沒有開出新增聊天")
             XCTAssertTrue(app.tabBars.firstMatch.exists, "新增聊天是 push,tab bar 要保留")
-            XCTAssertTrue(app.element("newItem.host.demo").exists, "新增聊天第一格不是電腦")
+            XCTAssertTrue(app.element("newItem.host.demo").exists, "新增聊天第一格不是主機")
             // 有輸入時離開先確認(action sheet):留在頁面;確認放棄才離開。
             // 第一步是「新的聊天／舊的 session」;切到舊的 session 讀到整台主機的清單,再切回來打第一則訊息。
             let mode = app.element("newChat.mode")

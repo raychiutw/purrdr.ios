@@ -5006,17 +5006,6 @@
         }
       }
     },
-    "Computer" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "電腦"
-          }
-        }
-      }
-    },
     "Confirm it’s you to change your member account." : {
       "extractionState" : "manual",
       "localizations" : {

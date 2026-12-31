@@ -2,7 +2,7 @@ import PurrdrAgentFeatures
 import PurrdrDesign
 import SwiftUI
 
-extension NewItemComputerReason {
+extension NewItemHostReason {
     var text: String {
         switch self {
         case .offline: String(localized: "Offline")
@@ -17,32 +17,32 @@ extension NewItemComputerReason {
 }
 
 /// 表單第一格要畫的內容。
-struct NewItemComputerChoice {
-    let list: NewItemComputerList
+struct NewItemHostChoice {
+    let list: NewItemHostList
     let selection: HostSelection?
     let select: (HostSelection) -> Void
 }
 
-/// 新增表單的第一格:電腦。不能選的照樣列出並寫原因。
-struct NewItemComputerSection: View {
-    let choice: NewItemComputerChoice
-    /// 開始或建立中不能換電腦。
+/// 新增表單的第一格:主機。不能選的照樣列出並寫原因。
+struct NewItemHostSection: View {
+    let choice: NewItemHostChoice
+    /// 開始或建立中不能換主機。
     var isBusy = false
 
     var body: some View {
         Section {
-            ForEach(choice.list.rows(selected: choice.selection)) { computer in
-                let isSelected = computer.id == choice.selection
+            ForEach(choice.list.rows(selected: choice.selection)) { row in
+                let isSelected = row.id == choice.selection
                 Button {
-                    choice.select(computer.id)
+                    choice.select(row.id)
                 } label: {
                     HStack {
                         Label {
                             NewChatRowLabel(
-                                title: Text(verbatim: computer.host.name),
-                                detail: computer.reason.map { .init(text: $0.text, font: .footnote) })
+                                title: Text(verbatim: row.host.name),
+                                detail: row.reason.map { .init(text: $0.text, font: .footnote) })
                         } icon: {
-                            Image(symbolName: computer.host.icon.symbol ?? "desktopcomputer")
+                            Image(symbolName: row.host.icon.symbol ?? "desktopcomputer")
                         }
                         Spacer(minLength: 8)
                         // iconColor:exempt 勾選列尾的選中打勾
@@ -50,29 +50,29 @@ struct NewItemComputerSection: View {
                     }
                 }
                 .listAction()
-                .disabled(isBusy || computer.reason != nil)
+                .disabled(isBusy || row.reason != nil)
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
-                .accessibilityIdentifier("newItem.host.\(computer.id.storedValue)")
+                .accessibilityIdentifier("newItem.host.\(row.id.storedValue)")
             }
         } header: {
-            Text("Computer").foregroundStyle(.palette(.inkSecondary))
+            Text("Host").foregroundStyle(.palette(.inkSecondary))
         }
     }
 }
 
-/// 還沒有能開表單的電腦(都不能選):只有電腦這一格。
-struct NewItemComputersOnlyView: View {
+/// 還沒有能開表單的主機(都不能選):只有主機這一格。
+struct NewItemHostsOnlyView: View {
     let title: LocalizedStringKey
-    let choice: NewItemComputerChoice
+    let choice: NewItemHostChoice
 
     var body: some View {
         Form {
             Group {
-                NewItemComputerSection(choice: choice)
+                NewItemHostSection(choice: choice)
             }
             .listRow()
         }
-        .accessibilityIdentifier("newItem.computers")
+        .accessibilityIdentifier("newItem.hosts")
         .appGroupedList()
         .navigationTitle(title)
         .hidesCollapsedTitle()

@@ -8,8 +8,8 @@ import PurrdrSSH
 import PurrdrTestSupport
 import Testing
 
-/// 新增表單的第一格:哪些電腦能新增這一種、能不能選、原因(#1741)。來源用虛構名稱:只看主機回報的能力,不認工具名稱。
-@Suite("新增表單:哪些電腦能新增")
+/// 新增表單的第一格:哪些主機能新增這一種、能不能選、原因(#1741)。來源用虛構名稱:只看主機回報的能力,不認工具名稱。
+@Suite("新增表單:哪些主機能新增")
 struct NewItemSupportTests {
     static func herdr(_ state: ADEStatus.State, version: String? = "0.9.5") -> HostADEs {
         HostADEs(reported: [ADEStatus(id: "herdr", name: "herdr", state: state, version: version)], link: .init())
@@ -24,7 +24,7 @@ struct NewItemSupportTests {
     struct Case: CustomTestStringConvertible, Sendable {
         var name: String
         var kind: NewItemKind
-        var facts: NewItemComputerFacts
+        var facts: NewItemHostFacts
         var expected: NewItemSupport
         var testDescription: String { name }
     }
@@ -64,31 +64,31 @@ struct NewItemSupportTests {
               expected: .unavailable(.source(.other))),
     ]
 
-    @Test("一台電腦對一種新增的結論", arguments: cases)
+    @Test("一台主機對一種新增的結論", arguments: cases)
     func support(_ item: Case) {
         #expect(NewItemSupport.of(item.kind, item.facts) == item.expected)
     }
 }
 
-@Suite("新增表單:電腦清單與預設")
-struct NewItemComputerListTests {
+@Suite("新增表單:主機清單與預設")
+struct NewItemHostListTests {
     static let mini = HostSelection.host(UUID(uuidString: "00000000-0000-4000-8000-000000000001")!)
     static let station = HostSelection.host(UUID(uuidString: "00000000-0000-4000-8000-000000000002")!)
     static let book = HostSelection.host(UUID(uuidString: "00000000-0000-4000-8000-000000000003")!)
 
-    static func list(_ supports: [(HostSelection, NewItemSupport)]) -> NewItemComputerList {
-        NewItemComputerList(supports.map { (HostOption(id: $0.0, name: "電腦"), $0.1) })
+    static func list(_ supports: [(HostSelection, NewItemSupport)]) -> NewItemHostList {
+        NewItemHostList(supports.map { (HostOption(id: $0.0, name: "主機"), $0.1) })
     }
 
     @Test("只列有工具的;不能選的附原因;還在讀的先不列")
     func listsOnlyHostsWithTheTool() {
         let list = Self.list([(Self.mini, .available), (Self.station, .absent), (Self.book, .unavailable(.offline))])
 
-        #expect(list.computers.map(\.id) == [Self.mini, Self.book])
-        #expect(list.computers.map(\.reason) == [nil, .offline])
+        #expect(list.hosts.map(\.id) == [Self.mini, Self.book])
+        #expect(list.hosts.map(\.reason) == [nil, .offline])
         #expect(!list.isReading)
         #expect(Self.list([(Self.mini, .reading)]).isReading)
-        #expect(Self.list([(Self.mini, .reading)]).computers.isEmpty)
+        #expect(Self.list([(Self.mini, .reading)]).hosts.isEmpty)
     }
 
     @Test("選好的那一台一直列著,就算正在重新讀取;順序不變")
@@ -103,7 +103,7 @@ struct NewItemComputerListTests {
         var name: String
         var supports: [(HostSelection, NewItemSupport)]
         var preferred: HostSelection
-        var expected: NewItemComputerList.Pick
+        var expected: NewItemHostList.Pick
         var testDescription: String { name }
     }
 
@@ -129,11 +129,11 @@ struct NewItemComputerListTests {
 }
 
 @MainActor
-@Suite("新增表單:選好的電腦與換電腦")
+@Suite("新增表單:選好的主機與換主機")
 struct NewItemPageModelTests {
-    static let mini = NewItemComputerListTests.mini
-    static let station = NewItemComputerListTests.station
-    static func list(_ supports: [(HostSelection, NewItemSupport)]) -> NewItemComputerList { NewItemComputerListTests.list(supports) }
+    static let mini = NewItemHostListTests.mini
+    static let station = NewItemHostListTests.station
+    static func list(_ supports: [(HostSelection, NewItemSupport)]) -> NewItemHostList { NewItemHostListTests.list(supports) }
 
     static func chat() -> NewChatModel {
         NewChatModel(
@@ -165,7 +165,7 @@ struct NewItemPageModelTests {
         #expect(form.message == "整理發版說明")
     }
 
-    @Test("開著哪一種新增,換電腦、換到不能開表單的電腦都不變")
+    @Test("開著哪一種新增,換主機、換到不能開表單的主機都不變")
     func kindStaysAcrossHosts() {
         let page = NewItemPageModel(preselected: Self.mini)
         #expect(page.heldKind == nil)
@@ -176,7 +176,7 @@ struct NewItemPageModelTests {
         #expect(page.heldKind == .bot)
     }
 
-    @Test("選好的電腦從清單上刪掉了:重新選")
+    @Test("選好的主機從清單上刪掉了:重新選")
     func removedHostIsReplaced() {
         let page = NewItemPageModel(preselected: nil)
         page.settle(Self.list([(Self.mini, .available), (Self.station, .available)]), preferred: Self.mini)
@@ -194,7 +194,7 @@ struct NewItemPageModelTests {
         #expect(page.selection == Self.station)
     }
 
-    @Test("換電腦:聊天保留第一則訊息與自己打的名稱,其餘回到那台的預設")
+    @Test("換主機:聊天保留第一則訊息與自己打的名稱,其餘回到那台的預設")
     func switchingKeepsChatText() {
         let page = NewItemPageModel(preselected: Self.mini)
         let old = Self.chat()
@@ -213,7 +213,7 @@ struct NewItemPageModelTests {
         #expect(new.folder == "")
     }
 
-    @Test("換電腦:Bot 與群組保留名字,群組成員回到預設", arguments: [CreationKind.bot, .botGroup])
+    @Test("換主機:Bot 與群組保留名字,群組成員回到預設", arguments: [CreationKind.bot, .botGroup])
     func switchingKeepsSourceName(_ kind: CreationKind) {
         let page = NewItemPageModel(preselected: Self.mini)
         let old = Self.source(kind)
@@ -230,7 +230,7 @@ struct NewItemPageModelTests {
         #expect(new.members == [])
     }
 
-    @Test("中間經過不能新增的電腦,打好的字仍在")
+    @Test("中間經過不能新增的主機,打好的字仍在")
     func textSurvivesAHostWithoutAForm() {
         let page = NewItemPageModel(preselected: Self.mini)
         let old = Self.chat()
@@ -247,7 +247,7 @@ struct NewItemPageModelTests {
 }
 
 @MainActor
-@Suite("新增表單:從主機回報的能力列電腦")
+@Suite("新增表單:從主機回報的能力列主機")
 struct NewItemHostsModelTests {
     static let mini = HostConfiguration(name: "Mac mini", hostService: HostServiceAddress("mini.tail1234.ts.net")!)
     static let station = HostConfiguration(name: "Work PC", hostService: HostServiceAddress("work.tail1234.ts.net")!)
@@ -267,7 +267,7 @@ struct NewItemHostsModelTests {
         let model = HostsModel(store: store, demoChannel: InertHostChannel(), hostService: access, makeChannel: ChannelFactory().make)
         model.load()
         await model.agentList.load()
-        await model.loadNewItemComputers()
+        await model.loadNewItemHosts()
         return model
     }
 
@@ -275,11 +275,11 @@ struct NewItemHostsModelTests {
     func listsByCapability() async {
         let model = await Self.model()
 
-        #expect(model.newItemComputers(for: .chat).computers.map(\.id) == Self.both)
-        #expect(model.newItemComputers(for: .chat).usable == Self.both)
+        #expect(model.newItemHosts(for: .chat).hosts.map(\.id) == Self.both)
+        #expect(model.newItemHosts(for: .chat).usable == Self.both)
         for kind in [NewItemKind.project, .bot, .botGroup] {
-            #expect(model.newItemComputers(for: kind).computers.map(\.id) == [.host(Self.mini.id)])
-            #expect(!model.newItemComputers(for: kind).isReading)
+            #expect(model.newItemHosts(for: kind).hosts.map(\.id) == [.host(Self.mini.id)])
+            #expect(!model.newItemHosts(for: kind).isReading)
         }
     }
 }

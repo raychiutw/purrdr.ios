@@ -4,26 +4,26 @@ import PurrdrDesign
 import PurrdrSSH
 import SwiftUI
 
-/// 新增對話(#272,原型 purrdr-screens 定案版):第一格是電腦，下面是 Agent(攤開的勾選列,#313)、資料夾、第一則訊息，
+/// 新增對話(#272,原型 purrdr-screens 定案版):第一格是主機，下面是 Agent(攤開的勾選列,#313)、資料夾、第一則訊息，
 /// 最下方「開始」。名稱由 herdr 用資料夾名，權限沿用 agent 自己的設定。
 ///
-/// 從聊天 tab 往右 push 進來(#621,spec #612):左上系統「<」離開、有大標題,電腦是表單第一格(#1741)。
+/// 從聊天 tab 往右 push 進來(#621,spec #612):左上系統「<」離開、有大標題,主機是表單第一格(#1741)。
 /// 資料夾瀏覽每往下一層也是 push。有未送出的輸入時離開先確認;開始中不能離開(主機上正在建立 workspace)。
 struct NewChatView: View {
     @Bindable var model: NewChatModel
-    /// 表單第一格:電腦(#1741)。
-    let computers: NewItemComputerChoice?
+    /// 表單第一格:主機(#1741)。
+    let hostChoice: NewItemHostChoice?
     /// 離開新增聊天(左上「<」、確認放棄後)。
     let onLeave: () -> Void
     /// 開始了：新 workspace 與沒送出的第一則訊息(agent 停在啟動問題時)。
     let onStarted: (CreatedWorkspace, String?) -> Void
 
     init(
-        model: NewChatModel, computers: NewItemComputerChoice? = nil, onLeave: @escaping () -> Void,
+        model: NewChatModel, hostChoice: NewItemHostChoice? = nil, onLeave: @escaping () -> Void,
         onStarted: @escaping (CreatedWorkspace, String?) -> Void
     ) {
         self.model = model
-        self.computers = computers
+        self.hostChoice = hostChoice
         self.onLeave = onLeave
         self.onStarted = onStarted
     }
@@ -47,8 +47,8 @@ struct NewChatView: View {
         Group {
             Form {
                 Group {
-                    if let computers {
-                        NewItemComputerSection(choice: computers, isBusy: model.isStarting)
+                    if let hostChoice {
+                        NewItemHostSection(choice: hostChoice, isBusy: model.isStarting)
                     }
                     modeSection
                     if model.mode == .newChat {

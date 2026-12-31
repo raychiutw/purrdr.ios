@@ -100,20 +100,20 @@ struct SourceCreationView: View {
     let source: CreationSource?
     /// 只有一種能新增時,其他用不了的原因寫在表單最下面。
     let unavailable: [NewItemEntry]
-    /// 表單第一格:電腦(#1741)。
-    let computers: NewItemComputerChoice
+    /// 表單第一格:主機(#1741)。
+    let hostChoice: NewItemHostChoice
     let onLeave: () -> Void
     let onCreated: (SourceCreationModel.Created) -> Void
     @State private var confirmingLeave = false
 
     init(
-        model: SourceCreationModel, source: CreationSource?, unavailable: [NewItemEntry], computers: NewItemComputerChoice,
+        model: SourceCreationModel, source: CreationSource?, unavailable: [NewItemEntry], hostChoice: NewItemHostChoice,
         onLeave: @escaping () -> Void, onCreated: @escaping (SourceCreationModel.Created) -> Void
     ) {
         self.model = model
         self.source = source
         self.unavailable = unavailable
-        self.computers = computers
+        self.hostChoice = hostChoice
         self.onLeave = onLeave
         self.onCreated = onCreated
     }
@@ -132,7 +132,7 @@ struct SourceCreationView: View {
     var body: some View {
         Form {
             Group {
-                NewItemComputerSection(choice: computers, isBusy: model.isSubmitting)
+                NewItemHostSection(choice: hostChoice, isBusy: model.isSubmitting)
                 if let failure = model.loadFailure {
                     Section {
                         ErrorLabel(failure.text, area: "SourceCreationView", error: failure.descriptor)

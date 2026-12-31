@@ -29,7 +29,7 @@ public enum NewItemKind: Hashable, CaseIterable, Sendable {
 }
 
 /// 有這個工具、但現在不能選的原因。
-public enum NewItemComputerReason: Equatable, Sendable {
+public enum NewItemHostReason: Equatable, Sendable {
     case offline
     case notPaired
     case needsCheck
@@ -39,19 +39,19 @@ public enum NewItemComputerReason: Equatable, Sendable {
     case source(CreationUnavailableReason)
 }
 
-/// 一台電腦對一種新增的結論。
+/// 一台主機對一種新增的結論。
 public enum NewItemSupport: Equatable, Sendable {
     case available
     /// 列出但不能選。
-    case unavailable(NewItemComputerReason)
+    case unavailable(NewItemHostReason)
     /// 沒有對應的工具:不列。
     case absent
     /// 還在讀:先不下結論。
     case reading
 }
 
-/// 判斷一台電腦能不能新增要看的事。
-public struct NewItemComputerFacts: Equatable, Sendable {
+/// 判斷一台主機能不能新增要看的事。
+public struct NewItemHostFacts: Equatable, Sendable {
     public enum Link: Equatable, Sendable {
         case connecting
         case connected
@@ -93,7 +93,7 @@ public struct NewItemComputerFacts: Equatable, Sendable {
 }
 
 extension NewItemSupport {
-    public static func of(_ kind: NewItemKind, _ facts: NewItemComputerFacts) -> NewItemSupport {
+    public static func of(_ kind: NewItemKind, _ facts: NewItemHostFacts) -> NewItemSupport {
         switch facts.link {
         case .needsPairing: return .unavailable(.notPaired)
         case .needsReconfirmation: return .unavailable(.needsCheck)
@@ -111,7 +111,7 @@ extension NewItemSupport {
     }
 }
 
-extension NewItemComputerFacts {
+extension NewItemHostFacts {
     /// 手上讀到的內容看得出沒有這個工具。
     fileprivate func lacks(_ kind: NewItemKind) -> Bool {
         guard let kind = kind.creationKind else {
@@ -156,15 +156,15 @@ extension CreationCatalog {
 }
 
 /// 表單第一格的一列。
-public struct NewItemComputer: Equatable, Sendable, Identifiable {
+public struct NewItemHost: Equatable, Sendable, Identifiable {
     public var host: HostOption
     /// 有值就不能選,畫面寫原因。
-    public var reason: NewItemComputerReason?
+    public var reason: NewItemHostReason?
     public var id: HostSelection { host.id }
 }
 
-/// 一種新增在各電腦上的結論:表單第一格與 #1739 的「＋」都讀它。
-public struct NewItemComputerList: Equatable, Sendable {
+/// 一種新增在各主機上的結論:表單第一格與 #1739 的「＋」都讀它。
+public struct NewItemHostList: Equatable, Sendable {
     public enum Pick: Equatable, Sendable {
         case host(HostSelection)
         /// 還在讀,先不決定。
@@ -178,21 +178,21 @@ public struct NewItemComputerList: Equatable, Sendable {
         entries = supports
     }
 
-    /// 有對應工具的電腦。
-    public var computers: [NewItemComputer] { rows(selected: nil) }
+    /// 有對應工具的主機。
+    public var hosts: [NewItemHost] { rows(selected: nil) }
 
-    /// 畫面列的電腦:有對應工具的,加上選好的那一台(正在重讀時也不消失)。
-    public func rows(selected: HostSelection?) -> [NewItemComputer] {
+    /// 畫面列的主機:有對應工具的,加上選好的那一台(正在重讀時也不消失)。
+    public func rows(selected: HostSelection?) -> [NewItemHost] {
         entries.compactMap { entry in
             switch entry.support {
-            case .available: NewItemComputer(host: entry.host)
-            case .unavailable(let reason): NewItemComputer(host: entry.host, reason: reason)
-            case .reading, .absent: entry.host.id == selected ? NewItemComputer(host: entry.host) : nil
+            case .available: NewItemHost(host: entry.host)
+            case .unavailable(let reason): NewItemHost(host: entry.host, reason: reason)
+            case .reading, .absent: entry.host.id == selected ? NewItemHost(host: entry.host) : nil
             }
         }
     }
 
-    /// 清單上所有電腦(含沒有工具的):選好的那台還在不在看它。
+    /// 清單上所有主機(含沒有工具的):選好的那台還在不在看它。
     package var known: Set<HostSelection> { Set(entries.map(\.host.id)) }
 
     public var isReading: Bool { entries.contains { $0.support == .reading } }
@@ -201,8 +201,8 @@ public struct NewItemComputerList: Equatable, Sendable {
         lhs.entries.map(\.host) == rhs.entries.map(\.host) && lhs.entries.map(\.support) == rhs.entries.map(\.support)
     }
 
-    /// 能選的電腦,照清單順序。
-    public var usable: [HostSelection] { computers.filter { $0.reason == nil }.map(\.id) }
+    /// 能選的主機,照清單順序。
+    public var usable: [HostSelection] { hosts.filter { $0.reason == nil }.map(\.id) }
 
     /// 預設選哪一台:目前主機;它不能用就第一台能用的。目前主機還在讀就等它,不先跳到別台。
     public func pick(preferred: HostSelection) -> Pick {
@@ -213,7 +213,7 @@ public struct NewItemComputerList: Equatable, Sendable {
     }
 }
 
-/// 使用者自己打的字:換電腦時帶到新的表單。`nil` 是那一種表單沒有這一欄。
+/// 使用者自己打的字:換主機時帶到新的表單。`nil` 是那一種表單沒有這一欄。
 struct NewItemDraft: Equatable {
     var name: String?
     var message: String?
@@ -231,32 +231,32 @@ struct NewItemDraft: Equatable {
     }
 }
 
-/// 一個新增頁:哪一台電腦、開著哪一份表單、換電腦時帶走什麼。
+/// 一個新增頁:哪一台主機、開著哪一份表單、換主機時帶走什麼。
 ///
-/// 選好的電腦只有使用者能換(或它從清單上刪掉):斷線重連、清單重讀都不動它,打好的字才不會不見。
+/// 選好的主機只有使用者能換(或它從清單上刪掉):斷線重連、清單重讀都不動它,打好的字才不會不見。
 @MainActor
 @Observable
 public final class NewItemPageModel {
     public private(set) var selection: HostSelection?
-    /// 這一頁開的是哪一種:清單晚到、重讀、換電腦都不換。
+    /// 這一頁開的是哪一種:清單晚到、重讀、換主機都不換。
     public private(set) var heldKind: NewItemKind?
     private var chat: (host: HostSelection, model: NewChatModel)?
     private var source: (host: HostSelection, model: SourceCreationModel)?
     private var carried = NewItemDraft()
 
-    /// - Parameter preselected: 從某台電腦的 Workspace 按新增時的那一台。
+    /// - Parameter preselected: 從某台主機的 Workspace 按新增時的那一台。
     public init(preselected: HostSelection?) {
         selection = preselected
     }
 
     /// 清單變了:還沒選(或選的那台刪掉了)才挑預設。
-    public func settle(_ list: NewItemComputerList, preferred: HostSelection) {
+    public func settle(_ list: NewItemHostList, preferred: HostSelection) {
         if let selection, list.known.contains(selection) { return }
         if selection != nil { _ = leaveForms() }
         selection = if case .host(let host) = list.pick(preferred: preferred) { host } else { nil }
     }
 
-    /// 使用者換電腦。回傳可以丟掉的對話來源表單(結果不明的那一份不回,留著)。
+    /// 使用者換主機。回傳可以丟掉的對話來源表單(結果不明的那一份不回,留著)。
     public func select(_ host: HostSelection) -> SourceCreationModel? {
         guard host != selection else { return nil }
         let released = leaveForms()

@@ -42,18 +42,18 @@ struct NewChatBlocker: Equatable {
     }
 }
 
-/// 新增聊天頁在沒有電腦能新增時的內容:原因、下一步(#1716)。
+/// 新增聊天頁在沒有主機能新增時的內容:原因、下一步(#1716)。
 struct NewChatBlockedView: View {
     let blocker: NewChatBlocker
-    /// 第一格仍是電腦,換一台就能新增(#1741)。
-    let computers: NewItemComputerChoice
+    /// 第一格仍是主機,換一台就能新增(#1741)。
+    let hostChoice: NewItemHostChoice
     /// 只有已存主機能去設定。
     let setUp: ((HostADEs.Tool) -> Void)?
 
     var body: some View {
         Form {
             Group {
-                NewItemComputerSection(choice: computers)
+                NewItemHostSection(choice: hostChoice)
                 Section {
                     ContentUnavailableView {
                         Label(blocker.title, systemImage: "wrench.and.screwdriver")

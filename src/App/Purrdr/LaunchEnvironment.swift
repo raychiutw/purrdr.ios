@@ -96,7 +96,7 @@ struct LaunchEnvironment {
 
 /// Demo 的示範主機(#34,App Review 也看得到):「Studio Mac」(內容同 Demo 主機)與一律連不上的「Build Box」,
 /// 演出多主機合併列表與連線中斷。只在 Demo 主機出現在列表時出現,不是已存主機。
-/// Demo 主機有示範的對話來源時(只有 UI 測試),Studio Mac 沒有:兩台電腦、一台沒有對應的工具(#1741)。
+/// Demo 主機有示範的對話來源時(只有 UI 測試),Studio Mac 沒有:兩台主機、一台沒有對應的工具(#1741)。
 @MainActor
 enum DemoCompanions {
     static func make(_ demo: DemoHost) -> [DemoCompanionHost] {
