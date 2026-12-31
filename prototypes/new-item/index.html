@@ -14,14 +14,15 @@ main p{margin:0 0 12px;color:#bcc4c0;max-width:44em}
 #why{min-height:3.2em;margin:16px 0 18px}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,390px));gap:20px;justify-content:center}
 @media(max-width:700px){.two{grid-template-columns:minmax(0,390px)}}
-.ph{--bg:#000;--card:#1C1C1E;--ink:#fff;--sub:#9A9AA0;--line:#38383A;--acc:#44816C;--on:#fff;--tint:#6DB19A;--fill:#2C2C2E;background:var(--bg);color:var(--ink);border:1px solid #3a3e3c;border-radius:44px;height:760px;display:flex;flex-direction:column;overflow:hidden;position:relative;line-height:1.35;color-scheme:dark}
-.li{--bg:#F2F2F7;--card:#fff;--ink:#000;--sub:#636366;--line:#C6C6C8;--acc:#6DB19A;--on:#000;--tint:#28705A;--fill:#E3E3E8;color-scheme:light}
+/* 色值照 docs/design/tokens.css 與實際 App:淺色列表頁是淺灰底、深一階的灰卡片;聊天內容頁是白底。 */
+.ph{--bg:#000;--card:#1C1C1E;--glass:#1C1C1E;--inset:#2C2C2E;--ink:#fff;--sub:#8D8D93;--line:#38383A;--acc:#44816C;--on:#fff;--tint:#6DB19A;--fill:#2C2C2E;--warn:#FFB35C;--idle:#8E8E93;--av1:#8A5A47;--av2:#7A5A9C;--bub:#2C2C2E;background:var(--bg);color:var(--ink);border:1px solid #3a3e3c;border-radius:44px;height:760px;display:flex;flex-direction:column;overflow:hidden;position:relative;line-height:1.35;color-scheme:dark}
+.li{--bg:#F2F2F7;--card:#E3E3E8;--glass:#FAFAFC;--inset:#fff;--ink:#000;--sub:#636366;--line:#C6C6C8;--acc:#6DB19A;--on:#000;--tint:#28705A;--fill:#E3E3E8;--warn:#9A4A00;--idle:#6E6E73;--av1:#7A4E3D;--av2:#6B4E8A;--bub:#E9E9EB;color-scheme:light}
 svg.i{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;display:block}
 svg.sm{width:18px;height:18px}.sub{color:var(--sub)}.tint{color:var(--tint)}
-.nav{display:grid;grid-template-columns:96px 1fr 96px;align-items:center;padding:18px 14px 4px;min-height:66px;text-align:center;font-weight:600;font-size:17px}
+.nav{display:grid;grid-template-columns:104px 1fr 104px;align-items:center;padding:18px 14px 4px;min-height:66px;text-align:center;font-weight:600;font-size:17px}
 .nav>:first-child{justify-self:start}.nav>:last-child{justify-self:end}
-.gb{height:44px;min-width:44px;border-radius:99px;border:0;background:var(--card);color:var(--ink);display:inline-flex;align-items:center;justify-content:center;box-shadow:0 1px 8px #0002;cursor:pointer;padding:0}
-.pill{display:flex;border-radius:99px;background:var(--card);box-shadow:0 1px 8px #0002}.pill .gb{box-shadow:none;background:none}
+.gb{height:44px;min-width:44px;border-radius:99px;border:0;background:var(--glass);color:var(--ink);display:inline-flex;align-items:center;justify-content:center;box-shadow:0 1px 8px #0002;cursor:pointer;padding:0}
+.pill{display:flex;border-radius:99px;background:var(--glass);box-shadow:0 1px 8px #0002}.pill .gb{box-shadow:none;background:none}
 .sc{flex:1;overflow-y:auto;padding:0 16px 28px}
 .lt{font-size:31px;font-weight:700;margin:2px 4px 8px;line-height:1.2}
 .hd{color:var(--sub);font-size:14px;margin:20px 16px 6px}.ft{color:var(--sub);font-size:13px;margin:7px 16px 0}
@@ -29,16 +30,16 @@ svg.sm{width:18px;height:18px}.sub{color:var(--sub)}.tint{color:var(--tint)}
 .r{width:100%;min-height:52px;display:flex;align-items:center;gap:12px;border:0;border-top:.5px solid var(--line);background:none;color:inherit;font:inherit;text-align:left;padding:9px 0;cursor:pointer}
 .r:first-child{border-top:0}div.r,label.r{cursor:default}.r>.m{flex:1}.s{display:block;color:var(--sub);font-size:13px}.v{color:var(--sub)}
 .r select{border:0;background:none;color:var(--tint);font:inherit;text-align:right;text-align-last:right;max-width:62%;min-height:44px;appearance:none}
-.sg{display:flex;background:var(--fill);border-radius:99px;padding:3px;margin-top:8px}.sg button{flex:1;min-height:38px;border:0;border-radius:99px;background:none;color:inherit;font:inherit;font-size:15px;cursor:pointer}.sg [aria-pressed=true]{background:var(--card);font-weight:600;box-shadow:0 1px 4px #0003}
+.sg{display:flex;background:var(--fill);border-radius:99px;padding:3px;margin-top:8px}.sg button{flex:1;min-height:38px;border:0;border-radius:99px;background:none;color:inherit;font:inherit;font-size:15px;cursor:pointer}.sg [aria-pressed=true]{background:var(--glass);font-weight:600;box-shadow:0 1px 4px #0003}
 input,textarea{width:100%;border:0;background:none;color:inherit;font:inherit;padding:14px 0;outline:0;resize:none;display:block}textarea{min-height:84px}::placeholder{color:var(--sub)}
 .c:focus-within{box-shadow:0 0 0 2px var(--tint)}
 .go{display:flex;width:100%;min-height:50px;margin-top:24px;border:0;border-radius:99px;background:var(--acc);color:var(--on);font:inherit;font-weight:600;cursor:pointer;align-items:center;justify-content:center;gap:8px}
 .go:disabled{background:var(--fill);color:var(--sub);cursor:default}
 .av{width:36px;height:36px;border-radius:50%;background:var(--fill);display:grid;place-items:center;flex:none}
 .scrim{position:absolute;inset:0;border:0;background:#0003;cursor:pointer}
-.menu{position:absolute;right:14px;top:72px;width:280px;background:var(--card);border-radius:26px;box-shadow:0 10px 44px #0008;padding:8px 18px;max-height:660px;overflow:auto}
+.menu{position:absolute;right:14px;top:72px;width:280px;background:var(--glass);border-radius:26px;box-shadow:0 10px 44px #0008;padding:8px 18px;max-height:660px;overflow:auto}
 .menu .hd{margin:12px 0 2px}.menu .hd+.r{border-top:0}
-.cmd{display:flex;gap:10px;align-items:center;background:var(--fill);border-radius:12px;padding:10px 12px;margin:8px 0 4px;font:13px/1.45 ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+.cmd{display:flex;gap:10px;align-items:center;background:var(--inset);border-radius:12px;padding:10px 12px;margin:8px 0 4px;font:13px/1.45 ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
 .cmd span{flex:1}.st{padding:14px 0;border-top:.5px solid var(--line)}.st:first-child{border-top:0}
 .em{text-align:center;padding:76px 20px 0}.em svg{width:46px;height:46px;stroke-width:1.2;margin:0 auto 14px}.em b{display:block;font-size:20px;margin-bottom:6px}
 .set{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:4px 20px;margin-top:14px}.set div{display:flex;gap:12px;align-items:center;min-height:44px}.set code{display:block;color:#bcc4c0;font-size:13px;overflow-wrap:anywhere}
@@ -47,28 +48,31 @@ button:focus-visible,select:focus-visible{outline:3px solid #9fd0bf;outline-offs
 .chat{display:flex;flex-direction:column;gap:10px;padding:8px 14px 20px}
 .me{align-self:flex-end;max-width:78%;background:var(--acc);color:var(--on);border-radius:20px;padding:10px 14px;overflow-wrap:anywhere}
 .ai{align-self:flex-start;max-width:84%;background:var(--bub);border-radius:20px;padding:10px 14px}
-.who{display:flex;gap:8px;align-items:center;color:var(--sub);font-size:14px;margin-top:6px}.who i{font-style:normal;background:#8A5D4C;color:#fff;border-radius:6px;width:24px;height:24px;display:grid;place-items:center;font-size:13px;font-weight:600}
+.who{display:flex;gap:8px;align-items:center;color:var(--sub);font-size:14px;margin-top:6px}.who i{font-style:normal;background:var(--av1);color:#fff;border-radius:6px;width:24px;height:24px;display:grid;place-items:center;font-size:13px;font-weight:600}
 .quiet{color:var(--sub);font-size:14px;padding:2px 4px}
 .mail{border:0;background:var(--bub);color:inherit;font:inherit;text-align:left;border-radius:18px;padding:10px 12px;display:flex;gap:10px;align-items:center;width:100%;min-height:58px;cursor:pointer}
 .mail .m,.ln .m{flex:1;overflow:hidden}.mail b,.mail small,.ln .m{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mail b{font-weight:600;font-size:16px}.mail small{font-size:14px;color:var(--sub)}.mail time{color:var(--sub);font-size:13px;align-self:flex-start;padding-top:2px}
-.mail .av{background:var(--fill)}
+.mail .av{background:var(--glass)}
 .ln{border:0;background:none;color:var(--sub);font:inherit;font-size:15px;text-align:left;display:flex;gap:8px;align-items:center;width:100%;min-height:44px;padding:0 4px;cursor:pointer}.ln b{color:var(--ink);font-weight:600}
 .ln[aria-expanded=true]>svg:last-child{transform:rotate(90deg)}
 .open{border-left:2px solid var(--line);margin:0 4px 4px 16px;padding:2px 0 2px 14px;font-size:15px}
 .bb{align-self:flex-start;max-width:84%;background:none;border:1px solid var(--line);color:inherit;font:inherit;text-align:left;border-radius:20px;padding:10px 14px;cursor:pointer}.bb.out{align-self:flex-end}
 .bb .h{display:flex;gap:6px;align-items:center;color:var(--sub);font-size:14px;margin-bottom:3px}.bb .t{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.bb[aria-expanded=true] .t{display:block}
-.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--card);border-radius:30px 30px 0 0;padding:14px 18px 30px;max-height:72%;overflow:auto;box-shadow:0 -6px 40px #0007}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--glass);border-radius:30px 30px 0 0;padding:14px 18px 30px;max-height:72%;overflow:auto;box-shadow:0 -6px 40px #0007}
 .sheet header{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center;font-weight:600;margin-bottom:8px}.sheet header .gb{background:var(--fill);box-shadow:none}
-.sheet .r{align-items:flex-start}.ph{--bub:#262629}.li{--bub:#fff}
-.inp{margin:0 14px 18px;min-height:48px;border-radius:99px;background:var(--card);color:var(--sub);display:flex;align-items:center;padding:0 18px;box-shadow:0 1px 8px #0002}
-.tabs{display:grid;grid-template-columns:repeat(5,1fr);margin:0 12px 14px;background:var(--card);border-radius:99px;padding:4px;box-shadow:0 2px 14px #0003;flex:none}
+.sheet .r{align-items:flex-start}
+.inp{margin:0 14px 18px;min-height:48px;border-radius:99px;background:var(--glass);color:var(--sub);display:flex;align-items:center;padding:0 18px;box-shadow:0 1px 8px #0002}
+.tabs{display:grid;grid-template-columns:repeat(5,1fr);margin:0 12px 14px;background:var(--glass);border-radius:99px;padding:4px;box-shadow:0 2px 14px #0003;flex:none}
 .tabs button{border:0;background:none;color:inherit;font:inherit;font-size:11px;font-weight:500;min-height:54px;border-radius:99px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;position:relative;cursor:pointer;padding:0}
 .tabs [aria-current=page]{background:var(--fill);color:var(--tint)}.tabs button:disabled{cursor:default}
-.bdg{position:absolute;top:2px;left:calc(50% + 6px);min-width:18px;height:18px;border-radius:99px;background:#C9362B;color:#fff;font-size:12px;line-height:18px;padding:0 5px;text-align:center}
-.need{color:var(--warn);font-weight:600}.ph{--warn:#FF9F45}.li{--warn:#A34700}.r:disabled{cursor:default}.r:disabled{color:var(--sub)}
-.ini{width:36px;height:36px;border-radius:50%;background:#8A5D4C;color:#fff;display:grid;place-items:center;flex:none;font-size:14px;font-weight:600;position:relative}.ini.x{background:#4B6A8F}
-.ini i{position:absolute;right:-5px;bottom:-5px;width:16px;height:16px;border-radius:50%;border:2px solid var(--card);background:#8E8E93}.ini i.n{background:var(--warn)}.ini i.w{background:var(--tint)}.ini i.d{background:var(--card);box-shadow:inset 0 0 0 2px #8E8E93}
+.bdg{position:absolute;top:2px;left:calc(50% + 6px);min-width:18px;height:18px;border-radius:99px;background:#D70015;color:#fff;font-size:12px;line-height:18px;padding:0 5px;text-align:center}
+#mt .li{--bg:#fff;--glass:#fff}
+.pl{background:var(--acc);color:var(--on)}.tb{display:flex;gap:10px}.wk{color:var(--tint);font-weight:600}.hn{color:var(--ink)}
+.tabs svg{fill:currentColor}
+.need{color:var(--warn);font-weight:600}.r:disabled{cursor:default}.r:disabled{color:var(--sub)}
+.ini{width:36px;height:36px;border-radius:50%;background:var(--av1);color:#fff;display:grid;place-items:center;flex:none;font-size:14px;font-weight:600;position:relative}.ini.x{background:var(--av2)}
+.ini i{position:absolute;right:-5px;bottom:-5px;width:16px;height:16px;border-radius:50%;border:2px solid var(--card);background:var(--idle)}.ini i.n{background:var(--warn)}.ini i.w{background:var(--tint)}.ini i.d{background:var(--card);box-shadow:inset 0 0 0 2px var(--idle)}
 .rw{align-items:center}.rw .m{min-width:0}.rw .t1{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.rw .s{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style></head><body><main>
 <h1>Bot 有自己的分頁</h1>
@@ -99,13 +103,19 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 /* 每台電腦回報:能新增哪些種類;有工具但暫時不能用時帶原因。畫面只讀這裡。 */
 const K={hchat:['聊天','chat'],proj:['專案','folder'],bot:['Bot','bot'],group:['Bot 群組','group']};
 const H=['hchat'],O=['proj','bot','group'];
+/* 分頁圖示是實心的(對應 SF Symbols 的 .fill),挖空的地方露出底色。 */
+const T={tchat:'<path stroke="none" d="M10 4C5.600 4 2.500 6.500 2.500 9.900c0 1.900.9 3.400 2.400 4.500-.1.900-.5 1.700-1.100 2.300 1.500 0 2.700-.5 3.600-1.200.8.2 1.700.3 2.600.3 4.400 0 7.500-2.500 7.500-5.900S14.400 4 10 4z"/><path stroke="none" d="M19 9.600c1.500 1 2.500 2.500 2.500 4.300 0 1.600-.8 3-2 4 .1.800.5 1.500 1 2-1.300 0-2.400-.4-3.200-1-3.300.6-6.300-.4-7.700-2.300 5.200-.1 9.100-2.900 9.400-7z"/>',
+tbot:'<path stroke="none" fill-rule="evenodd" d="M12 2.500a9.500 9.500 0 1 0 0 19 9.500 9.500 0 0 0 0-19zM12 6.500a3.300 3.300 0 1 1 0 6.600 3.300 3.300 0 0 1 0-6.600zM5.900 17.500c1.200-1.900 3.500-3 6.100-3s4.900 1.100 6.100 3A8.200 8.200 0 0 1 12 20.200a8.200 8.200 0 0 1-6.100-2.700z"/>',
+tfold:'<path stroke="none" d="M2.500 7V6.500A2.500 2.500 0 0 1 5 4h4.200l2 2H19a2.500 2.500 0 0 1 2.500 2.500V9h-19zM2.500 10.300h19V17a2.500 2.500 0 0 1-2.500 2.500H5A2.500 2.500 0 0 1 2.500 17z"/>',
+ttraf:'<path stroke="none" fill-rule="evenodd" d="M12 2.500a9.500 9.500 0 1 0 0 19 9.500 9.500 0 0 0 0-19zM8.700 6.800l3 3.200-1.100 1-1.100-1.200v6.400H7.900V9.800L6.800 11l-1.100-1zM15.300 17.200l-3-3.200 1.100-1 1.100 1.200V7.800h1.600v6.400l1.100-1.200 1.100 1z"/>',
+tgear:'<path stroke="none" fill-rule="evenodd" d="M10.300 2.500h3.400l.5 2.500 1.700.7 2.100-1.400 2.400 2.400-1.400 2.100.7 1.700 2.500.5v3.400l-2.500.5-.7 1.700 1.400 2.100-2.400 2.400-2.100-1.400-1.700.7-.5 2.500h-3.400l-.5-2.500-1.700-.7L6 21.100l-2.400-2.400L5 16.600l-.7-1.700-2.500-.5V11l2.500-.5L5 8.800 3.600 6.700 6 4.300l2.100 1.400L9.800 5zM12 9a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7z"/>'};
 const HOSTS={
 mix:['三台電腦','兩台可以開 Bot，其中一台離線。工作站只有 herdr，所以新增 Bot 時不會出現，新增聊天時才有。',[{n:'Mac mini',k:[...H,...O]},{n:'工作站',k:H},{n:'MacBook',k:O,off:'離線，連上後才能新增'}]],
 one:['一台有 Orca','只有 Mac mini 可以開 Bot，表單直接選好它，不用再選。',[{n:'Mac mini',k:[...H,...O]},{n:'工作站',k:H}]],
 none:['都沒有 Orca','Bot 分頁照樣在，直接提示安裝 Orca。聊天的「＋」只有一種可以新增，不出選單，直接進表單。',[{n:'Mac mini',k:H,fix:'site'},{n:'工作站',k:H,fix:'site'}]],
 wait:['Orca 還沒連接','電腦上已經有 Orca，只差連接，所以提示連接，不叫人重裝。',[{n:'Mac mini',k:H,fix:'pair'}]]};
-const CH=[['修正登入流程','Mac mini','purrdr.ios','hchat','工作中','正在改登入頁的測試'],['整理發版說明','Mac mini','purrdr.host','proj','3 分鐘前','已經整理成三段，請看一下'],['更新首頁文案','工作站','官網','hchat','昨天','標題和副標都換好了',1]];
-const BT=[['值班員','Mac mini','bot','需要你','要幫你把這個 PR 合併嗎？'],['發版小組','Mac mini','group','5 分鐘前','文件小幫手：說明已經更新'],['文件小幫手','Mac mini','bot','20 分鐘前','已補上安裝步驟',1],['GitHub 管家','MacBook','bot','離線','今天沒有新的 Issue'],['週報小組','MacBook','group','離線','本週完成 12 件',1]];
+const CH=[['修正登入流程','Mac mini','purrdr.ios','hchat','工作中','正在改登入頁的測試'],['整理發版說明','Mac mini','purrdr.host','proj','完成 · 3 分鐘前','已經整理成三段，請看一下'],['更新首頁文案','工作站','官網','hchat','完成 · 昨天','標題和副標都換好了',1]];
+const BT=[['值班員','Mac mini','bot','需要你','要幫你把這個 PR 合併嗎？'],['發版小組','Mac mini','group','完成 · 5 分鐘前','文件小幫手：說明已經更新'],['文件小幫手','Mac mini','bot','完成 · 20 分鐘前','已補上安裝步驟',1],['GitHub 管家','MacBook','bot','離線','今天沒有新的 Issue'],['週報小組','MacBook','group','離線','本週完成 12 件',1]];
 const FOLD={'Mac mini':['purrdr.ios','purrdr.host','官網'],MacBook:['記帳小工具'],'工作站':['官網','資料備份']},AG=['Claude Code','Codex'];
 const MEM={'Mac mini':['文件小幫手','值班員'],MacBook:['GitHub 管家']};
 const blank=()=>({stack:['list'],menu:0,f:{host:'',folder:'',agent:AG[0],model:'',effort:'',perm:'',bproj:'',msg:'',name:'',mem:[]}});
@@ -130,12 +140,12 @@ const ok=k=>{const f=st.ui.f;return!!f.host&&(k==='bot'?!!f.name.trim():k==='gro
 const cmd=c=>`<div class="cmd"><span>${c}</span>${ic('copy','tint')}</div>`;
 const fix=h=>h.fix==='site'?['安裝 Orca',sec(`<div class="st">1. 在 ${h.n} 上，用瀏覽器打開這個網頁，下載並安裝 Orca。${cmd('github.com/stablyai/orca/releases/latest')}</div><div class="st">2. 打開 Orca。</div>`)+`<button class="go" ${B('fixed',h.n+'|pair')}>裝好了，下一步</button>`]
 :['連接 Orca',sec(`<div class="st">1. 在 ${h.n} 上打開 Orca，開一個新的終端機，貼上這一行，按 Return。${cmd('orca pair --mobile --address 127.0.0.1')}</div><div class="st">2. 拷貝出現的連結。</div><div class="st">3. 在同一個視窗貼上這一行，按 Return，再貼上剛才的連結。${cmd('purrdr orca connect')}</div>`,'','連好後，這一頁會自己更新。')+`<button class="go" ${B('fixed',h.n+'|done')}>示意：連好了</button>`];
-const TAB=[['chat','聊天','chat'],['bot','Bot','bot'],['files','檔案','files'],['traf','流量','traf'],['gear','設定','gear']];
+const TAB=[['chat','聊天','tchat'],['bot','Bot','tbot'],['files','檔案','tfold'],['traf','流量','ttraf'],['gear','設定','tgear']];
 const bots=()=>[...st.add.bot,...BT].filter(r=>can('bot').some(h=>h.n===r[1])),chats=()=>[...st.add.chat,...CH].filter(r=>can(r[3]).some(h=>h.n===r[1]));
-const stat=t=>t==='需要你'?`<span class="need" style="font-size:14px">${t}</span>`:`<span class="v" style="font-size:14px">${t}</span>`;
+const stat=t=>t==='需要你'?`<span class="need" style="font-size:14px">${t}</span>`:t==='工作中'?`<span class="wk" style="font-size:14px">${t}</span>`:`<span class="v" style="font-size:14px">${t}</span>`;
 const ini=n=>{const e=n.match(/^[A-Za-z]+/);return e?e[0][0].toUpperCase():n[0]};
-const line=(a,b,t,pv,x)=>`<div class="r rw"><span class="ini ${x?'x':''}">${esc(ini(a))}<i class="${t==='需要你'?'n':t==='工作中'?'w':'d'}"></i></span><span class="m"><span class="t1"><span>${esc(a)}</span>${stat(t)}</span><span class="s">${esc(b)}</span>${pv?`<span class="s">${esc(pv)}</span>`:''}</span></div>`;
-const bar=()=>`<nav class="tabs" aria-label="分頁">${TAB.map(([k,n,i])=>`<button ${B('tab',k)} ${st.tab===k?'aria-current="page"':''} ${k==='chat'||k==='bot'?'':'disabled'}>${ic(i)}${n}${k==='bot'&&bots().some(r=>r[3]==='需要你')?'<span class="bdg">1</span>':''}</button>`).join('')}</nav>`;
+const line=(a,b,t,pv,x)=>`<div class="r rw"><span class="ini ${x?'x':''}">${esc(ini(a))}<i class="${t==='需要你'?'n':t==='工作中'?'w':'d'}"></i></span><span class="m"><span class="t1"><span>${esc(a)}</span>${stat(t)}</span><span class="s"><span class="hn">${esc(b.split(' · ')[0])}</span>${esc(b.slice(b.split(' · ')[0].length))}</span>${pv?`<span class="s">${esc(pv)}</span>`:''}</span>${ic('next','sub sm')}</div>`;
+const bar=()=>`<nav class="tabs" aria-label="分頁">${TAB.map(([k,n,i])=>`<button ${B('tab',k)} ${st.tab===k?'aria-current="page"':''} ${k==='chat'||k==='bot'?'':'disabled'}><svg class="i" viewBox="0 0 24 24" aria-hidden="true">${T[i]}</svg>${n}${k==='bot'&&bots().some(r=>r[3]==='需要你')?'<span class="bdg">1</span>':''}</button>`).join('')}</nav>`;
 function empty(){const w=hosts().filter(h=>h.fix),p=w.every(h=>h.fix==='pair');
 return`<div class="em">${ic('bot','sub')}<b>${p?'連接 Orca 就能使用 Bot':'安裝 Orca 就能使用 Bot'}</b><span class="sub">Bot 會記得你交代過的事，也能自己定時做事。</span><button class="go" ${B('fix')}>${p?'連接 Orca':'安裝 Orca'}</button></div>`}
 function screen(){const u=st.ui,[page,arg]=u.stack.at(-1).split(':');
@@ -147,7 +157,7 @@ if(!isBot)list=sec(chats().map(r=>line(r[0],r[1]+' · '+(r[3]==='hchat'?'herdr':
 else if(!ks.length)list=empty();
 else list=sec(bots().map(r=>line(r[0],(can('bot').length>1?r[1]+' · ':'')+K[r[2]][0],r[3],r[4],r[5])).join(''));
 const menu=u.menu?`<button class="scrim" ${B('plus')} aria-label="關閉選單"></button><div class="menu" style="width:220px">${ks.map(k=>`<button class="r" ${B('form',k)}>${ic(K[k][1])}<span class="m">${K[k][0]}</span></button>`).join('')}</div>`:'';
-return nav('','',!isBot||ks.length?`<div class="pill"><button class="gb" aria-label="篩選">${ic('filter')}</button><button class="gb" ${B('plus')} aria-label="新增">${ic('plus')}</button></div>`:'')+`<div class="sc"><div class="lt">${isBot?'Bot':'聊天'}</div>${list}</div>${bar()}${menu}`}
+return nav('','',!isBot||ks.length?`<div class="tb"><button class="gb" aria-label="篩選">${ic('filter')}</button><button class="gb pl" ${B('plus')} aria-label="新增">${ic('plus')}</button></div>`:'')+`<div class="sc"><div class="lt">${isBot?'Bot':'聊天'}</div>${list}</div>${bar()}${menu}`}
 const $=i=>document.getElementById(i);
 function draw(top){const pos=[...$('two').querySelectorAll('.sc')].map(e=>e.scrollTop);
 $('hosts').innerHTML='<span>電腦</span>'+Object.entries(HOSTS).map(([k,h])=>`<button ${B('scene',k)} aria-pressed="${st.set===k}">${h[0]}</button>`).join('');
