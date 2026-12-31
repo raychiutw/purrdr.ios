@@ -16,6 +16,4 @@ extension ChatListKind {
     }
     /// herdr 還沒準備好只影響一般聊天。
     var showsHostSetup: Bool { self == .chats }
-    /// 沒有任何可新增的種類時:聊天分頁照舊給「＋」(進去說明怎麼設定),Bot 分頁不給。
-    var alwaysOffersNewItem: Bool { self == .chats }
 }

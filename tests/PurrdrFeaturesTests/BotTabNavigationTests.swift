@@ -217,4 +217,47 @@ struct BotTabNavigationTests {
         #expect(KeyboardCommand.newChat.titleText(in: .init(tab: .chats)) == "New Chat")
         #expect(KeyboardCommand.newChat.titleText(in: .init(tab: .bots)) == "New Bot")
     }
+
+    @Test("建立中切到別的分頁:完成後不拉回來,只在原分頁準備好,也不算正開著")
+    func startedChatDoesNotPullBack() async {
+        let (navigation, hosts) = await Self.make()
+        // 導覽只弱持有主機清單。
+        defer { withExtendedLifetime(hosts) {} }
+        navigation.openNewItem(.bot)
+        navigation.tab = .chats
+
+        navigation.showStartedChat(Self.bot, from: .bots)
+
+        #expect(navigation.tab == .chats)
+        #expect(navigation.pane(.bots).selectedChat == Self.bot)
+        #expect(hosts.agentList.visibleChats.isEmpty)
+    }
+
+    @Test("建立中切走、原分頁已開著別的聊天:不蓋掉")
+    func startedChatKeepsTheOpenChat() async {
+        let (navigation, hosts) = await Self.make()
+        // 導覽只弱持有主機清單。
+        defer { withExtendedLifetime(hosts) {} }
+        let other = ChatRoute(host: .demo, paneID: "n:4")
+        navigation.openChat(other)
+        navigation.tab = .chats
+
+        navigation.showStartedChat(Self.bot, from: .bots)
+
+        #expect(navigation.tab == .chats)
+        #expect(navigation.pane(.bots).selectedChat == other)
+    }
+
+    @Test("新增頁還在畫面上的分頁:完成就打開")
+    func startedChatOpensOnItsTab() async {
+        let (navigation, hosts) = await Self.make()
+        // 導覽只弱持有主機清單。
+        defer { withExtendedLifetime(hosts) {} }
+        navigation.openNewItem(.bot)
+
+        navigation.showStartedChat(Self.bot, from: .bots)
+
+        #expect(navigation.tab == .bots)
+        #expect(navigation.selectedChat == Self.bot)
+    }
 }

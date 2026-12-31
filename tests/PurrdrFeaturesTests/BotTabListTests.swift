@@ -52,13 +52,12 @@ struct BotTabListTests {
         #expect(list.chatRows(in: .chats).allSatisfy { $0.location?.source == nil })
     }
 
-    @Test("需要你各分頁算自己的,加起來和原本一樣")
+    @Test("需要你各分頁算自己的")
     func needsYouPerTab() async {
         let list = await Self.model().agentList
 
         #expect(list.needsYouCount(in: .chats) == 1)
         #expect(list.needsYouCount(in: .bots) == 1)
-        #expect(list.needsYouCount() == 2)
     }
 
     @Test("搜尋、釘選各分頁各看自己的")
@@ -91,5 +90,29 @@ struct BotTabListTests {
 
         #expect(model.agentList.content(in: .chats) == .empty)
         #expect(model.agentList.content(in: .bots) == .list)
+    }
+
+    @Test("混合種類的 Tab:列、角標、落點都看代表 Agent,兩個分頁的數字相加等於總數")
+    func mixedTabFollowsItsRepresentative() async {
+        func pane(_ id: String, kind: BotChatKind?) -> Agent {
+            Agent(paneID: id, workspaceID: "w1", kind: "claude", status: .blocked, tabID: "w1:t1", botKind: kind)
+        }
+        let mixed = HostSnapshot(
+            version: "1", workspaces: [Workspace(id: "w1", number: 1, label: "site")], agents: [pane("p1", kind: nil), pane("p2", kind: .bot)],
+            tabs: [Tab(id: "w1:t1", workspaceID: "w1", number: 1, label: "mix")],
+            panes: [Pane(id: "p1", workspaceID: "w1", tabID: "w1:t1"), Pane(id: "p2", workspaceID: "w1", tabID: "w1:t1")])
+        let service = InMemoryHostService.serving(snapshots: [mixed])
+        let model = HostsModel(
+            store: MemoryHostStore(), demoChannel: InertHostChannel(), demoHostService: service, makeChannel: { _, _, _ in InertHostChannel() })
+        model.load()
+        model.enterDemoMode()
+        await model.agentList.load()
+        let list = model.agentList
+
+        #expect(list.chatRows(in: .chats).count == 1)
+        #expect(list.needsYouCount(in: .chats) == 2)
+        #expect(list.needsYouCount(in: .bots) == 0)
+        #expect(!list.hasAgents(in: .bots))
+        #expect(list.listKind(of: ChatRoute(host: .demo, paneID: "p2")) == .chats)
     }
 }

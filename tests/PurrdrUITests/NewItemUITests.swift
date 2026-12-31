@@ -7,7 +7,7 @@ final class NewItemUITests: XCTestCase {
     }
 
     @MainActor
-    func testCreateProjectBotAndGroup() {
+    func testCreateProjectAndGroup() {
         let app = XCUIApplication.launchUITesting(flags: [.demoAgentSources])
         // 聊天分頁:示範主機能開聊天與專案。
         choose("newItem.project", on: .chats, in: app)
@@ -46,18 +46,9 @@ final class NewItemUITests: XCTestCase {
         XCTAssertTrue(composer.wait(timeout: 10) { ($0.value as? String) == "Please lose this one" }, "訊息沒有放回輸入框")
         app.goBackOnePage()
 
-        // Bot 與 Bot 群組在 Bot 分頁新增(#1739)。
-        choose("newItem.bot", on: .bots, in: app)
-        let name = app.textFields["newItem.name"]
-        XCTAssertTrue(name.waitUntilExists(timeout: 10), "沒有名字欄")
-        name.tap()
-        name.typeEnglish("Gardener")
-        dismissKeyboard(in: app)
-        submit(in: app)
-        XCTAssertTrue(composer.waitUntilExists(timeout: 15), "新增 Bot 後沒有打開對話")
-        app.goBackOnePage()
-
+        // Bot 群組在 Bot 分頁新增(#1739);新增 Bot 在日常組。
         choose("newItem.bot_group", on: .bots, in: app)
+        let name = app.textFields["newItem.name"]
         XCTAssertTrue(name.waitUntilExists(timeout: 10), "沒有名稱欄")
         name.tap()
         name.typeEnglish("Crew")

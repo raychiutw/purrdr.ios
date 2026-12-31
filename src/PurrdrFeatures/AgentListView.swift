@@ -178,7 +178,7 @@ public struct AgentListView: View {
             tab: kind.tab, title: kind.title,
             hostScope: TopBarHostScope(filteredHostName: filtered?.name),
             hostMenu: AnyView(CurrentHostMenu(list: model, addHost: topBarActions.addHost)),
-            plus: kind.alwaysOffersNewItem || !newItems.isEmpty || isReading ? AnyView(plus) : nil,
+            plus: !kind.tab.topBar.plusIsOptional || !newItems.isEmpty || isReading ? AnyView(plus) : nil,
             search: TopBarContent.Search(text: $model[queryIn: kind], focus: $searchFocused, identifier: "agentList.search", prompt: "Search Tabs, Workspaces, Hosts"))
     }
 
@@ -221,6 +221,10 @@ public struct AgentListView: View {
     /// 只登記在 `list` 上的話,系統找不到目的地,會先顯示黃色警告符號。
     private var content: some View {
         Group { listState }
+        // 工具清單的持續讀取跟著「Bot 分頁沒有 Bot」走,不跟著提示畫面:提示一時收掉也要讀得到後來的狀態。
+        .task(id: RunKey(active: scenePhase == .active && lacksBots, lists: model.runKey)) {
+            if scenePhase == .active, lacksBots { await topBarActions.watchBotSetup() }
+        }
         // 版面圖選的 Pane:聊天推入對話(或在對話欄打開);Pane 終端機畫面還沒有(Pane 終端機那張票接上)。
         .workspaceActionsPresentation(
             actions: { model.actions(for: $0) }, snapshot: { model.snapshot(for: $0) }, presentation: presentation,
@@ -242,15 +246,15 @@ public struct AgentListView: View {
         case .prompt(let prompt):
             BotSetupEmptyState(prompt: prompt) { window?.openBotSetup($0, on: $1) }
                 .pullToReload(reload)
-                .task(id: scenePhase == .active) {
-                    if scenePhase == .active { await topBarActions.watchBotSetup() }
-                }
         }
     }
 
+    /// 這是 Bot 分頁,而且一個 Bot 都沒有。
+    private var lacksBots: Bool { kind == .bots && !model.hasAgents(in: .bots) }
+
     /// 只有 Bot 分頁、一個 Bot 都沒有、也有主機和網路時才看提示;其餘照分頁內容。
     private var shownBotSetup: BotSetup {
-        guard kind == .bots, !model.hasAgents(in: .bots) else { return .none }
+        guard lacksBots else { return .none }
         switch model.content(in: kind) {
         case .noHosts, .offline: return .none
         default: return topBarActions.botSetup()
@@ -332,7 +336,7 @@ public struct AgentListView: View {
                 // 列數取上次列表的列數(#496);整區是一個「載入中」元素,VoiceOver 不逐列念。
                 Section {
                     VStack(spacing: 20) {
-                        ForEach(0..<model.loadingRowCount, id: \.self) { index in
+                        ForEach(0..<model.loadingRowCount(in: kind), id: \.self) { index in
                             ChatRowView(content: .placeholder(index))
                         }
                     }
@@ -434,8 +438,8 @@ public struct AgentListView: View {
         .pullToReload(reload)
         .environment(\.pushesChatsByPath, window != nil && pushesChats)
         // 記住列數,下次冷啟動的載入骨架照這個數量(#496)。
-        .onAppear { model.rememberRowCount(of: sections) }
-        .onChange(of: MergedAgentListModel.rowCount(of: sections)) { model.rememberRowCount(of: sections) }
+        .onAppear { model.rememberRowCount(of: sections, in: kind) }
+        .onChange(of: MergedAgentListModel.rowCount(of: sections)) { model.rememberRowCount(of: sections, in: kind) }
         // 預先載入畫面上前幾列聊天的快取(列表順序變了才重做;已在記憶體的不會再讀 SQLite)。
         // 進背景不預讀(#492):前景才讀主機;切到背景時 task 被取消。
         .task(id: PrefetchKey(routes: prefetchRoutes, active: scenePhase == .active)) {

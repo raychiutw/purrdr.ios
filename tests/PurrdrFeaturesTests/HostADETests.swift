@@ -368,11 +368,11 @@ struct NewChatBlockerTests {
         let tools = Self.ades(herdr: .notInstalled, orca: .notPaired).tools
         let host = UUID()
 
-        try navigation.openToolSetup(tools.element(at: 0), of: host)
+        try navigation.openToolSetup(tools.element(at: 0), on: .host(host))
         #expect(navigation.pendingHerdrSetup == host)
         #expect(navigation.tab == .settings)
 
-        try navigation.openToolSetup(tools.element(at: 1), of: host)
+        try navigation.openToolSetup(tools.element(at: 1), on: .host(host))
         #expect(navigation.pendingADEPage == .init(host: .host(host), ade: "orca"))
     }
 

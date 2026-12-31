@@ -117,7 +117,7 @@ extension NewItemSupport {
 
 extension NewItemHostFacts {
     /// 手上讀到的內容看得出沒有這個工具。
-    fileprivate func lacks(_ kind: NewItemKind) -> Bool {
+    func lacks(_ kind: NewItemKind) -> Bool {
         guard case .source(let kind) = kind else {
             guard let ades else { return false }
             guard let tool = ades.purrdrManaged else { return true }

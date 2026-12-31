@@ -283,7 +283,7 @@ extension MergedAgentListModel {
                 .init(
                     host: $0.host, tabs: tabs[$0.host] ?? [], previewsSettled: $0.list.previewsAreSettled,
                     paneKinds: Dictionary(
-                        ($0.list.snapshot?.agents ?? []).map { ($0.paneID, ChatListKind($0.botKind)) },
+                        (tabs[$0.host] ?? []).filter { $0.agent != nil }.flatMap { tab in tab.paneIDs.map { ($0, tab.listKind) } },
                         uniquingKeysWith: { first, _ in first }))
             },
             visible: visibleChats)

@@ -6,6 +6,7 @@ import PurrdrDemo
 import PurrdrHTTPS
 import PurrdrSSH
 import PurrdrTestSupport
+import Synchronization
 import Testing
 
 /// 新增表單的第一格:哪些主機能新增這一種、能不能選、原因(#1741)。來源用虛構名稱:只看主機回報的能力,不認工具名稱。
@@ -531,5 +532,59 @@ struct BotSetupModelTests {
 
         navigation.openToolSetup(tool, on: .demo)
         #expect(navigation.pendingADEPage == .init(host: .demo, ade: "orca"))
+    }
+
+    /// 一台主機服務可以先連不上、之後恢復。
+    final class SwitchableTransport: HostServiceTransport {
+        let base: DemoHostServiceTransport
+        let isOffline = Mutex(true)
+        init(_ demo: DemoHost) { base = DemoHostServiceTransport(host: demo) }
+        func open(bearerToken: String) async throws -> any WebSocketSession {
+            if isOffline.withLock({ $0 }) { throw URLError(.cannotConnectToHost) }
+            return try await base.open(bearerToken: bearerToken)
+        }
+    }
+
+    static func offlineModel(_ transport: SwitchableTransport) async -> HostsModel {
+        let host = NewItemHostsModelTests.mini
+        let store = MemoryHostStore()
+        store.hosts = [host]
+        let access = HostServiceAccess.ungated(
+            tokens: InMemoryDeviceTokenStore(tokens: [host.id: "token"]),
+            pairing: HostServicePairing.untimed(http: FakeHostServiceHTTP()), deviceName: "iPhone"
+        ) { _, _ in
+            HTTPSHostConnection(transport: transport, deviceToken: { "token" })
+        }
+        let model = HostsModel(store: store, demoChannel: InertHostChannel(), hostService: access, makeChannel: ChannelFactory().make)
+        model.load()
+        await model.agentList.load()
+        await model.loadNewItemHosts()
+        return model
+    }
+
+    @Test("主機恢復連線:列表先好了,工具清單當作還在讀並重讀,提示不消失")
+    func promptSurvivesReconnect() async {
+        let transport = SwitchableTransport(DemoHost(hasUnpairedOrca: true))
+        let model = await Self.offlineModel(transport)
+
+        transport.isOffline.withLock { $0 = false }
+        await model.agentList.load()
+
+        await model.member(for: .host(NewItemHostsModelTests.mini.id)).toolReread?.value
+        guard case .prompt(let prompt) = model.botSetup else {
+            Issue.record("沒有提示:\(model.botSetup)")
+            return
+        }
+        #expect(prompt.kind == .connect(name: "Orca"))
+    }
+
+    @Test("從沒連上過的離線主機:「＋」不因它多出種類,聊天一律在;表單仍列出它並寫離線")
+    func neverConnectedHostAddsNoKinds() async {
+        let model = await Self.offlineModel(SwitchableTransport(DemoHost()))
+
+        #expect(model.newItemKinds(in: .chats) == [.chat])
+        #expect(model.newItemKinds(in: .bots) == [])
+        #expect(!model.isReadingNewItemKinds(in: .bots))
+        #expect(model.newItemHosts(for: .bot).hosts.map(\.reason) == [.offline])
     }
 }

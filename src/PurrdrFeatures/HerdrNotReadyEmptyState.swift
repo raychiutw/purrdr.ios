@@ -28,7 +28,7 @@ struct HerdrNotReadyEmptyState: View {
                 if case .choose(let tools) = next {
                     // 地位相同:不把任何一個做成主要按鈕。
                     ForEach(tools) { tool in
-                        Button("Set Up \(tool.name)") { window.openToolSetup(tool, of: id) }
+                        Button("Set Up \(tool.name)") { window.openToolSetup(tool, on: .host(id)) }
                             .barSecondaryButton()
                             .accessibilityIdentifier("agentList.setUp.\(tool.id)")
                     }

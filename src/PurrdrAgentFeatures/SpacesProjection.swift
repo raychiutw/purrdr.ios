@@ -82,6 +82,8 @@ public struct SpacesTab: Identifiable, Equatable, Sendable {
     public var isMarkedUnread = false
     /// Tab 裡需要你(`effectiveStatus == .blocked`)的 Agent 的 pane(「需要你」段落用,#531)。
     public var blockedPaneIDs: [String]
+    /// Tab 裡所有 pane(含終端機):這些 pane 的聊天都算在這一列所在的分頁。
+    package var paneIDs: [String] = []
     /// 只有終端機的列:Pane 裡指令的工作中／閒置(#1011);有 Agent、主機沒提供時為 `nil`。
     public var shellActivity: ShellActivity?
     /// 單一列表(#1224)第二行用:所在主機的名稱與 Workspace(投影時填入;沒填就不畫位置行)。
@@ -257,6 +259,7 @@ extension AgentListProjection {
             blockedPaneIDs: agents.filter { $0.effectiveStatus == .blocked }.map(\.paneID),
             shellActivity: agents.isEmpty ? pane.flatMap { shellActivity(of: [$0]) } : nil)
         row.botKind = agents.first?.botKind
+        row.paneIDs = [key]
         markReadState(&row, agents: agents, source: source, visible: visible)
         return row
     }
@@ -297,7 +300,8 @@ extension AgentListProjection {
                 blockedPaneIDs: tabAgents.filter { $0.effectiveStatus == .blocked }.map(\.paneID),
                 shellActivity: tabAgents.isEmpty ? shellActivity(of: tabPanes) : nil)
             row.botKind = tabAgents.first?.botKind
-                markReadState(&row, agents: tabAgents, source: source, visible: visible)
+            row.paneIDs = tabPanes.map(\.id)
+            markReadState(&row, agents: tabAgents, source: source, visible: visible)
             return row
         }
         let known = Set(tabs.map(\.id))

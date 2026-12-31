@@ -183,19 +183,21 @@ public final class MergedAgentListModel {
 
     private let skeletonRowCounts: any SkeletonRowCountStore
 
-    /// 第一次載入時骨架的列數:取上次列表的列數(#496)。
-    public var loadingRowCount: Int { SkeletonLoading.rowCount(lastCount: skeletonRowCounts.load(.agentList)) }
+    /// 第一次載入時骨架的列數:取上次那個分頁列表的列數(#496)。
+    public func loadingRowCount(in kind: ChatListKind) -> Int {
+        SkeletonLoading.rowCount(lastCount: skeletonRowCounts.load(Self.skeletonList(of: kind)))
+    }
 
-    /// 列表有列時記住列數,下次冷啟動的骨架照這個數量。
-    public func rememberRowCount() { rememberRowCount(of: spacesSections(in: .chats)) }
+    private static func skeletonList(of kind: ChatListKind) -> SkeletonList { kind == .chats ? .agentList : .botList }
 
     /// 列的總數(骨架列數與「列數變了」的判斷共用)。
     public static func rowCount(of sections: [SpacesSection]) -> Int { sections.reduce(0) { $0 + $1.tabs.count } }
 
-    /// 用畫面已算好的段落記列數,不必再投影一次。
-    public func rememberRowCount(of sections: [SpacesSection]) {
+    /// 列表有列時記住列數,下次冷啟動的骨架照這個數量;用畫面已算好的段落,不必再投影一次。
+    public func rememberRowCount(of sections: [SpacesSection], in kind: ChatListKind) {
         let count = Self.rowCount(of: sections)
-        if count > 0, skeletonRowCounts.load(.agentList) != count { skeletonRowCounts.save(count, for: .agentList) }
+        let list = Self.skeletonList(of: kind)
+        if count > 0, skeletonRowCounts.load(list) != count { skeletonRowCounts.save(count, for: list) }
     }
 
     public init(skeletonRowCounts: any SkeletonRowCountStore = InMemorySkeletonRowCountStore()) {
@@ -308,29 +310,18 @@ public final class MergedAgentListModel {
     /// 需要處理的 workspace 數(導覽入口的數字;不設 app 圖示徽章)。
     public var attentionCount: Int { ChatUnread.attentionCount(sources: projectionSources, visible: visibleChats) }
 
-    /// 一個分頁的「需要你」數:分頁各算自己的,加起來是 `needsYouCount()`。
+    /// 一個分頁的「需要你」(blocked)Agent 數,所有主機合計、不受主機篩選影響。和列用同一個判定(Tab 的代表 Agent),
+    /// 所以兩個分頁加起來是全部。
     public func needsYouCount(in kind: ChatListKind) -> Int {
-        sources.reduce(0) { count, source in
-            count + (source.list.snapshot?.agents.count { $0.effectiveStatus == .blocked && ChatListKind($0.botKind) == kind } ?? 0)
-        }
+        allTabs.reduce(0) { $0 + ($1.listKind == kind ? $1.blockedPaneIDs.count : 0) }
     }
 
-    /// 這個聊天(或終端機)在哪個分頁,唯一的判斷處:主機回報的 Agent 為準;沒有 Agent(還沒讀到、暫時消失)時用上次知道的;
-    /// 都沒有時終端機屬聊天分頁,其餘是 `nil`。
+    /// 這個聊天(或終端機)在哪個分頁,唯一的判斷處:它所在、有 Agent 的那一列;沒有時(還沒讀到、Agent 暫時消失)
+    /// 用上次知道的;都沒有時終端機屬聊天分頁,其餘是 `nil`。
     public func listKind(of route: ChatRoute) -> ChatListKind? {
-        let snapshot = snapshot(for: route.host)
-        if let agent = snapshot?.agents.first(where: { $0.paneID == route.paneID }) { return ChatListKind(agent.botKind) }
-        if let remembered = chatSeen.rememberedKind(of: route) { return remembered }
-        return snapshot?.terminalPanes.contains { $0.id == route.paneID } == true ? .chats : nil
-    }
-
-    /// 「需要你」(blocked)的 Agent 數(兩個分頁合計)。所有主機合計,不受主機篩選影響;
-    /// `excluding` 是要排除的聊天(目前沒有畫面使用;返回鈕旁的「另外 N 個」徽章已移除,通知方式重新設計中)。
-    public func needsYouCount(excluding route: ChatRoute? = nil) -> Int {
-        sources.reduce(0) { count, source in
-            guard let agents = source.list.snapshot?.agents else { return count }
-            return count + agents.filter { $0.effectiveStatus == .blocked && ChatRoute(host: source.host, paneID: $0.paneID) != route }.count
-        }
+        let tab = allTabs.first { $0.host == route.host && $0.paneIDs.contains(route.paneID) }
+        if let tab, tab.agent != nil { return tab.listKind }
+        return chatSeen.rememberedKind(of: route) ?? tab?.listKind
     }
 
     package func update(sources: [Source], selected: HostSelection) {
@@ -444,7 +435,7 @@ public final class MergedAgentListModel {
         let spaces = AgentListProjection.filter(currentHost.map { host in base.filter { $0.host == host } } ?? base, query: query)
         let away = filtered.flatMap { source in
             (source.snapshot?.agents ?? []).filter {
-                ChatListKind($0.botKind) == kind && ChatUnread.State(agent: $0, source: source, visible: key.base.visible).isAway
+                listKind(of: ChatRoute(host: source.host, paneID: $0.paneID)) == kind && ChatUnread.State(agent: $0, source: source, visible: key.base.visible).isAway
             }
             .map { ChatRoute(host: source.host, paneID: $0.paneID) }
         }
@@ -497,8 +488,6 @@ public final class MergedAgentListModel {
     /// 有「離開期間」徽章的聊天(套用目前主機);變動時才重算輪數(#308)。
     public func awayRoutes(in kind: ChatListKind) -> [ChatRoute] { projection(kind).away }
 
-    // 不帶分頁的是聊天分頁。
-
     /// 所有主機的所有 Tab(兩個分頁;不受目前主機、搜尋與排序影響;Demo 模式只有範例主機):即時動態把選擇對回聊天用(#1228)。
     public var allTabs: [SpacesTab] {
         base(BaseKey(sources: projectionSources, visible: visibleChats)).flatMap(\.tabs)
@@ -512,7 +501,7 @@ public final class MergedAgentListModel {
 
     /// 任何一台主機有這個分頁的 Agent(不看搜尋)。
     public func hasAgents(in kind: ChatListKind) -> Bool {
-        sources.contains { source in source.list.snapshot?.agents.contains { ChatListKind($0.botKind) == kind } == true }
+        allTabs.contains { $0.agent != nil && $0.listKind == kind }
     }
 
 

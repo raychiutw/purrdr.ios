@@ -369,11 +369,10 @@ struct UnreadPinnedTests {
         await model.load()
         studio.source.list.previews = ["w1:p6": Self.preview(Self.t0)]
 
-        #expect(model.needsYouCount() == 2, "兩個 blocked;p6 只是未讀,不算")
-        #expect(model.needsYouCount(excluding: ChatRoute(host: Self.studio, paneID: "w1:pA")) == 1, "對話返回鈕旁的「另外 N 個」")
+        #expect(model.needsYouCount(in: .chats) == 2, "兩個 blocked;p6 只是未讀,不算")
 
         model.currentHost = Self.lab
-        #expect(model.needsYouCount() == 2, "主機篩選不影響 tab badge")
+        #expect(model.needsYouCount(in: .chats) == 2, "主機篩選不影響 tab badge")
     }
 
     // MARK: - 剛關閉的 Tab

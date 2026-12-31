@@ -531,7 +531,7 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertFalse(app.buttons["toolbar.account"].firstMatch.exists, "流量 tab 不放帳號鈕(#852)")
             XCTAssertFalse(app.buttons["hosts.add"].exists, "流量 tab 右上不放動作")
         }
-        step("四個 tab 是聊天、檔案、流量、設定,沒有主機 tab;帳號頁在設定 tab 裡,返回回到設定根頁(#852)") {
+        step("五個 tab 是聊天、Bot、檔案、流量、設定,沒有主機 tab;帳號頁在設定 tab 裡,返回回到設定根頁(#852)") {
             XCTAssertTrue(app.tabBars.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Settings")).firstMatch.exists, "沒有設定 tab")
             XCTAssertFalse(app.tabBars.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Hosts")).firstMatch.exists, "不該再有主機 tab")
             // 用量顯示(已用／剩餘)只在「所有主機用量」頁(ADR-0028)。
@@ -1098,6 +1098,25 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(reply.waitUntilExists(timeout: 10), "送出後沒有回覆")
             app.goBackOnePage()
             XCTAssertTrue(app.reveal(row), "返回沒有回到 Bot 列表")
+        }
+        step("建立 Bot → 開聊天 → 返回 Bot 列表(#1738)") {
+            app.buttons["toolbar.newChat"].firstMatch.tapWhenReady()
+            app.element("newItem.bot").tapWhenReady()
+            let name = app.textFields["newItem.name"]
+            XCTAssertTrue(name.waitUntilExists(timeout: 10), "沒有名字欄")
+            name.tap()
+            name.typeEnglish("Gardener")
+            // 表單沒有聊天輸入列,捲動就收起鍵盤。
+            app.swipeUp()
+            XCTAssertTrue(app.keyboards.firstMatch.waitUntilGone(timeout: 5), "鍵盤沒有收起")
+            let submit = app.buttons["newItem.submit"]
+            XCTAssertTrue(app.reveal(submit), "沒有送出鈕")
+            submit.tapWhenReady()
+            XCTAssertTrue(app.element("composer.text").waitUntilExists(timeout: 15), "新增 Bot 後沒有打開對話")
+            app.goBackOnePage()
+            let created = app.descendants(matching: .any)
+                .matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "spaces.tab.demo/", "Gardener")).firstMatch
+            XCTAssertTrue(app.reveal(created), "返回後 Bot 列表沒有新的 Bot")
             app.openTab(.chats)
             XCTAssertTrue(app.reveal(app.element("spaces.tab.demo/w1:t1")), "沒有回到列表")
         }

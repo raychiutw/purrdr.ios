@@ -141,6 +141,17 @@ public final class TopNavigationModel {
         pane(kind).selectedChat = route
     }
 
+    /// 新增頁建好的聊天(新增頁已收掉)。還在那個分頁就打開;使用者切走了就只放在它的分頁準備好:
+    /// 不切分頁、不蓋掉那裡開著的別的聊天,也不記成上次開的聊天。
+    package func showStartedChat(_ route: ChatRoute, from origin: ChatListKind) {
+        if tab.chatListKind == origin { return openChat(route) }
+        let target = pane(listKind(of: route) ?? origin)
+        guard target.selectedChat == nil else { return }
+        isMovingChat = true
+        target.selectedChat = route
+        isMovingChat = false
+    }
+
     /// 從外部開啟(通知、即時動態、小工具、連結):一律切到它的分頁;還不知道種類先落在聊天。
     private func showChat(_ route: ChatRoute) {
         let kind = listKind(of: route) ?? .chats
@@ -432,13 +443,7 @@ public final class TopNavigationModel {
 
     public var pendingADEPage: ADEPageRequest?
 
-    /// 到那台主機設定這個工具的頁面。
-    package func openToolSetup(_ tool: HostADEs.Tool, of id: UUID) {
-        if tool.startsChats { return openHerdrSetup(of: id) }
-        openToolSetup(tool, on: .host(id))
-    }
-
-    /// 範例主機也有工具的步驟頁(只有 Bot 分頁的提示會走到);herdr 那一頁只給已存主機。
+    /// 到那台主機設定這個工具的頁面。範例主機也有工具的步驟頁(只有 Bot 分頁的提示會走到);herdr 那一頁只給已存主機。
     package func openToolSetup(_ tool: HostADEs.Tool, on host: HostSelection) {
         if tool.startsChats, case .host(let id) = host { return openHerdrSetup(of: id) }
         pendingADEPage = ADEPageRequest(host: host, ade: tool.id)
@@ -458,7 +463,7 @@ public final class TopNavigationModel {
 
     /// 主機還不能用時的下一步:知道要設定哪一個工具就開它的頁;還沒讀到工具清單、要使用者選、或沒有明確的一個,開主機頁。
     package func continueSetup(_ next: HostADEs.NextStep?, of id: UUID) {
-        if case .setUp(let tool) = next { openToolSetup(tool, of: id) } else { openHostPage(id) }
+        if case .setUp(let tool) = next { openToolSetup(tool, on: .host(id)) } else { openHostPage(id) }
     }
 
     /// 開所有主機用量頁:切到設定 tab。
@@ -489,7 +494,7 @@ public final class TopNavigationModel {
     public func openNewItem(_ choice: NewItemKind? = nil) {
         let kind = choice?.listKind ?? tab.chatListKind ?? .chats
         // Bot 分頁上沒有任何主機能新增時,快捷鍵不做事(那裡也沒有「＋」)。
-        if choice == nil, !kind.alwaysOffersNewItem, hosts?.newItemKinds(in: kind).isEmpty == true, hosts?.isReadingNewItemKinds(in: kind) == false { return }
+        if choice == nil, hosts?.newItemKinds(in: kind).isEmpty == true, hosts?.isReadingNewItemKinds(in: kind) == false { return }
         tab = kind.tab
         current.newItemChoice = choice
         current.isNewItemOpen = true

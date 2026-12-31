@@ -7,16 +7,26 @@ extension HostsModel {
         NewItemHostList(newItemHostOptions.map { (host: $0, support: NewItemSupport.of(kind, NewItemHostFacts(of: $0.id, in: self))) })
     }
 
-    /// 一個分頁的「＋」現在列哪幾種:任何一台主機有對應工具,或還留著結果不明的那一份。
+    /// 一個分頁的「＋」現在列哪幾種:「聊天」一律在;其餘要至少一台主機已知有對應工具,或還留著結果不明的那一份。
     public func newItemKinds(in list: ChatListKind) -> [NewItemKind] {
-        NewItemKind.kinds(in: list).filter { !newItemHosts(for: $0).hosts.isEmpty || !newItemKeptHosts(for: $0).isEmpty }
+        NewItemKind.kinds(in: list).filter { $0 == .chat || isKnownToOffer($0) || !newItemKeptHosts(for: $0).isEmpty }
+    }
+
+    /// 從沒讀到過工具的主機(例如一直離線)只列在表單裡,不算數。
+    private func isKnownToOffer(_ kind: NewItemKind) -> Bool {
+        newItemHostOptions.contains { host in
+            let facts = NewItemHostFacts(of: host.id, in: self)
+            return switch NewItemSupport.of(kind, facts) {
+            case .available, .unavailable: !facts.lacks(kind)
+            case .absent, .reading: false
+            }
+        }
     }
 
     /// 可能還會多出一種:要等它讀完才知道「＋」該不該問。
     func isReadingNewItemKinds(in list: ChatListKind) -> Bool {
         NewItemKind.kinds(in: list).contains { kind in
-            let hosts = newItemHosts(for: kind)
-            return hosts.hosts.isEmpty && hosts.isReading
+            kind != .chat && !isKnownToOffer(kind) && newItemHosts(for: kind).isReading
         }
     }
 

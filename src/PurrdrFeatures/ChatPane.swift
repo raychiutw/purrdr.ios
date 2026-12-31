@@ -125,8 +125,8 @@ package final class ChatPane {
         }
     }
 
-    package func openToolSetup(_ tool: HostADEs.Tool, of id: UUID) {
-        navigation?.openToolSetup(tool, of: id)
+    package func openToolSetup(_ tool: HostADEs.Tool, on host: HostSelection) {
+        navigation?.openToolSetup(tool, on: host)
     }
 
     package func continueSetup(_ next: HostADEs.NextStep?, of id: UUID) {

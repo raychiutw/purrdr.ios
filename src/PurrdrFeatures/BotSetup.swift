@@ -104,8 +104,8 @@ extension BotSetup {
         case updateHostService
         case pairing(NewItemHostReason)
         case offline
-        /// 工具好好的,但現在就是不能新增(來源關掉這一項):沒有要使用者做的事。
-        case unavailable
+        /// 工具好好的,但現在就是不能新增(來源關掉這一項):沒有要使用者做的事,帶著來源給的原因。
+        case unavailable(NewItemHostReason)
 
         init(_ facts: NewItemHostFacts) {
             switch facts.link {
@@ -131,7 +131,8 @@ extension BotSetup {
             if supports.contains(.unavailable(.hostServiceUpdate)) || (tool == nil && facts.creation == .unsupported) {
                 return .updateHostService
             }
-            return .unavailable
+            let given = supports.lazy.compactMap { if case .unavailable(let reason) = $0 { reason } else { nil } }.first
+            return .unavailable(given ?? .toolMissing)
         }
 
         var kind: BotSetupPrompt.Kind? {
@@ -157,14 +158,16 @@ extension BotSetup {
         var isBlockedByReadOnly: Bool { action(isReadOnly: false) != nil && action(isReadOnly: true) == nil }
 
         /// 不是這次提示要做的事:那一列寫什麼。
-        var reason: BotSetupReason {
+        var reason: BotSetupReason? {
             switch self {
             case .install(let tool): .notInstalled(name: tool.name)
             case .connect(let tool): .notConnected(name: tool.name)
             case .updateHostService: .host(.hostServiceUpdate)
             case .pairing(let reason): .host(reason)
             case .offline: .host(.offline)
-            case .usable, .reading, .unavailable: .host(.toolMissing)
+            case .unavailable(let reason): .host(reason)
+            // 有一台是這兩種就不會提示。
+            case .usable, .reading: nil
             }
         }
     }

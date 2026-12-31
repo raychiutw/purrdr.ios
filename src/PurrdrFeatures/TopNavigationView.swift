@@ -265,13 +265,13 @@ public struct TopNavigationView: View {
             let stayed = pane.finishNewItem(startedIn: visit)
             Task {
                 let route = await hosts.startedChat(workspace, on: host)
-                if stayed { navigation.openChat(route) }
+                if stayed { navigation.showStartedChat(route, from: pane.kind) }
             }
             return stayed
         } setUpTool: { tool, host in
             guard case .host(let id) = host, hosts.canOpenInSettings(id) else { return }
             pane.isNewItemOpen = false
-            navigation.openToolSetup(tool, of: id)
+            navigation.openToolSetup(tool, on: host)
         }
         .appNavigationBackground()
     }
