@@ -7,9 +7,14 @@ extension HostsModel {
         NewItemHostList(newItemHostOptions.map { (host: $0, support: NewItemSupport.of(kind, NewItemHostFacts(of: $0.id, in: self))) })
     }
 
-    /// 一個分頁的「＋」現在列哪幾種:「聊天」一律在;其餘要至少一台主機已知有對應工具,或還留著結果不明的那一份。
+    /// 一個分頁的「＋」現在列哪幾種:要至少一台主機已知有對應工具,或還留著結果不明的那一份。
+    /// 「聊天」只在每台主機都確定沒有它的工具、而且有別的能新增時才不列;一種都沒有時留著,由新增頁說明怎麼設定。
     public func newItemKinds(in list: ChatListKind) -> [NewItemKind] {
-        NewItemKind.kinds(in: list).filter { $0 == .chat || isKnownToOffer($0) || !newItemKeptHosts(for: $0).isEmpty }
+        let kinds = NewItemKind.kinds(in: list)
+        let others = kinds.filter { $0 != .chat && (isKnownToOffer($0) || !newItemKeptHosts(for: $0).isEmpty) }
+        guard kinds.contains(.chat) else { return others }
+        let chat = newItemHosts(for: .chat)
+        return chat.hosts.isEmpty && !chat.isReading && !others.isEmpty ? others : [.chat] + others
     }
 
     /// 從沒讀到過工具的主機(例如一直離線)只列在表單裡,不算數。

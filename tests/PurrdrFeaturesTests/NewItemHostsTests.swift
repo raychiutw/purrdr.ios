@@ -374,11 +374,15 @@ struct NewItemHostsModelTests {
 
     /// 兩台配好對的主機:第一台另外有對話來源,第二台只有聊天的工具。
     static func model() async -> HostsModel {
+        await model([(mini, DemoHost(agentSource: .available)), (station, DemoHost())])
+    }
+
+    static func model(_ hosts: [(HostConfiguration, DemoHost)]) async -> HostsModel {
         let store = MemoryHostStore()
-        store.hosts = [mini, station]
-        let demos = [mini.hostService!: DemoHost(agentSource: .available), station.hostService!: DemoHost()]
+        store.hosts = hosts.map(\.0)
+        let demos = Dictionary(uniqueKeysWithValues: hosts.map { ($0.0.hostService!, $0.1) })
         let access = HostServiceAccess.ungated(
-            tokens: InMemoryDeviceTokenStore(tokens: [mini.id: "token", station.id: "token"]),
+            tokens: InMemoryDeviceTokenStore(tokens: Dictionary(uniqueKeysWithValues: hosts.map { ($0.0.id, "token") })),
             pairing: HostServicePairing.untimed(http: FakeHostServiceHTTP()), deviceName: "iPhone"
         ) { address, _ in
             HTTPSHostConnection(transport: DemoHostServiceTransport(host: demos[address]!), deviceToken: { "token" })
@@ -410,6 +414,15 @@ struct NewItemHostsModelTests {
 
         #expect(model.newItemKinds(in: .chats) == [.chat, .project])
         #expect(model.newItemKinds(in: .bots) == [.bot, .botGroup])
+    }
+
+    @Test("每台主機都確定沒有聊天的工具:有別的能新增就不列「聊天」,一種都沒有時才留著說明怎麼設定")
+    func chatNeedsItsTool() async {
+        let other = await Self.model([(Self.mini, DemoHost(scenario: .herdrMissing, agentSource: .available))])
+        #expect(other.newItemKinds(in: .chats) == [.project])
+
+        let nothing = await Self.model([(Self.mini, DemoHost(scenario: .herdrMissing))])
+        #expect(nothing.newItemKinds(in: .chats) == [.chat])
     }
 
     @Test("Demo 主機的群組成員與新增的 Bot、Bot 群組在 Bot 分頁,新增的專案在聊天分頁")
