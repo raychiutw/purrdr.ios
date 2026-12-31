@@ -139,6 +139,10 @@ struct UsageContentView: View {
             // 查不到上限:只顯示 token 數,不猜百分比(ADR-0023)。
             note(
                 Text("\(usage.tokens.formatted(.number.notation(.compactName))) tokens used"), identifier: "usage.sheet.context.tokens")
+        } else if model.contextNeedsHostServiceUpdate {
+            note(
+                Text("Update the host service on this host to see context for this chat."),
+                identifier: "usage.sheet.context.update")
         } else {
             note(Text("This chat hasn’t reported context yet."), identifier: "usage.sheet.context.empty")
         }

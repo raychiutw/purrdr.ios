@@ -188,6 +188,12 @@ public final class ConversationModel {
     }
     /// 查方案用量要帶的 Pane:其他來源的聊天用的帳號可能和主機登入的不同;herdr 的 Pane 與省略一樣,不帶。
     public var sourceUsagePaneID: String? { features.isFromConversationSource ? paneID : nil }
+    /// 主機明確沒宣告 `agent_source_usage`:其他對話來源的聊天拿不到 context。不知道(連不上、還沒握手)時為 `false`。
+    private var hostLacksSourceUsage = false
+    /// 用量面板的 Context 那一格要不要請使用者更新主機服務(#1742):其他對話來源、主機沒有這項能力、又沒有任何 context。
+    public var contextNeedsHostServiceUpdate: Bool {
+        features.isFromConversationSource && hostLacksSourceUsage && displayProgress.contextPercent == nil && contextUsage == nil
+    }
     /// context 用量(用量 sheet):有上限時有百分比,查不到上限只給 token 數;什麼都沒讀到是 `nil`。
     public var contextUsage: ContextUsage? { ContextUsage(progress: progress, status: sessionStatus) }
     /// context 的已用 token 數與視窗上限(用量 sheet 的「已用／總 token」);讀不到上限時是 `nil`。
@@ -1464,6 +1470,8 @@ public final class ConversationModel {
 
     /// 其他來源的聊天:能不能讀只看主機給的能力與參照;不看 Agent 種類、不等 session、不談 herdr 整合。
     private func readSourceConversation(_ agent: Agent, sources: [AgentSourceStatus]) async {
+        // 每次讀取都問(連線層有快取):打開聊天時還沒握手、或之後主機服務更新了,說明跟著變。
+        hostLacksSourceUsage = await client.hostAdvertises(.agentSourceUsage) == false
         guard let target = agent.transcriptTarget else {
             // 來源能不能用看主機回報的狀態;好好的只是這段對話不能讀,已經讀過的留在畫面上。
             if sources.contains(where: { $0.id == agent.source?.id && $0.state != .available }) {
