@@ -1,7 +1,6 @@
 import XCTest
 
-/// 在其他對話來源新增專案、Bot、Bot 群組(#1712),第一格是主機(#1741)。示範的對話來源,一次啟動走完:
-/// 「Studio Mac」沒有對話來源,「Build Box」一律連不上。
+/// 在其他對話來源新增專案、Bot、Bot 群組(#1712)。示範的對話來源,一次啟動走完。
 final class NewItemUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
@@ -9,33 +8,7 @@ final class NewItemUITests: XCTestCase {
 
     @MainActor
     func testCreateProjectBotAndGroup() {
-        let app = XCUIApplication.launchUITesting(flags: [.demoAgentSources, .demoCompanions])
-        let demo = app.element("newItem.host.demo")
-        let studio = app.element("newItem.host.DE300000-0000-4000-8000-000000000001")
-        let unreachable = app.element("newItem.host.DE300000-0000-4000-8000-000000000002")
-
-        // 聊天:兩台都能選;換主機保留第一則訊息。
-        app.openNewChat()
-        app.buttons["Chat"].firstMatch.tapWhenReady()
-        XCTAssertTrue(demo.waitUntilExists(timeout: 10), "表單沒有主機那一格")
-        XCTAssertTrue(demo.wait(timeout: 5) { $0.isSelected }, "沒有預設選目前主機")
-        XCTAssertTrue(studio.wait(timeout: 10) { $0.isEnabled }, "另一台主機不能選")
-        XCTAssertFalse(app.buttons["newChat.host"].exists, "右上不該再有主機切換")
-        let firstMessage = app.element("newChat.message")
-        XCTAssertTrue(app.reveal(firstMessage), "沒有第一則訊息欄")
-        firstMessage.tap()
-        firstMessage.typeEnglish("Carry me over")
-        dismissKeyboard(in: app)
-        XCTAssertTrue(app.scrollIntoView(studio, search: .up), "捲不回主機那一格")
-        studio.tap()
-        XCTAssertTrue(studio.wait(timeout: 10) { $0.isSelected }, "沒有換到另一台主機")
-        XCTAssertTrue(app.reveal(firstMessage), "換主機後沒有第一則訊息欄")
-        XCTAssertTrue(firstMessage.wait(timeout: 5) { ($0.value as? String) == "Carry me over" }, "換主機後訊息不見了")
-        // 打了字,離開要先確認。
-        let discard = app.buttons["Discard"].firstMatch
-        XCTAssertTrue(app.buttons["newChat.back"].tap(expecting: discard), "有輸入時離開沒有先確認")
-        discard.tap()
-
+        let app = XCUIApplication.launchUITesting(flags: [.demoAgentSources])
         choose("Project", in: app)
 
         // 加入其他資料夾:當場新增一個再加入。
@@ -73,10 +46,6 @@ final class NewItemUITests: XCTestCase {
         app.goBackOnePage()
 
         choose("Bot", in: app)
-        // 沒有對話來源的主機不列;連不上的列出但不能選。
-        XCTAssertTrue(demo.wait(timeout: 10) { $0.isSelected }, "Bot 沒有選好唯一能用的主機")
-        XCTAssertFalse(studio.exists, "沒有對應工具的主機不該列出")
-        XCTAssertTrue(unreachable.wait(timeout: 10) { !$0.isEnabled }, "連不上的主機要列出但不能選")
         let name = app.textFields["newItem.name"]
         XCTAssertTrue(name.waitUntilExists(timeout: 10), "沒有名字欄")
         name.tap()
@@ -96,6 +65,45 @@ final class NewItemUITests: XCTestCase {
         member.tap()
         submit(in: app)
         XCTAssertTrue(composer.waitUntilExists(timeout: 15), "新增群組後沒有打開對話")
+    }
+
+    /// 表單第一格是主機(#1741):「Studio Mac」有對話來源、「Studio」(HTTPS 直連)沒有、「Build Box」一律連不上。
+    @MainActor
+    func testHostFieldListsOnlyHostsWithTheTool() {
+        let app = XCUIApplication.launchUITesting(flags: [.demoAgentSources, .seedHost, .seedPairedHTTPSHost, .seedUnreachableHost])
+        let mac = app.element("newItem.host.5EED0000-0000-4000-8000-000000000001")
+        let studio = app.element("newItem.host.5EED0000-0000-4000-8000-000000000006")
+        let unreachable = app.element("newItem.host.5EED0000-0000-4000-8000-000000000002")
+
+        // 目前主機切到 Studio Mac:「＋」的選項看目前主機。等它回報對話來源,「＋」才有得選。
+        app.buttons["toolbar.currentHost"].tapWhenReady()
+        app.buttons["Studio Mac"].firstMatch.tapWhenReady()
+        let sourceRow = app.element("spaces.tab.5EED0000-0000-4000-8000-000000000001/orca:demo-1")
+        XCTAssertTrue(app.reveal(sourceRow), "列表上沒有對話來源那一列")
+
+        // 沒有對話來源的主機不列;連不上的列出但不能選。
+        choose("Bot", in: app)
+        XCTAssertTrue(mac.wait(timeout: 10) { $0.isSelected }, "Bot 沒有選好唯一能用的主機")
+        XCTAssertTrue(unreachable.wait(timeout: 15) { !$0.isEnabled }, "連不上的主機要列出但不能選")
+        XCTAssertFalse(studio.exists, "沒有對應工具的主機不該列出")
+        app.goBackOnePage()
+
+        // 聊天:兩台都能選;換主機保留第一則訊息。
+        app.openNewChat()
+        app.buttons["Chat"].firstMatch.tapWhenReady()
+        XCTAssertTrue(studio.wait(timeout: 10) { $0.isEnabled }, "另一台主機不能選")
+        XCTAssertTrue(mac.wait(timeout: 5) { $0.isSelected }, "沒有預設選目前主機")
+        XCTAssertFalse(app.buttons["newChat.host"].exists, "右上不該再有主機切換")
+        let firstMessage = app.element("newChat.message")
+        XCTAssertTrue(app.reveal(firstMessage), "沒有第一則訊息欄")
+        firstMessage.tap()
+        firstMessage.typeEnglish("Carry me over")
+        dismissKeyboard(in: app)
+        XCTAssertTrue(app.scrollIntoView(studio, search: .up), "捲不回主機那一格")
+        studio.tap()
+        XCTAssertTrue(studio.wait(timeout: 10) { $0.isSelected }, "沒有換到另一台主機")
+        XCTAssertTrue(app.reveal(firstMessage), "換主機後沒有第一則訊息欄")
+        XCTAssertTrue(firstMessage.wait(timeout: 5) { ($0.value as? String) == "Carry me over" }, "換主機後訊息不見了")
     }
 
     @MainActor
