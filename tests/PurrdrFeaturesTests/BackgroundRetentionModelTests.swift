@@ -101,7 +101,7 @@ struct BackgroundRetentionModelTests {
 
         let observed = ObservedFlag()
         withObservationTracking {
-            _ = (model.agentList.sections, model.agentList.needsYouCount(), badge.count)
+            _ = (model.agentList.sections, model.agentList.needsYouCount(in: .chats), badge.count)
         } onChange: {
             observed.raise()
         }

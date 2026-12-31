@@ -14,16 +14,28 @@ package struct ChatTopBarActions {
     /// 這台主機有沒有「在此新增聊天」(HTTPS 主機服務還沒有 tab.create)。
     var canNewChatInWorkspace: (HostSelection) -> Bool
     var addHost: () -> Void
-    /// 這台主機能新增不只一種時,「＋」選單的內容;`nil` 按下去直接新增(#1712)。
-    var newItems: (HostSelection?) -> [NewItemSection]?
-    var newItem: (NewItemChoice) -> Void
+    /// 這個分頁的「＋」現在能列的種類(看所有主機,#1739);不只一種是選單。
+    var newItems: (ChatListKind) -> [NewItemKind]
+    var newItem: (NewItemKind) -> Void
+    /// 還有主機在讀,可能多出別的種類。
+    var isReadingNewItems: (ChatListKind) -> Bool
+    /// Bot 分頁沒有主機能用 Bot 時的提示(#1740)。
+    var botSetup: () -> BotSetup
+    /// 提示開著時持續讀各主機的工具清單,在主機上做完步驟就跟著換。
+    var watchBotSetup: () async -> Void
 
     package init(
         newChat: @escaping () -> Void, newChatInWorkspace: @escaping (HostSelection, String) -> Void,
         canNewChatInWorkspace: @escaping (HostSelection) -> Bool, addHost: @escaping () -> Void,
-        newItems: @escaping (HostSelection?) -> [NewItemSection]? = { _ in nil },
-        newItem: @escaping (NewItemChoice) -> Void = { _ in }
+        newItems: @escaping (ChatListKind) -> [NewItemKind] = { _ in [] },
+        newItem: @escaping (NewItemKind) -> Void = { _ in },
+        isReadingNewItems: @escaping (ChatListKind) -> Bool = { _ in false },
+        botSetup: @escaping () -> BotSetup = { .none },
+        watchBotSetup: @escaping () async -> Void
     ) {
+        self.isReadingNewItems = isReadingNewItems
+        self.botSetup = botSetup
+        self.watchBotSetup = watchBotSetup
         self.newItems = newItems
         self.newItem = newItem
         self.newChat = newChat
@@ -58,7 +70,9 @@ public struct AgentListView: View {
     private let prefetchConversations: (@MainActor ([ChatRoute], Bool) async -> Void)?
     /// 所在視窗的導覽狀態(#31)。有的話：列是 split view 的選取(對話顯示在對話欄)、套用側欄的 workspace 篩選;
     /// 沒有的話列表自己推入對話。
-    private let window: TopNavigationModel?
+    private let window: ChatPane?
+    /// 這個列表是聊天還是 Bot 分頁(#1739)。
+    private var kind: ChatListKind { window?.kind ?? .chats }
     /// 路徑上聊天目的地的畫面(窄視窗的堆疊給;寬視窗聊天顯示在對話欄,不給)。
     private let chatDestination: (ChatRoute) -> AnyView
     /// 把 Agent 對話或終端機開在新視窗(支援多視窗時才有)。
@@ -70,7 +84,7 @@ public struct AgentListView: View {
     @State private var now = Date()
 
     package init(
-        model: MergedAgentListModel, window: TopNavigationModel? = nil,
+        model: MergedAgentListModel, window: ChatPane? = nil,
         openInNewWindow: ((_ kind: PaneWindow.Kind, _ route: ChatRoute, _ title: String) -> Void)? = nil,
         topBar: ChatTopBarActions,
         chatDestination: @escaping (ChatRoute) -> AnyView = { _ in AnyView(EmptyView()) },
@@ -112,9 +126,6 @@ public struct AgentListView: View {
                     .onChange(of: window.reselections) {
                         if let chat = window.selectedChat { model.chatReopened(chat) }
                     }
-                    .onChange(of: window.selectedChat, initial: true) { old, new in
-                        window.reportVisibleChat(new, to: model)
-                    }
             } else {
                 content
                     .navigationDestination(for: ChatRoute.self) { route in
@@ -146,7 +157,7 @@ public struct AgentListView: View {
             guard !Task.isCancelled else { return }
             now = Date()
         }
-        .task(id: model.awayRoutes) {
+        .task(id: model.awayRoutes(in: kind)) {
             await model.refreshAwayTurns()
         }
         .task(id: RunKey(active: scenePhase == .active, lists: model.runKey)) {
@@ -158,20 +169,23 @@ public struct AgentListView: View {
 
     private var topBarContent: TopBarContent {
         let filtered = model.currentHost.flatMap { model.hostLabel(of: $0) }
+        let newItems = topBarActions.newItems(kind)
+        let isReading = topBarActions.isReadingNewItems(kind)
+        let plus = NewItemPlusButton(
+            title: kind.newItemTitle, identifier: "toolbar.newChat", kinds: newItems, isReading: isReading,
+            choose: topBarActions.newItem, action: topBarActions.newChat)
         return TopBarContent(
-            tab: .chats, title: "Chats",
+            tab: kind.tab, title: kind.title,
             hostScope: TopBarHostScope(filteredHostName: filtered?.name),
             hostMenu: AnyView(CurrentHostMenu(list: model, addHost: topBarActions.addHost)),
-            plus: AnyView(NewItemPlusButton(
-                title: "New Chat", identifier: "toolbar.newChat", sections: topBarActions.newItems(model.currentHost),
-                choose: topBarActions.newItem, action: topBarActions.newChat)),
-            search: TopBarContent.Search(text: $model.query, focus: $searchFocused, identifier: "agentList.search", prompt: "Search Tabs, Workspaces, Hosts"))
+            plus: !kind.tab.topBar.plusIsOptional || !newItems.isEmpty || isReading ? AnyView(plus) : nil,
+            search: TopBarContent.Search(text: $model[queryIn: kind], focus: $searchFocused, identifier: "agentList.search", prompt: "Search Tabs, Workspaces, Hosts"))
     }
 
     /// 搜尋了但沒有任何符合(顯示「找不到」,連線錯誤區塊先收起,免得疊在說明上)。
     private func searchHasNoMatch(_ sections: [SpacesSection]) -> Bool {
-        guard !model.query.trimmingCharacters(in: .whitespaces).isEmpty else { return false }
-        return sections.isEmpty && model.pinnedTabs.isEmpty
+        guard !model[queryIn: kind].trimmingCharacters(in: .whitespaces).isEmpty else { return false }
+        return sections.isEmpty && model.pinnedTabs(in: kind).isEmpty
     }
 
     private var needsConnectingTicks: Bool { ConnectingClock.needsTicks(for: model.hostStatuses(at: now)) }
@@ -207,6 +221,10 @@ public struct AgentListView: View {
     /// 只登記在 `list` 上的話,系統找不到目的地,會先顯示黃色警告符號。
     private var content: some View {
         Group { listState }
+        // 工具清單的持續讀取跟著「Bot 分頁沒有 Bot」走,不跟著提示畫面:提示一時收掉也要讀得到後來的狀態。
+        .task(id: RunKey(active: scenePhase == .active && lacksBots, lists: model.runKey)) {
+            if scenePhase == .active, lacksBots { await topBarActions.watchBotSetup() }
+        }
         // 版面圖選的 Pane:聊天推入對話(或在對話欄打開);Pane 終端機畫面還沒有(Pane 終端機那張票接上)。
         .workspaceActionsPresentation(
             actions: { model.actions(for: $0) }, snapshot: { model.snapshot(for: $0) }, presentation: presentation,
@@ -222,7 +240,30 @@ public struct AgentListView: View {
 
     @ViewBuilder
     private var listState: some View {
-        switch model.content {
+        switch shownBotSetup {
+        case .none: chatState
+        case .reading: loadingList
+        case .prompt(let prompt):
+            BotSetupEmptyState(prompt: prompt) { window?.openBotSetup($0, on: $1) }
+                .pullToReload(reload)
+        }
+    }
+
+    /// 這是 Bot 分頁,而且一個 Bot 都沒有。
+    private var lacksBots: Bool { kind == .bots && !model.hasAgents(in: .bots) }
+
+    /// 只有 Bot 分頁、一個 Bot 都沒有、也有主機和網路時才看提示;其餘照分頁內容。
+    private var shownBotSetup: BotSetup {
+        guard lacksBots else { return .none }
+        switch model.content(in: kind) {
+        case .noHosts, .offline: return .none
+        default: return topBarActions.botSetup()
+        }
+    }
+
+    @ViewBuilder
+    private var chatState: some View {
+        switch model.content(in: kind) {
         case .loading:
             loadingList
         case .noHosts:
@@ -275,11 +316,7 @@ public struct AgentListView: View {
             .scrollableEmptyState()
             .pullToReload(reload)
         case .empty:
-            ContentUnavailableView(
-                "No Agents",
-                systemImage: "bubble.left.and.text.bubble.right",
-                description: Text("Agents you start on your hosts appear here.")
-            )
+            ContentUnavailableView(kind.emptyTitle, systemImage: kind.emptySymbol, description: Text(kind.emptyDescription))
             .emptyStateLabels()
             .scrollableEmptyState()
             .pullToReload(reload)
@@ -299,7 +336,7 @@ public struct AgentListView: View {
                 // 列數取上次列表的列數(#496);整區是一個「載入中」元素,VoiceOver 不逐列念。
                 Section {
                     VStack(spacing: 20) {
-                        ForEach(0..<model.loadingRowCount, id: \.self) { index in
+                        ForEach(0..<model.loadingRowCount(in: kind), id: \.self) { index in
                             ChatRowView(content: .placeholder(index))
                         }
                     }
@@ -330,7 +367,7 @@ public struct AgentListView: View {
                     .accessibilityIdentifier("agentList.offlineBanner")
             }
         }
-        let waiting = model.hostsNotReady
+        let waiting = kind.showsHostSetup ? model.hostsNotReady : []
         if !waiting.isEmpty {
             Section {
                 ForEach(waiting, id: \.host) { waiting in
@@ -367,7 +404,7 @@ public struct AgentListView: View {
 
     private var list: some View {
         // 這一次繪製只投影一次(投影要走過所有主機的 snapshot);列、搜尋無結果與預讀都用同一份。
-        let sections = model.spacesSections
+        let sections = model.spacesSections(in: kind)
         let prefetchRoutes = AgentListProjection.prefetchRoutes(from: sections, limit: Self.prefetchCount)
         return Group {
             // 寬視窗(split view 的列表欄):列是系統選取(`List(selection:)` 加同型別的 `NavigationLink(value:)`,持續高亮,HIG 20.9),
@@ -401,8 +438,8 @@ public struct AgentListView: View {
         .pullToReload(reload)
         .environment(\.pushesChatsByPath, window != nil && pushesChats)
         // 記住列數,下次冷啟動的載入骨架照這個數量(#496)。
-        .onAppear { model.rememberRowCount(of: sections) }
-        .onChange(of: MergedAgentListModel.rowCount(of: sections)) { model.rememberRowCount(of: sections) }
+        .onAppear { model.rememberRowCount(of: sections, in: kind) }
+        .onChange(of: MergedAgentListModel.rowCount(of: sections)) { model.rememberRowCount(of: sections, in: kind) }
         // 預先載入畫面上前幾列聊天的快取(列表順序變了才重做;已在記憶體的不會再讀 SQLite)。
         // 進背景不預讀(#492):前景才讀主機;切到背景時 task 被取消。
         .task(id: PrefetchKey(routes: prefetchRoutes, active: scenePhase == .active)) {
@@ -410,7 +447,7 @@ public struct AgentListView: View {
         }
         .overlay {
             if searchHasNoMatch(sections) {
-                ContentUnavailableView.search(text: model.query)
+                ContentUnavailableView.search(text: model[queryIn: kind])
                     .emptyStateLabels()
                     .accessibilityIdentifier("agentList.noMatches")
             }
@@ -429,17 +466,17 @@ public struct AgentListView: View {
     private func listRows(_ sections: [SpacesSection]) -> some View {
         let failures = model.failures
         SpacesSectionsContent(
-            pinned: model.pinnedTabs, model: model, presentation: presentation, openInNewWindow: openInNewWindow,
+            pinned: model.pinnedTabs(in: kind), kind: kind, model: model, presentation: presentation, openInNewWindow: openInNewWindow,
             newChatInWorkspace: topBarActions.newChatInWorkspace, canNewChatInWorkspace: topBarActions.canNewChatInWorkspace)
         if let filtered = model.currentHost.flatMap({ model.hostLabel(of: $0) }),
-           model.query.trimmingCharacters(in: .whitespaces).isEmpty,
+           model[queryIn: kind].trimmingCharacters(in: .whitespaces).isEmpty,
            sections.isEmpty {
             // 篩選的主機沒有東西：留在列表裡說明，篩選鈕仍在左上角可改回所有主機。
             // 系統空狀態(ContentUnavailableView)放在列裡,與下面的「連線中斷」區塊同時出現時也不疊在一起。
             Section {
                 ContentUnavailableView(
-                    "No Agents", systemImage: "bubble.left.and.bubble.right",
-                    description: Text("No agents on \(filtered.name)."))
+                    kind.emptyTitle, systemImage: "bubble.left.and.bubble.right",
+                    description: kind.noneText(onHost: filtered.name))
                     .emptyStateLabels()
                     .accessibilityIdentifier("agentList.filterEmpty")
                     .clearRow()
@@ -487,7 +524,7 @@ struct ConversationScreen: View {
     private let make: @MainActor () -> ConversationModel
     /// 同一台主機上某個 Pane 的終端機 model(pane id、標題、尺寸由誰持有)。
     private let makeTerminal: (@MainActor (String, String, Bool) -> PaneTerminalModel)?
-    private let window: TopNavigationModel?
+    private let window: ChatPane?
     private let route: ChatRoute?
     private let initialMode: @MainActor () -> ChatPaneMode
     private let modeChanged: (@MainActor (ChatPaneMode) -> Void)?
@@ -496,7 +533,7 @@ struct ConversationScreen: View {
     init(
         model: @autoclosure @escaping @MainActor () -> ConversationModel,
         makeTerminal: (@MainActor (String, String, Bool) -> PaneTerminalModel)?,
-        window: TopNavigationModel? = nil, route: ChatRoute? = nil,
+        window: ChatPane? = nil, route: ChatRoute? = nil,
         initialMode: @autoclosure @escaping @MainActor () -> ChatPaneMode = .chat,
         modeChanged: (@MainActor (ChatPaneMode) -> Void)? = nil
     ) {
@@ -542,7 +579,7 @@ private struct ConversationContent: View {
     @State private var model: ConversationModel
     /// 同一台主機上某個 Pane 的終端機 model(pane id、標題、尺寸由誰持有)。
     let makeTerminal: (@MainActor (String, String, Bool) -> PaneTerminalModel)?
-    let window: TopNavigationModel?
+    let window: ChatPane?
     let route: ChatRoute?
     @State private var terminal: PaneTerminalModel?
     /// 推入中的變更頁(#310)。
@@ -564,7 +601,7 @@ private struct ConversationContent: View {
 
     init(
         opening: ConversationOpening, makeTerminal: (@MainActor (String, String, Bool) -> PaneTerminalModel)?,
-        window: TopNavigationModel?, route: ChatRoute?, modeChanged: (@MainActor (ChatPaneMode) -> Void)?
+        window: ChatPane?, route: ChatRoute?, modeChanged: (@MainActor (ChatPaneMode) -> Void)?
     ) {
         _model = State(wrappedValue: opening.model)
         _terminal = State(initialValue: opening.terminal)

@@ -36,7 +36,7 @@ struct ListOrderAfterReconnectTests {
     }
 
     /// 畫面上的順序(預設排序:都閒置時就是最近活動在前)。
-    static func order(_ merged: MergedAgentListModel) -> [String] { merged.chatRows.compactMap { $0.agent?.paneID } }
+    static func order(_ merged: MergedAgentListModel) -> [String] { merged.chatRows(in: .chats).compactMap { $0.agent?.paneID } }
 
     /// 三個聊天都閒置,garden(`w1:p6`)最舊;列表已在更新中。
     static func start(thenReplies replies: [FakeReply]) async throws -> (RoutingHost, MergedAgentListModel, AgentListModel, Task<Void, Never>) {

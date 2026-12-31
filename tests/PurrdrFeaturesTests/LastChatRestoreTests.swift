@@ -188,7 +188,7 @@ struct LastChatRestoreTests {
         case "chat": app.navigation.openChat(other)
         case "back": app.navigation.openChat(other); app.navigation.back()
         case "tab": app.navigation.tab = .files
-        default: app.navigation.openNewChat()
+        default: app.navigation.openNewItem()
         }
         let before = app.navigation.selectedChat
 

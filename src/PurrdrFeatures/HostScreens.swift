@@ -70,8 +70,9 @@ public struct HostScreens {
     }
 
     /// 新增聊天的主機挑選鈕(#245):所有主機;預設聊天列表目前篩選的主機(#244),所有主機時用選取中主機。
-    public func newChatHostPicker(preferring host: HostSelection? = nil) -> HostPickerModel {
-        .newChat(options: hosts.hostOptions { _ in true }, currentHost: host ?? hosts.agentList.currentHost, selection: hosts.selection)
+    public func newChatHost(preferring host: HostSelection? = nil) -> HostSelection {
+        let listed = hosts.newItemHostOptions.map(\.id)
+        return [host ?? hosts.agentList.currentHost, hosts.selection].compactMap { $0 }.first(where: listed.contains) ?? listed.first ?? .demo
     }
 
     /// 新增主機(`editing` 為 `nil`)或編輯既有主機的畫面 model。`method`:新增時預選的連線方式。

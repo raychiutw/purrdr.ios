@@ -145,48 +145,6 @@ private let twoAgents: CreationOptions = {
     return options
 }()
 
-private let project = NewItemChoice.source(sourceID: "nimbus", kind: .project)
-private let bot = NewItemChoice.source(sourceID: "nimbus", kind: .bot)
-private let group = NewItemChoice.source(sourceID: "nimbus", kind: .botGroup)
-
-@Suite("按「＋」能新增什麼")
-struct NewItemPlanTests {
-    @Test("主機沒有這項能力或沒有來源:照原本的新增聊天", arguments: ["herdr", nil])
-    func noCapability(_ chatToolName: String?) {
-        #expect(NewItemPlan.make(chatToolName: chatToolName, catalog: nil) == .existing)
-        #expect(NewItemPlan.make(chatToolName: chatToolName, catalog: .init(sources: [])) == .existing)
-    }
-
-    @Test("兩個工具都能新增:依工具分段並顯示名稱")
-    func bothTools() {
-        let plan = NewItemPlan.make(chatToolName: "herdr", catalog: .init(sources: [source()]))
-
-        #expect(plan == .menu([
-            .init(id: "chat", title: "herdr", entries: [.init(.chat)]),
-            .init(id: "source.nimbus", title: "Nimbus", entries: [.init(project), .init(bot), .init(group)]),
-        ]))
-    }
-
-    @Test("只有其他來源:直接列它的種類,不顯示工具名稱")
-    func sourceOnly() {
-        let plan = NewItemPlan.make(chatToolName: nil, catalog: .init(sources: [source()]))
-
-        #expect(plan == .menu([.init(id: "source.nimbus", title: nil, entries: [.init(project), .init(bot), .init(group)])]))
-    }
-
-    @Test("只有一種能新增:不出選單,用不了的帶著原因")
-    func onlyOne() {
-        let only = source(offers: [.init(kind: .project), .init(kind: .bot, unavailable: .featureDisabled)])
-        let plan = NewItemPlan.make(chatToolName: nil, catalog: .init(sources: [only]))
-
-        #expect(plan == .single(project, unavailable: [.init(bot, unavailable: .featureDisabled)]))
-        #expect(plan.offers(project))
-        #expect(!plan.offers(bot))
-        #expect(!plan.offers(.chat))
-    }
-
-}
-
 @MainActor
 @Suite("在其他來源新增")
 struct SourceCreationModelTests {
@@ -672,88 +630,6 @@ struct SourceFolderCreationTests {
 }
 
 @MainActor
-@Suite("能不能開原本的新聊天")
-struct NewItemChatToolTests {
-    @Test("狀態不是現在的:照原本的阻擋規則不擋")
-    func staleIsNotBlocked() async throws {
-        var overview = try #require(
-            await HostAgentSourcesTests.loaded(HostAgentSourcesTests.snapshot([], unreadiness: .notInstalled)).overview)
-        overview.adesAreKnown = true
-        #expect(NewItemPlan.chatToolName(overview) == nil)
-        overview.adeReadFailed = true
-
-        #expect(NewItemPlan.chatToolName(overview) != nil)
-    }
-
-    @Test("只有 herdr、只有其他來源、兩者都有、都沒有", arguments: [
-        (nil, false, "herdr"), (HerdrUnreadiness.notInstalled, true, nil), (nil, true, "herdr"), (.notInstalled, false, nil),
-    ] as [(HerdrUnreadiness?, Bool, String?)])
-    func fourScenarios(_ unreadiness: HerdrUnreadiness?, _ hasSource: Bool, _ expected: String?) async {
-        let sources = hasSource ? [HostAgentSourcesTests.source(.available)] : []
-        var overview = await HostAgentSourcesTests.loaded(HostAgentSourcesTests.snapshot(sources, unreadiness: unreadiness)).overview
-        overview?.adesAreKnown = true
-
-        #expect(NewItemPlan.chatToolName(overview) == expected)
-    }
-}
-
-@MainActor
-@Suite("新增頁要畫什麼")
-struct NewItemRouteTests {
-    /// 只有 herdr 的主機:不管帶著什麼進來,都是原本的新增聊天,也沒有「＋」選單。
-    @Test("只有 herdr:和原本的新增聊天完全相同", arguments: [
-        nil, NewItemChoice.chat, NewItemChoice.source(sourceID: "nimbus", kind: .bot),
-    ])
-    func herdrOnly(_ choice: NewItemChoice?) async {
-        let overview = await HostAgentSourcesTests.loaded(HostAgentSourcesTests.snapshot([])).overview
-        let plan = NewItemPlan.make(chatToolName: NewItemPlan.chatToolName(overview), catalog: nil)
-
-        #expect(plan == .existing)
-        #expect(overview?.sources.isEmpty == true)
-        for preselected in [false, true] {
-            #expect(NewItemPlan.route(plan, choice: choice, hasPreselection: preselected, isCatalogLoading: false, heldForm: nil) == .chat)
-        }
-    }
-
-    @Test("開著的表單在清單消失或重讀時留著;換選別種才換掉")
-    func heldFormStays() {
-        let bot = NewItemChoice.source(sourceID: "nimbus", kind: .bot)
-
-        #expect(NewItemPlan.route(.existing, choice: nil, hasPreselection: false, isCatalogLoading: false, heldForm: bot)
-            == .source(sourceID: "nimbus", kind: .bot))
-        #expect(NewItemPlan.route(.existing, choice: bot, hasPreselection: false, isCatalogLoading: true, heldForm: bot)
-            == .source(sourceID: "nimbus", kind: .bot))
-        #expect(NewItemPlan.route(.existing, choice: .chat, hasPreselection: false, isCatalogLoading: false, heldForm: bot) == .chat)
-    }
-
-    @Test("清單晚到:已開的新增聊天表單留著,不換成選擇頁")
-    func heldChatStays() {
-        let sections = [NewItemSection(id: "chat", title: nil, entries: [.init(.chat), .init(.source(sourceID: "nimbus", kind: .bot))])]
-
-        #expect(NewItemPlan.route(.menu(sections), choice: nil, hasPreselection: false, isCatalogLoading: false, heldForm: .chat) == .chat)
-        #expect(NewItemPlan.route(.existing, choice: nil, hasPreselection: false, isCatalogLoading: true, heldForm: .chat) == .chat)
-    }
-
-    @Test("全部用不了、也不能開聊天:走原本的設定引導")
-    func allUnavailableWithoutChat() {
-        let catalog = CreationCatalog(sources: [source(offers: [
-            .init(kind: .project, unavailable: .outdated), .init(kind: .bot, unavailable: .featureDisabled),
-        ])])
-
-        #expect(NewItemPlan.make(chatToolName: nil, catalog: catalog) == .existing)
-    }
-
-    @Test("多項又沒選過:先問;「在此新增聊天」直接開聊天")
-    func chooser() {
-        let sections = [NewItemSection(id: "chat", title: nil, entries: [.init(.chat), .init(.source(sourceID: "nimbus", kind: .bot))])]
-
-        #expect(NewItemPlan.route(.menu(sections), choice: nil, hasPreselection: false, isCatalogLoading: false, heldForm: nil)
-            == .chooser(sections))
-        #expect(NewItemPlan.route(.menu(sections), choice: nil, hasPreselection: true, isCatalogLoading: false, heldForm: nil) == .chat)
-    }
-}
-
-@MainActor
 @Suite("新增資料夾照檔案管理的閘門")
 struct SourceFolderGateTests {
     private struct Capability: FileManagementCapabilityReading {
@@ -894,6 +770,18 @@ struct CreationPendingTests {
         _ = await first?.submit()
 
         #expect(await make(forms, creator)?.name == "")
+    }
+
+    @Test("結果不明的那一份不靠能新增什麼也拿得回來")
+    func keptWithoutCatalog() async {
+        let forms = CreationForms()
+        let first = await make(forms, FakeCreator([.success(.unconfirmed)]))
+        #expect(forms.kept(.bot) == nil)
+        first?.name = "Keeper"
+        _ = await first?.submit()
+
+        #expect(forms.kept(.bot) === first)
+        #expect(forms.kept(.project) == nil)
     }
 
     @Test("按捨棄:內容丟掉,下次是新的表單")

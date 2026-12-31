@@ -53,7 +53,7 @@ private struct TopBarPageModifier: ViewModifier {
     let content: TopBarContent
 
     private func checkPlusConsistency() {
-        assert((content.tab.topBar.plus != nil) == (content.plus != nil), "\(content.tab) 的頂列規格與內容對「＋」不一致")
+        assert(content.tab.topBar.plusIsOptional || (content.tab.topBar.plus != nil) == (content.plus != nil), "\(content.tab) 的頂列規格與內容對「＋」不一致")
     }
 
     func body(content view: Content) -> some View {
@@ -176,24 +176,20 @@ struct TopBarPlusButton: View {
 struct NewItemPlusButton: View {
     let title: LocalizedStringKey
     let identifier: String
-    let sections: [NewItemSection]?
-    let choose: (NewItemChoice) -> Void
+    let kinds: [NewItemKind]
+    var isReading = false
+    let choose: (NewItemKind) -> Void
     let action: () -> Void
 
     var body: some View {
-        if let sections {
+        switch NewItemPlusAction.of(kinds: kinds, isReading: isReading) {
+        case .menu(let kinds, let isReading):
             Menu {
-                ForEach(sections) { section in
-                    Section {
-                        ForEach(section.entries) { entry in
-                            Button { choose(entry.choice) } label: { NewItemLabel(entry: entry) }
-                                .disabled(entry.unavailable != nil)
-                                .accessibilityIdentifier(entry.choice.identifier)
-                        }
-                    } header: {
-                        if let title = section.title { Text(verbatim: title) }
-                    }
+                ForEach(kinds, id: \.self) { kind in
+                    Button { choose(kind) } label: { NewItemLabel(kind: kind) }
+                        .accessibilityIdentifier(kind.identifier)
                 }
+                if isReading { Button("Loading…") {}.disabled(true) }
             } label: {
                 Image(systemName: "plus")
                     .brandSolidLabel()
@@ -203,7 +199,9 @@ struct NewItemPlusButton: View {
             .buttonBorderShape(.circle)
             .accessibilityLabel(Text(title))
             .accessibilityIdentifier(identifier)
-        } else {
+        case .form(let kind):
+            TopBarPlusButton(title: title, identifier: identifier) { choose(kind) }
+        case .page:
             TopBarPlusButton(title: title, identifier: identifier, action: action)
         }
     }

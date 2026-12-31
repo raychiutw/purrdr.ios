@@ -368,12 +368,12 @@ struct NewChatBlockerTests {
         let tools = Self.ades(herdr: .notInstalled, orca: .notPaired).tools
         let host = UUID()
 
-        try navigation.openToolSetup(tools.element(at: 0), of: host)
+        try navigation.openToolSetup(tools.element(at: 0), on: .host(host))
         #expect(navigation.pendingHerdrSetup == host)
         #expect(navigation.tab == .settings)
 
-        try navigation.openToolSetup(tools.element(at: 1), of: host)
-        #expect(navigation.pendingADEPage == .init(host: host, ade: "orca"))
+        try navigation.openToolSetup(tools.element(at: 1), on: .host(host))
+        #expect(navigation.pendingADEPage == .init(host: .host(host), ade: "orca"))
     }
 
     @Test("工具清單還沒讀到、或要使用者選:開主機頁,不假設是 herdr")
@@ -392,6 +392,6 @@ struct NewChatBlockerTests {
         let host = UUID()
         let navigation = TopNavigationModel()
         navigation.continueSetup(Self.ades(herdr: .notInstalled, orca: .notPaired).nextStep, of: host)
-        #expect(navigation.pendingADEPage == .init(host: host, ade: "orca"))
+        #expect(navigation.pendingADEPage == .init(host: .host(host), ade: "orca"))
     }
 }

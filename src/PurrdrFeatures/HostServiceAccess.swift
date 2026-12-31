@@ -292,11 +292,12 @@ extension HostServiceAccess {
     ///   - hostServiceVersion: 連線回報的主機服務版本(UI 測試旗標 `-demoOutdatedHostService` 給舊版，#198)。
     ///     預設與 `FixedHostServiceReleases.uiTesting` 的最新版相同(不提示更新)。
     ///   - pairedHosts: 啟動時已配對好的主機。
+    ///   - direct: HTTPS 直連的主機改包住它(與 SSH 橋接的主機回報不同的能力);`nil` 同 `base`。
     public static func uiTesting(
         base: any HostConnection = FailingHostConnection(error: HostServiceError.unsupported("ui-testing")),
         hostServiceVersion: String = FixedHostServiceReleases.uiTestingLatestVersion, pairedHosts: [UUID] = [],
         pairedConnections: [(UUID, ConnectionID)] = [], unreachableBridgeHosts: Set<UUID> = [],
-        directory: (any DirectoryBrowsing)? = nil, relayFakes: Bool = false
+        directory: (any DirectoryBrowsing)? = nil, relayFakes: Bool = false, direct: (any HostConnection)? = nil
     ) -> HostServiceAccess {
         let tokens = InMemoryDeviceTokenStore(tokens: Dictionary(pairedHosts.map { ($0, UITestingHostServiceConnection.token) }, uniquingKeysWith: { first, _ in first }))
         for (host, connection) in pairedConnections { try? tokens.setDeviceToken(UITestingHostServiceConnection.token, for: host, connection: connection) }
@@ -316,7 +317,7 @@ extension HostServiceAccess {
             tokens: tokens, pairing: pairing, deviceName: "iPhone",
             makeConnection: { _, source in
                 UITestingHostServiceConnection(
-                    base: base, deviceToken: { try source.peek() }, directory: directory,
+                    base: direct ?? base, deviceToken: { try source.peek() }, directory: directory,
                     hostService: UITestingHostServiceState(installedVersion: hostServiceVersion))
             },
             // SSH 主機經橋接的主機服務也是同一個替身(#783:推播外掛安裝、資料夾、slash 都只走主機服務)。

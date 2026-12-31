@@ -53,22 +53,24 @@ struct SkeletonLoadingTests {
     func agentListSkeletonRowCount() async throws {
         let store = InMemorySkeletonRowCountStore()
         store.save(4, for: .agentList)
-        #expect(MergedAgentListModel(skeletonRowCounts: store).loadingRowCount == 4)
+        #expect(MergedAgentListModel(skeletonRowCounts: store).loadingRowCount(in: .chats) == 4)
 
         let clock = AgentListLoadingTests.Clock()
         let fresh = MergedAgentListModel(skeletonRowCounts: InMemorySkeletonRowCountStore())
-        #expect(fresh.loadingRowCount == SkeletonLoading.defaultRowCount)
+        #expect(fresh.loadingRowCount(in: .chats) == SkeletonLoading.defaultRowCount)
         fresh.update(sources: [
             AgentListLoadingTests.source(
                 AgentListLoadingTests.studio, name: "Studio", connection: await AgentListLoadingTests.healthy().connection(), clock: clock)
         ], selected: AgentListLoadingTests.studio)
         await fresh.load()
-        #expect(fresh.content == .list)
+        #expect(fresh.content(in: .chats) == .list)
         // 聊天只有 Spaces(#501):列數是 Tab 列的數量。
-        let tabCount = fresh.spacesSections.reduce(0) { $0 + $1.tabs.count }
+        let tabCount = fresh.spacesSections(in: .chats).reduce(0) { $0 + $1.tabs.count }
         #expect(tabCount > 0)
-        fresh.rememberRowCount()
-        #expect(fresh.loadingRowCount == tabCount)
+        fresh.rememberRowCount(of: fresh.spacesSections(in: .chats), in: .chats)
+        #expect(fresh.loadingRowCount(in: .chats) == tabCount)
+        // 兩個分頁各記各的。
+        #expect(fresh.loadingRowCount(in: .bots) == SkeletonLoading.defaultRowCount)
     }
 
     @Test("slash 選單:讀指令清單的第一次(還沒有任何指令)顯示骨架;讀完或背景重讀(已有指令)不顯示")

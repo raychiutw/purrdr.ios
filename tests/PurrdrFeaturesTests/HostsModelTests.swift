@@ -1,7 +1,7 @@
 import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
-import PurrdrFeatures
+@testable import PurrdrFeatures
 import PurrdrTestSupport
 import Testing
 
@@ -371,7 +371,7 @@ struct HostsModelTests {
         let flags = { (options: [HostOption]) in options.map { [$0.id: $0.needsReconfirmation] } }
         let expected = [[HostSelection.host(Self.studio.id): false], [.host(flagged.id): true]]
         #expect(flags(model.screens.selectedHostPicker().options) == expected)
-        #expect(flags(model.screens.newChatHostPicker().options) == expected)
+        #expect(flags(model.newItemHostOptions) == expected)
         #expect(flags(model.screens.planUsage().hosts) == expected)
         #expect(flags(model.screens.dataUsage().hosts) == expected)
         #expect(model.agentList.hostFilterOptions.filter(\.needsReconfirmation).map(\.id) == [.host(flagged.id)])

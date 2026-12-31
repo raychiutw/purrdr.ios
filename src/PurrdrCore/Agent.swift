@@ -1,6 +1,12 @@
 import Foundation
 import PurrdrNotificationContent
 
+/// Bot 分頁的對話種類。
+public enum BotChatKind: Hashable, Sendable {
+    case bot
+    case botGroup
+}
+
 /// 在某個 Pane 裡被 herdr 偵測到的 coding agent 程序(GLOSSARY「Agent」)。
 public struct Agent: Sendable, Equatable, Identifiable {
     /// Pane id(例如 `w1:pA`)。同一台主機內唯一。
@@ -32,6 +38,8 @@ public struct Agent: Sendable, Equatable, Identifiable {
     public var conversationReference: String?
     /// 不經 herdr 的對話來源;herdr 的 Agent 沒有(能做什麼照舊判斷)。
     public var source: ConversationSource?
+    /// 主機回報的對話種類(`agents.list` 的 `chat_kind`);沒帶或不認得是 `nil`,一般聊天。app 不用名稱、標題或群組名推測。
+    public var botKind: BotChatKind?
 
     /// 與誰算同一個 Workspace。沒有 Workspace 的自己一個,不和其他沒有 Workspace 的算兄弟。
     public var placement: AgentPlacement {
@@ -47,8 +55,9 @@ public struct Agent: Sendable, Equatable, Identifiable {
         paneID: String, workspaceID: String?, kind: String, status: AgentStatus,
         name: String? = nil, terminalTitle: String? = nil, titleIsDefault: Bool? = nil, userTitle: String? = nil, inputPending: Bool = false,
         workspaceLabel: String? = nil, cwd: String? = nil, session: AgentSessionReference? = nil, tabID: String? = nil,
-        conversationReference: String? = nil, source: ConversationSource? = nil
+        conversationReference: String? = nil, source: ConversationSource? = nil, botKind: BotChatKind? = nil
     ) {
+        self.botKind = botKind
         self.paneID = paneID
         self.workspaceID = workspaceID
         self.kind = kind

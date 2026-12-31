@@ -115,8 +115,14 @@ final class SettingsUITests: XCTestCase {
 
         // 終端機配色(#1506):設定根頁的就地勾選列,預設是「Default」,選了立刻勾上、不推頁。套用到畫面的值由單元測試守(`SettingsModelTests`)。
         let dracula = app.buttons["Dracula"].firstMatch
-        app.scrollIntoView(dracula, search: .both)
-        XCTAssertTrue(dracula.waitUntilExists(timeout: 5), "設定根頁沒有終端機配色的勾選列")
+        // 夾在「End Demo」浮動列與分頁列縫隙的列算可點,點下去卻落在浮動列:捲到浮動列上方再點。
+        let demoBar = app.buttons["demo.exit"].firstMatch
+        XCTAssertTrue(demoBar.waitUntilExists(timeout: 5), "沒有「End Demo」浮動列")
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+        let isClear = app.scrollUntil(maxDrags: 6, drag: {
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -200)))
+        }, done: { dracula.exists && dracula.isHittable && dracula.frame.maxY < demoBar.frame.minY })
+        XCTAssertTrue(isClear, "終端機配色的勾選列沒有捲到浮動列上方")
         XCTAssertFalse(dracula.isSelected, "終端機配色預設不該是 Dracula")
         dracula.tap()
         XCTAssertTrue(dracula.wait(for: NSPredicate(format: "isSelected == true"), timeout: 5), "選了 Dracula 沒有勾上")

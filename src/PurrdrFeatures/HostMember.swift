@@ -181,6 +181,8 @@ package final class HostMember {
 
     /// 最近一次連線建立後的一次性清理(主題參考檔 #1347、Codex 啟動器 #1484);測試等它做完。
     private(set) var connectionCleanups: Task<Void, Never>?
+    /// 恢復連線後重讀工具清單的那一次。
+    private(set) var toolReread: Task<Void, Never>?
 
     /// 最近一次推播裝置登記(#1604);測試等它做完。
     private(set) var pushRegistration: Task<Void, Never>?
@@ -209,12 +211,20 @@ package final class HostMember {
 
     /// 每次連線建立後呼叫:背景清除舊版 app 留下的東西;唯讀以這次連線讀到的為準並記下(只讀一次,各清理共用)。
     func connectionEstablished() {
+        rereadFailedTools()
         registerForSourcePushes()
         let cleaners = capabilities.leftoverClearers
         guard !cleaners.isEmpty else { return }
         connectionCleanups = Task {
             await HostLeftoverCleanup.runAll(cleaners, isReadOnly: readOnlyProbe())
         }
+    }
+
+    /// 連不上時讀失敗的工具清單:主機好了就重讀,不等畫面輪詢。
+    private func rereadFailedTools() {
+        guard let adeStatus, adeStatus.lastReadFailed else { return }
+        adeStatus.connectionRestored()
+        toolReread = Task { await adeStatus.refresh() }
     }
 
     /// 有回報其他來源的主機:背景登記這支裝置的推播 id(#1604)。沒有來源、沒開通知或唯讀都不送。

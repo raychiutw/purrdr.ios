@@ -26,7 +26,7 @@ final class DemoModeUITests: XCTestCase {
         demo.tap()
 
         XCTAssertTrue(app.reveal(app.element("spaces.tab.demo/w1:t1")), "進入 Demo 後聊天列表沒有範例")
-        for tab in [AppTab.chats, .files, .traffic, .settings] {
+        for tab in [AppTab.chats, .bots, .files, .traffic, .settings] {
             app.openTab(tab)
             let capsule = app.demoExitCapsule
             XCTAssertTrue(capsule.waitUntilExists(timeout: 10), "\(tab.rawValue) 沒有結束膠囊")
@@ -35,7 +35,15 @@ final class DemoModeUITests: XCTestCase {
             if tabBar.exists {
                 XCTAssertLessThanOrEqual(capsule.frame.maxY, tabBar.frame.minY + 1, "\(tab.rawValue) 的結束膠囊沒有在 tab 膠囊上方")
             }
-            app.assertLastRowClearsDemoCapsule(tab)
+            // 這個情境的 Demo 沒裝 Orca:Bot 分頁是安裝提示(#1740),按鈕捲得到、不被膠囊蓋住。
+            if tab == .bots {
+                let install = app.buttons["agentList.botSetup.action"].firstMatch
+                XCTAssertTrue(install.waitUntilExists(timeout: 15), "Bot 分頁沒有安裝提示")
+                XCTAssertTrue(app.scrollIntoView(install, search: .down, limit: 8, timeout: 5), "安裝按鈕點不到")
+                XCTAssertLessThanOrEqual(install.frame.maxY, capsule.frame.minY + 1, "安裝按鈕被結束膠囊蓋住")
+            } else {
+                app.assertLastRowClearsDemoCapsule(tab)
+            }
         }
 
         app.openTab(.chats)

@@ -73,11 +73,11 @@ struct AgentSourceListTests {
     @Test("列表裡有兩種來源才顯示標籤;只有一種時不顯示")
     func tagsOnlyWhenMixed() async {
         let mixed = await Self.merged([(Self.host, [Self.herdrAgent, Self.chat("n:1")])])
-        #expect(Set(mixed.chatRows.map(\.location?.source)) == ["herdr", "Nimbus"])
+        #expect(Set(mixed.chatRows(in: .chats).map(\.location?.source)) == ["herdr", "Nimbus"])
 
         for only in [Self.herdrAgent, Self.chat("n:1")] {
             let model = await Self.merged([(Self.host, [only])])
-            #expect(model.chatRows.map(\.location?.source) == [nil], "\(only.paneID)")
+            #expect(model.chatRows(in: .chats).map(\.location?.source) == [nil], "\(only.paneID)")
         }
     }
 
@@ -85,19 +85,19 @@ struct AgentSourceListTests {
     func searchingKeepsTags() async {
         let model = await Self.merged([(Self.host, [Self.herdrAgent, Self.chat("n:1")])], query: "ledger")
 
-        #expect(model.chatRows.map(\.key) == ["w1:t1"])
-        #expect(model.chatRows.map(\.location?.source) == ["herdr"])
+        #expect(model.chatRows(in: .chats).map(\.key) == ["w1:t1"])
+        #expect(model.chatRows(in: .chats).map(\.location?.source) == ["herdr"])
     }
 
     @Test("篩選主機後只看留在列表上的列;別台主機釘選的也算")
     func filteredHost() async throws {
         let lab = HostSelection.host(UUID())
         let model = await Self.merged([(Self.host, [Self.herdrAgent]), (lab, [Self.chat("n:1")])], selecting: Self.host)
-        #expect(model.chatRows.map(\.location?.source) == [nil])
+        #expect(model.chatRows(in: .chats).map(\.location?.source) == [nil])
 
         model.actions(for: lab)?.togglePin(sessionID: "s-1")
-        #expect(model.chatRows.map(\.location?.source) == ["herdr"])
-        #expect(model.pinnedTabs.map(\.location?.source) == ["Nimbus"])
+        #expect(model.chatRows(in: .chats).map(\.location?.source) == ["herdr"])
+        #expect(model.pinnedTabs(in: .chats).map(\.location?.source) == ["Nimbus"])
     }
 
     @Test("VoiceOver 念出主機、Workspace 與標籤")

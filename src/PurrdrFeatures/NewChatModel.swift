@@ -290,6 +290,14 @@ public final class NewChatModel {
         [folder, workspaceName, tabName, message].contains { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     }
 
+    var draft: NewItemDraft {
+        NewItemDraft(message: message)
+    }
+
+    func apply(_ draft: NewItemDraft) {
+        message = draft.message ?? message
+    }
+
     private var trimmedFolder: String {
         // 既有 Workspace:沿用它的工作目錄(續接過去的聊天要用它)。
         if let selectedWorkspace { return selectedWorkspace.folder ?? "" }
@@ -372,9 +380,12 @@ public final class NewChatModel {
         }
     }
 
+    /// 選好的主機現在能用(新增頁依 `NewItemHostList` 給)。
+    var hostAllowsSubmit = true
+
     /// 有地方可以開就能開始;第一則訊息都可以留空(進到聊天再打)。
     public var canStart: Bool {
-        guard !isStarting, readOnlyReason == nil else { return false }
+        guard hostAllowsSubmit, !isStarting, readOnlyReason == nil else { return false }
         if mode == .oldSession { return selectedSession != nil }
         return (startsShell || !availableAgents.isEmpty) && (selectedWorkspace != nil || !trimmedFolder.isEmpty)
     }

@@ -56,6 +56,12 @@ public final class ADEStatusModel {
         }
     }
 
+    /// 主機恢復連線:從沒讀成功過的那次失敗不算數,清單回到還在讀。
+    public func connectionRestored() {
+        setReadFailed(false)
+        if content == .unavailable { show(.loading) }
+    }
+
     public func refresh() async {
         do {
             let report = try await host.readADEs()

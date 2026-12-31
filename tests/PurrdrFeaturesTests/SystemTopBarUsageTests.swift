@@ -104,17 +104,23 @@ struct FilesPushUsageTests {
     }
 }
 
-/// 新增聊天與登入 Shell:新增聊天是 push、選主機是右上電腦圖示選單,沒有標題膠囊(#621、spec #612)。
+/// 新增聊天是 push、主機是表單第一格(#1741);登入 Shell 用右上電腦圖示選單,沒有標題膠囊(#621、spec #612)。
 @Suite("新增聊天 push 與選主機選單")
 struct NewChatPushUsageTests {
-    @Test("標題膠囊 SheetHostPicker 不存在,新增聊天與登入 Shell 用右上電腦圖示選單")
+    @Test("標題膠囊 SheetHostPicker 不存在;新增聊天的主機在表單第一格,登入 Shell 用右上電腦圖示選單")
     func hostPickerIsToolbarMenu() throws {
         for file in SourceScan.files(.features) {
             #expect(!file.contains("*SheetHostPicker*"), "\(file.name) 還在用標題膠囊選主機")
         }
         #expect(try SourceScan.file("HostPickerViews.swift").contains("struct HostMenuButton"))
         let chat = try SourceScan.file("NewChatView.swift")
-        #expect(chat.contains("HostMenuButton("))
+        #expect(chat.contains("NewItemHostSection("))
+        #expect(!chat.contains("HostMenuButton("), "新增表單右上沒有主機切換(#1741)")
+        #expect(!(try SourceScan.file("SourceCreationView.swift")).contains("HostMenuButton("))
+        // 主機圖示「無」留空位,不代畫桌機(DESIGN「主機圖示」)。
+        let section = try SourceScan.file("NewItemHostViews.swift")
+        #expect(section.contains("HostIconBadge("))
+        #expect(!section.contains(#""desktopcomputer""#))
         #expect(!chat.contains("placement: .principal"), "新增聊天標題用系統大標題,不放自畫的主機鈕")
         #expect(try SourceScan.file("PaneTerminalView.swift").contains("HostMenuButton("))
     }
@@ -127,8 +133,8 @@ struct NewChatPushUsageTests {
         }
         let top = try SourceScan.file("TopNavigationView.swift")
         // 窄視窗推進列表堆疊(TopNavigationView),寬視窗推進對話欄的堆疊(WindowDetail)。
-        #expect(top.contains(".navigationDestination(isPresented: sizeClass == .compact ? $navigation.isNewChatOpen : .constant(false))"))
-        #expect(try SourceScan.file("WindowViews.swift").contains(".navigationDestination(isPresented: $navigation.isNewChatOpen)"), "寬視窗在對話欄推入")
+        #expect(top.contains(".navigationDestination(isPresented: sizeClass == .compact ? $pane.isNewItemOpen : .constant(false))"))
+        #expect(try SourceScan.file("WindowViews.swift").contains(".navigationDestination(isPresented: $pane.isNewItemOpen)"), "寬視窗在對話欄推入")
         #expect(!top.contains("case .newChat:"), "新增聊天不再是 sheet 的一種")
         #expect(!(try SourceScan.file("TopNavigationModel.swift")).contains("case newChat"), "TopLevelSheet 沒有 newChat")
     }

@@ -82,6 +82,8 @@ public struct SpacesTab: Identifiable, Equatable, Sendable {
     public var isMarkedUnread = false
     /// Tab 裡需要你(`effectiveStatus == .blocked`)的 Agent 的 pane(「需要你」段落用,#531)。
     public var blockedPaneIDs: [String]
+    /// Tab 裡所有 pane(含終端機):這些 pane 的聊天都算在這一列所在的分頁。
+    package var paneIDs: [String] = []
     /// 只有終端機的列:Pane 裡指令的工作中／閒置(#1011);有 Agent、主機沒提供時為 `nil`。
     public var shellActivity: ShellActivity?
     /// 單一列表(#1224)第二行用:所在主機的名稱與 Workspace(投影時填入;沒填就不畫位置行)。
@@ -92,6 +94,10 @@ public struct SpacesTab: Identifiable, Equatable, Sendable {
     public var id: String { "\(host.storedValue)/\(key)" }
     /// 沒有 Workspace 與 Tab 的對話。
     public var isStandalone: Bool { agent?.isStandalone == true }
+    /// 這一列在哪個分頁(#1739):看代表 Agent 的種類;只有終端機的列在聊天。
+    public var listKind: ChatListKind { ChatListKind(botKind) }
+    /// Bot 分頁第二行的種類;聊天分頁的列是 `nil`。
+    var botKind: BotChatKind?
 
     /// 「在新視窗開啟」要開的內容。
     public struct WindowOpening: Equatable, Sendable {
@@ -252,6 +258,8 @@ extension AgentListProjection {
             pinnedAt: pinnedAt(of: agents.compactMap(\.sessionID), in: source.preferences),
             blockedPaneIDs: agents.filter { $0.effectiveStatus == .blocked }.map(\.paneID),
             shellActivity: agents.isEmpty ? pane.flatMap { shellActivity(of: [$0]) } : nil)
+        row.botKind = agents.first?.botKind
+        row.paneIDs = [key]
         markReadState(&row, agents: agents, source: source, visible: visible)
         return row
     }
@@ -291,6 +299,8 @@ extension AgentListProjection {
                 pinnedAt: pinnedAt(of: tabAgents.compactMap(\.sessionID), in: source.preferences),
                 blockedPaneIDs: tabAgents.filter { $0.effectiveStatus == .blocked }.map(\.paneID),
                 shellActivity: tabAgents.isEmpty ? shellActivity(of: tabPanes) : nil)
+            row.botKind = tabAgents.first?.botKind
+            row.paneIDs = tabPanes.map(\.id)
             markReadState(&row, agents: tabAgents, source: source, visible: visible)
             return row
         }
@@ -300,6 +310,15 @@ extension AgentListProjection {
                 key: pane.id, agents: agents.filter { $0.paneID == pane.id }, siblings: agents, pane: pane, source: source, visible: visible))
         }
         return rows
+    }
+
+    /// 一個分頁的段落:只留那一種的列,空的段落不出現。
+    static func sections(_ sections: [SpacesSection], in kind: ChatListKind) -> [SpacesSection] {
+        sections.compactMap { section in
+            var section = section
+            section.tabs = section.tabs.filter { $0.listKind == kind }
+            return section.tabs.isEmpty ? nil : section
+        }
     }
 
     /// 一列的未讀來源:任何一個 Agent 有新回覆、或被使用者標成未讀。

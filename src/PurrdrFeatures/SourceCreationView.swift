@@ -3,31 +3,31 @@ import PurrdrCore
 import PurrdrDesign
 import SwiftUI
 
-/// 選單、選擇頁與表單共用的名稱與圖示(#1712,乙案)。
-extension NewItemChoice {
+/// 選單、選擇頁共用的名稱與圖示(#1712,乙案)。
+extension NewItemKind {
     /// 選單上的名稱。
     var title: String {
         switch self {
         case .chat: String(localized: "New Item Chat Entry")
-        case .source(_, .project): String(localized: "Project")
-        case .source(_, .bot): String(localized: "Bot")
-        case .source(_, .botGroup): String(localized: "Bot Group")
+        case .source(.project): String(localized: "Project")
+        case .source(.bot): String(localized: "Bot")
+        case .source(.botGroup): String(localized: "Bot Group")
         }
     }
 
     var symbol: String {
         switch self {
         case .chat: "bubble.left"
-        case .source(_, .project): "folder"
-        case .source(_, .bot): "person.crop.circle"
-        case .source(_, .botGroup): "person.3"
+        case .source(.project): "folder"
+        case .source(.bot): "person.crop.circle"
+        case .source(.botGroup): "person.3"
         }
     }
 
     var identifier: String {
         switch self {
         case .chat: "newItem.chat"
-        case .source(let sourceID, let kind): "newItem.\(sourceID).\(kind.rawValue)"
+        case .source(let kind): "newItem.\(kind.rawValue)"
         }
     }
 }
@@ -42,42 +42,32 @@ extension CreationUnavailableReason {
     }
 }
 
-/// 一項:名稱,用不了時下面寫原因。選單與選擇頁共用。
+/// 一種:名稱與圖示。選單與選擇頁共用。
 struct NewItemLabel: View {
-    let entry: NewItemEntry
+    let kind: NewItemKind
 
     var body: some View {
-        Label {
-            Text(verbatim: entry.choice.title)
-            if let reason = entry.unavailable { Text(verbatim: reason.text) }
-        } icon: {
-            Image(systemName: entry.choice.symbol)
-        }
+        Label(kind.title, systemImage: kind.symbol)
     }
 }
 
 /// 沒經過「＋」選單進來(鍵盤快捷鍵等)、又不只一種可新增:先問要新增什麼。
 struct NewItemChooserView: View {
-    let sections: [NewItemSection]
-    let hostPicker: HostPickerModel
-    let choose: (NewItemChoice) -> Void
+    let kinds: [NewItemKind]
+    var isReading = false
+    let choose: (NewItemKind) -> Void
 
     var body: some View {
         Form {
-            Group {
-                ForEach(sections) { section in
-                    Section {
-                        ForEach(section.entries) { entry in
-                            Button { choose(entry.choice) } label: { NewItemLabel(entry: entry) }
-                                .listAction()
-                                .disabled(entry.unavailable != nil)
-                                .accessibilityIdentifier(entry.choice.identifier)
-                        }
-                    } header: {
-                        if let title = section.title {
-                            Text(verbatim: title).foregroundStyle(.palette(.inkSecondary))
-                        }
-                    }
+            Section {
+                ForEach(kinds, id: \.self) { kind in
+                    Button { choose(kind) } label: { NewItemLabel(kind: kind) }
+                        .listAction()
+                        .accessibilityIdentifier(kind.identifier)
+                }
+                if isReading {
+                    ProgressView("Loading…")
+                        .accessibilityIdentifier("newItem.chooser.loading")
                 }
             }
             .listRow()
@@ -85,11 +75,6 @@ struct NewItemChooserView: View {
         .appGroupedList()
         .navigationTitle("New")
         .hidesCollapsedTitle()
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                HostMenuButton(model: hostPicker, identifier: "newChat.host")
-            }
-        }
     }
 }
 
@@ -104,33 +89,28 @@ struct SourceCreationView: View {
     @Bindable var model: SourceCreationModel
     /// 主機現在回報的這個來源;變了就更新 model。
     let source: CreationSource?
-    /// 只有一種能新增時,其他用不了的原因寫在表單最下面。
-    let unavailable: [NewItemEntry]
-    let hostPicker: HostPickerModel
+    /// 表單第一格:主機(#1741)。
+    let hostChoice: NewItemHostChoice
     let onLeave: () -> Void
-    /// 換主機、確認捨棄:丟掉這一份表單。
-    let onDiscard: () -> Void
     let onCreated: (SourceCreationModel.Created) -> Void
     @State private var confirmingLeave = false
 
     init(
-        model: SourceCreationModel, source: CreationSource?, unavailable: [NewItemEntry], hostPicker: HostPickerModel,
-        onLeave: @escaping () -> Void, onDiscard: @escaping () -> Void, onCreated: @escaping (SourceCreationModel.Created) -> Void
+        model: SourceCreationModel, source: CreationSource?, hostChoice: NewItemHostChoice,
+        onLeave: @escaping () -> Void, onCreated: @escaping (SourceCreationModel.Created) -> Void
     ) {
         self.model = model
         self.source = source
-        self.unavailable = unavailable
-        self.hostPicker = hostPicker
+        self.hostChoice = hostChoice
         self.onLeave = onLeave
-        self.onDiscard = onDiscard
         self.onCreated = onCreated
     }
 
     /// 有打了字會遺失才攔返回。
     private var interceptsBack: Bool { model.hasUnsentInput }
 
-    private var title: LocalizedStringKey {
-        switch model.kind {
+    static func title(of kind: CreationKind) -> LocalizedStringKey {
+        switch kind {
         case .project: "New in Project"
         case .bot: "New Bot"
         case .botGroup: "New Bot Group"
@@ -140,6 +120,7 @@ struct SourceCreationView: View {
     var body: some View {
         Form {
             Group {
+                NewItemHostSection(choice: hostChoice, isBusy: model.isSubmitting)
                 if let failure = model.loadFailure {
                     Section {
                         ErrorLabel(failure.text, area: "SourceCreationView", error: failure.descriptor)
@@ -191,7 +172,7 @@ struct SourceCreationView: View {
         .accessibilityIdentifier("newItem.page")
         .scrollDismissesKeyboard(.immediately)
         .appGroupedList()
-        .navigationTitle(title)
+        .navigationTitle(Self.title(of: model.kind))
         .hidesCollapsedTitle()
         #if os(iOS)
         .navigationBarTitleDisplayMode(.large)
@@ -221,15 +202,6 @@ struct SourceCreationView: View {
                             }
                         }
                 }
-            }
-            ToolbarItem(placement: .primaryAction) {
-                HostMenuButton(
-                    model: hostPicker, identifier: "newChat.host",
-                    discard: .init(
-                        hasInput: model.hasUnsentInput, title: "Discard what you entered?",
-                        warning: model.mayAlreadyBeCreated ? "It may already have been created. Check your chats first." : nil,
-                        action: onDiscard))
-                    .disabled(model.isSubmitting)
             }
         }
     }
@@ -531,12 +503,6 @@ struct SourceCreationView: View {
             .accessibilityIdentifier("newItem.submit")
             .listRowInsets(EdgeInsets())
             .clearRow()
-        } footer: {
-            VStack(alignment: .leading, spacing: 4) {
-                ForEach(unavailable) { entry in
-                    Text("\(entry.choice.title): \(entry.unavailable?.text ?? "")")
-                }
-            }
         }
     }
 }

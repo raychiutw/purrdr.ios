@@ -51,15 +51,15 @@ struct SpacesViewTests {
             response["result"] = result
         }
 
-        #expect(model.agentList.content == .list, "只有終端機時 Spaces 說成沒有 Agent")
-        #expect(model.agentList.spacesSections.map(\.workspaceID) == ["w2"])
+        #expect(model.agentList.content(in: .chats) == .list, "只有終端機時 Spaces 說成沒有 Agent")
+        #expect(model.agentList.spacesSections(in: .chats).map(\.workspaceID) == ["w2"])
     }
 
     @Test("每個 workspace 一段：段落是主機與 workspace 名稱，依主機上的順序;段內每個 Tab 一列")
     func sectionPerWorkspaceWithTabs() async throws {
         let model = await Self.model()
 
-        let sections = model.agentList.spacesSections
+        let sections = model.agentList.spacesSections(in: .chats)
         #expect(sections.map(\.id) == ["demo/w1", "demo/w2"])
         let garden = try #require(sections.first)
         #expect(garden.hostName == "Demo")
@@ -75,7 +75,7 @@ struct SpacesViewTests {
             SnapshotEdit.tab("w1:tB", in: &response) { $0["label"] = NSNull() }
         }
 
-        let sections = model.agentList.spacesSections
+        let sections = model.agentList.spacesSections(in: .chats)
         let tabs = try #require(sections.first).tabs
         // 實機回報(2026-11-20):SSH 主機的 Tab 都是 herdr 的預設名稱「1」「2」…,只顯示「Tab N」分不出來。
         #expect(tabs.map(\.title) == ["整理植物照片的標籤", "CSV 匯出", "重構食譜匯入"])
@@ -88,7 +88,7 @@ struct SpacesViewTests {
             SnapshotEdit.tab("w1:tA", in: &response) { $0["label"] = "CSV 匯出" }
         }
 
-        let tabs = try #require(model.agentList.spacesSections.first).tabs
+        let tabs = try #require(model.agentList.spacesSections(in: .chats).first).tabs
         let named = try ChatRowContent(tab: tabs.element(at: 1))
         #expect(named.lines.first == .title("CSV 匯出"))
         #expect(named.lines.contains { if case .location(let location) = $0 { !location.host.isEmpty && location.source == "herdr" } else { false } })
@@ -103,7 +103,7 @@ struct SpacesViewTests {
             SnapshotEdit.agent("w1:pB", in: &response) { $0["tab_id"] = "w1:t6" }
         }
 
-        let tabs = try #require(model.agentList.spacesSections.first).tabs
+        let tabs = try #require(model.agentList.spacesSections(in: .chats).first).tabs
         #expect(tabs.first?.title == "整理植物照片的標籤 +1")
         #expect(AgentListProjection.tabTitle(nil, contents: nil, position: 3) == "Tab 3")
     }
@@ -112,7 +112,7 @@ struct SpacesViewTests {
     func tabAvatars() async throws {
         let model = await Self.model()
 
-        let sections = model.agentList.spacesSections
+        let sections = model.agentList.spacesSections(in: .chats)
         let garden = try #require(sections.first)
         #expect(try garden.tabs.element(at: 1).avatar == .agent(kind: "claude", status: .working))
         #expect(try garden.tabs.element(at: 2).avatar == .agent(kind: "claude", status: .working))
@@ -130,7 +130,7 @@ struct SpacesViewTests {
             }
         }
 
-        let tab = try #require(model.agentList.spacesSections.first?.tabs.first)
+        let tab = try #require(model.agentList.spacesSections(in: .chats).first?.tabs.first)
         #expect(tab.avatar == .agent(kind: "claude", status: .blocked))
     }
 
@@ -141,7 +141,7 @@ struct SpacesViewTests {
             Self.addShellPane(["pane_id": "w1:p7", "workspace_id": "w1", "tab_id": "w1:t6", "cwd": "/tmp"], to: &response)
         }
 
-        let sections = model.agentList.spacesSections
+        let sections = model.agentList.spacesSections(in: .chats)
         let garden = try #require(sections.first)
         #expect(try garden.tabs.element(at: 0).target == .layout(workspaceID: "w1", tabID: "w1:t6"))
         #expect(try garden.tabs.element(at: 1).target == .pane(ChatRoute(host: .demo, paneID: "w1:pA")))
@@ -154,7 +154,7 @@ struct SpacesViewTests {
             // 改動：w1:t6 再加一個 shell pane(多 pane 的 Tab)。
             Self.addShellPane(["pane_id": "w1:p7", "workspace_id": "w1", "tab_id": "w1:t6", "cwd": "/tmp"], to: &response)
         }
-        let garden = try #require(model.agentList.spacesSections.first)
+        let garden = try #require(model.agentList.spacesSections(in: .chats).first)
         let multi = try garden.tabs.element(at: 0)
         let single = try garden.tabs.element(at: 1)
         let snapshot = try #require(model.agentList.snapshot(for: .demo))
@@ -167,7 +167,7 @@ struct SpacesViewTests {
         #expect(!opening.isTerminal)
         #expect(opening.paneID == multi.agent?.paneID)
         // 只有 shell 的 Tab:開 Pane 終端機;沒有 session 可釘選。
-        let shell = try #require(model.agentList.spacesSections.last?.tabs.first)
+        let shell = try #require(model.agentList.spacesSections(in: .chats).last?.tabs.first)
         #expect(shell.chatSessionIDs.isEmpty)
         #expect(shell.newWindowOpening == SpacesTab.WindowOpening(isTerminal: true, paneID: "w2:p1", title: shell.title))
     }
@@ -175,7 +175,7 @@ struct SpacesViewTests {
     @Test("預讀快取取畫面上 Spaces 的前幾列(依列表順序、只算有 Agent 的 Tab、取各 Tab 的代表聊天),不是舊 Agents 排序")
     func prefetchRoutesFollowVisibleSpacesRows() async throws {
         let model = await Self.model()
-        let sections = model.agentList.spacesSections
+        let sections = model.agentList.spacesSections(in: .chats)
         let expected = sections.flatMap(\.tabs).compactMap { tab in tab.agent.map { ChatRoute(host: tab.host, paneID: $0.paneID) } }
         #expect(!expected.isEmpty)
         #expect(AgentListProjection.prefetchRoutes(from: sections, limit: 8) == expected)
@@ -200,7 +200,7 @@ struct SpacesViewTests {
             response["result"] = result
         }
 
-        let garden = try #require(model.agentList.spacesSections.first)
+        let garden = try #require(model.agentList.spacesSections(in: .chats).first)
         let loose = try #require(garden.tabs.first { $0.target == .pane(ChatRoute(host: .demo, paneID: "w1:pA")) })
         #expect(loose.title == "規劃天氣小工具")
     }

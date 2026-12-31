@@ -79,6 +79,12 @@ final class PlusUITests: XCTestCase {
         XCTAssertFalse(hostSync.label.contains("Turn it on"), "未訂閱不該說到在哪裡開啟:\(hostSync.label)")
         XCTAssertFalse(hostSync.buttons.firstMatch.exists || app.switches["plus.feature.hostSync"].exists, "主機同步說明列不該可操作(\(size))")
 
+        // 照畫面順序由上往下找(年繳排在前面):往回找不到已捲出畫面的方案。
+        let yearly = app.descendants(matching: .any)[Self.yearly].firstMatch
+        app.scrollIntoView(yearly, search: .down)
+        XCTAssertTrue(yearly.label.contains("Purrdr Plus Yearly"), yearly.label)
+        XCTAssertTrue(yearly.label.contains("$39.99"), yearly.label)
+        XCTAssertTrue(yearly.label.contains("year"), yearly.label)
         let monthly = app.descendants(matching: .any)[Self.monthly].firstMatch
         app.scrollIntoView(monthly, search: .down)
         XCTAssertTrue(monthly.exists, "沒有月繳方案(\(size))")
@@ -86,11 +92,6 @@ final class PlusUITests: XCTestCase {
         XCTAssertTrue(monthly.label.contains("$4.99"), monthly.label)
         XCTAssertTrue(monthly.label.contains("month"), monthly.label)
         XCTAssertTrue(monthly.label.contains("2 weeks free"), monthly.label)
-        let yearly = app.descendants(matching: .any)[Self.yearly].firstMatch
-        app.scrollIntoView(yearly, search: .down)
-        XCTAssertTrue(yearly.label.contains("Purrdr Plus Yearly"), yearly.label)
-        XCTAssertTrue(yearly.label.contains("$39.99"), yearly.label)
-        XCTAssertTrue(yearly.label.contains("year"), yearly.label)
 
         let disclosure = app.staticTexts["plus.disclosure"]
         app.scrollIntoView(disclosure, search: .down)

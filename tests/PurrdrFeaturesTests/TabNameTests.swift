@@ -36,7 +36,7 @@ struct TabNameTests {
             SnapshotEdit.tab("w1:tA", in: &response) { $0["label"] = "CSV 匯出" }
             SnapshotEdit.tab("w1:tB", in: &response) { $0["label"] = NSNull() }
         }
-        let tabs = try #require(model.agentList.spacesSections.first).tabs
+        let tabs = try #require(model.agentList.spacesSections(in: .chats).first).tabs
         #expect(tabs.map(\.tabName) == ["Tab 1", "CSV 匯出", "Tab 3"])
     }
 }

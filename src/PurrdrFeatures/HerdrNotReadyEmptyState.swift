@@ -5,7 +5,7 @@ import SwiftUI
 /// 聊天列表沒有任何聊天、因為主機上沒有能用的工具(#1580、#1716):說明下一步,一鍵到設定它的頁面;一個都沒裝時請使用者選。
 struct HerdrNotReadyEmptyState: View {
     let waiting: MergedAgentListModel.HostNotReady
-    let window: TopNavigationModel?
+    let window: ChatPane?
 
     @Environment(\.hostTools) private var hostTools
     @Environment(\.scenePhase) private var scenePhase
@@ -28,7 +28,7 @@ struct HerdrNotReadyEmptyState: View {
                 if case .choose(let tools) = next {
                     // 地位相同:不把任何一個做成主要按鈕。
                     ForEach(tools) { tool in
-                        Button("Set Up \(tool.name)") { window.openToolSetup(tool, of: id) }
+                        Button("Set Up \(tool.name)") { window.openToolSetup(tool, on: .host(id)) }
                             .barSecondaryButton()
                             .accessibilityIdentifier("agentList.setUp.\(tool.id)")
                     }

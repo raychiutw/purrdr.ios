@@ -82,7 +82,7 @@ struct WindowNavigationTests {
 
         model.perform(.search, visibleAgents: visible)
 
-        #expect(model.isSearchFocused)
+        #expect(model.pane(.chats).isSearchFocused)
     }
 
     @Test("開終端機快捷鍵打開選取中 Agent 的 Pane 終端機;沒選取時不做事")
@@ -90,11 +90,11 @@ struct WindowNavigationTests {
         let model = TopNavigationModel()
 
         model.perform(.openTerminal, visibleAgents: visible)
-        #expect(model.openedTerminal == nil)
+        #expect(model.pane(.chats).openedTerminal == nil)
 
         model.selectedChat = route("w1:p1")
         model.perform(.openTerminal, visibleAgents: visible)
-        #expect(model.openedTerminal == route("w1:p1"))
+        #expect(model.pane(.chats).openedTerminal == route("w1:p1"))
     }
 
     @Test("換選別的 Agent 時，前一個 Agent 開著的終端機收起")
@@ -106,7 +106,7 @@ struct WindowNavigationTests {
         model.perform(.nextAgent, visibleAgents: visible)
 
         #expect(model.selectedChat == route("w3:p1"))
-        #expect(model.openedTerminal == nil)
+        #expect(model.pane(.chats).openedTerminal == nil)
     }
 
     // MARK: Spaces 與選取
@@ -165,7 +165,7 @@ struct WindowNavigationTests {
         model.tab = .chats
 
         #expect(model.selectedChat == route("w1:p1"))
-        #expect(model.openedTerminal == route("w1:p1"))
+        #expect(model.pane(.chats).openedTerminal == route("w1:p1"))
     }
 
     @Test("兩欄:點新增主機換到主機 tab,不清掉選的聊天")
