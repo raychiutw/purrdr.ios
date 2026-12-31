@@ -14,15 +14,15 @@ package struct ChatTopBarActions {
     /// 這台主機有沒有「在此新增聊天」(HTTPS 主機服務還沒有 tab.create)。
     var canNewChatInWorkspace: (HostSelection) -> Bool
     var addHost: () -> Void
-    /// 這台主機能新增不只一種時,「＋」選單的內容;`nil` 按下去直接新增(#1712)。
-    var newItems: (HostSelection?) -> [NewItemSection]?
-    var newItem: (NewItemChoice) -> Void
+    /// 這個分頁的「＋」現在能列的種類(看所有主機,#1739);不只一種是選單。
+    var newItems: (ChatListKind) -> [NewItemKind]
+    var newItem: (NewItemKind) -> Void
 
     package init(
         newChat: @escaping () -> Void, newChatInWorkspace: @escaping (HostSelection, String) -> Void,
         canNewChatInWorkspace: @escaping (HostSelection) -> Bool, addHost: @escaping () -> Void,
-        newItems: @escaping (HostSelection?) -> [NewItemSection]? = { _ in nil },
-        newItem: @escaping (NewItemChoice) -> Void = { _ in }
+        newItems: @escaping (ChatListKind) -> [NewItemKind] = { _ in [] },
+        newItem: @escaping (NewItemKind) -> Void = { _ in }
     ) {
         self.newItems = newItems
         self.newItem = newItem
@@ -160,13 +160,15 @@ public struct AgentListView: View {
 
     private var topBarContent: TopBarContent {
         let filtered = model.currentHost.flatMap { model.hostLabel(of: $0) }
+        let newItems = topBarActions.newItems(kind)
+        let plus = NewItemPlusButton(
+            title: kind == .chats ? "New Chat" : "New Bot", identifier: "toolbar.newChat", kinds: newItems,
+            choose: topBarActions.newItem, action: topBarActions.newChat)
         return TopBarContent(
             tab: kind.tab, title: kind == .chats ? "Chats" : "Bot",
             hostScope: TopBarHostScope(filteredHostName: filtered?.name),
             hostMenu: AnyView(CurrentHostMenu(list: model, addHost: topBarActions.addHost)),
-            plus: AnyView(NewItemPlusButton(
-                title: "New Chat", identifier: "toolbar.newChat", sections: topBarActions.newItems(model.currentHost),
-                choose: topBarActions.newItem, action: topBarActions.newChat)),
+            plus: kind == .bots && newItems.isEmpty ? nil : AnyView(plus),
             search: TopBarContent.Search(text: $model[queryIn: kind], focus: $searchFocused, identifier: "agentList.search", prompt: "Search Tabs, Workspaces, Hosts"))
     }
 

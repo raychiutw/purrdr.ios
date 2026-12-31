@@ -400,4 +400,44 @@ struct NewItemHostsModelTests {
             #expect(!model.newItemHosts(for: kind).isReading)
         }
     }
+
+    @Test("「＋」各分頁只有自己的種類,看所有主機、不看目前主機")
+    func kindsPerTab() async {
+        let model = await Self.model()
+        // 目前主機是沒有對話來源的那一台。
+        model.agentList.currentHost = .host(Self.station.id)
+
+        #expect(model.newItemKinds(in: .chats) == [.chat, .project])
+        #expect(model.newItemKinds(in: .bots) == [.bot, .botGroup])
+    }
+}
+
+@Suite("新增頁要畫什麼")
+struct NewItemRouteTests {
+    struct Case: CustomTestStringConvertible, Sendable {
+        var testDescription: String
+        var chosen: NewItemKind?
+        var held: NewItemKind?
+        var preselected = false
+        var offered: [NewItemKind] = []
+        var isReading = false
+        var list = ChatListKind.chats
+        var expected: NewItemRoute
+    }
+
+    @Test("「＋」選的或開著的直接進表單;只有一種不問;不只一種先問", arguments: [
+        Case(testDescription: "選單選的", chosen: .project, offered: [.chat, .project], expected: .form(.project)),
+        Case(testDescription: "開著的表單", held: .bot, offered: [.bot, .botGroup], list: .bots, expected: .form(.bot)),
+        Case(testDescription: "在此新增聊天", preselected: true, offered: [.chat, .project], expected: .form(.chat)),
+        Case(testDescription: "只有一種", offered: [.botGroup], list: .bots, expected: .form(.botGroup)),
+        Case(testDescription: "兩種", offered: [.bot, .botGroup], list: .bots, expected: .chooser([.bot, .botGroup])),
+        Case(testDescription: "聊天分頁一種都沒有:原本的設定引導", expected: .form(.chat)),
+        Case(testDescription: "可能還有別種,先等", offered: [.chat], isReading: true, expected: .loading),
+        Case(testDescription: "已經要問了,不用等", offered: [.chat, .project], isReading: true, expected: .chooser([.chat, .project])),
+    ])
+    func route(_ item: Case) {
+        #expect(NewItemRoute.of(
+            chosen: item.chosen, held: item.held, hasPreselection: item.preselected, offered: item.offered,
+            isReading: item.isReading) == item.expected)
+    }
 }

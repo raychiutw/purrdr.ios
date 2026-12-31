@@ -79,7 +79,7 @@ struct BotTabNavigationTests {
         // 導覽只弱持有主機清單。
         defer { withExtendedLifetime(hosts) {} }
 
-        navigation.openNewChat(.source(sourceID: "nimbus", kind: .bot))
+        navigation.openNewChat(.bot)
         #expect(navigation.tab == .bots)
         #expect(navigation.pane(.bots).isNewChatOpen)
         #expect(!navigation.pane(.chats).isNewChatOpen)

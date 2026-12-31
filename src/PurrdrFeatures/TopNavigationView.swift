@@ -222,14 +222,7 @@ public struct TopNavigationView: View {
             canNewChatInWorkspace: actions.canNewChatInWorkspace,
             addHost: actions.addHost,
             // 在列表的 body 裡讀:清單讀到或變了,「＋」跟著換。
-            newItems: { current in
-                let host = current ?? hosts.selection
-                guard case .menu(let sections) = NewItemPlan.make(
-                    chatToolName: NewItemPlan.chatToolName(hosts.overview(for: host)),
-                    catalog: hosts.member(for: host).creationCatalogModel()?.catalog)
-                else { return nil }
-                return sections
-            },
+            newItems: { hosts.newItemKinds(in: $0) },
             newItem: actions.newItem)
         @Bindable var pane = pane
         let tools = HostToolsAccess(hosts: hosts)
@@ -243,9 +236,9 @@ public struct TopNavigationView: View {
             hosts.member(for: route.host).terminal(paneID: route.paneID, title: title, isSourceTerminal: isSourceTerminal)
         }
         .environment(\.hostTools, tools)
-        // 「＋」按下去之前就要知道有哪些能新增(#1712)。
-        .task(id: CreationWatch(host: hosts.agentList.currentHost ?? hosts.selection, hosts: hosts, isActive: scenePhase == .active)) {
-            if scenePhase == .active { await hosts.member(for: hosts.agentList.currentHost ?? hosts.selection).creationCatalogModel()?.load() }
+        // 「＋」按下去之前就要知道各主機能新增什麼(#1712、#1739)。
+        .task(id: hosts.newItemHostOptions.map { CreationWatch(host: $0.id, hosts: hosts, isActive: scenePhase == .active) }) {
+            if scenePhase == .active { await hosts.loadNewItemHosts() }
         }
         // 新增聊天從右推入(#621):左上「<」離開;開好後先退回列表再開新聊天。
         // 窄視窗推進列表堆疊;寬視窗推進對話欄的堆疊(`WindowDetail`),所以這裡只在窄視窗開。
@@ -256,7 +249,7 @@ public struct TopNavigationView: View {
 
     private func newChatPage(_ pane: ChatPane) -> some View {
         NewChatPage(
-            hosts: hosts, preferred: hosts.screens.newChatHost(preferring: pane.newChatPreselection?.host),
+            hosts: hosts, list: pane.kind, preferred: hosts.screens.newChatHost(preferring: pane.newChatPreselection?.host),
             preselection: pane.newChatPreselection, choice: pane.newItemChoice,
             choose: { pane.newItemChoice = $0 },
             currentVisit: { pane.newChatVisit }
@@ -422,7 +415,7 @@ private struct WindowCommandsModifier: ViewModifier {
 final class RootActions {
     let openBannerChat: @MainActor (ChatRoute) -> Void
     let newChat: () -> Void
-    let newItem: (NewItemChoice) -> Void
+    let newItem: (NewItemKind) -> Void
     let newChatInWorkspace: (HostSelection, String) -> Void
     let canNewChatInWorkspace: (HostSelection) -> Bool
     let addHost: () -> Void
@@ -451,14 +444,15 @@ final class RootActions {
 /// 新增頁(#245、#621、#1741):第一格是主機,換主機就在那台主機重建表單。
 private struct NewChatPage: View {
     let hosts: HostsModel
+    let list: ChatListKind
     /// 目前主機;推入時記下,預設選它。
     @State private var preferred: HostSelection
     /// 選好的主機與開著的表單:清單晚到、重讀、斷線重連都沿用,輸入的內容才不會不見。
     @State private var page: NewItemPageModel
     let preselection: NewChatPreselection?
     /// 「＋」選的那一種(#1712)。
-    let choice: NewItemChoice?
-    let choose: (NewItemChoice) -> Void
+    let choice: NewItemKind?
+    let choose: (NewItemKind) -> Void
     let onLeave: () -> Void
     /// 結果回傳有沒有打開新聊天;`Int` 是這一頁開著的那一次。
     let onStarted: (CreatedWorkspace, HostSelection, String?, Int) -> Bool
@@ -467,14 +461,15 @@ private struct NewChatPage: View {
     @State private var visit: Int
 
     init(
-        hosts: HostsModel, preferred: HostSelection, preselection: NewChatPreselection?, choice: NewItemChoice?,
-        choose: @escaping (NewItemChoice) -> Void, currentVisit: () -> Int, onLeave: @escaping () -> Void,
+        hosts: HostsModel, list: ChatListKind, preferred: HostSelection, preselection: NewChatPreselection?, choice: NewItemKind?,
+        choose: @escaping (NewItemKind) -> Void, currentVisit: () -> Int, onLeave: @escaping () -> Void,
         onStarted: @escaping (CreatedWorkspace, HostSelection, String?, Int) -> Bool,
         setUpTool: @escaping (HostADEs.Tool, HostSelection) -> Void
     ) {
         self.setUpTool = setUpTool
         _visit = State(initialValue: currentVisit())
         self.hosts = hosts
+        self.list = list
         _preferred = State(initialValue: preferred)
         _page = State(wrappedValue: NewItemPageModel(preselected: preselection?.host))
         self.preselection = preselection
@@ -490,20 +485,20 @@ private struct NewChatPage: View {
 
     var body: some View {
         let route = route
-        let list = route.kind.map { hosts.newItemHosts(for: $0) }
+        let hostList = route.kind.map { hosts.newItemHosts(for: $0) }
         Group {
             switch route {
             case .loading:
                 PageSkeleton(identifier: "newItem.loading")
-            case .chooser(let sections):
-                NewItemChooserView(sections: sections, choose: choose)
+            case .chooser(let kinds):
+                NewItemChooserView(kinds: kinds, choose: choose)
             case .form(let kind):
-                if let list { form(kind, list) }
+                if let hostList { form(kind, hostList) }
             }
         }
-        .onChange(of: PageState(kind: route.kind, list: list, selection: page.selection), initial: true) {
-            guard let kind = route.kind, let list else { return }
-            page.settle(list, preferred: preferred, kept: hosts.newItemKeptHosts(for: kind))
+        .onChange(of: PageState(kind: route.kind, list: hostList, selection: page.selection), initial: true) {
+            guard let kind = route.kind, let hostList else { return }
+            page.settle(hostList, preferred: preferred, kept: hosts.newItemKeptHosts(for: kind))
             open(kind)
         }
         // 能新增什麼是非同步讀到的,讀到了再開表單。
@@ -518,22 +513,11 @@ private struct NewChatPage: View {
         }
     }
 
-    /// 要開哪一種:「＋」選的、或開著的表單;都沒有(鍵盤快捷鍵、在此新增聊天)照目前主機能新增什麼。
+    /// 要開哪一種:「＋」選的、或開著的表單;都沒有(鍵盤快捷鍵、在此新增聊天)看這個分頁能新增什麼。
     private var route: NewItemRoute {
-        if let choice { return .form(choice.kind) }
-        if let kind = page.heldKind { return .form(kind) }
-        let overview = hosts.overview(for: preferred)
-        let catalog = hosts.member(for: preferred).creationCatalogModel()
-        return NewItemPlan.route(
-            plan(preferred), choice: nil, hasPreselection: preselection != nil,
-            // 有對話來源的主機要先知道能新增什麼,免得先畫出聊天表單又換掉。
-            isCatalogLoading: catalog?.isLoaded == false && overview?.sources.isEmpty == false)
-    }
-
-    private func plan(_ host: HostSelection) -> NewItemPlan {
-        NewItemPlan.make(
-            chatToolName: NewItemPlan.chatToolName(hosts.overview(for: host)),
-            catalog: hosts.member(for: host).creationCatalogModel()?.catalog)
+        NewItemRoute.of(
+            chosen: choice, held: page.heldKind, hasPreselection: preselection != nil, offered: hosts.newItemKinds(in: list),
+            isReading: hosts.isReadingNewItemKinds(in: list))
     }
 
     private func hostChoice(_ kind: NewItemKind, _ list: NewItemHostList) -> NewItemHostChoice {
@@ -585,7 +569,7 @@ private struct NewChatPage: View {
         if let host = page.selection, let model {
             SourceCreationView(
                 model: model, source: hosts.member(for: host).creationCatalogModel()?.source(model.sourceID),
-                unavailable: unavailable(in: plan(host)), hostChoice: choice,
+                hostChoice: choice,
                 onLeave: {
                     hosts.creationForms(for: host).discard(model)
                     onLeave()
@@ -621,22 +605,17 @@ private struct NewChatPage: View {
         }
         guard page.sourceForm(on: host, kind: creationKind) == nil else { return }
         let catalog = member.creationCatalogModel()
-        let preferredSource: String? = if case .source(let id, _)? = choice { id } else { nil }
         // 結果不明的那一份先拿回來:來源現在不能用也要還原,原因一起顯示。
-        if let kept = hosts.creationForms(for: host).kept(creationKind), preferredSource == nil || preferredSource == kept.sourceID {
+        if let kept = hosts.creationForms(for: host).kept(creationKind) {
             kept.update(catalog?.source(kept.sourceID))
             page.hold(source: kept, on: host)
             return
         }
-        guard let catalog, let sourceID = catalog.catalog?.sourceID(offering: creationKind, preferring: preferredSource),
+        guard let catalog, let sourceID = catalog.catalog?.sourceID(offering: creationKind),
               let source = catalog.source(sourceID),
               let model = member.sourceCreation(kind: creationKind, source: source)
         else { return }
         page.hold(source: model, on: host)
-    }
-
-    private func unavailable(in plan: NewItemPlan) -> [NewItemEntry] {
-        if case .single(_, let entries) = plan { entries } else { [] }
     }
 }
 

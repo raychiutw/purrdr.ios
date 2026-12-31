@@ -10,6 +10,8 @@ public struct TopBarSpec: Equatable, Sendable {
     public var plus: Plus?
     public var hasHostScope: Bool
     public var hasSearch: Bool
+    /// 規格有「＋」,但內容可以依主機能力不給。
+    public var plusIsOptional = false
 
     /// 右側控制項的形狀:兩者都有是長型膠囊,只有一個是單顆圓鈕。
     public var controls: Controls {
@@ -26,7 +28,9 @@ extension TopLevelTab {
     /// 這個 tab 的頂列規格(設計稿最終定稿)。`plus` 決定控制項的形狀,內容端(`TopBarContent.plus`)提供對應的按鈕。
     public var topBar: TopBarSpec {
         switch self {
-        case .chats, .bots: TopBarSpec(plus: .newChat, hasHostScope: true, hasSearch: true)
+        case .chats: TopBarSpec(plus: .newChat, hasHostScope: true, hasSearch: true)
+        // 沒有任何主機能新增 Bot 時不放「＋」(#1739)。
+        case .bots: TopBarSpec(plus: .newChat, hasHostScope: true, hasSearch: true, plusIsOptional: true)
         case .files: TopBarSpec(plus: .upload, hasHostScope: true, hasSearch: true)
         case .traffic: TopBarSpec(plus: nil, hasHostScope: true, hasSearch: false)
         case .settings: TopBarSpec(plus: .addHost, hasHostScope: false, hasSearch: false)

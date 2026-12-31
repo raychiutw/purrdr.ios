@@ -126,7 +126,7 @@ public final class TopNavigationModel {
         get { current.newChatPreselection }
         set { current.newChatPreselection = newValue }
     }
-    public var newItemChoice: NewItemChoice? {
+    public var newItemChoice: NewItemKind? {
         get { current.newItemChoice }
         set { current.newItemChoice = newValue }
     }
@@ -478,8 +478,11 @@ public final class TopNavigationModel {
     }
 
     /// 「＋」與快捷鍵:切到那一種的聊天分頁,把新增頁推進來(#621)。沒指定種類時照目前的聊天分頁。
-    public func openNewChat(_ choice: NewItemChoice? = nil) {
-        tab = (choice?.kind.listKind ?? tab.chatListKind ?? .chats).tab
+    public func openNewChat(_ choice: NewItemKind? = nil) {
+        let kind = choice?.listKind ?? tab.chatListKind ?? .chats
+        // Bot 分頁上沒有任何主機能新增時,快捷鍵不做事(那裡也沒有「＋」)。
+        if choice == nil, kind == .bots, hosts?.newItemKinds(in: .bots).isEmpty == true { return }
+        tab = kind.tab
         newItemChoice = choice
         isNewChatOpen = true
     }

@@ -165,7 +165,7 @@ package final class ChatPane {
     package private(set) var newChatVisit = 0
     package var newChatPreselection: NewChatPreselection?
     /// 「＋」選的那一種(#1712)。
-    package var newItemChoice: NewItemChoice?
+    package var newItemChoice: NewItemKind?
 
     /// 建立成功回來:還在同一次開著的新增頁才收掉它並回傳 `true`(呼叫端打開新聊天);
     /// 使用者已經離開就留在目前的畫面。

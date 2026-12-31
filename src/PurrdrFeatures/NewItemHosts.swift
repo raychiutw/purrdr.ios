@@ -11,6 +11,11 @@ public enum NewItemKind: Hashable, Sendable {
     public static let bot = Self.source(.bot)
     public static let botGroup = Self.source(.botGroup)
 
+    /// 一個聊天分頁的「＋」能有的種類,依選單順序。
+    static func kinds(in list: ChatListKind) -> [NewItemKind] {
+        [.chat, .project, .bot, .botGroup].filter { $0.listKind == list }
+    }
+
     /// 在哪個聊天分頁新增。
     var listKind: ChatListKind {
         switch self {
@@ -147,10 +152,9 @@ extension CreationCatalog {
         sources.flatMap(\.offers).filter { $0.kind == kind }
     }
 
-    /// 哪個來源能新增這一種;`preferred` 能就用它。
-    package func sourceID(offering kind: CreationKind, preferring preferred: String? = nil) -> String? {
-        let usable = sources.filter { $0.offers.contains { $0.kind == kind && $0.unavailable == nil } }
-        return usable.first { $0.id == preferred }?.id ?? usable.first?.id
+    /// 哪個來源能新增這一種。
+    package func sourceID(offering kind: CreationKind) -> String? {
+        sources.first { $0.offers.contains { $0.kind == kind && $0.unavailable == nil } }?.id
     }
 }
 

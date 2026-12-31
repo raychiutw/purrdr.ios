@@ -53,7 +53,7 @@ private struct TopBarPageModifier: ViewModifier {
     let content: TopBarContent
 
     private func checkPlusConsistency() {
-        assert((content.tab.topBar.plus != nil) == (content.plus != nil), "\(content.tab) 的頂列規格與內容對「＋」不一致")
+        assert(content.tab.topBar.plusIsOptional || (content.tab.topBar.plus != nil) == (content.plus != nil), "\(content.tab) 的頂列規格與內容對「＋」不一致")
     }
 
     func body(content view: Content) -> some View {
@@ -176,23 +176,17 @@ struct TopBarPlusButton: View {
 struct NewItemPlusButton: View {
     let title: LocalizedStringKey
     let identifier: String
-    let sections: [NewItemSection]?
-    let choose: (NewItemChoice) -> Void
+    /// 不只一種才出選單;只有一種直接開它;沒有(聊天分頁)照原本的新增聊天。
+    let kinds: [NewItemKind]
+    let choose: (NewItemKind) -> Void
     let action: () -> Void
 
     var body: some View {
-        if let sections {
+        if kinds.count > 1 {
             Menu {
-                ForEach(sections) { section in
-                    Section {
-                        ForEach(section.entries) { entry in
-                            Button { choose(entry.choice) } label: { NewItemLabel(entry: entry) }
-                                .disabled(entry.unavailable != nil)
-                                .accessibilityIdentifier(entry.choice.identifier)
-                        }
-                    } header: {
-                        if let title = section.title { Text(verbatim: title) }
-                    }
+                ForEach(kinds, id: \.self) { kind in
+                    Button { choose(kind) } label: { NewItemLabel(kind: kind) }
+                        .accessibilityIdentifier(kind.identifier)
                 }
             } label: {
                 Image(systemName: "plus")
@@ -204,7 +198,9 @@ struct NewItemPlusButton: View {
             .accessibilityLabel(Text(title))
             .accessibilityIdentifier(identifier)
         } else {
-            TopBarPlusButton(title: title, identifier: identifier, action: action)
+            TopBarPlusButton(title: title, identifier: identifier) {
+                if let only = kinds.first { choose(only) } else { action() }
+            }
         }
     }
 }
