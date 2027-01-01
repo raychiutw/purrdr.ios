@@ -596,7 +596,7 @@ public final class LoginShellModel: TerminalSessionModel, TerminalTextSelecting,
     /// 「選取文字」(#896):登入 Shell 的 scrollback 一直在本機,直接取本機 buffer;沒有主機端可讀。
     public var textSource: TerminalTextSource { .localBuffer }
 
-    public func readHostText() async throws -> String { "" }
+    public func readHostText() async throws -> String? { nil }
 
     /// 登入 Shell 的滑動由模擬器自己捲 scrollback,不經 model。
     public func scroll(_ direction: TerminalInput.ScrollDirection, rows: Int, column: Int, row: Int) {}

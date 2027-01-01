@@ -22,7 +22,7 @@ struct TerminalTextSelectionTests {
 
         init(_ source: TerminalTextSource) { textSource = source }
 
-        func readHostText() async throws -> String {
+        func readHostText() async throws -> String? {
             hostReads += 1
             if let hostFailure { throw hostFailure }
             return hostText
@@ -31,21 +31,15 @@ struct TerminalTextSelectionTests {
 
     struct Boom: Error {}
 
-    @Test("本機 buffer 文字只修剪結尾的空白列,不動中間的空行與有字的列")
-    func trimsOnlyTrailingBlankLines() {
-        let trim = TerminalBufferText.trimmingTrailingBlankLines
-        #expect(trim("a\nb\n   \n\n  ") == "a\nb")
-        #expect(trim("a\n\nb\n") == "a\n\nb")
-        #expect(trim("a  \nb  ") == "a  \nb  ")
-        #expect(trim("   \n\n") == "")
-        #expect(trim("") == "")
-    }
+    static func rows(_ texts: String...) -> [TerminalSoftWrap.Row] { texts.map { TerminalSoftWrap.Row(text: $0) } }
 
-    @Test("選取文字頁載入本機 buffer 時去掉結尾空白列")
-    func loadTrimsLocalBuffer() async {
-        let model = SelectableTextModel(source: StubSource(.localBuffer), localText: { "line-1\nline-2\n    \n\n" })
+    @Test("選取文字頁:本機 buffer 的自動折行依主機的不折行文字併回,行尾空白與結尾空列不帶走")
+    func localBufferJoinsWrappedRows() async {
+        let source = StubSource(.localBuffer)
+        source.hostText = "claude --resume abc"
+        let model = SelectableTextModel(source: source, localRows: { Self.rows("claude --res", "ume abc     ", "            ") })
         await model.load()
-        #expect(model.text == "line-1\nline-2")
+        #expect(model.text == "claude --resume abc")
     }
 
     @Test("認得重播取本機 buffer,不認得退回主機")
@@ -64,7 +58,7 @@ struct TerminalTextSelectionTests {
         #expect(!(await rig.connection.typedCalls.contains { $0.hasPrefix("readPaneScreen") }))
     }
 
-    @Test("Pane 終端機:主機不認得重播退回主機 pane.read(純文字)")
+    @Test("Pane 終端機:主機不認得重播退回主機 pane.read(不折行的最近輸出)")
     func paneWithoutReplayReadsFromHost() async throws {
         let rig = Rig()
         await rig.connect(replay: nil)
@@ -75,7 +69,7 @@ struct TerminalTextSelectionTests {
         let text = try await rig.model.readHostText()
         #expect(text == "line-a\nline-b")
         let calls = await rig.connection.typedCalls
-        #expect(calls.contains("readPaneScreen w1:p1 \(PaneTerminalModel.hostReadLines) text"))
+        #expect(calls.contains("readPaneScreen w1:p1 \(PaneTerminalModel.hostReadLines) unwrapped"))
     }
 
     @Test("Pane 終端機:重播失敗也退回主機")
@@ -88,23 +82,23 @@ struct TerminalTextSelectionTests {
         #expect(rig.model.textSource == .hostRead)
     }
 
-    @Test("文字頁 model:本機來源取本機文字、不讀主機")
-    func localSourceUsesLocalText() async {
+    @Test("文字頁 model:主機讀不到依據,照樣顯示本機文字")
+    func localSourceSurvivesHostFailure() async {
         let source = StubSource(.localBuffer)
-        let model = SelectableTextModel(source: source, localText: { "local-text" })
+        source.hostFailure = Boom()
+        let model = SelectableTextModel(source: source, localRows: { Self.rows("local-text") })
         #expect(model.isLoading)
         await model.load()
 
         #expect(model.text == "local-text")
         #expect(model.error == nil)
         #expect(!model.isLoading)
-        #expect(source.hostReads == 0)
     }
 
     @Test("文字頁 model:主機來源讀主機文字")
     func hostSourceReadsHost() async {
         let source = StubSource(.hostRead)
-        let model = SelectableTextModel(source: source, localText: { "local-text" })
+        let model = SelectableTextModel(source: source, localRows: { Self.rows("local-text") })
         await model.load()
 
         #expect(model.text == "host-text")
@@ -115,11 +109,36 @@ struct TerminalTextSelectionTests {
     func hostFailureShowsError() async {
         let source = StubSource(.hostRead)
         source.hostFailure = Boom()
-        let model = SelectableTextModel(source: source, localText: { "local-text" })
+        let model = SelectableTextModel(source: source, localRows: { Self.rows("local-text") })
         await model.load()
 
         #expect(model.text == nil)
         #expect(model.error != nil)
         #expect(!model.isLoading)
+    }
+}
+
+@MainActor
+@Suite("終端機選取文字:來源的終端機")
+struct SourceTerminalTextSelectionTests {
+    @Test("來源的終端機沒有 pane.read:不問主機,沒有依據")
+    func sourceTerminalHasNoHostText() async throws {
+        let connection = FakeHostConnection()
+        let model = PaneTerminalModel(client: PaneTerminalClient(connection: connection), paneID: "orca:1", title: "t", isSourceTerminal: true)
+
+        #expect(try await model.readHostText() == nil)
+        #expect(await connection.typedCalls.isEmpty)
+    }
+
+    @Test("來源的終端機的「選取文字」走本機 buffer,沒有主機依據也不會變空白頁")
+    func sourceTerminalSelectTextShowsLocalBuffer() async {
+        let model = PaneTerminalModel(
+            client: PaneTerminalClient(connection: FakeHostConnection()), paneID: "orca:1", title: "t", isSourceTerminal: true)
+        #expect(model.textSource == .localBuffer)
+        let page = SelectableTextModel(source: model, localRows: { [TerminalSoftWrap.Row(text: "line   ")] })
+
+        await page.load()
+
+        #expect(page.text == "line")
     }
 }

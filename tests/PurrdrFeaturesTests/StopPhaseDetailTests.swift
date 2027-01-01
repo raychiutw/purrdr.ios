@@ -15,6 +15,6 @@ struct StopPhaseDetailTests {
             (.failed, false, "Check the connection and try again."),
         ])
     func detail(_ phase: StopPhase, _ herdrPane: Bool, _ expected: String) {
-        #expect(phase.detail(herdrPane: herdrPane) == expected)
+        #expect(phase.detail(herdrPane: herdrPane, host: "Studio Mac") == expected)
     }
 }

@@ -16,9 +16,9 @@ public struct PaneTerminalClient: Sendable {
         try await connection.openPaneTerminal(target: target, columns: columns, rows: rows, takeover: takeover, userOpened: userOpened)
     }
 
-    /// 向主機讀這個 Pane 目前的純文字畫面(`pane.read`);「選取文字」在主機不認得重播(沒有本機歷史)時的文字來源(#896)。
+    /// 向主機讀這個 Pane 最近輸出的純文字(`pane.read` 的 `recent_unwrapped`,自動折行併回一行):「選取文字」在主機不認得重播時的文字來源(#896),也是拷貝併行的依據(#1745)。
     public func readScreenText(paneID: String, lines: Int) async throws -> String {
-        try await connection.readPaneScreen(paneID: paneID, lines: lines, format: .text)
+        try await connection.readPaneScreen(paneID: paneID, lines: lines, format: .unwrappedText)
     }
 
     /// 這個 Pane 上現在的 Agent(讀一次最新快照)。

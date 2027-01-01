@@ -77,6 +77,24 @@ struct TypedCallerMigrationTests {
         #expect(request.lines == 20)
     }
 
+    @Test("讀不折行的畫面文字:跟主機要 recent_unwrapped 來源、純文字(#1745)")
+    func readUnwrappedScreen() async throws {
+        let service = InMemoryHostService { message in
+            guard case .paneRead(let request) = message else { return [] }
+            return [.paneReadResult(.init(requestId: request.requestId, text: "one line", screen: "x", truncated: false))]
+        }
+
+        let text = try await PaneTerminalClient(connection: Self.connection(over: service)).readScreenText(paneID: "w1:p1", lines: 2000)
+
+        #expect(text == "one line")
+        guard case .paneRead(let request) = service.requests.first else {
+            Issue.record("預期送出 pane.read")
+            return
+        }
+        #expect(request.source == .recentUnwrapped)
+        #expect(request.format == nil)
+    }
+
     @Test("TranscriptReader 定位與讀視窗經 transcript.locate 與 transcript.window")
     func transcripts() async throws {
         let service = InMemoryHostService { message in

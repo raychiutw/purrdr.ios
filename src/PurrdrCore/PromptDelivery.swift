@@ -56,6 +56,8 @@ public enum StopOutcome: Sendable, Equatable {
     case failed
     /// 送出 Esc 後讀不到狀態：不知道停了沒。
     case unconfirmed
+    /// 停背景子代理送出後,連線在主機回覆前中斷:同樣不知道停了沒,但說得出原因。
+    case connectionLost
     /// agent 在等你回答：什麼都沒送(中斷可能把問題關掉)。
     case needsAnswer
     // 以下只有主機停(`agent.stop`,#1577)才會回:
@@ -267,7 +269,7 @@ public struct PromptDelivery: Sendable {
         case .failure(.refused): return .init(outcome: .refused)
         case .failure(.notSent): return .init(outcome: .failed)
         // 送出後沒有回覆:不知道停了沒,也不自動再送。
-        case .failure(.unconfirmed): return .init(outcome: .unconfirmed)
+        case .failure(.unconfirmed), .failure(.connectionLost): return .init(outcome: .unconfirmed)
         }
         let outcome: SubagentStopOutcome = switch report.outcome {
         case .stopped: .stopped
@@ -284,7 +286,7 @@ public struct PromptDelivery: Sendable {
 
     /// `agent.stop` 失敗的分類,停全部與只停一個共用。
     private enum StopRequestFailure: Error {
-        case updateRequired, unsupported, conversationChanged, readOnly, refused, notSent, unconfirmed
+        case updateRequired, unsupported, conversationChanged, readOnly, refused, notSent, connectionLost, unconfirmed
     }
 
     private func requestStop(paneID: String, target: AgentStopTarget, session: String?) async -> Result<AgentStopReport, StopRequestFailure> {
@@ -306,6 +308,8 @@ public struct PromptDelivery: Sendable {
             return .failure(.notSent)
         } catch is RequestNotSentError {
             return .failure(.notSent)
+        } catch HostServiceError.connectionLost {
+            return .failure(.connectionLost)
         } catch {
             return .failure(.unconfirmed)
         }
@@ -322,6 +326,7 @@ public struct PromptDelivery: Sendable {
         // 唯讀或根本沒送出:可以直接再試。
         case .failure(.readOnly), .failure(.notSent): return .failed
         // 送出後沒有回覆:主機可能已經送鍵,不知道停了沒。
+        case .failure(.connectionLost): return target == .background ? .connectionLost : .unconfirmed
         case .failure(.unsupported), .failure(.unconfirmed): return .unconfirmed
         }
         let (agents, shells) = (report.backgroundAgents, report.backgroundShells)

@@ -1994,6 +1994,8 @@ public final class ConversationModel {
         }
     }
 
+    /// 「無法確認」是因為連線在主機回覆前中斷(停背景子代理時)。
+    public private(set) var stopLostConnection = false
     @ObservationIgnored private var sawWorkingAfterStop = false
     @ObservationIgnored private var draftCarriedSession: String?
 
@@ -2003,6 +2005,7 @@ public final class ConversationModel {
         stoppedCollapseTask = nil
         stopPhase = phase
         sawWorkingAfterStop = false
+        stopLostConnection = false
         guard phase == .stopped || phase == .nothingRunning(shells: 0) else { return }
         let duration = Self.stoppedResultDuration
         stoppedCollapseTask = Task { [weak self, sleep] in
@@ -2399,6 +2402,9 @@ public final class ConversationModel {
             setStopPhase(nil)
             notice = .superseded
         case .unconfirmed?: setStopPhase(.unconfirmed)
+        case .connectionLost?:
+            setStopPhase(.unconfirmed)
+            stopLostConnection = true
         case .stillWorking?: setStopPhase(.stillWorking)
         case .failed?: setStopPhase(.failed)
         case .needsAnswer?: setStopPhase(.needsAnswer)
@@ -3027,6 +3033,9 @@ public final class ConversationModel {
         suggestionReadsLeft = Self.suggestionReadLimit
         suggestionEpoch += 1
     }
+
+    /// 主機的顯示名稱:停止的說明要寫出是哪一台(#1744)。
+    public var hostDisplayName: String? { hostName().flatMap { $0.isEmpty ? nil : $0 } }
 
     // MARK: - 標題列(#44)
 

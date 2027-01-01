@@ -79,7 +79,7 @@ struct BackgroundAgentsContentView: View {
                     }
                 } footer: {
                     if agents.contains(where: { $0.agentID != nil }), let lock = model.subagentStopLock {
-                        Text(verbatim: lock.reason).accessibilityIdentifier("subagent.stop.locked")
+                        Text(verbatim: lock.reason(host: model.hostDisplayName)).accessibilityIdentifier("subagent.stop.locked")
                     }
                 }
                 .listRow()
@@ -98,7 +98,7 @@ struct BackgroundAgentsContentView: View {
         }
         .onChange(of: model.subagentStop?.outcome) { _, outcome in
             guard outcome != nil, let stop = model.subagentStop else { return }
-            AccessibilityNotification.Announcement(stop.announcement(agent: model.agentName)).post()
+            AccessibilityNotification.Announcement(stop.announcement(agent: model.agentName, host: model.hostDisplayName)).post()
         }
     }
 
@@ -215,8 +215,8 @@ struct SubagentStopStatusRow: View {
         HStack(spacing: 8) {
             Label {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(verbatim: stop.title(agent: model.agentName)).foregroundStyle(.palette(.ink))
-                    ForEach(stop.notes, id: \.self) { note in
+                    Text(verbatim: stop.title(agent: model.agentName, host: model.hostDisplayName)).foregroundStyle(.palette(.ink))
+                    ForEach(stop.notes(host: model.hostDisplayName), id: \.self) { note in
                         Text(verbatim: note).font(.footnote).foregroundStyle(.palette(.inkSecondary))
                     }
                 }
@@ -259,67 +259,80 @@ extension View {
         let title = String(localized: "Stop “\(request?.name ?? "")”?")
         // confirmationDialog:anchor 由各列的停止鈕觸發,對話框掛在清單上
         return self.confirmationDialog(Text(verbatim: title), isPresented: isPresented, titleVisibility: .visible) {
-            Button("Stop Subagent", role: .destructive) {
+            Button("Stop", role: .destructive) {
                 model.acceptSubagentStop()
             }
             .accessibilityIdentifier("subagent.stop.confirm")
         } message: {
-            Text("Only this subagent is stopped. The chat and other subagents keep running.")
+            Text("Only this background agent stops. The chat and other work continue, and files it already changed stay as they are.")
         }
     }
 }
 
 extension SubagentStop {
     /// 進度與結果的文字(也是 VoiceOver 公告)。
-    func title(agent: String) -> String {
+    func title(agent: String, host: String?) -> String {
         let task = request.name
         return switch outcome {
         case nil: String(localized: "Stopping “\(task)”…")
         case .stopped?: String(localized: "Stopped “\(task)”")
         case .alreadyEnded?: String(localized: "“\(task)” has already finished. Nothing was stopped.")
-        case .ambiguous?: String(localized: "Couldn’t tell which subagent is “\(task)”. Nothing was stopped.")
+        case .ambiguous?: String(localized: "Couldn’t tell which background agent is “\(task)”. Nothing was stopped.")
         case .inputNotEmpty?: String(localized: "There’s unsent text in the input box on your host. Send or clear it first. Nothing was stopped.")
         case .listUnavailable?: String(localized: "Couldn’t read the list of background agents. Nothing was stopped.")
-        case .unsupported?: String(localized: "This agent can’t stop just one subagent. Nothing was stopped.")
-        case .unconfirmed?: String(localized: "Couldn’t confirm “\(task)” stopped. Check the list or your host.")
+        case .unsupported?: String(localized: "This agent can’t stop just one background agent. Nothing was stopped.")
+        case .unconfirmed?: String(localized: "Couldn’t confirm whether “\(task)” stopped. Check the list or your host.")
         case .needsAnswer?: String(localized: "\(agent) needs you. Nothing was stopped.")
         case .unreadable?: String(localized: "The screen on your host couldn’t be read. Nothing was stopped.")
         case .conversationChanged?: String(localized: "The conversation changed. Nothing was stopped.")
-        case .hostServiceOutdated?: String(localized: "Update the host service on your host to stop just one subagent. Nothing was stopped.")
-        case .readOnly?: String(localized: "This device is read-only. Nothing was stopped.")
+        case .hostServiceOutdated?: String(localized: "Update the host service on your host to stop just one background agent. Nothing was stopped.")
+        case .readOnly?:
+            if let host {
+                String(localized: "This device can only watch \(host), so it can’t stop work. Nothing was stopped.")
+            } else {
+                String(localized: "This device can only watch the host, so it can’t stop work. Nothing was stopped.")
+            }
         case .refused?: String(localized: "It can’t be stopped from here right now. Nothing was stopped.")
         case .failed?: String(localized: "Couldn’t send Stop. Check the connection and try again.")
         }
     }
 
     /// 停完之後主機另外回報、使用者要知道的事。
-    var notes: [String] {
+    func notes(host: String?) -> [String] {
         var notes: [String] = []
         switch result?.leftovers.commands {
-        case .count(let count)?: notes.append(String(localized: "Background commands it started are still running: \(count)"))
-        case .unknown?: notes.append(String(localized: "Background commands it started aren’t stopped and may still be running."))
+        case .count(let count)?: notes.append(StopPhase.shellsKeepRunning(count, host: host))
+        case .unknown?:
+            notes.append(host.map {
+                String(localized: "Background commands it started may still be running. Purrdr can’t stop them. Stop them on \($0).")
+            } ?? String(localized: "Background commands it started may still be running. Purrdr can’t stop them. Stop them on your host."))
         case nil: break
         }
         if result?.leftovers.isLeftOnAgent == true {
             // 指令名稱以引數帶入,不進翻譯。
             let command = "/subagents"
-            notes.append(String(localized: "Your host may still be showing this subagent. In the terminal, use \(command) to switch back before you send a message."))
+            notes.append(String(localized: "Your host may still be showing this background agent. In the terminal, use \(command) to switch back before you send a message."))
         }
         return notes
     }
 
-    func announcement(agent: String) -> String {
-        ([title(agent: agent)] + notes).joined(separator: " ")
+    func announcement(agent: String, host: String?) -> String {
+        ([title(agent: agent, host: host)] + notes(host: host)).joined(separator: " ")
     }
 }
 
 extension SubagentStopLock {
-    var reason: String {
+    func reason(host: String?) -> String {
         switch self {
-        case .stoppingAll: String(localized: "Wait until Stop finishes before stopping one subagent.")
-        case .readOnly: String(localized: "This device is read-only, so it can’t stop subagents.")
-        case .offline: String(localized: "Reconnect to stop a subagent.")
-        case .needsAnswer: String(localized: "Answer the agent’s question before stopping a subagent.")
+        case .stoppingAll: String(localized: "Wait until Stop finishes before stopping one background agent.")
+        case .readOnly:
+            if let host {
+                String(localized: "This device can only watch \(host), so it can’t stop work.")
+            } else {
+                String(localized: "This device can only watch the host, so it can’t stop work.")
+            }
+        case .offline: String(localized: "Reconnect to stop a background agent.")
+        case .needsAnswer: String(localized: "Answer the agent’s question before stopping a background agent.")
         }
     }
 }

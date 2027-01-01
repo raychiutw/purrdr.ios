@@ -217,3 +217,7 @@ AskUserQuestion 的分頁頭與多選、Codex 的 `›` 游標與 `Would you lik
 | `relay-pairing/vectors.json` | purrdr.host 的 `fixtures/relay-pairing/vectors.json` 原樣複本(2026-12-07,purrdr.host `341e8c21`〔tag host-service-v0.24.0-beta.14,內含 PR #264〕,ADR-0030;位址的 tailnet 名稱由 `example-tailnet` 改成 `example` 以符合 `TestDataAnonymityTests`(vectors.json 與同目錄 README 都改,其餘原樣);不要手改) | 純中繼配對(#1044):QR 連結格式、種類 11／12 明文位元組與格式錯誤的處理(`RelayPairingVectorTests`);限流時序是主機端的規則,app 不實作 |
 | `relay-pairing-code/vectors.json` | purrdr.host 的 `fixtures/relay-pairing-code/vectors.json` 原樣複本(purrdr.host commit `955e1638`,purrdr.host#ADR-0043;同目錄附該來源的 README;**不要手改**,規格改了就重新複製) | 純中繼配對的承諾、驗證碼推導,種類 11／12／13 的明文位元組與格式錯誤的處理(`PairingCodeVectorTests`) |
 | `https-pairing-code/vectors.json` | purrdr.host 的 `fixtures/https-pairing-code/vectors.json` 原樣複本(purrdr.host commit `955e1638`,purrdr.host#ADR-0043;同目錄附該來源的 README;**不要手改**,規格改了就重新複製) | HTTPS 配對的位址標準形式、綁定值、承諾與驗證碼推導(`PairingCodeVectorTests`) |
+
+## 自動折行的拷貝(`terminal-wrap/`,#1745)
+
+2026-12-31 以獨立的 herdr 0.9.5 session 錄製(乾淨的 `bash --norc`,內容只有測試自己打的指令):`terminal session control` 40×24 的 frame(`40x24.stdout.ndjson`)、接著 resize 成 30×30 的 frame(`30x30.stdout.ndjson`),以及各自同一時刻的 `herdr pane read --source recent-unwrapped`。內容涵蓋長指令折兩列、剛好滿欄的真換行、兩條滿欄框線、全形字放不下最後一欄、空白落在最後一欄。herdr 的 `recent`／`recent-unwrapped` 最多回 1000 列,沒帶 `--lines` 是 80 列。

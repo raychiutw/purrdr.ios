@@ -61,7 +61,7 @@ extension HTTPSHostConnection {
         return try await timed("pane.read") {
             let reply = try await self.send(
                 on: self.liveSession(),
-                { .paneRead(.init(requestId: $0, paneId: paneID, source: .visible, format: wireFormat, lines: lines)) },
+                { .paneRead(.init(requestId: $0, paneId: paneID, source: format.source, format: wireFormat, lines: lines)) },
                 herdrMethod: "pane.read")
             guard case .paneReadResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
             return result.text

@@ -37,7 +37,7 @@ struct StopBar: View {
     private var content: some View {
         switch model.stopPhase {
         case nil where model.isStoppingSubagent:
-            stoppingRow(String(localized: "Stopping one subagent…"))
+            stoppingRow(String(localized: "Stopping one background agent…"))
         case nil:
             StopBarWorkingRow(
                 isWriting: model.livePreview != nil, since: model.workingSince,
@@ -94,7 +94,8 @@ struct StopBar: View {
                     .foregroundStyle(.palette(.ink))
                 if !isCompact,
                    let detail = model.isStoppingSubagent
-                    ? String(localized: "Stopping one subagent…") : phase.detail(herdrPane: model.features.herdrPane) {
+                    ? String(localized: "Stopping one background agent…") : phase.detail(
+                        herdrPane: model.features.herdrPane, host: model.hostDisplayName, connectionLost: model.stopLostConnection) {
                     Text(verbatim: detail)
                         .foregroundStyle(.palette(.inkSecondary))
                 }
@@ -153,7 +154,7 @@ struct StopBar: View {
             Button {
                 model.requestBackgroundStop()
             } label: {
-                Text("Stop Subagents…")
+                Text("Stop All Subagents…")
             }
             .stopBarButton()
             .disabled(model.isStoppingSubagent)
@@ -221,17 +222,17 @@ extension View {
         let isPresented = Binding(
             get: { model.backgroundStopRequest != nil }, set: { if !$0 { model.cancelBackgroundStop() } })
         let title = request?.agents == 1
-            ? String(localized: "Stop 1 background subagent?")
-            : String(localized: "Stop \(request?.agents ?? 0) background subagents?")
+            ? String(localized: "Stop 1 background agent?")
+            : String(localized: "Stop \(request?.agents ?? 0) background agents?")
         // confirmationDialog:anchor 由停止鈕觸發,對話框錨定在停止列
         return self.confirmationDialog(Text(verbatim: title), isPresented: isPresented, titleVisibility: .visible) {
-            Button("Stop Subagents", role: .destructive) {
+            Button("Stop", role: .destructive) {
                 model.acceptBackgroundStop()
             }
             .accessibilityIdentifier("stopBar.stopBackground.confirm")
         } message: {
             if let shells = request?.shells, shells > 0 {
-                Text(verbatim: StopPhase.shellsKeepRunning(shells))
+                Text(verbatim: StopPhase.shellsKeepRunning(shells, host: model.hostDisplayName))
             }
         }
     }
@@ -257,31 +258,43 @@ extension StopPhase {
         case .needsAnswer: String(localized: "\(agent) needs you")
         case .forceQuitFailed: String(localized: "Couldn’t send Force Quit")
         case .stoppedWithRemaining(let agents, _):
-            agents > 0 ? String(localized: "Stopped, but background subagents are still running")
+            agents > 0 ? String(localized: "Stopped, but background agents are still running")
                 : String(localized: "Stopped, but background commands are still running")
         case .nothingRunning: String(localized: "Nothing to stop")
-        case .backgroundStillRunning: String(localized: "Background subagents didn’t stop")
+        case .backgroundStillRunning: String(localized: "Background agents didn’t stop")
         case .unreadable, .refused: String(localized: "Nothing was stopped")
         case .requested: String(localized: "Stop requested")
         }
     }
 
     /// 背景指令主機停不掉,只能說有幾個。
-    static func shellsKeepRunning(_ count: Int) -> String {
-        String(localized: "Background commands still running: \(count). Stop them on your host.")
+    static func shellsKeepRunning(_ count: Int, host: String?) -> String {
+        if count == 1 {
+            guard let host else {
+                return String(localized: "1 background command is still running. Purrdr can’t stop it. Stop it on your host.")
+            }
+            return String(localized: "1 background command is still running. Purrdr can’t stop it. Stop it on \(host).")
+        }
+        guard let host else {
+            return String(localized: "Background commands still running: \(count). Purrdr can’t stop them. Stop them on your host.")
+        }
+        return String(localized: "Background commands still running: \(count). Purrdr can’t stop them. Stop them on \(host).")
     }
 
-    func detail(herdrPane: Bool) -> String? {
-        switch self {
+    func detail(herdrPane: Bool, host: String?, connectionLost: Bool = false) -> String? {
+        return switch self {
         case .stopping, .stopped: nil
         case .stillWorking: String(localized: "Stop was sent, but the agent didn’t stop.")
         case .failed: String(localized: "Check the connection and try again.")
-        case .unconfirmed: String(localized: "Stop was sent, but the agent’s status couldn’t be read.")
+        case .unconfirmed:
+            connectionLost
+                ? String(localized: "The connection dropped before the host answered. The real status shows after it reconnects.")
+                : String(localized: "Stop was sent, but the agent’s status couldn’t be read.")
         case .needsAnswer: String(localized: "Nothing was interrupted. Answer its question instead.")
         case .forceQuitFailed: String(localized: "Check the connection and try again.")
-        case .stoppedWithRemaining(_, let shells): shells > 0 ? Self.shellsKeepRunning(shells) : nil
-        case .nothingRunning(let shells): shells > 0 ? Self.shellsKeepRunning(shells) : nil
-        case .backgroundStillRunning(let agents): String(localized: "Still running: \(agents). Try again, or check your host.")
+        case .stoppedWithRemaining(_, let shells): shells > 0 ? Self.shellsKeepRunning(shells, host: host) : nil
+        case .nothingRunning(let shells): shells > 0 ? Self.shellsKeepRunning(shells, host: host) : nil
+        case .backgroundStillRunning(let agents): String(localized: "Stop was sent, but still running: \(agents).")
         case .unreadable: String(localized: "The screen on your host couldn’t be read. Try again, or check your host.")
         case .requested:
             // 沒有 herdr Pane 的對話由它的來源停止,背景工作會一起停、排隊的訊息暫停。
@@ -352,7 +365,7 @@ struct StopBarWorkingRow: View {
             // 背景子 Agent 併進這顆膠囊(#349):點了開背景子 Agent sheet 看清單。
             if subagentCount > 0 {
                 Button(action: showSubagents) {
-                    Text(subagentCount == 1 ? String(localized: "1 subagent") : String(localized: "\(subagentCount) subagents"))
+                    Text(subagentCount == 1 ? String(localized: "1 background agent") : String(localized: "\(subagentCount) background agents"))
                         .monospacedDigit()
                         .frame(minHeight: 44)
                         .contentShape(.rect)
