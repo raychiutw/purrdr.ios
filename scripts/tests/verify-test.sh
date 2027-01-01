@@ -137,6 +137,9 @@ mut "文件不跑 swift test" 's/add "守門測試會讀的文件" swift-test/ad
 mut "不認得的檔案不全跑" 's/add "不認得的檔案,全跑" .*/add "x" swift-test ;;/'
 mut "CI 不跑工作流程守門" 's/add "CI 與工作流程" script-tests workflow-guards/add "CI 與工作流程" script-tests/'
 mut "UI 測試不跑日常組" 's/add "UI 測試" swift-test ui-daily/add "UI 測試" swift-test/'
+if sed_mutation "--ci 也用日常組代替 app 編譯" 's/\[ "$ci" = 0 \] && //' "$tool" "$mroot/scripts/mut.sh"; then
+  printf 'src/PurrdrFeatures/A.swift\n' | bash "$mroot/scripts/mut.sh" --plan --ci | grep -q "^$A" && bad "mutation 沒被擋下:--ci 也用日常組代替 app 編譯"
+fi
 mut "啟動旗標規則被拿掉" 's/\*LaunchFlag\*)/*NoSuchFlag*)/'
 mut "符號連結規則被拿掉" 's/add "編進 UI 測試的符號連結"/: "x"/'
 
@@ -225,6 +228,8 @@ rc=0; out="$(list)" || rc=$?
 [ "$rc" = 2 ] && echo "$out" | grep -q -- "--base" || bad "算不出基準時要以 2 結束並要求 --base(rc=$rc):$out"
 rc=0; out="$(list --base no-such-ref)" || rc=$?
 [ "$rc" = 2 ] || bad "無效的 --base 要以 2 結束(rc=$rc)"
+rc=0; out="$(list --ci)" || rc=$?
+[ "$rc" = 2 ] || bad "--ci 沒搭配 --plan 要以 2 結束(rc=$rc)"
 rc=0; out="$(list --nope)" || rc=$?
 [ "$rc" = 2 ] || bad "不認得的參數要以 2 結束(rc=$rc)"
 
@@ -344,6 +349,13 @@ real "h" src/PurrdrCore/B.swift 1
 case " $(folders)" in *" build "*) ;; *) bad "失敗時要留下建置資料夾:$(folders)" ;; esac
 real "i" docs/a.md 0
 case " $(folders)" in *" build "*) ;; *) bad "沒有建置的驗證不該清建置資料夾:$(folders)" ;; esac
+# mutation:失敗也清掉的版本要被抓到。
+if sed_mutation "失敗也清建置資料夾" 's/^  if \[ "$failed" = 0 \]; then$/  if true; then/' "$tool" "$work/mut-clean.sh"; then
+  cp "$work/mut-clean.sh" "$repo/scripts/verify.sh"; g commit -qam m
+  real "j" src/PurrdrCore/B.swift 1
+  case " $(folders)" in *" build "*) bad "mutation 沒被擋下:失敗也清建置資料夾" ;; esac
+  cp "$tool" "$repo/scripts/verify.sh"; g commit -qam restore
+fi
 rm -rf "$repo/.derivedData"
 [ "$(sed -n 's/^ *-derivedDataPath \([^ ]*\) .*/\1/p' scripts/ui-test.sh)" = .derivedData/build ] || bad "ui-test.sh 要用同一個建置資料夾"
 

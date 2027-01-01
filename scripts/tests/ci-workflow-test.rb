@@ -1,25 +1,27 @@
 #!/usr/bin/env ruby
-# ci.yml 與 e2e-host-service.yml 的守門:以小型模擬器照 needs 與 if 實際推演每種情境,再用 mutation 確認守得住。
+# ci.yml、ci-integration.yml 與 e2e-host-service.yml 的守門:以小型模擬器照 needs 與 if 實際推演每種情境,再用 mutation 確認守得住。
 #   1. master 的必要檢查名稱都在,而且不會因為任何失敗而變成「略過」(GitHub 把略過的必要檢查當成通過)。
 #   2. 一個 run 任何時候最多占一台 runner:所有 job 依 needs 排成一條線,不用 matrix。
 #   3. ubuntu 先跑,沒通過就不排 Mac;Mac 檢查只在 ci-plan 明確說 false 時才略過。
+#   4. 會略過建置的 run 不屬於 ci.yml:發版與必要檢查只認得往 master 的完整 run。
 require "yaml"
 Dir.chdir(File.expand_path("../..", __dir__))
 
 CI = File.read(".github/workflows/ci.yml")
+TICKET = File.read(".github/workflows/ci-integration.yml")
 E2E = File.read(".github/workflows/e2e-host-service.yml")
 
 # master 分支保護的必要檢查(2027-01-02 以 gh api …/branches/master/protection 讀到);值是它代表的步驟 id。
 REQUIRED = {
   "Package 測試(swift test)" => "swift-test",
   "Package iOS 編譯與字串表" => "package-ios",
-  "App 編譯(xcodebuild build)" => "app",
+  "App 編譯(xcodebuild build)" => "app-build",
   "依賴方向(import check)" => "swift-test",
   "主機端同步檢查(sync-purrdr-host --check)" => "host-sync",
   "版本說明(CHANGELOG.md)" => "changelog",
 }.freeze
 E2E_NAME = "端到端(固定版本主機服務)"
-MAC_STEPS = %w[package-ios swift-test e2e app].freeze
+MAC_STEPS = %w[package-ios swift-test e2e app-build].freeze
 ALL = { "swift-test" => "true", "package-ios" => "true", "app-build" => "true" }.freeze
 
 # GitHub 運算式(只有 ==、!=、&&、||、!、括號、字串與點號取值)換成 Ruby 求值;沒有的值是空字串。
@@ -99,6 +101,8 @@ def ci_problems(text)
   doc = YAML.safe_load(text)
   jobs = doc["jobs"]
   problems = one_runner_problems(doc, "ci.yml")
+  # YAML 把沒加引號的 on 讀成 true。多一個過濾或少了 master,必要檢查就會停在等待;多了整合分支,略過的綠燈會被發版當成完整驗證。
+  problems << "ci.yml 的觸發條件不對:#{doc[true]}" unless doc[true] == { "pull_request" => { "branches" => ["master"] }, "workflow_call" => nil }
   ids = (REQUIRED.keys + [E2E_NAME]).to_h { |name| [name, jobs.select { |_, j| j["name"] == name }.keys] }
   ids.each { |name, found| problems << "檢查「#{name}」要剛好一個 job(#{found.size} 個)" unless found.size == 1 }
   return problems unless problems.empty?
@@ -177,6 +181,15 @@ def ci_problems(text)
   problems
 end
 
+def ticket_problems(text)
+  doc = YAML.safe_load(text)
+  problems = []
+  problems << "ci-integration.yml 只該由往整合分支的 PR 觸發" unless doc[true] == { "pull_request" => { "branches" => ["integration/**"] } }
+  job = { "name" => "整合分支", "uses" => "./.github/workflows/ci.yml" }
+  problems << "ci-integration.yml 只該原樣呼叫 ci.yml" unless doc["jobs"] == { "ci" => job }
+  problems
+end
+
 def e2e_problems(text)
   doc = YAML.safe_load(text)
   problems = one_runner_problems(doc, "e2e-host-service.yml")
@@ -189,7 +202,7 @@ def e2e_problems(text)
   problems
 end
 
-failures = ci_problems(CI) + e2e_problems(E2E)
+failures = ci_problems(CI) + ticket_problems(TICKET) + e2e_problems(E2E)
 
 mutate = lambda do |title, text, from, to, problems|
   changed = text.sub(from, to)
@@ -200,7 +213,7 @@ end
 if failures.empty?
   mutate.("必要檢查改名", CI, "name: App 編譯(xcodebuild build)", "name: App", :ci_problems)
   mutate.("回報不用 always()", CI, /always\(\) && (needs\.checks\.outputs\.app-build)/, '\1', :ci_problems)
-  mutate.("沒有結果當成通過", CI, "needs.mac.outputs.app != 'success'", "needs.mac.outputs.app == 'failure'", :ci_problems)
+  mutate.("沒有結果當成通過", CI, "needs.mac.outputs.app-build != 'success'", "needs.mac.outputs.app-build == 'failure'", :ci_problems)
   mutate.("Mac 不等 ubuntu", CI, /(  mac:\n.*?)    needs: checks\n/m, '\1', :ci_problems)
   mutate.("ubuntu 失敗仍跑 Mac", CI, /(  mac:\n.*?if: \$\{\{ )/m, '\1!cancelled() && ', :ci_problems)
   mutate.("app 編譯永遠略過", CI, "'success' && needs.checks.outputs.app-build != 'false'", "'success' && needs.checks.outputs.app-build == 'x'", :ci_problems)
@@ -208,6 +221,11 @@ if failures.empty?
   mutate.("判斷寫死目標分支", CI, "BASE_REF: ${{ github.base_ref }}", "BASE_REF: integration/x", :ci_problems)
   mutate.("端到端不在往 master 的 PR 跑", CI, "github.base_ref == 'master' }}", "github.base_ref == 'main' }}", :ci_problems)
   mutate.("結果回報同時跑", CI, "needs: [checks, mac, result-swift-test]", "needs: [checks, mac]", :ci_problems)
+  mutate.("往 master 的 PR 不觸發", CI, "branches: [master]", "branches: ['integration/**']", :ci_problems)
+  mutate.("略過的 run 屬於 ci.yml", CI, "branches: [master]", "branches: [master, 'integration/**']", :ci_problems)
+  mutate.("往 master 的 PR 依路徑觸發", CI, "branches: [master]", "branches: [master]\n    paths-ignore: ['docs/**']", :ci_problems)
+  mutate.("發版不能呼叫", CI, "  workflow_call:\n", "", :ci_problems)
+  mutate.("整合分支的 CI 也收 master", TICKET, "branches: ['integration/**']", "branches: [master, 'integration/**']", :ticket_problems)
   mutate.("主線與固定版本同時跑", E2E, "needs: [fake-herdr, pinned]", "needs: fake-herdr", :e2e_problems)
 end
 abort failures.uniq.map { |f| "FAIL: #{f}" }.join("\n") unless failures.empty?

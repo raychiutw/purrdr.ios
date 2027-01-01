@@ -36,6 +36,7 @@
 # (iOS 專用測試、日常組、完整組;經 /tmp/purrdr-uitest.lock 排隊,不與本次的建置同時)。
 # 建置資料夾:package iOS、app 與 UI 測試共用 .derivedData/build(相依套件只編一份),iOS 專用測試用 .derivedData/ios。
 # 有建置的驗證全部通過後清掉這兩個;有失敗就留著查,下次也能接著用。swift test 的 .build 不清。
+# 共用的代價:同一個 worktree 跑驗證時,不要另外單獨跑 scripts/ui-test.sh。
 # 環境變數:PURRDR_SIM_NAME(預設 iPhone 17)。測試用:VERIFY_RUNNER(以「$VERIFY_RUNNER <檢查>」取代實際指令)、
 # VERIFY_LOCK(鎖檔)、VERIFY_LOG_DIR(紀錄資料夾)、VERIFY_KILL_GRACE(中斷後等幾秒才 KILL)。
 set -euo pipefail

@@ -10,7 +10,7 @@ app 的連線程式碼(`HTTPSHostConnection` 等)在 CI 對**真的 `purrdr-host
 | 假 herdr 自測 | `scripts/e2e/test_fake_herdr.py` | `python3 -I scripts/e2e/test_fake_herdr.py`(socket 部分需要 Unix，Windows 請在 WSL 跑)。 |
 | 測試 harness | `tests/PurrdrCoreTests/RealHostService.swift` | 啟動假 herdr 與主機服務(`--port 0`、暫存的 `HOME` 與狀態資料夾)、以主機的 `pair` 指令換配對碼，再走 app 的 `HostServicePairing` 配對。 |
 | 端到端測試 | `tests/PurrdrCoreTests/RealHostServiceEndToEndTests.swift` | 列表、聊天(對話紀錄與送文字)、Pane 終端機、斷線續接、協定(版本與權杖)。 |
-| CI | `.github/workflows/e2e-host-service.yml` | `pinned`(PR，必過)、`mainline`(每日與手動，只回報)。 |
+| CI | `.github/workflows/e2e-host-service.yml` | `pinned`(手動)、`mainline`(每日與手動，只回報)；PR 的固定版本在 `ci.yml`(見「觸發時機」)。 |
 
 沒設 `PURRDR_HOST_SERVICE_BINARY` 時，端到端測試略過(一般的 `swift test` 不受影響)。E2E workflow 另設 `PURRDR_REQUIRE_HOST_SERVICE=1`，這時沒有執行檔就紅，不會被安靜略過。
 

@@ -1,9 +1,10 @@
 name: CI
 
 on:
-  # 往 master 與整合分支的 PR 跑;發版 workflow 以 workflow_call 呼叫。
+  # 往 master 的 PR 直接觸發,一律全跑:發版以「PR head 有成功的 ci.yml run」判斷能不能部署,這裡的 run 不能略過任何檢查。
+  # 往整合分支的 PR 由 ci-integration.yml、發版由 testflight-*.yml 以 workflow_call 呼叫。
   pull_request:
-    branches: [master, 'integration/**']
+    branches: [master]
   workflow_call:
 
 permissions:
@@ -17,7 +18,7 @@ concurrency:
 # mac job 跑在 xcode-27:GitHub 的 preview 映像(底層 macOS 27,預設 Xcode 27 / iOS 27 SDK)。
 # preview 不穩(排隊超過 30 分鐘、映像壞掉)時，把 runs-on 暫時退回 macos-26,並在 PR 記錄證據。
 jobs:
-  # 一次 run 任何時候最多占一台 runner:checks(ubuntu)→ mac → 有失敗才啟動的結果回報,前一個沒過就不排後面的。
+  # 一次 run 任何時候最多占一台 runner:checks(ubuntu)→ mac → 結果回報。checks 沒過就不排 mac;結果回報只在沒通過時啟動。
   # 這個順序、必要檢查的名稱與略過條件由 scripts/tests/ci-workflow-test.rb 守門。
   #
   # 不需要 Mac 的檢查都在這台依序跑;前面的失敗時後面的照跑,一次看到全部結果。
@@ -160,7 +161,7 @@ jobs:
       package-ios: ${{ steps.package-ios.outcome }}
       swift-test: ${{ steps.swift-test.outcome }}
       e2e: ${{ steps.e2e.outcome }}
-      app: ${{ steps.app.outcome }}
+      app-build: ${{ steps.app-build.outcome }}
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
 
@@ -250,7 +251,7 @@ jobs:
       # ── App 編譯 ──
       # CI 不做 UI 測試(太久);UI 測試在本機跑，只跑有修改到的類別(何時跑哪一組見 scripts/verify.sh 檔頭)。
       - name: App 編譯、零 warning
-        id: app
+        id: app-build
         if: ${{ !cancelled() && steps.metal.outcome == 'success' && needs.checks.outputs.app-build != 'false' }}
         timeout-minutes: 30
         run: |
@@ -270,7 +271,7 @@ jobs:
           test "$warnings" -eq 0
 
       - name: 上傳建置結果
-        if: ${{ !cancelled() && steps.app.outcome == 'failure' }}
+        if: ${{ !cancelled() && steps.app-build.outcome == 'failure' }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: Purrdr.xcresult
@@ -355,13 +356,13 @@ jobs:
   result-app:
     name: App 編譯(xcodebuild build)
     needs: [checks, mac, result-import-direction]
-    if: ${{ always() && needs.checks.outputs.app-build != 'false' && needs.mac.outputs.app != 'success' }}
+    if: ${{ always() && needs.checks.outputs.app-build != 'false' && needs.mac.outputs.app-build != 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - name: 回報沒有通過
         env:
-          OUTCOME: ${{ needs.mac.outputs.app }}
+          OUTCOME: ${{ needs.mac.outputs.app-build }}
         run: |
           echo "::error::結果:${OUTCOME:-沒有結果(前面的檢查沒過或 Mac 沒跑完)}"
           exit 1
