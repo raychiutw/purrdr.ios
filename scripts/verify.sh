@@ -34,6 +34,8 @@
 #
 # 執行:swift test 與腳本測試(含工作流程守門)同時跑,接著 package iOS 編譯、app 編譯,最後依序用模擬器
 # (iOS 專用測試、日常組、完整組;經 /tmp/purrdr-uitest.lock 排隊,不與本次的建置同時)。
+# 建置資料夾:package iOS、app 與 UI 測試共用 .derivedData/build(相依套件只編一份),iOS 專用測試用 .derivedData/ios。
+# 有建置的驗證全部通過後清掉這兩個;有失敗就留著查,下次也能接著用。swift test 的 .build 不清。
 # 環境變數:PURRDR_SIM_NAME(預設 iPhone 17)。測試用:VERIFY_RUNNER(以「$VERIFY_RUNNER <檢查>」取代實際指令)、
 # VERIFY_LOCK(鎖檔)、VERIFY_LOG_DIR(紀錄資料夾)、VERIFY_KILL_GRACE(中斷後等幾秒才 KILL)。
 set -euo pipefail
@@ -248,20 +250,20 @@ no_warnings() {
     [ "$count" = 0 ]
 }
 
-# 為模擬器編譯並要求零 warning。$1 是 $derived 底下的資料夾,其餘是 xcodebuild 的參數。
+# 為模擬器編譯並要求零 warning。$1 是 result bundle 的名稱,其餘是 xcodebuild 的參數。
 build_for_simulator() {
-  local folder="$derived/$1" result="$derived/$1/Build.xcresult"
+  local result="$derived/build/$1.xcresult"
   shift
   rm -rf "$result" &&
     xcodebuild build "$@" -destination 'generic/platform=iOS Simulator' \
-      -derivedDataPath "$folder" -resultBundlePath "$result" -skipPackagePluginValidation \
+      -derivedDataPath "$derived/build" -resultBundlePath "$result" -skipPackagePluginValidation \
       -clonedSourcePackagesDirPath "$spm" ARCHS=arm64 &&
     no_warnings "$result"
 }
 
 run_package_ios() {
   build_for_simulator package -scheme Purrdr-Package SWIFT_EMIT_LOC_STRINGS=YES &&
-    scripts/strings.sh check "$derived/package"
+    scripts/strings.sh check "$derived/build"
 }
 
 run_app_build() { build_for_simulator app -project src/App/Purrdr.xcodeproj -scheme Purrdr; }
@@ -385,7 +387,14 @@ EOF
   echo
   echo "結果:"
   printf '%s' "$summary"
-  if [ "$failed" = 0 ]; then echo "全部通過"; else echo "有檢查失敗"; fi
+  if [ "$failed" = 0 ]; then
+    echo "全部通過"
+    if [ -z "${VERIFY_RUNNER:-}" ]; then
+      case "$selected" in *" package-ios "*|*" app-build "*|*" ios-tests "*|*" ui-"*) rm -rf "$derived/build" "$derived/ios" ;; esac
+    fi
+  else
+    echo "有檢查失敗"
+  fi
   return "$failed"
 }
 

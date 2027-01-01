@@ -4,7 +4,7 @@
 #   scripts/ui-test.sh -testPlan Daily
 #   scripts/ui-test.sh -testPlan Full
 #   scripts/ui-test.sh -only-testing:PurrdrUITests/ConversationUITests/testComposerAndKeyboard
-# 沒有帶 -testPlan 時預設 Daily。環境變數:PURRDR_SIM_NAME(預設 iPhone 17)。
+# 建置資料夾與 scripts/verify.sh 共用(.derivedData/build)。沒有帶 -testPlan 時預設 Daily。環境變數:PURRDR_SIM_NAME(預設 iPhone 17)。
 #
 # 改了什麼、什麼時候要跑哪一組:用 scripts/verify.sh(規則寫在它的檔頭)。
 # 開發中只跑自己動到的類別(-only-testing:PurrdrUITests/<類別>)。
@@ -71,7 +71,7 @@ fi
 # pipefail:結束碼是 xcodebuild 的。NSUnbufferedIO:輸出接管線時也即時寫出,擷取才趕得上。
 NSUnbufferedIO=YES xcodebuild test -project src/App/Purrdr.xcodeproj -scheme Purrdr \
   -destination "platform=iOS Simulator,name=$sim" \
-  -derivedDataPath .derivedData -parallel-testing-enabled NO -disable-concurrent-destination-testing \
+  -derivedDataPath .derivedData/build -parallel-testing-enabled NO -disable-concurrent-destination-testing \
   -skipPackagePluginValidation -collect-test-diagnostics never \
   -clonedSourcePackagesDirPath ~/Library/Caches/purrdr-spm \
   "${args[@]}" 2>&1 | scripts/ui-hang-sample.sh "$udid" "${PURRDR_HANG_DIR:-.tdd-logs/ui-hang}"
