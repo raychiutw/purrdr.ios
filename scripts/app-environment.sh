@@ -3,7 +3,7 @@
 #
 # 用法:
 #   scripts/app-environment.sh <Debug|Release|Beta> [commit]   印出該設定的 PURRDR_APP_ENVIRONMENT 與 PURRDR_BACKEND_URL(各一行)
-#   scripts/app-environment.sh check-release [commit]     確認 Release 是 production 且後台網址不是 stage(CI 的 app-environment job)
+#   scripts/app-environment.sh check-release [commit]     確認 Release 是 production 且後台網址不是 stage(CI 的 checks job)
 #   scripts/app-environment.sh check-beta [commit]        確認 Beta 設定(ADR-0035)環境是 beta、網址是「未設定」占位(不是正式網址、也不是 stage:stage 網址只在建置時覆寫)
 #   scripts/app-environment.sh beta-settings              印出 beta build 要加在 xcodebuild 後面的設定(TestFlight 的 beta 流程用,#910)
 #

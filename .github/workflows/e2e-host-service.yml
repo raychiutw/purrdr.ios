@@ -18,6 +18,7 @@ concurrency:
   group: e2e-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# job 依序跑:假 herdr(ubuntu)先,沒過就不排 Mac;兩個 Mac job 不同時占兩台(scripts/tests/ci-workflow-test.rb 守門)。
 jobs:
   fake-herdr:
     name: 假 herdr 自測
@@ -32,6 +33,7 @@ jobs:
   # 固定版本:vendor/purrdr-host/VERSION 記的 host_service_version,取主機端 Release 的預編譯執行檔。
   pinned:
     name: 端到端(固定版本主機服務,手動)
+    needs: fake-herdr
     if: github.event_name == 'workflow_dispatch'
     runs-on: xcode-27
     timeout-minutes: 40
@@ -71,7 +73,9 @@ jobs:
   # 主機端主線:master 即時建置。不擋 PR(主線可能暫時領先 app 的同步副本);失敗代表該跑 scripts/sync-purrdr-host.sh 了。
   mainline:
     name: 端到端(主機端主線，只回報)
-    if: github.event_name != 'pull_request'
+    needs: [fake-herdr, pinned]
+    # 排程時 pinned 是略過的,所以不能用預設的 success()。
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && needs.fake-herdr.result == 'success' && (needs.pinned.result == 'success' || needs.pinned.result == 'skipped') }}
     runs-on: xcode-27
     timeout-minutes: 45
     steps:

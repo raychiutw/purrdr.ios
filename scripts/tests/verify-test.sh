@@ -71,6 +71,8 @@ out="$(table_mismatches "$tool")"
 $out"
 
 plan() { bash "$tool" --plan "$@" | cut -f1 | tr '\n' ' ' | sed 's/ $//'; }
+[ "$(printf 'src/PurrdrFeatures/A.swift\n' | plan --ci)" = "$S $P $A $I $D" ] || bad "--ci 要列出 app 編譯(CI 不跑日常組,不能由它代替)"
+[ "$(printf 'tests/PurrdrUITests/A.swift\n' | plan --ci)" = "$S $D" ] || bad "--ci 只改 UI 測試不必編 app"
 [ "$(: | plan)" = "" ] || bad "沒有改動不該有檢查"
 [ "$(printf 'src/PurrdrCore/A.swift\n' | plan --daily)" = "$S $P $I $D" ] || bad "核心加 --daily(app 編譯由日常組代替)"
 [ "$(: | plan --daily)" = "$D" ] || bad "--daily 要能手動加日常組"
