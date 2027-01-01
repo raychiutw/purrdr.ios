@@ -49,8 +49,9 @@ run() {
 }
 
 run "第一次就成功" upload 0 1 "" "0|** EXPORT SUCCEEDED **"
-run "逾時兩次後成功,間隔 60、120 秒" upload 0 3 "60 120" "70|The request timed out." "70|The network connection was lost." "0|ok"
-run "逾時三次就放棄,回傳 xcodebuild 的結束碼" check 70 3 "60 120" "70|The request timed out." "70|timed out" "70|timed out"
+run "逾時一次後成功,間隔 60 秒" upload 0 2 "60" "70|The request timed out." "0|ok"
+run "逾時兩次就放棄,回傳第二次 xcodebuild 的結束碼" check 71 2 "60" "70|The request timed out." "71|The network connection was lost." "0|ok"
+run "第一次逾時、第二次是其他錯誤也放棄" check 65 2 "60" "70|timed out" "65|error: No profiles for 'com.raychiu.purrdr' were found" "0|ok"
 run "不是連線問題的錯誤不重試" check 65 1 "" "65|error: No profiles for 'com.raychiu.purrdr' were found"
 run "上傳時 Apple 回重複上傳視為已送達" upload 0 1 "" "1|ITMS-90189: Redundant Binary Upload"
 run "簽章檢查匯出遇到重複上傳字樣不算成功" check 1 1 "" "1|ITMS-90189: Redundant Binary Upload"
