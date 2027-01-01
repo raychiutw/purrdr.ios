@@ -271,7 +271,7 @@ extension View {
 
 extension SubagentStop {
     /// 進度與結果的文字(也是 VoiceOver 公告)。
-    func title(agent: String, host: String) -> String {
+    func title(agent: String, host: String?) -> String {
         let task = request.name
         return switch outcome {
         case nil: String(localized: "Stopping “\(task)”…")
@@ -286,18 +286,26 @@ extension SubagentStop {
         case .unreadable?: String(localized: "The screen on your host couldn’t be read. Nothing was stopped.")
         case .conversationChanged?: String(localized: "The conversation changed. Nothing was stopped.")
         case .hostServiceOutdated?: String(localized: "Update the host service on your host to stop just one background agent. Nothing was stopped.")
-        case .readOnly?: SubagentStopLock.readOnly.reason(host: host)
+        case .readOnly?:
+            if let host {
+                String(localized: "This device can only watch \(host), so it can’t stop work. Nothing was stopped.")
+            } else {
+                String(localized: "This device can only watch the host, so it can’t stop work. Nothing was stopped.")
+            }
         case .refused?: String(localized: "It can’t be stopped from here right now. Nothing was stopped.")
         case .failed?: String(localized: "Couldn’t send Stop. Check the connection and try again.")
         }
     }
 
     /// 停完之後主機另外回報、使用者要知道的事。
-    func notes(host: String) -> [String] {
+    func notes(host: String?) -> [String] {
         var notes: [String] = []
         switch result?.leftovers.commands {
         case .count(let count)?: notes.append(StopPhase.shellsKeepRunning(count, host: host))
-        case .unknown?: notes.append(String(localized: "Background commands it started may still be running. Purrdr can’t stop them. Stop them on \(host)."))
+        case .unknown?:
+            notes.append(host.map {
+                String(localized: "Background commands it started may still be running. Purrdr can’t stop them. Stop them on \($0).")
+            } ?? String(localized: "Background commands it started may still be running. Purrdr can’t stop them. Stop them on your host."))
         case nil: break
         }
         if result?.leftovers.isLeftOnAgent == true {
@@ -308,16 +316,21 @@ extension SubagentStop {
         return notes
     }
 
-    func announcement(agent: String, host: String) -> String {
+    func announcement(agent: String, host: String?) -> String {
         ([title(agent: agent, host: host)] + notes(host: host)).joined(separator: " ")
     }
 }
 
 extension SubagentStopLock {
-    func reason(host: String) -> String {
-        return switch self {
+    func reason(host: String?) -> String {
+        switch self {
         case .stoppingAll: String(localized: "Wait until Stop finishes before stopping one background agent.")
-        case .readOnly: String(localized: "This device can only watch \(host), so it can’t stop work.")
+        case .readOnly:
+            if let host {
+                String(localized: "This device can only watch \(host), so it can’t stop work.")
+            } else {
+                String(localized: "This device can only watch the host, so it can’t stop work.")
+            }
         case .offline: String(localized: "Reconnect to stop a background agent.")
         case .needsAnswer: String(localized: "Answer the agent’s question before stopping a background agent.")
         }

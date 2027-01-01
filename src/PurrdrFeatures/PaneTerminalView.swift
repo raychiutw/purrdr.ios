@@ -869,7 +869,7 @@ struct TerminalScreen: UIViewRepresentable {
         }
         // 選取拷貝併回自動折行時的主機依據(#1745)。
         if let source = model as? any TerminalTextSelecting {
-            view.readHostText = { try? await source.readHostText() }
+            view.readHostText = { (try? await source.readHostText()) ?? nil }
         }
         handle.screen = screen
         // 畫面更新(含游標移動)後由 `rangeChanged` 通知，把輸入元件移到游標格子。
@@ -1512,25 +1512,98 @@ final class PurrdrTerminalView: TerminalView {
     var pasteboard = UIPasteboard.general
     /// 拷貝後等主機依據、改寫剪貼簿的工作(測試等它做完)。
     private(set) var copyRewrite: Task<Void, Never>?
+    /// 目前這個選取向主機讀的依據;選取改變或取消就丟掉,所以一定是選取之後讀的(#1745)。
+    private(set) var hostRead: SelectionHostRead?
+
+    /// 一次選取的主機讀取。
+    final class SelectionHostRead {
+        let start: Position
+        let end: Position
+        /// 回來了的主機文字。
+        fileprivate(set) var text: String?
+        fileprivate(set) var task: Task<Void, Never>?
+
+        init(start: Position, end: Position) {
+            self.start = start
+            self.end = end
+        }
+    }
+
+    private var orderedSelection: (start: Position, end: Position)? {
+        guard selection.active else { return nil }
+        return Position.compare(selection.start, selection.end) == .before
+            ? (selection.start, selection.end) : (selection.end, selection.start)
+    }
+
+    /// 選取跨兩列以上就先問主機,按「拷貝」時通常已經有結果,立刻貼上就是併好的。
+    /// 拖曳選取途中範圍一直變,放開(`selectionPanChanged`)才問。
+    private func refreshHostRead() {
+        guard let range = orderedSelection, range.start.row != range.end.row else { return discardHostRead() }
+        if let hostRead, hostRead.start == range.start, hostRead.end == range.end { return }
+        discardHostRead()
+        let isDragging = gestureRecognizers?.contains {
+            $0 is UIPanGestureRecognizer && $0 !== panGestureRecognizer && ($0.state == .began || $0.state == .changed)
+        } ?? false
+        guard !isDragging else { return }
+        hostRead = startHostRead(start: range.start, end: range.end)
+    }
+
+    private func startHostRead(start: Position, end: Position) -> SelectionHostRead? {
+        guard let readHostText else { return nil }
+        let read = SelectionHostRead(start: start, end: end)
+        read.task = Task { [weak read] in
+            let text = await readHostText()
+            guard !Task.isCancelled else { return }
+            read?.text = text
+        }
+        return read
+    }
+
+    private func discardHostRead() {
+        hostRead?.task?.cancel()
+        hostRead = nil
+    }
+
+    override func selectionChanged(source: Terminal) {
+        super.selectionChanged(source: source)
+        refreshHostRead()
+    }
+
+    /// SwiftTerm 的拖曳選取是加在這個視圖上的 pan 手勢:跟著它知道何時放開。
+    override func addGestureRecognizer(_ gestureRecognizer: UIGestureRecognizer) {
+        super.addGestureRecognizer(gestureRecognizer)
+        if gestureRecognizer is UIPanGestureRecognizer {
+            gestureRecognizer.addTarget(self, action: #selector(selectionPanChanged(_:)))
+        }
+    }
+
+    @objc func selectionPanChanged(_ gesture: UIPanGestureRecognizer) {
+        if gesture.state == .ended { refreshHostRead() }
+    }
 
     /// 拷貝選取(#1745):SwiftTerm 對沒有 `isWrapped` 的列一律補換行,所以不呼叫 `super.copy`(它直接寫系統剪貼簿)。
-    /// 先照模擬器知道的寫一次;主機的不折行文字回來、剪貼簿沒被別人改過,才換成併回後的。
+    /// 主機的依據已經回來就一次寫好;還沒回先照模擬器知道的寫,回來且剪貼簿沒被別人改過才換成併回後的。
     /// 主機沒回(讀取有連線層的請求期限)就留著已寫入的。
     override func copy(_ sender: Any?) {
-        guard selection.active else { return }
-        let (start, end) = Position.compare(selection.start, selection.end) == .before
-            ? (selection.start, selection.end) : (selection.end, selection.start)
-        let rows = getTerminal().softWrapRows(from: start, to: end)
+        guard let range = orderedSelection else { return }
+        let rows = getTerminal().softWrapRows(from: range.start, to: range.end)
+        // 先拿走這次的讀取,取消選取才不會把它丟掉。
+        var read = hostRead
+        hostRead = nil
         // 取消選取時 SwiftTerm 一併拿掉選取用的拖曳手勢。
         selection.selectNone()
+        copyRewrite?.cancel()
+        copyRewrite = nil
         let pasteboard = self.pasteboard
-        let text = TerminalSoftWrap.text(rows, hostText: "")
+        let text = TerminalSoftWrap.text(rows, hostText: read?.text)
         pasteboard.string = text
         let written = pasteboard.changeCount
-        copyRewrite?.cancel()
-        guard rows.count > 1, let readHostText else { return }
+        guard rows.count > 1, read?.text == nil else { return }
+        read = read ?? startHostRead(start: range.start, end: range.end)
+        guard let read else { return }
         copyRewrite = Task {
-            guard let hostText = await readHostText(), !Task.isCancelled, pasteboard.changeCount == written else { return }
+            await read.task?.value
+            guard let hostText = read.text, !Task.isCancelled, pasteboard.changeCount == written else { return }
             let joined = TerminalSoftWrap.text(rows, hostText: hostText)
             if joined != text { pasteboard.string = joined }
         }

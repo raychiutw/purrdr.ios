@@ -92,6 +92,22 @@ struct ConversationStopTests {
         #expect(model.acceptBackgroundStop() == nil)
     }
 
+    @Test("停全部送出後連線中斷:記下原因;之後的停止結果不沿用")
+    func backgroundConnectionLost() async {
+        let (connection, model) = await Self.working(AgentStopReport(outcome: .backgroundOnly, backgroundAgents: 1))
+        await model.stop()
+        await connection.stub(.agentStop, failure: HostServiceError.connectionLost)
+
+        await model.acceptBackgroundStop()?.value
+
+        #expect(model.stopPhase == .unconfirmed)
+        #expect(model.stopLostConnection)
+
+        await connection.stub(.agentStop, AgentStopReport(outcome: .stopped))
+        await model.stop()
+        #expect(!model.stopLostConnection)
+    }
+
     @Test("背景子代理讀不出畫面:說明沒有停任何東西,不顯示已停止、不送 Esc")
     func unreadableBackground() async {
         let (connection, model) = await Self.working(

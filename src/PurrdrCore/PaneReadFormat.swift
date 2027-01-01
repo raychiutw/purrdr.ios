@@ -6,4 +6,7 @@ public enum PaneReadFormat: Sendable, Equatable {
     case text
     /// 保留 ANSI 跳脫序列(SGR 顏色、dim 等)。
     case ansi
+
+    /// `pane.read` 要讀哪一份:「不折行」的格式同時決定讀最近的輸出(含歷史),其他格式讀目前畫面。
+    package var source: HostServiceProtocol.PaneReadSource { self == .unwrappedText ? .recentUnwrapped : .visible }
 }

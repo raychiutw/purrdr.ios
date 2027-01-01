@@ -20,7 +20,7 @@ public enum TerminalTextSource: Equatable, Sendable {
 public protocol TerminalTextSelecting: AnyObject {
     var textSource: TerminalTextSource { get }
     /// 主機的不折行文字:`textSource == .hostRead` 時就是整頁內容,`.localBuffer` 時是併回自動折行的依據。空字串是沒有。
-    func readHostText() async throws -> String
+    func readHostText() async throws -> String?
 }
 
 /// 「選取文字」頁的 model:依來源取得整份文字,頁面唯讀、可自由選取與複製。
@@ -47,14 +47,14 @@ public final class SelectableTextModel {
         case .localBuffer:
             // 先顯示本機的文字(離線、讀得慢也立刻有),主機的依據回來再併行。
             let rows = localRows()
-            text = TerminalSoftWrap.text(rows, hostText: "")
+            text = TerminalSoftWrap.text(rows, hostText: nil)
             isLoading = false
             if let hostText = try? await source.readHostText(), !hostText.isEmpty {
                 text = TerminalSoftWrap.text(rows, hostText: hostText)
             }
         case .hostRead:
             do {
-                text = try await source.readHostText()
+                text = try await source.readHostText() ?? ""
             } catch {
                 self.error = DisplayedError(error: error)
             }

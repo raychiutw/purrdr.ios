@@ -94,7 +94,8 @@ struct StopBar: View {
                     .foregroundStyle(.palette(.ink))
                 if !isCompact,
                    let detail = model.isStoppingSubagent
-                    ? String(localized: "Stopping one background agent…") : phase.detail(herdrPane: model.features.herdrPane, host: model.hostDisplayName) {
+                    ? String(localized: "Stopping one background agent…") : phase.detail(
+                        herdrPane: model.features.herdrPane, host: model.hostDisplayName, connectionLost: model.stopLostConnection) {
                     Text(verbatim: detail)
                         .foregroundStyle(.palette(.inkSecondary))
                 }
@@ -262,21 +263,33 @@ extension StopPhase {
         case .nothingRunning: String(localized: "Nothing to stop")
         case .backgroundStillRunning: String(localized: "Background agents didn’t stop")
         case .unreadable, .refused: String(localized: "Nothing was stopped")
-        case .requested: String(localized: "Stopping…")
+        case .requested: String(localized: "Stop requested")
         }
     }
 
     /// 背景指令主機停不掉,只能說有幾個。
-    static func shellsKeepRunning(_ count: Int, host: String) -> String {
-        String(localized: "Background commands still running: \(count). Purrdr can’t stop them. Stop them on \(host).")
+    static func shellsKeepRunning(_ count: Int, host: String?) -> String {
+        if count == 1 {
+            guard let host else {
+                return String(localized: "1 background command is still running. Purrdr can’t stop it. Stop it on your host.")
+            }
+            return String(localized: "1 background command is still running. Purrdr can’t stop it. Stop it on \(host).")
+        }
+        guard let host else {
+            return String(localized: "Background commands still running: \(count). Purrdr can’t stop them. Stop them on your host.")
+        }
+        return String(localized: "Background commands still running: \(count). Purrdr can’t stop them. Stop them on \(host).")
     }
 
-    func detail(herdrPane: Bool, host: String) -> String? {
-        switch self {
+    func detail(herdrPane: Bool, host: String?, connectionLost: Bool = false) -> String? {
+        return switch self {
         case .stopping, .stopped: nil
         case .stillWorking: String(localized: "Stop was sent, but the agent didn’t stop.")
         case .failed: String(localized: "Check the connection and try again.")
-        case .unconfirmed: String(localized: "Stop was sent, but the agent’s status couldn’t be read.")
+        case .unconfirmed:
+            connectionLost
+                ? String(localized: "The connection dropped before the host answered. The real status shows after it reconnects.")
+                : String(localized: "Stop was sent, but the agent’s status couldn’t be read.")
         case .needsAnswer: String(localized: "Nothing was interrupted. Answer its question instead.")
         case .forceQuitFailed: String(localized: "Check the connection and try again.")
         case .stoppedWithRemaining(_, let shells): shells > 0 ? Self.shellsKeepRunning(shells, host: host) : nil
@@ -287,7 +300,7 @@ extension StopPhase {
             // 沒有 herdr Pane 的對話由它的來源停止,背景工作會一起停、排隊的訊息暫停。
             herdrPane
                 ? String(localized: "Waiting for the agent to stop.")
-                : String(localized: "Waiting for the agent to stop. Background work stops too, and queued messages are paused.")
+                : String(localized: "Waiting for the agent to stop. Background work may stop too, and queued messages are paused.")
         case .refused: String(localized: "It can’t be stopped from here right now. Try again, or stop it on your host.")
         }
     }

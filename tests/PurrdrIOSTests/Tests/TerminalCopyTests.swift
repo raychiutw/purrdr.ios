@@ -74,5 +74,129 @@ struct TerminalCopyTests {
 
         #expect(view.pasteboard.string == "other")
     }
+
+    /// 記主機讀了幾次。
+    @MainActor
+    final class Host {
+        var reads = 0
+        var text: String? = TerminalCopyTests.command
+    }
+
+    /// 讀主機由 `host` 回應,並在設好讀取之後才選取(選取當下就要送出請求)。
+    static func selected(_ host: Host) -> PurrdrTerminalView {
+        let view = Self.view()
+        view.selection.selectNone()
+        view.readHostText = {
+            host.reads += 1
+            return host.text
+        }
+        view.selection.setSelection(start: Position(col: 0, row: 0), end: Position(col: command.count - 40, row: 1))
+        return view
+    }
+
+    @Test("選取跨兩列就先問主機;按「拷貝」時已有結果,當下寫進剪貼簿的就是併好的,不再問第二次")
+    func prefetchesOnSelection() async {
+        let host = Host()
+        let view = Self.selected(host)
+        defer { UIPasteboard.remove(withName: view.pasteboard.name) }
+        await view.hostRead?.task?.value
+        #expect(host.reads == 1)
+
+        view.copy(nil)
+
+        // 不等任何事:立刻貼上就要是併好的。
+        #expect(view.pasteboard.string == Self.command)
+        await view.copyRewrite?.value
+        #expect(host.reads == 1)
+    }
+
+    @Test("按「拷貝」時主機還沒回:先寫保留換行的,回來再改寫,不送第二個請求")
+    func waitsForInFlightRead() async {
+        let host = Host()
+        let view = Self.selected(host)
+        defer { UIPasteboard.remove(withName: view.pasteboard.name) }
+
+        // 讀取的 Task 還沒有機會執行。
+        view.copy(nil)
+        #expect(view.pasteboard.string == Self.command.prefix(40) + "\n" + Self.command.dropFirst(40))
+        await view.copyRewrite?.value
+
+        #expect(view.pasteboard.string == Self.command)
+        #expect(host.reads == 1)
+    }
+
+    @Test("單列選取不問主機;選取改變或取消時丟掉舊結果")
+    func discardsStaleRead() async {
+        let host = Host()
+        let view = Self.selected(host)
+        defer { UIPasteboard.remove(withName: view.pasteboard.name) }
+        let first = view.hostRead
+        await first?.task?.value
+
+        view.selection.setSelection(start: Position(col: 0, row: 0), end: Position(col: 5, row: 0))
+        #expect(view.hostRead == nil)
+
+        view.selection.setSelection(start: Position(col: 2, row: 0), end: Position(col: 5, row: 1))
+        #expect(view.hostRead !== first)
+        await view.hostRead?.task?.value
+        #expect(host.reads == 2)
+
+        view.selection.selectNone()
+        #expect(view.hostRead == nil)
+    }
+
+    /// 拖曳選取中途的手勢。
+    final class DraggingPan: UIPanGestureRecognizer {
+        var fakeState = UIGestureRecognizer.State.changed
+        override var state: UIGestureRecognizer.State {
+            get { fakeState }
+            set { fakeState = newValue }
+        }
+    }
+
+    @Test("拖曳選取途中不送請求,放開才送一次")
+    func readsAfterDragEnds() async {
+        let host = Host()
+        let view = Self.view()
+        defer { UIPasteboard.remove(withName: view.pasteboard.name) }
+        view.selection.selectNone()
+        view.readHostText = {
+            host.reads += 1
+            return host.text
+        }
+        let pan = DraggingPan()
+        view.addGestureRecognizer(pan)
+
+        view.selection.setSelection(start: Position(col: 0, row: 0), end: Position(col: 3, row: 1))
+        view.selection.setSelection(start: Position(col: 0, row: 0), end: Position(col: 9, row: 1))
+        #expect(view.hostRead == nil)
+
+        pan.fakeState = .ended
+        view.selectionPanChanged(pan)
+        await view.hostRead?.task?.value
+
+        #expect(host.reads == 1)
+    }
+
+    /// 記「捲到游標」被叫幾次(沒有 window scene 時它本身不會動)。
+    final class ScrollSpy: UITextView {
+        var scrolls = 0
+        override func scrollRangeToVisible(_ range: NSRange) { scrolls += 1 }
+    }
+
+    @Test("選取文字頁:第一次開啟捲到最底;主機結果回來更新文字時不動使用者的捲動位置")
+    func updatingTextKeepsScrollPosition() {
+        let view = ScrollSpy(frame: CGRect(x: 0, y: 0, width: 300, height: 200))
+        let lines = (0..<200).map { "line \($0)" }.joined(separator: "\n")
+        SelectableTextBody.show(lines, in: view)
+        #expect(view.scrolls == 1)
+        view.layoutIfNeeded()
+        view.contentOffset = CGPoint(x: 0, y: 100)
+
+        SelectableTextBody.show(lines + "\nmore", in: view)
+
+        #expect(view.scrolls == 1)
+        #expect(view.contentOffset.y == 100)
+    }
 }
 #endif

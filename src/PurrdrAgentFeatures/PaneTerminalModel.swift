@@ -170,11 +170,11 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
     }
 
     /// 向主機讀畫面時要的行數(herdr 最多給 1000 列)。
-    package static let hostReadLines = 2_000
+    package static let hostReadLines = 1_000
 
-    public func readHostText() async throws -> String {
+    public func readHostText() async throws -> String? {
         // 來源的終端機沒有 `pane.read`。
-        guard !isSourceTerminal else { return "" }
+        guard !isSourceTerminal else { return nil }
         return try await client.readScreenText(paneID: paneID, lines: Self.hostReadLines)
     }
 

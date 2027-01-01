@@ -22,7 +22,7 @@ struct TerminalTextSelectionTests {
 
         init(_ source: TerminalTextSource) { textSource = source }
 
-        func readHostText() async throws -> String {
+        func readHostText() async throws -> String? {
             hostReads += 1
             if let hostFailure { throw hostFailure }
             return hostText
@@ -126,11 +126,11 @@ struct SourceTerminalTextSelectionTests {
         let connection = FakeHostConnection()
         let model = PaneTerminalModel(client: PaneTerminalClient(connection: connection), paneID: "orca:1", title: "t", isSourceTerminal: true)
 
-        #expect(try await model.readHostText() == "")
+        #expect(try await model.readHostText() == nil)
         #expect(await connection.typedCalls.isEmpty)
     }
 
-    @Test("來源的終端機的「選取文字」走本機 buffer,主機依據是空的也不會變空白頁")
+    @Test("來源的終端機的「選取文字」走本機 buffer,沒有主機依據也不會變空白頁")
     func sourceTerminalSelectTextShowsLocalBuffer() async {
         let model = PaneTerminalModel(
             client: PaneTerminalClient(connection: FakeHostConnection()), paneID: "orca:1", title: "t", isSourceTerminal: true)

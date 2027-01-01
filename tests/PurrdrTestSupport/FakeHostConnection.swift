@@ -232,7 +232,7 @@ public actor FakeHostConnection: HostConnection {
     }
 
     public func readPaneScreen(paneID: String, lines: Int, format: PaneReadFormat) async throws -> String {
-        let call = "readPaneScreen \(paneID) \(lines) \(format == .ansi ? "ansi" : format == .unwrappedText ? "unwrapped" : "text")"
+        let call = "readPaneScreen \(paneID) \(lines) \(format == .ansi ? "ansi" : format.source == .recentUnwrapped ? "unwrapped" : "text")"
         if let screen = try await takeStub(.paneRead, as: String.self, call: call, params: ["pane_id": paneID, "lines": lines]) { return screen }
         typedCalls.append(call)
         throw FakeHostConnectionError.unexpectedRequest(call)

@@ -1144,6 +1144,28 @@
         }
       }
     },
+    "1 background command is still running. Purrdr can’t stop it. Stop it on %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還有 1 個背景指令在執行。Purrdr 停不了它。請在 %@ 上停止。"
+          }
+        }
+      }
+    },
+    "1 background command is still running. Purrdr can’t stop it. Stop it on your host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還有 1 個背景指令在執行。Purrdr 停不了它。請在主機上停止。"
+          }
+        }
+      }
+    },
     "1 day" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3235,6 +3257,17 @@
         }
       }
     },
+    "Background commands it started may still be running. Purrdr can’t stop them. Stop them on your host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它開的背景指令可能還在跑。Purrdr 停不了它。請在主機上停止。"
+          }
+        }
+      }
+    },
     "Background commands still running: %lld. Purrdr can’t stop them. Stop them on %@." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3242,6 +3275,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "還有 %lld 個背景指令在執行。Purrdr 停不了它。請在 %@ 上停止。"
+          }
+        }
+      }
+    },
+    "Background commands still running: %lld. Purrdr can’t stop them. Stop them on your host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還有 %lld 個背景指令在執行。Purrdr 停不了它。請在主機上停止。"
           }
         }
       }
@@ -19754,6 +19798,17 @@
         }
       }
     },
+    "Stop requested" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已要求停止"
+          }
+        }
+      }
+    },
     "Stop was sent, but still running: %lld." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -21155,6 +21210,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "連線中斷了"
+          }
+        }
+      }
+    },
+    "The connection dropped before the host answered. The real status shows after it reconnects." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連線在主機回覆前中斷了。重新連上後會顯示實際的狀態。"
           }
         }
       }
@@ -23289,6 +23355,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台裝置在 %@ 只能看，不能停止工作。"
+          }
+        }
+      }
+    },
+    "This device can only watch %@, so it can’t stop work. Nothing was stopped." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台裝置在 %@ 只能看，不能停止工作。沒有停任何一個。"
+          }
+        }
+      }
+    },
+    "This device can only watch the host, so it can’t stop work." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台裝置在主機只能看，不能停止工作。"
+          }
+        }
+      }
+    },
+    "This device can only watch the host, so it can’t stop work. Nothing was stopped." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台裝置在主機只能看，不能停止工作。沒有停任何一個。"
           }
         }
       }
@@ -27441,13 +27540,13 @@
         }
       }
     },
-    "Waiting for the agent to stop. Background work stops too, and queued messages are paused." : {
+    "Waiting for the agent to stop. Background work may stop too, and queued messages are paused." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在等待 Agent 停止。背景工作也會一起停下，排隊中的訊息會暫停。"
+            "value" : "正在等待 Agent 停止。背景工作也可能一起停下，排隊中的訊息會暫停。"
           }
         }
       }

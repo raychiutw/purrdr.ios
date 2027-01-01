@@ -34,7 +34,7 @@ struct TerminalCopyWrappedTests {
             }
         }
 
-        func copied(hostText: String, from: Position? = nil, to: Position? = nil) -> String {
+        func copied(hostText: String?, from: Position? = nil, to: Position? = nil) -> String {
             TerminalSoftWrap.text(terminal.softWrapRows(from: from, to: to), hostText: hostText)
         }
     }
@@ -94,7 +94,7 @@ struct TerminalCopyWrappedTests {
         screen.play("30x30")
         let top = screen.terminal.buffer.yDisp
 
-        let text = screen.copied(hostText: "", from: Position(col: 0, row: top), to: Position(col: 30, row: top + 29))
+        let text = screen.copied(hostText: nil, from: Position(col: 0, row: top), to: Position(col: 30, row: top + 29))
 
         #expect(text.contains("\nnext\n"))
     }
@@ -104,7 +104,7 @@ struct TerminalCopyWrappedTests {
         let screen = Screen()
         screen.play("40x24")
 
-        let text = screen.copied(hostText: "", from: Position(col: 0, row: 2), to: Position(col: 12, row: 3))
+        let text = screen.copied(hostText: nil, from: Position(col: 0, row: 2), to: Position(col: 12, row: 3))
 
         #expect(text == "claude --resume 0123abcd-4567-89ef-0123-\n456789abcdef")
     }
@@ -114,7 +114,7 @@ struct TerminalCopyWrappedTests {
         let screen = Screen()
         screen.feed("echo " + String(repeating: "a", count: 50) + "\r\n" + String(repeating: "x", count: 39) + "中文\r\nnext")
 
-        #expect(screen.copied(hostText: "") == "echo " + String(repeating: "a", count: 50) + "\n" + String(repeating: "x", count: 39) + "中文\nnext")
+        #expect(screen.copied(hostText: nil) == "echo " + String(repeating: "a", count: 50) + "\n" + String(repeating: "x", count: 39) + "中文\nnext")
     }
 
     @Test("來源的終端機:整畫面重畫(逐列清除再寫)後的原始輸出照樣併行")
@@ -124,7 +124,7 @@ struct TerminalCopyWrappedTests {
         let repaint = Data(("\u{1B}[1;1H\u{1B}[2Knext\u{1B}[2;1H\u{1B}[2Kls\u{1B}[3;1H" + String(repeating: "b", count: 12)).utf8)
         screen.terminal.feed(byteArray: Array(PaneTerminalModel.emulatorBytes(of: repaint, isFull: true)))
 
-        #expect(screen.copied(hostText: "") == "next\nls\n" + String(repeating: "b", count: 12))
+        #expect(screen.copied(hostText: nil) == "next\nls\n" + String(repeating: "b", count: 12))
     }
 
     @Test("往上捲的歷史:重播裡硬換行的折行列,有主機依據就併回")
