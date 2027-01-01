@@ -48,7 +48,7 @@ struct HerdrWireClient: Sendable {
 
     /// `readPane` 的 herdr NDJSON 實作。
     func readPane(paneID: String, lines: Int, format: PaneReadFormat) async throws -> String {
-        let params = PaneReadParams(paneID: paneID, source: "visible", lines: lines, format: format == .ansi ? "ansi" : nil)
+        let params = PaneReadParams(paneID: paneID, source: format == .unwrappedText ? "recent_unwrapped" : "visible", lines: lines, format: format == .ansi ? "ansi" : nil)
         let result = try await request(method: "pane.read", params: params, as: PaneReadResult.self)
         return result.read.text
     }

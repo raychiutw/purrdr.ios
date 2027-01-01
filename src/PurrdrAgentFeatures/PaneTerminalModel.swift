@@ -34,6 +34,14 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
     package static let scrollbackLines = 10_000
     /// 重播內容前先重設模擬器(RIS):重連時畫面還留著上一段連線的內容與 scrollback,重播是完整的歷史,不能疊上去。
     package static let replayReset = Data([0x1B, 0x63])
+    /// 整畫面 frame 之前先清掉畫面(`CSI H`、`CSI J`)。frame 逐列定位重寫,不會清掉模擬器的折行記號(`isWrapped`),
+    /// 改字級或旋轉重排留下的舊記號會讓拷貝把兩行接成一行(#1745)。
+    package nonisolated static let fullFrameReset = Data("\u{1B}[H\u{1B}[J".utf8)
+
+    /// 一則 frame 實際餵給模擬器的 bytes。
+    package nonisolated static func emulatorBytes(of bytes: Data, isFull: Bool) -> Data {
+        isFull ? fullFrameReset + bytes : bytes
+    }
 
     public private(set) var status: Status = .waitingForSize
     /// 鎖定中的黏著修飾鍵。
@@ -161,11 +169,13 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
         TerminalTextSource.resolve(replayRecognized: isLocalScrollback || isSourceTerminal)
     }
 
-    /// 退回主機讀畫面時要的行數(只含主機當下保存的最近內容)。
+    /// 向主機讀畫面時要的行數(herdr 最多給 1000 列)。
     package static let hostReadLines = 2_000
 
     public func readHostText() async throws -> String {
-        try await client.readScreenText(paneID: paneID, lines: Self.hostReadLines)
+        // 來源的終端機沒有 `pane.read`。
+        guard !isSourceTerminal else { return "" }
+        return try await client.readScreenText(paneID: paneID, lines: Self.hostReadLines)
     }
 
     public func attachReplayRenderer(_ renderer: @escaping (TerminalReplay) -> Void) {
@@ -727,7 +737,7 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
             } else if wasElsewhere, !isResizedElsewhere {
                 catchUpResize()
             }
-            render(Output(grid: grid(columns: frame.columns, rows: frame.rows), bytes: frame.bytes))
+            render(Output(grid: grid(columns: frame.columns, rows: frame.rows), bytes: Self.emulatorBytes(of: frame.bytes, isFull: frame.full)))
         case .closed(let reason):
             noteUnknown(reason)
             endedWithUnknownReason = reason == .unknown
