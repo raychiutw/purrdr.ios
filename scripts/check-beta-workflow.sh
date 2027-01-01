@@ -1,5 +1,5 @@
 #!/bin/sh
-# 守住 beta build workflow 的結構(#910、ADR-0026);CI 的 app-environment job 與本機都能跑。
+# 守住 beta build workflow 的結構(#910、ADR-0026);CI 的 checks job 與本機都能跑。
 # 用法:scripts/check-beta-workflow.sh [workflow 路徑]
 set -eu
 cd "$(dirname "$0")/.."

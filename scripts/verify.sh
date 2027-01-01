@@ -6,7 +6,8 @@
 #                 找不到唯一答案就要求指定
 #   --daily       加跑 UI 日常組(只改核心,但行為會經 Demo 或假主機出現在畫面上時用)
 #   --full        加跑 UI 日常組與完整組(整合分支的票全部做完時,以及往 master 的 PR 前)
-#   scripts/verify.sh --plan [--daily] [--full]   從 stdin 讀檔案清單,只印「檢查<TAB>原因」(決定規則本身,測試用)
+#   scripts/verify.sh --plan [--daily] [--full] [--ci]   從 stdin 讀檔案清單,只印「檢查<TAB>原因」(決定規則本身;測試與 scripts/ci-plan.sh 用)
+#                 --ci:CI 不跑 UI 測試,所以有日常組時仍列出 app 編譯
 # 改動的檔案含未提交與未追蹤的。任一檢查失敗就以 1 結束(其餘照跑完);用法錯誤是 2。紀錄在 .tdd-logs/verify/。
 #
 # 規則(取聯集:一個檔案命中幾條就跑幾條的全部;沒有任何位置規則認得的檔案全跑;完整組只有 --full):
@@ -33,6 +34,9 @@
 #
 # 執行:swift test 與腳本測試(含工作流程守門)同時跑,接著 package iOS 編譯、app 編譯,最後依序用模擬器
 # (iOS 專用測試、日常組、完整組;經 /tmp/purrdr-uitest.lock 排隊,不與本次的建置同時)。
+# 建置資料夾:package iOS、app 與 UI 測試共用 .derivedData/build(相依套件只編一份),iOS 專用測試用 .derivedData/ios。
+# 有建置的驗證全部通過後清掉這兩個;有失敗就留著查,下次也能接著用。swift test 的 .build 不清。
+# 共用的代價:同一個 worktree 跑驗證時,不要另外單獨跑 scripts/ui-test.sh。
 # 環境變數:PURRDR_SIM_NAME(預設 iPhone 17)。測試用:VERIFY_RUNNER(以「$VERIFY_RUNNER <檢查>」取代實際指令)、
 # VERIFY_LOCK(鎖檔)、VERIFY_LOG_DIR(紀錄資料夾)、VERIFY_KILL_GRACE(中斷後等幾秒才 KILL)。
 set -euo pipefail
@@ -110,9 +114,9 @@ ui_link_targets() {
   done
 }
 
-# stdin 讀檔案清單,依 all_checks 的順序印「檢查<TAB>原因」。引數:daily(0/1) full(0/1)。
+# stdin 讀檔案清單,依 all_checks 的順序印「檢查<TAB>原因」。引數:daily(0/1) full(0/1) ci(0/1)。
 plan() {
-  local daily="$1" full="$2" file check need var links daily_reason=""
+  local daily="$1" full="$2" ci="$3" file check need var links daily_reason=""
   links="
 $(ui_link_targets)
 "
@@ -143,8 +147,8 @@ $(ui_link_targets)
         if [ -z "$reason" ] && [ "$full" = 1 ]; then reason="--full(完整組不含日常組的測試)"; fi ;;
       ui-full) if [ "$full" = 1 ]; then reason="--full"; fi ;;
     esac
-    # 跑日常組本來就會建置 app。
-    if [ "$check" = app-build ] && [ -n "$daily_reason" ]; then continue; fi
+    # 跑日常組本來就會建置 app(CI 不跑日常組,所以不省)。
+    if [ "$ci" = 0 ] && [ "$check" = app-build ] && [ -n "$daily_reason" ]; then continue; fi
     if [ -n "$reason" ]; then printf '%s\t%s\n' "$check" "$reason"; fi
   done
 }
@@ -247,20 +251,20 @@ no_warnings() {
     [ "$count" = 0 ]
 }
 
-# 為模擬器編譯並要求零 warning。$1 是 $derived 底下的資料夾,其餘是 xcodebuild 的參數。
+# 為模擬器編譯並要求零 warning。$1 是 result bundle 的名稱,其餘是 xcodebuild 的參數。
 build_for_simulator() {
-  local folder="$derived/$1" result="$derived/$1/Build.xcresult"
+  local result="$derived/build/$1.xcresult"
   shift
   rm -rf "$result" &&
     xcodebuild build "$@" -destination 'generic/platform=iOS Simulator' \
-      -derivedDataPath "$folder" -resultBundlePath "$result" -skipPackagePluginValidation \
+      -derivedDataPath "$derived/build" -resultBundlePath "$result" -skipPackagePluginValidation \
       -clonedSourcePackagesDirPath "$spm" ARCHS=arm64 &&
     no_warnings "$result"
 }
 
 run_package_ios() {
   build_for_simulator package -scheme Purrdr-Package SWIFT_EMIT_LOC_STRINGS=YES &&
-    scripts/strings.sh check "$derived/package"
+    scripts/strings.sh check "$derived/build"
 }
 
 run_app_build() { build_for_simulator app -project src/App/Purrdr.xcodeproj -scheme Purrdr; }
@@ -317,7 +321,7 @@ interrupt() {
 }
 
 main() {
-  local base="" list=0 daily=0 full=0 plan_only=0
+  local base="" list=0 daily=0 full=0 plan_only=0 ci=0
   while [ $# -gt 0 ]; do
     case "$1" in
       --base) [ $# -ge 2 ] && [ -n "$2" ] || die "--base 要接 ref"; base="$2"; shift ;;
@@ -325,12 +329,14 @@ main() {
       --daily) daily=1 ;;
       --full) full=1 ;;
       --plan) plan_only=1 ;;
+      --ci) ci=1 ;;
       -h|--help) sed -n '/^set -euo/q;2,$p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
       *) die "不認得的參數 $1(--help 看用法)" ;;
     esac
     shift
   done
-  if [ "$plan_only" = 1 ]; then plan "$daily" "$full"; return; fi
+  if [ "$plan_only" = 1 ]; then plan "$daily" "$full" "$ci"; return; fi
+  [ "$ci" = 0 ] || die "--ci 只能搭配 --plan"
 
   cd "$(dirname "$0")/.."
   local mb files planned count=0
@@ -341,7 +347,7 @@ main() {
   fi
   files="$(changed_files "$mb")" || die "讀不到與基準的差異"
   [ -z "$files" ] || count="$(printf '%s\n' "$files" | sort -u | wc -l | tr -d ' ')"
-  planned="$(printf '%s\n' "$files" | sort -u | plan "$daily" "$full")"
+  planned="$(printf '%s\n' "$files" | sort -u | plan "$daily" "$full" 0)"
 
   echo "基準 $(git log -1 --format='%h %s' "$mb"),改動 $count 個檔案(含未提交與未追蹤)"
   if [ -z "$planned" ]; then
@@ -382,7 +388,14 @@ EOF
   echo
   echo "結果:"
   printf '%s' "$summary"
-  if [ "$failed" = 0 ]; then echo "全部通過"; else echo "有檢查失敗"; fi
+  if [ "$failed" = 0 ]; then
+    echo "全部通過"
+    if [ -z "${VERIFY_RUNNER:-}" ]; then
+      case "$selected" in *" package-ios "*|*" app-build "*|*" ios-tests "*|*" ui-"*) rm -rf "$derived/build" "$derived/ios" ;; esac
+    fi
+  else
+    echo "有檢查失敗"
+  fi
   return "$failed"
 }
 

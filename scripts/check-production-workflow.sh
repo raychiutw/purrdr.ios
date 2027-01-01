@@ -1,5 +1,5 @@
 #!/bin/sh
-# 守住正式 build workflow 的結構(#911、ADR-0026);CI 的 app-environment job 與本機都能跑。
+# 守住正式 build workflow 的結構(#911、ADR-0026);CI 的 checks job 與本機都能跑。
 # 用法:scripts/check-production-workflow.sh [workflow 路徑]
 # 這些都是「少了就會讓上架版出事」的條件。
 set -eu

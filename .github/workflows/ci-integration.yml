@@ -1,0 +1,18 @@
+name: CI(往整合分支)
+
+# 往整合分支的 PR 也跑 ci.yml,但依路徑略過用不到的建置(scripts/ci-plan.sh)。
+# 獨立一個 workflow 是為了讓「略過後的綠燈」不會被當成完整驗證(scripts/tests/ci-workflow-test.rb 守門):
+#   - 發版以「PR head 有成功的 ci.yml run」判斷能不能部署,這裡的 run 不屬於 ci.yml,查不到。
+#   - master 的必要檢查以名稱認,這裡的名稱前面多了呼叫端的 job 名稱,不算數。
+# PR 的目標從整合分支改成 master 時不會自動重跑,必要檢查會停在等待:關閉再重開 PR,或再推一個 commit。
+on:
+  pull_request:
+    branches: ['integration/**']
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: 整合分支
+    uses: ./.github/workflows/ci.yml

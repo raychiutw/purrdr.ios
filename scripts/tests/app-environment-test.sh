@@ -1,6 +1,6 @@
 #!/bin/sh
 # scripts/app-environment.sh 與 scripts/scan-archive-for-stage.sh 的守門測試(#882)。
-# 本機與 CI 的 app-environment job 都跑:sh scripts/tests/app-environment-test.sh
+# 本機與 CI 的 checks job 都跑:sh scripts/tests/app-environment-test.sh
 # 每個案例都要「該過的過、該擋的擋」,所以是用 mutation 驗證守門有效:把 Release 改成 stage 網址或 beta 必須轉紅。
 set -u
 cd "$(dirname "$0")/../.."

@@ -10,7 +10,7 @@ app 的連線程式碼(`HTTPSHostConnection` 等)在 CI 對**真的 `purrdr-host
 | 假 herdr 自測 | `scripts/e2e/test_fake_herdr.py` | `python3 -I scripts/e2e/test_fake_herdr.py`(socket 部分需要 Unix，Windows 請在 WSL 跑)。 |
 | 測試 harness | `tests/PurrdrCoreTests/RealHostService.swift` | 啟動假 herdr 與主機服務(`--port 0`、暫存的 `HOME` 與狀態資料夾)、以主機的 `pair` 指令換配對碼，再走 app 的 `HostServicePairing` 配對。 |
 | 端到端測試 | `tests/PurrdrCoreTests/RealHostServiceEndToEndTests.swift` | 列表、聊天(對話紀錄與送文字)、Pane 終端機、斷線續接、協定(版本與權杖)。 |
-| CI | `.github/workflows/e2e-host-service.yml` | `pinned`(PR，必過)、`mainline`(每日與手動，只回報)。 |
+| CI | `.github/workflows/e2e-host-service.yml` | `pinned`(手動)、`mainline`(每日與手動，只回報)；PR 的固定版本在 `ci.yml`(見「觸發時機」)。 |
 
 沒設 `PURRDR_HOST_SERVICE_BINARY` 時，端到端測試略過(一般的 `swift test` 不受影響)。E2E workflow 另設 `PURRDR_REQUIRE_HOST_SERVICE=1`，這時沒有執行檔就紅，不會被安靜略過。
 
@@ -27,7 +27,7 @@ swift test --filter RealHostServiceEndToEndTests
 
 ## 觸發時機
 
-- PR 的固定版本端到端在 `ci.yml` 的 `mac` job 跑,只對**往 `master` 的 PR**:所有 Mac 檢查在同一台主機依序做,只排一次隊,端到端直接用單元測試編好的測試。各項結果由 `mac-result` 以原本的檢查名稱回報。`e2e-host-service.yml` 留著假 herdr 自測、手動的固定版本與每日的主機端主線(見 raychiutw/purrdr.host#305)。
+- PR 的固定版本端到端在 `ci.yml` 的 `mac` job 跑,只對**往 `master` 的 PR**:所有 Mac 檢查在同一台主機依序做,只排一次隊,端到端直接用單元測試編好的測試。沒通過時由 `result-e2e` 以原本的檢查名稱回報失敗(通過時略過)。`e2e-host-service.yml` 留著假 herdr 自測、手動的固定版本與每日的主機端主線(見 raychiutw/purrdr.host#305)。
 - **E2E 目前不是 `master` 的 required check**(master 分支保護的 required checks 只有 CI 的六項)。若日後改為 required,被 `branches` 過濾而跳過的 workflow 不會回報 check,在 required 下會停在 Pending,擋住往整合分支的 PR;屆時要另外處理(例如改成永遠觸發、在 job 層以條件跳過)。參考:[Troubleshooting required status checks](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/collaborating-on-repositories-with-code-quality-features/troubleshooting-required-status-checks)。
 
 ## 主機端版本策略

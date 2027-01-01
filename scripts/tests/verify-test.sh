@@ -71,6 +71,8 @@ out="$(table_mismatches "$tool")"
 $out"
 
 plan() { bash "$tool" --plan "$@" | cut -f1 | tr '\n' ' ' | sed 's/ $//'; }
+[ "$(printf 'src/PurrdrFeatures/A.swift\n' | plan --ci)" = "$S $P $A $I $D" ] || bad "--ci 要列出 app 編譯(CI 不跑日常組,不能由它代替)"
+[ "$(printf 'tests/PurrdrUITests/A.swift\n' | plan --ci)" = "$S $D" ] || bad "--ci 只改 UI 測試不必編 app"
 [ "$(: | plan)" = "" ] || bad "沒有改動不該有檢查"
 [ "$(printf 'src/PurrdrCore/A.swift\n' | plan --daily)" = "$S $P $I $D" ] || bad "核心加 --daily(app 編譯由日常組代替)"
 [ "$(: | plan --daily)" = "$D" ] || bad "--daily 要能手動加日常組"
@@ -135,6 +137,9 @@ mut "文件不跑 swift test" 's/add "守門測試會讀的文件" swift-test/ad
 mut "不認得的檔案不全跑" 's/add "不認得的檔案,全跑" .*/add "x" swift-test ;;/'
 mut "CI 不跑工作流程守門" 's/add "CI 與工作流程" script-tests workflow-guards/add "CI 與工作流程" script-tests/'
 mut "UI 測試不跑日常組" 's/add "UI 測試" swift-test ui-daily/add "UI 測試" swift-test/'
+if sed_mutation "--ci 也用日常組代替 app 編譯" 's/\[ "$ci" = 0 \] && //' "$tool" "$mroot/scripts/mut.sh"; then
+  printf 'src/PurrdrFeatures/A.swift\n' | bash "$mroot/scripts/mut.sh" --plan --ci | grep -q "^$A" && bad "mutation 沒被擋下:--ci 也用日常組代替 app 編譯"
+fi
 mut "啟動旗標規則被拿掉" 's/\*LaunchFlag\*)/*NoSuchFlag*)/'
 mut "符號連結規則被拿掉" 's/add "編進 UI 測試的符號連結"/: "x"/'
 
@@ -223,6 +228,8 @@ rc=0; out="$(list)" || rc=$?
 [ "$rc" = 2 ] && echo "$out" | grep -q -- "--base" || bad "算不出基準時要以 2 結束並要求 --base(rc=$rc):$out"
 rc=0; out="$(list --base no-such-ref)" || rc=$?
 [ "$rc" = 2 ] || bad "無效的 --base 要以 2 結束(rc=$rc)"
+rc=0; out="$(list --ci)" || rc=$?
+[ "$rc" = 2 ] || bad "--ci 沒搭配 --plan 要以 2 結束(rc=$rc)"
 rc=0; out="$(list --nope)" || rc=$?
 [ "$rc" = 2 ] || bad "不認得的參數要以 2 結束(rc=$rc)"
 
@@ -279,6 +286,9 @@ cat > "$bin/fake" <<'F'
 #!/bin/sh
 echo "$(basename "$0") $*" >> "$FAKE_LOG"
 case "$(basename "$0")" in
+  xcodebuild)
+    # 像真的一樣留下建置產物,才驗得到清理。
+    while [ $# -gt 0 ]; do [ "$1" != -derivedDataPath ] || mkdir -p "$2/Build"; shift; done ;;
   xcrun) printf '{"warningCount":%s,"warnings":[]}' "${FAKE_WARNINGS:-0}" ;;
   lockf) shift; exec "$@" ;;
 esac
@@ -296,6 +306,7 @@ real() {
     bash "$repo/scripts/verify.sh" --base HEAD ${4:-} > "$work/out" 2>&1 || rc=$?
 }
 echo keep > "$repo/tests/PurrdrIOSTests/.keep"
+echo .derivedData/ > "$repo/.gitignore"
 g add -A; g commit -qm fakes
 mkdir -p "$repo/src/PurrdrDesign"
 real "a" src/PurrdrDesign/A.swift 0
@@ -303,7 +314,7 @@ real "a" src/PurrdrDesign/A.swift 0
 [ "$rc" = 1 ] || bad "缺 ui-test.sh 要失敗(rc=$rc)"
 grep -q "^swift test$" "$work/calls" || bad "沒跑 swift test"
 grep -q "^xcodebuild build -scheme Purrdr-Package .*ARCHS=arm64" "$work/calls" || bad "package iOS 要只編 arm64:$(cat "$work/calls")"
-grep -q "^strings check .derivedData/package$" "$work/calls" || bad "沒跑 strings.sh check"
+grep -q "^strings check .derivedData/build$" "$work/calls" || bad "沒跑 strings.sh check"
 grep -q "^lockf $work/lock xcodebuild test -scheme PurrdrIOSTests-Package" "$work/calls" || bad "iOS 專用測試要經鎖"
 grep -q "通過.*package iOS" "$work/out" || bad "零 warning 要通過:$(cat "$work/out")"
 real "a" src/PurrdrDesign/A.swift 2
@@ -325,6 +336,28 @@ real "d" src/PurrdrCore/B.swift 0 --full
 grep -qx "ui-test -testPlan Daily" "$work/calls" || bad "--full 沒呼叫 -testPlan Daily:$(cat "$work/calls")"
 grep -qx "ui-test -testPlan Full" "$work/calls" || bad "--full 沒呼叫 -testPlan Full:$(cat "$work/calls")"
 grep -q "^xcodebuild build -project" "$work/calls" && bad "有日常組就不該重複編 app"
+
+# 建置資料夾:package、app 與 UI 測試共用一份;全部通過後清掉,失敗時留著查,沒用到它的時候不碰。
+folders() { find "$repo/.derivedData" -mindepth 1 -maxdepth 1 2>/dev/null | sed 's|.*/||' | sort | tr '\n' ' '; }
+rm -rf "$repo/.derivedData"; mkdir -p "$repo/.derivedData/other"
+real "g" src/PurrdrCore/B.swift 0
+[ "$rc" = 0 ] || bad "建置都通過要以 0 結束(rc=$rc):$(cat "$work/out")"
+used="$(grep '^xcodebuild build' "$work/calls" | sed 's/.*-derivedDataPath \([^ ]*\).*/\1/' | sort -u)"
+[ "$used" = .derivedData/build ] || bad "package 與 app 要共用 .derivedData/build:$used"
+[ "$(folders)" = "other " ] || bad "全部通過後只清自己的建置資料夾:$(folders)"
+real "h" src/PurrdrCore/B.swift 1
+case " $(folders)" in *" build "*) ;; *) bad "失敗時要留下建置資料夾:$(folders)" ;; esac
+real "i" docs/a.md 0
+case " $(folders)" in *" build "*) ;; *) bad "沒有建置的驗證不該清建置資料夾:$(folders)" ;; esac
+# mutation:失敗也清掉的版本要被抓到。
+if sed_mutation "失敗也清建置資料夾" 's/^  if \[ "$failed" = 0 \]; then$/  if true; then/' "$tool" "$work/mut-clean.sh"; then
+  cp "$work/mut-clean.sh" "$repo/scripts/verify.sh"; g commit -qam m
+  real "j" src/PurrdrCore/B.swift 1
+  case " $(folders)" in *" build "*) bad "mutation 沒被擋下:失敗也清建置資料夾" ;; esac
+  cp "$tool" "$repo/scripts/verify.sh"; g commit -qam restore
+fi
+rm -rf "$repo/.derivedData"
+[ "$(sed -n 's/^ *-derivedDataPath \([^ ]*\) .*/\1/p' scripts/ui-test.sh)" = .derivedData/build ] || bad "ui-test.sh 要用同一個建置資料夾"
 
 # mutation:--full 沒叫 Full、app 編譯不看 warning。
 if sed_mutation "--full 沒叫完整組" 's/-testPlan Full ;;/-testPlan Daily ;;/' "$tool" "$work/mut-full.sh"; then

@@ -3,7 +3,7 @@
 # 用法:scripts/export-with-retry.sh <check|upload> <xcodebuild -exportArchive 的參數…>
 #   check :上傳前的簽章檢查匯出(destination export)
 #   upload:正式上傳;Apple 回「重複上傳」視為已送達(重跑時前一次其實已上傳成功)
-# 只有連線類錯誤才重試,最多 3 次,間隔 60、120 秒;其他錯誤立刻以 xcodebuild 的結束碼失敗。
+# 只有連線類錯誤才重試,共 2 次,間隔 60 秒;其他錯誤立刻以 xcodebuild 的結束碼失敗。
 # 測試用:XCODEBUILD、SLEEP 換成假的執行檔(scripts/tests/export-with-retry-test.sh)。
 set -euo pipefail
 
@@ -25,14 +25,13 @@ while :; do
     echo "::warning::Apple 已經收到這個 build(重複上傳),直接等 TestFlight 可測試"
     exit 0
   fi
-  if [ "$attempt" -ge 3 ]; then
+  if [ "$attempt" -ge 2 ]; then
     exit "$status"
   fi
   if ! grep -qiE 'timed out|network connection was lost|could not connect|internet connection appears to be offline|service unavailable|temporarily unavailable|connection reset|connection refused' "$log"; then
     exit "$status"
   fi
-  delay=$((attempt * 60))
-  echo "::warning::exportArchive 連線逾時(第 $attempt 次),$delay 秒後重試"
-  "$sleep_cmd" "$delay"
+  echo "::warning::exportArchive 連線逾時(第 $attempt 次),60 秒後重試"
+  "$sleep_cmd" 60
   attempt=$((attempt + 1))
 done

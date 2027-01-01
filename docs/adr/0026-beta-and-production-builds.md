@@ -8,7 +8,7 @@
 - **同一個 bundle id、同一個 App Store Connect app**,以建置設定分環境:build setting `PURRDR_APP_ENVIRONMENT`(`beta`／`production`)與 `PURRDR_BACKEND_URL`,經 Info.plist 的 `PurrdrAppEnvironment`、`PurrdrBackendURL` 進 app,只在 app 入口(`BackendConfiguration`)讀一次,轉成 `AppBackend`(Features)。做法比照 `PURRDR_PLUS_ENABLED`(#676)。
 - **預設是正式**:專案裡 Debug 與 Release 都是 production;beta 只在建置 beta build 時以命令列覆寫(`scripts/app-environment.sh beta-settings` 印出設定,流程在 #910)。沒寫、沒被取代、非 https 一律退回正式網址,漏了覆寫只會連到正式後台,不會讓正式版連到 stage。
 - **stage 網址不進原始碼與正式 build**:它只出現在 `scripts/app-environment.sh`(beta 覆寫用),所以正式 build 的 Info.plist 與執行檔沒有它。
-- **守門**:CI 的 `app-environment` job 確認 Release 是 production 且網址不是 stage(`scripts/app-environment.sh check-release`,守門本身由 `scripts/tests/app-environment-test.sh` 的 mutation 案例驗證);正式 build archive 後以 `scripts/scan-archive-for-stage.sh` 掃 Info.plist 與整個 app,含 stage 網址就失敗(接線在 #911)。
+- **守門**:CI 的 `checks` job 確認 Release 是 production 且網址不是 stage(`scripts/app-environment.sh check-release`,守門本身由 `scripts/tests/app-environment-test.sh` 的 mutation 案例驗證);正式 build archive 後以 `scripts/scan-archive-for-stage.sh` 掃 Info.plist 與整個 app,含 stage 網址就失敗(接線在 #911)。
 - **後台由 app 環境決定**:`push.install` 傳給主機的後台 endpoint(`PushSettings.endpoint`)跟著環境;主機服務照 app 傳入的 endpoint 送。
 - **APNs 兩個環境都是 production**(TestFlight 與 App Store 都是 production APNs;`PushSettings.environment` 只看 DEBUG,不隨 beta／正式變動)。本票只確認、不改。
 - **beta build 只發 TestFlight;上架的 build 另外建置**,不拿同一個 build 送審,送審前正式 build 要另外在 TestFlight 驗一次。beta 在 master 合併後自動出,正式 build 只在使用者下令時手動觸發。
