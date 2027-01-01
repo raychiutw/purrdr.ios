@@ -48,6 +48,9 @@ public enum Fixtures {
         return data
     }
 
+    /// 自動折行的 frame 與 herdr 自己的不折行文字(`Fixtures/terminal-wrap/<名稱>`,herdr 0.9.5,#1745)。
+    public static func terminalWrap(_ name: String) -> Data { file("terminal-wrap/\(name)") }
+
     /// 中繼握手測試向量(purrdr.host 的 `fixtures/relay-handshake/vectors.json` 原樣複本,#979;來源見 `Fixtures/README.md`)。
     public static func relayHandshakeVectors() -> Data { file("relay-handshake/vectors.json") }
     /// 中繼接回與序號補送測試向量(purrdr.host 的 `fixtures/relay-resume/vectors.json` 原樣複本,#982;來源見 `Fixtures/README.md`)。

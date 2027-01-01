@@ -1,0 +1,12 @@
+$ echo claude --resume 0123abcd-4567-89ef-0123-456789abcdef
+claude --resume 0123abcd-4567-89ef-0123-456789abcdef
+$ printf '%040d\nnext\n' 7; h; h
+0000000000000000000000000000000000000007
+next
+────────────────────────────────────────
+────────────────────────────────────────
+$ printf 'x%.0s' {1..39}; echo '中文字'
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx中文字
+$ printf 'y%.0s' {1..39}; echo ' z'
+yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy z
+$

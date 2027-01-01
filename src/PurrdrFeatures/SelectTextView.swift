@@ -57,7 +57,8 @@ private struct SelectableTextBody: UIViewRepresentable {
     }
 
     func updateUIView(_ view: UITextView, context: Context) {
-        guard view.text != text else { return }
+        // 使用者正在選取時不換掉內容(主機依據晚到)。
+        guard view.text != text, view.selectedRange.length == 0 else { return }
         view.text = text
         // 最新的內容在最底:開啟時捲到底。
         let length = (text as NSString).length
