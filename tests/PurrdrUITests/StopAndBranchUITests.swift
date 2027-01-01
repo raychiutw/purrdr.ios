@@ -30,7 +30,7 @@ final class StopAndBranchUITests: XCTestCase {
         stop.tap()
         let confirm = app.buttons["stopBar.stopBackground.confirm"].firstMatch
         XCTAssertTrue(confirm.waitUntilExists(timeout: 10), "只剩背景子代理時沒有先問")
-        XCTAssertTrue(app.staticTexts["Stop 2 background subagents?"].exists, "確認沒有說幾個")
+        XCTAssertTrue(app.staticTexts["Stop 2 background agents?"].exists, "確認沒有說幾個")
         confirm.tap()
 
         let result = app.element("stopBar.result")

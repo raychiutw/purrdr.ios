@@ -578,6 +578,17 @@
         }
       }
     },
+    "%lld background agents" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 個背景子 Agent"
+          }
+        }
+      }
+    },
     "%lld comments" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -983,17 +994,6 @@
         }
       }
     },
-    "%lld subagents" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld 個子 Agent"
-          }
-        }
-      }
-    },
     "%lld tool calls" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1133,6 +1133,17 @@
         }
       }
     },
+    "1 background agent" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 個背景子 Agent"
+          }
+        }
+      }
+    },
     "1 day" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1184,17 +1195,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 個步驟"
-          }
-        }
-      }
-    },
-    "1 subagent" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 個子 Agent"
           }
         }
       }
@@ -2652,13 +2652,13 @@
         }
       }
     },
-    "Answer the agent’s question before stopping a subagent." : {
+    "Answer the agent’s question before stopping a background agent." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "先回答 Agent 的問題，才能停止子 Agent。"
+            "value" : "先回答 Agent 的問題，才能停止背景子 Agent。"
           }
         }
       }
@@ -3213,46 +3213,35 @@
         }
       }
     },
-    "Background commands it started are still running: %lld" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "它開的背景指令還在跑：%lld 個"
-          }
-        }
-      }
-    },
-    "Background commands it started aren’t stopped and may still be running." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "它開的背景指令沒有跟著停，可能還在跑。"
-          }
-        }
-      }
-    },
-    "Background commands still running: %lld. Stop them on your host." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "還有 %lld 個背景指令在執行。請在主機上停止。"
-          }
-        }
-      }
-    },
-    "Background subagents didn’t stop" : {
+    "Background agents didn’t stop" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "背景子 Agent 沒有停下來"
+          }
+        }
+      }
+    },
+    "Background commands it started may still be running. Purrdr can’t stop them. Stop them on %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它開的背景指令可能還在跑。Purrdr 停不了它。請在 %@ 上停止。"
+          }
+        }
+      }
+    },
+    "Background commands still running: %lld. Purrdr can’t stop them. Stop them on %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還有 %lld 個背景指令在執行。Purrdr 停不了它。請在 %@ 上停止。"
           }
         }
       }
@@ -5926,6 +5915,17 @@
         }
       }
     },
+    "Couldn’t confirm whether “%@” stopped. Check the list or your host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法確認「%@」是否已停止。請看清單，或到主機上確認。"
+          }
+        }
+      }
+    },
     "Couldn’t confirm your last answer got through. If it’s still waiting, you can answer again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5933,17 +5933,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法確認上次的回答有沒有送到。如果它還在等，可以再回答一次。"
-          }
-        }
-      }
-    },
-    "Couldn’t confirm “%@” stopped. Check the list or your host." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法確認「%@」停了沒。請看清單，或到主機上確認。"
           }
         }
       }
@@ -6729,13 +6718,13 @@
         }
       }
     },
-    "Couldn’t tell which subagent is “%@”. Nothing was stopped." : {
+    "Couldn’t tell which background agent is “%@”. Nothing was stopped." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "分不出哪一個是「%@」，沒有停任何一個。"
+            "value" : "分不出哪一個背景子 Agent 是「%@」，沒有停任何一個。"
           }
         }
       }
@@ -14095,13 +14084,13 @@
         }
       }
     },
-    "Only this subagent is stopped. The chat and other subagents keep running." : {
+    "Only this background agent stops. The chat and other work continue, and files it already changed stay as they are." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "只停這一個子 Agent。聊天和其他子 Agent 照常執行。"
+            "value" : "只會停止這個背景子 Agent。聊天和其他工作會繼續，它已經改過的檔案會留著。"
           }
         }
       }
@@ -16733,13 +16722,13 @@
         }
       }
     },
-    "Reconnect to stop a subagent." : {
+    "Reconnect to stop a background agent." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "重新連上後才能停止子 Agent。"
+            "value" : "重新連上後才能停止背景子 Agent。"
           }
         }
       }
@@ -18781,7 +18770,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "顯示背景 Agent"
+            "value" : "顯示背景子 Agent"
           }
         }
       }
@@ -19710,17 +19699,6 @@
         }
       }
     },
-    "Still running: %lld. Try again, or check your host." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "還有 %lld 個在執行。請再試一次，或到主機上查看。"
-          }
-        }
-      }
-    },
     "Stop" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19743,7 +19721,7 @@
         }
       }
     },
-    "Stop %lld background subagents?" : {
+    "Stop %lld background agents?" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
@@ -19754,7 +19732,7 @@
         }
       }
     },
-    "Stop 1 background subagent?" : {
+    "Stop 1 background agent?" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
@@ -19765,46 +19743,24 @@
         }
       }
     },
-    "Stop Subagent" : {
+    "Stop All Subagents…" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "停止子 Agent"
+            "value" : "停止全部子 Agent…"
           }
         }
       }
     },
-    "Stop Subagents" : {
+    "Stop was sent, but still running: %lld." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "停止子 Agent"
-          }
-        }
-      }
-    },
-    "Stop Subagents…" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "停止子 Agent…"
-          }
-        }
-      }
-    },
-    "Stop requested" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已要求停止"
+            "value" : "已送出停止，但還有 %lld 個在執行。"
           }
         }
       }
@@ -19864,6 +19820,17 @@
         }
       }
     },
+    "Stopped, but background agents are still running" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已停止，但背景子 Agent 還在執行"
+          }
+        }
+      }
+    },
     "Stopped, but background commands are still running" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19875,24 +19842,13 @@
         }
       }
     },
-    "Stopped, but background subagents are still running" : {
+    "Stopping one background agent…" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已停止，但背景子 Agent 還在執行"
-          }
-        }
-      }
-    },
-    "Stopping one subagent…" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在停止一個子 Agent…"
+            "value" : "正在停止一個背景子 Agent…"
           }
         }
       }
@@ -22908,13 +22864,13 @@
         }
       }
     },
-    "This agent can’t stop just one subagent. Nothing was stopped." : {
+    "This agent can’t stop just one background agent. Nothing was stopped." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這種 Agent 不能只停一個子 Agent。什麼都沒停。"
+            "value" : "這種 Agent 不能只停一個背景子 Agent。什麼都沒停。"
           }
         }
       }
@@ -23326,6 +23282,17 @@
         }
       }
     },
+    "This device can only watch %@, so it can’t stop work." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台裝置在 %@ 只能看，不能停止工作。"
+          }
+        }
+      }
+    },
     "This device can’t change the host. These switches only affect this phone." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -23509,28 +23476,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這支裝置以唯讀方式配對，只能看這個畫面，不能輸入。"
-          }
-        }
-      }
-    },
-    "This device is read-only, so it can’t stop subagents." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這台裝置是唯讀的，無法停止子 Agent。"
-          }
-        }
-      }
-    },
-    "This device is read-only. Nothing was stopped." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這支裝置是唯讀的。什麼都沒停。"
           }
         }
       }
@@ -26715,13 +26660,13 @@
         }
       }
     },
-    "Update the host service on your host to stop just one subagent. Nothing was stopped." : {
+    "Update the host service on your host to stop just one background agent. Nothing was stopped." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "請先更新主機上的主機服務，才能只停一個子 Agent。什麼都沒停。"
+            "value" : "請先更新主機上的主機服務，才能只停一個背景子 Agent。什麼都沒停。"
           }
         }
       }
@@ -27397,13 +27342,13 @@
         }
       }
     },
-    "Wait until Stop finishes before stopping one subagent." : {
+    "Wait until Stop finishes before stopping one background agent." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "停止完成後才能單獨停一個子 Agent。"
+            "value" : "停止完成後才能單獨停一個背景子 Agent。"
           }
         }
       }
@@ -27496,13 +27441,13 @@
         }
       }
     },
-    "Waiting for the agent to stop. Background work may stop too, and queued messages are paused." : {
+    "Waiting for the agent to stop. Background work stops too, and queued messages are paused." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在等待 Agent 停止。背景工作也可能一起停下，排隊中的訊息會暫停。"
+            "value" : "正在等待 Agent 停止。背景工作也會一起停下，排隊中的訊息會暫停。"
           }
         }
       }
@@ -28505,13 +28450,13 @@
         }
       }
     },
-    "Your host may still be showing this subagent. In the terminal, use %@ to switch back before you send a message." : {
+    "Your host may still be showing this background agent. In the terminal, use %@ to switch back before you send a message." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "主機可能還停在這個子 Agent 的畫面。送訊息前，請在終端機用 %@ 切回。"
+            "value" : "主機可能還停在這個背景子 Agent 的畫面。送訊息前，請在終端機用 %@ 切回。"
           }
         }
       }

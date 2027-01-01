@@ -3028,6 +3028,9 @@ public final class ConversationModel {
         suggestionEpoch += 1
     }
 
+    /// 主機的顯示名稱:停止的說明要寫出是哪一台(#1744)。
+    public var hostDisplayName: String { hostName() ?? "" }
+
     // MARK: - 標題列(#44)
 
     /// 標題列(#270):workspace 名稱、狀態與主機名。
