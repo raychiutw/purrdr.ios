@@ -67,7 +67,7 @@
     {
       "id": "swift-nio",
       "name": "SwiftNIO",
-      "version": "2.105.2",
+      "version": "2.106.1",
       "license": "Apache-2.0",
       "sourceURL": "https://github.com/apple/swift-nio",
       "licenseFile": "ThirdParty/swift-nio.LICENSE",
@@ -79,7 +79,7 @@
     {
       "id": "swift-nio-ssh",
       "name": "SwiftNIO SSH",
-      "version": "0.15.2",
+      "version": "0.15.5",
       "license": "Apache-2.0",
       "sourceURL": "https://github.com/apple/swift-nio-ssh",
       "licenseFile": "ThirdParty/swift-nio-ssh.LICENSE",
@@ -103,7 +103,7 @@
     {
       "id": "swift-asn1",
       "name": "SwiftASN1",
-      "version": "1.7.5",
+      "version": "1.8.1",
       "license": "Apache-2.0",
       "sourceURL": "https://github.com/apple/swift-asn1",
       "licenseFile": "ThirdParty/swift-asn1.LICENSE",
@@ -127,7 +127,7 @@
     {
       "id": "swift-collections",
       "name": "Swift Collections",
-      "version": "1.7.7",
+      "version": "1.7.8",
       "license": "Apache-2.0",
       "sourceURL": "https://github.com/apple/swift-collections",
       "licenseFile": "ThirdParty/swift-collections.LICENSE",
@@ -139,7 +139,7 @@
     {
       "id": "swift-system",
       "name": "Swift System",
-      "version": "1.9.0",
+      "version": "1.9.1",
       "license": "Apache-2.0",
       "sourceURL": "https://github.com/apple/swift-system",
       "licenseFile": "ThirdParty/swift-system.LICENSE",
