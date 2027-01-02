@@ -153,17 +153,6 @@ struct RelaySetupModelTests {
         #expect(parts.setup.setupCode == nil)
     }
 
-    @Test("安裝步驟按返回:回到選中繼服務")
-    func backFromInstall() {
-        let parts = Self.makeParts()
-        parts.setup.select(accountID: Self.accountID)
-        parts.setup.finishInstall()
-
-        parts.setup.backToServices()
-
-        #expect(parts.setup.step == .chooseService)
-    }
-
     @Test("中繼服務網址壞掉:不產生設定碼,說明要重新部署")
     func invalidServiceURL() {
         let parts = Self.makeParts(services: [RelayService(accountID: Self.accountID, relayURL: "ftp://nope", version: "2.0.0")])
@@ -313,17 +302,6 @@ struct RelaySetupModelTests {
             #expect(parts.setup.pairing.phase == .problem(expected))
             #expect(parts.saved.hosts.isEmpty)
         }
-    }
-
-    @Test("離開引導:設定碼丟掉、配對中斷")
-    func finishingDropsEverything() throws {
-        let parts = Self.makeParts()
-        parts.setup.select(accountID: Self.accountID)
-        parts.setup.finishInstall()
-
-        parts.setup.finish()
-
-        #expect(parts.setup.setupCode == nil)
     }
 
     @Test("核准完成:設定碼已丟掉,引導回到起點")

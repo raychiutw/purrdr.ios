@@ -25,7 +25,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: 假 herdr 的測試
         run: python3 -I scripts/e2e/test_fake_herdr.py
@@ -37,8 +37,11 @@ jobs:
     if: github.event_name == 'workflow_dispatch'
     runs-on: xcode-27
     timeout-minutes: 40
+    # 與 ci.yml 的 mac job 同一版 Xcode(測試與上傳一致;scripts/tests/ci-workflow-test.rb 守門)。
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: 取固定版本的主機服務
         id: binary
@@ -78,11 +81,14 @@ jobs:
     if: ${{ !cancelled() && github.event_name != 'pull_request' && needs.fake-herdr.result == 'success' && (needs.pinned.result == 'success' || needs.pinned.result == 'skipped') }}
     runs-on: xcode-27
     timeout-minutes: 45
+    # 與 ci.yml 的 mac job 同一版 Xcode(測試與上傳一致;scripts/tests/ci-workflow-test.rb 守門)。
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: 取主機端主線
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: raychiutw/purrdr.host
           path: purrdr.host

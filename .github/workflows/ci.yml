@@ -15,8 +15,11 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-# mac job 跑在 xcode-27:GitHub 的 preview 映像(底層 macOS 27,預設 Xcode 27 / iOS 27 SDK)。
-# preview 不穩(排隊超過 30 分鐘、映像壞掉)時，把 runs-on 暫時退回 macos-26,並在 PR 記錄證據。
+# mac job 跑在 xcode-27 映像(底層 macOS 27),以 DEVELOPER_DIR 指定映像上最高的正式版 Xcode,不吃映像預設值(20261216.0451 預設 27.1)。
+# 27.2(27B52)是正式版;同一份映像的 Xcode_27.3.app 列為 RC(27C47),而且因 CoreSimulator 問題可能被移除(actions/runner-images#15551),不採用。
+# 換版時 ci、e2e、beta、正式版一起改
+# (scripts/tests/ci-workflow-test.rb 守門);映像拿掉這一版時 xcodebuild 會直接失敗。
+# 映像清單:https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md
 jobs:
   # 一次 run 任何時候最多占一台 runner:checks(ubuntu)→ mac → 結果回報。checks 沒過就不排 mac;結果回報只在沒通過時啟動。
   # 這個順序、必要檢查的名稱與略過條件由 scripts/tests/ci-workflow-test.rb 守門。
@@ -34,7 +37,7 @@ jobs:
       changelog: ${{ steps.changelog.outcome }}
     steps:
       # 完整歷史與 tag:plan 要比對合併 commit 的 parent,版本號比對要數 beta tag 之後的 commit。
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           fetch-tags: true
@@ -157,13 +160,15 @@ jobs:
     if: ${{ needs.checks.outputs.swift-test != 'false' || needs.checks.outputs.package-ios != 'false' || needs.checks.outputs.app-build != 'false' }}
     runs-on: xcode-27
     timeout-minutes: 120
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     outputs:
       package-ios: ${{ steps.package-ios.outcome }}
       swift-test: ${{ steps.swift-test.outcome }}
       e2e: ${{ steps.e2e.outcome }}
       app-build: ${{ steps.app-build.outcome }}
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # SwiftUI 模組版本：同一版 Swift 編譯器分不出 SDK 27.0／27.1,`canImport(SwiftUI, _version:)` 以它判斷(PaneTerminalView)。
       - name: 工具鏈版本
@@ -272,7 +277,7 @@ jobs:
 
       - name: 上傳建置結果
         if: ${{ !cancelled() && steps.app-build.outcome == 'failure' }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Purrdr.xcresult
           path: .derivedData/app/Purrdr.xcresult

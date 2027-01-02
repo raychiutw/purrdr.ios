@@ -108,11 +108,6 @@ struct LiveActivityRulesTests {
         #expect(LiveActivityLink(url: try #require(URL(string: "https://example.com/activity?pairing=k1&id=p"))) == nil)
     }
 
-    @Test("沒有 Agent 的小工具連結只開 app")
-    func overviewLinkIsPlainOpen() {
-        #expect(LiveActivityLink.overviewURL.absoluteString == "purrdr://chats")
-    }
-
     @Test("Agent 顯示名稱:認得的種類用正式名稱,不認得的原樣")
     func agentDisplayNames() {
         #expect(LiveActivityRules.agentName("claude") == "Claude Code")

@@ -335,7 +335,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ========================================================================
-SwiftNIO 2.105.2
+SwiftNIO 2.106.1
 License: Apache-2.0
 Source: https://github.com/apple/swift-nio
 ========================================================================
@@ -683,7 +683,7 @@ OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-SwiftNIO SSH 0.15.2
+SwiftNIO SSH 0.15.5
 License: Apache-2.0
 Source: https://github.com/apple/swift-nio-ssh
 ========================================================================
@@ -891,7 +891,7 @@ Apache License
    limitations under the License.
 
 ========================================================================
-Swift Crypto 4.5.2
+Swift Crypto 5.4.0
 License: Apache-2.0
 Source: https://github.com/apple/swift-crypto
 ========================================================================
@@ -1147,7 +1147,7 @@ This product contains a derivation of various files from SwiftNIO.
     * https://github.com/apple/swift-nio
 
 ========================================================================
-SwiftASN1 1.7.5
+SwiftASN1 1.8.1
 License: Apache-2.0
 Source: https://github.com/apple/swift-asn1
 ========================================================================
@@ -1623,7 +1623,7 @@ Apache License
     otherwise be required by Sections 4(a), 4(b) and 4(d) of the License.
 
 ========================================================================
-Swift Collections 1.7.7
+Swift Collections 1.7.8
 License: Apache-2.0
 Source: https://github.com/apple/swift-collections
 ========================================================================
@@ -1841,7 +1841,7 @@ Apache License
     otherwise be required by Sections 4(a), 4(b) and 4(d) of the License.
 
 ========================================================================
-Swift System 1.9.0
+Swift System 1.9.1
 License: Apache-2.0
 Source: https://github.com/apple/swift-system
 ========================================================================
@@ -2059,7 +2059,7 @@ Apache License
     otherwise be required by Sections 4(a), 4(b) and 4(d) of the License.
 
 ========================================================================
-SwiftTerm 1.19.0
+SwiftTerm 1.21.0
 License: MIT
 Source: https://github.com/migueldeicaza/SwiftTerm
 ========================================================================

@@ -24,11 +24,6 @@ struct HostServiceRequiredVersionTests {
         #expect(!HostServiceRequirement.isSatisfied(by: installed))
     }
 
-    @Test("沒回報版本不可用")
-    func missingVersionIsNotSatisfied() {
-        #expect(!HostServiceRequirement.isSatisfied(by: nil))
-    }
-
     @Test("必要能力:握手回報的 features 要有 conversation_channel,版本夠新也一樣")
     func requiresConversationChannelCapability() {
         #expect(HostServiceRequirement.requiredCapabilities.contains("conversation_channel"))

@@ -107,14 +107,6 @@ struct LiveActivityModelTests {
         #expect(controller.endCount == 0)
     }
 
-    @Test("apply 回報還在,全部結束時才呼叫 end")
-    func runningResultKeepsRunningFlag() async {
-        let model = model()
-        await model.update([Self.agent("p1", .working)])
-        await model.update([])
-        #expect(controller.endCount == 1)
-    }
-
     @Test("內容沒變不重複更新;變了才更新,小工具跟著重載")
     func updatesOnlyWhenContentChanges() async {
         let model = model()

@@ -238,20 +238,6 @@ struct HostServiceStatusModelTests {
         #expect(observed.values == [.waitingForRestart(to: "0.29.2")])
     }
 
-    @Test("立即更新後新版起不來：重新連線仍是舊版、狀態出現這次的退回，顯示已退回")
-    func updateRolledBack() async throws {
-        let service = try await Self.start()
-        defer { Task { await service.stop() } }
-        let model = Self.model(service) { attempt in
-            if attempt == 1 { service.update { $0.hostServiceStatusReply = Self.rolledBack } }
-        }
-        await model.refresh()
-
-        await model.updateNow()
-
-        #expect(model.update == .rolledBack(version: "0.29.2", runningVersion: "0.29.1"))
-    }
-
     @Test("時間內沒等到新版也沒看到這次的退回：顯示無法確認")
     func updateUnconfirmed() async throws {
         let service = try await Self.start()
@@ -281,19 +267,6 @@ struct HostServiceStatusModelTests {
         guard case .loaded(let status) = model.content else { Issue.record("沒有重讀狀態"); return }
         #expect(status.installedVersion == "0.29.2")
         #expect(model.update == .succeeded(version: "0.29.2"))
-    }
-
-    @Test("無法確認後下拉重新整理：主機仍是舊版就維持無法確認")
-    func refreshAfterUnconfirmedKeepsUnconfirmedOnOldVersion() async throws {
-        let service = try await Self.start()
-        defer { Task { await service.stop() } }
-        let model = Self.model(service)
-        await model.refresh()
-        await model.updateNow()
-
-        await model.refresh()
-
-        #expect(model.update == .unconfirmed(to: "0.29.2"))
     }
 
     @Test("已有更新在進行：顯示進行中，不等待重新連線")

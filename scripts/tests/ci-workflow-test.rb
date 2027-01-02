@@ -4,12 +4,15 @@
 #   2. 一個 run 任何時候最多占一台 runner:所有 job 依 needs 排成一條線,不用 matrix。
 #   3. ubuntu 先跑,沒通過就不排 Mac;Mac 檢查只在 ci-plan 明確說 false 時才略過。
 #   4. 會略過建置的 run 不屬於 ci.yml:發版與必要檢查只認得往 master 的完整 run。
+#   5. 每個 Mac job(測試與上傳)都明確指定同一個正式版 Xcode:不吃映像預設值,也不用 RC。
 require "yaml"
 Dir.chdir(File.expand_path("../..", __dir__))
 
 CI = File.read(".github/workflows/ci.yml")
 TICKET = File.read(".github/workflows/ci-integration.yml")
 E2E = File.read(".github/workflows/e2e-host-service.yml")
+BETA = File.read(".github/workflows/testflight-beta.yml")
+PRODUCTION = File.read(".github/workflows/testflight-production.yml")
 
 # master 分支保護的必要檢查(2027-01-02 以 gh api …/branches/master/protection 讀到);值是它代表的步驟 id。
 REQUIRED = {
@@ -202,7 +205,25 @@ def e2e_problems(text)
   problems
 end
 
-failures = ci_problems(CI) + ticket_problems(TICKET) + e2e_problems(E2E)
+# xcode-27 映像(20261216.0451)上最高的正式版;同一份映像的 27.3(27C47)是 RC。升級時在這裡改,五個 Mac job 要一起改。
+XCODE = "/Applications/Xcode_27.2.app/Contents/Developer".freeze
+
+def xcode_problems(text)
+  doc = YAML.safe_load(text)
+  # 明確寫 ubuntu-* 以外的主機(含運算式與自訂標籤)都當成 Mac;只呼叫別的 workflow 的 job 沒有 runs-on。
+  macs = doc["jobs"].select { |_, j| j.key?("runs-on") && !j["runs-on"].to_s.match?(/\Aubuntu-[\d.]+\z/) }
+  problems = []
+  macs.each do |id, job|
+    problems << "#{id} 的 DEVELOPER_DIR 要是 #{XCODE},得到 #{job.dig("env", "DEVELOPER_DIR").inspect}" unless job.dig("env", "DEVELOPER_DIR") == XCODE
+    job["steps"].each do |s|
+      problems << "#{id} 的步驟「#{s["name"]}」另外選了 Xcode" if (s["env"] || {}).key?("DEVELOPER_DIR") || s["run"].to_s.match?(%r{DEVELOPER_DIR|xcode-select|/Applications/Xcode}) || s["uses"].to_s.match?(/xcode/i)
+    end
+  end
+  problems
+end
+
+failures = Dir[".github/workflows/*.{yml,yaml}"].flat_map { |f| xcode_problems(File.read(f)).map { |p| "#{File.basename(f)}:#{p}" } }
+failures += ci_problems(CI) + ticket_problems(TICKET) + e2e_problems(E2E)
 
 mutate = lambda do |title, text, from, to, problems|
   changed = text.sub(from, to)
@@ -226,6 +247,14 @@ if failures.empty?
   mutate.("往 master 的 PR 依路徑觸發", CI, "branches: [master]", "branches: [master]\n    paths-ignore: ['docs/**']", :ci_problems)
   mutate.("發版不能呼叫", CI, "  workflow_call:\n", "", :ci_problems)
   mutate.("整合分支的 CI 也收 master", TICKET, "branches: ['integration/**']", "branches: [master, 'integration/**']", :ticket_problems)
+  { "CI" => CI, "端到端" => E2E, "beta" => BETA, "正式版" => PRODUCTION }.each do |name, text|
+    mutate.("#{name} 改用 RC", text, "Xcode_27.2.app", "Xcode_27.3.app", :xcode_problems)
+    mutate.("#{name} 改吃映像預設的 Xcode", text, /^ +DEVELOPER_DIR: .*\n/, "", :xcode_problems)
+    mutate.("#{name} 在步驟裡另外選 Xcode", text, "      - name: 安裝 Metal Toolchain\n", "      - name: 安裝 Metal Toolchain\n        env: { DEVELOPER_DIR: /Applications/Xcode.app }\n", :xcode_problems)
+    mutate.("#{name} 在指令裡切換 Xcode", text, "xcodebuild -showComponent", "sudo xcode-select -s /Applications/Xcode.app; xcodebuild -showComponent", :xcode_problems)
+  end
+  mutate.("Mac job 用運算式選主機又不指定 Xcode", TICKET, "jobs:\n", "jobs:\n  extra:\n    runs-on: ${{ vars.MAC }}\n    steps: []\n", :xcode_problems)
+  mutate.("用 action 切換 Xcode", BETA, /uses: actions\/upload-artifact@\h+/, "uses: maxim-lobanov/setup-xcode@v1", :xcode_problems)
   mutate.("主線與固定版本同時跑", E2E, "needs: [fake-herdr, pinned]", "needs: fake-herdr", :e2e_problems)
 end
 abort failures.uniq.map { |f| "FAIL: #{f}" }.join("\n") unless failures.empty?
