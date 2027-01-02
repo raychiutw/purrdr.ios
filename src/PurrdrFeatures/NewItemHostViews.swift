@@ -25,6 +25,37 @@ struct NewItemHostChoice {
     /// 預設要選的那一台;還在讀時先列出來。
     let preferred: HostSelection
     let select: (HostSelection) -> Void
+    /// 重新連線並重讀各主機。
+    var retry: () async -> Void = {}
+
+    /// 選好的主機不能用的原因。
+    var selectionReason: NewItemHostReason? {
+        list.rows(selected: selection).first { $0.id == selection }?.reason
+    }
+}
+
+/// 載入中的整張表單(#1749):連主機那一格也是骨架。
+struct NewItemSkeletonSection: View {
+    var body: some View {
+        Section {
+            RowsSkeleton(count: 6, identifier: "newItem.loading")
+        }
+    }
+}
+
+/// 讀不到時的原因與重試。
+struct NewItemRetrySection<Reason: View>: View {
+    @ViewBuilder var reason: Reason
+    let retry: () async -> Void
+
+    var body: some View {
+        Section {
+            reason
+            Button("Try Again") { Task { await retry() } }
+                .listAction()
+                .accessibilityIdentifier("newItem.retry")
+        }
+    }
 }
 
 /// 新增表單的第一格:主機。不能選的照樣列出並寫原因。
@@ -64,19 +95,20 @@ struct NewItemHostSection: View {
     }
 }
 
-/// 還沒有能開表單的主機(都不能選):只有主機這一格。
+/// 還沒有表單:讀取中是整頁骨架;都不能選時是主機這一格與重試。
 struct NewItemHostsOnlyView: View {
     let title: LocalizedStringKey
     let choice: NewItemHostChoice
-    /// 主機欄位以外的還沒讀到。
     var isLoading = false
 
     var body: some View {
         Form {
             Group {
-                NewItemHostSection(choice: choice)
                 if isLoading {
-                    Section { RowsSkeleton(identifier: "newItem.loading") }
+                    NewItemSkeletonSection()
+                } else {
+                    NewItemHostSection(choice: choice)
+                    NewItemRetrySection(reason: { EmptyView() }, retry: choice.retry)
                 }
             }
             .listRow()

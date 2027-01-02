@@ -120,51 +120,10 @@ struct SourceCreationView: View {
     var body: some View {
         Form {
             Group {
-                NewItemHostSection(choice: hostChoice, isBusy: model.isSubmitting)
-                if let failure = model.loadFailure {
-                    Section {
-                        ErrorLabel(failure.text, area: "SourceCreationView", error: failure.descriptor)
-                            .accessibilityIdentifier("newItem.loadError")
-                        Button("Try Again") { Task { await model.load() } }
-                            .listAction()
-                    }
-                }
-                if model.isLoading {
-                    Section {
-                        RowsSkeleton(identifier: "newItem.loading")
-                    }
-                }
-                switch model.kind {
-                case .project: projectSections
-                case .bot: botSections
-                case .botGroup: groupSections
-                }
-                if let reason = model.readOnlyReason {
-                    Section {
-                        Label(reason, systemImage: "lock")
-                            .foregroundStyle(.palette(.inkSecondary))
-                            .keepsIconColor()
-                            .accessibilityIdentifier("newItem.readOnly")
-                    }
-                }
-                if let reason = model.unavailableReason {
-                    Section {
-                        Label(reason, systemImage: "wifi.slash")
-                            .foregroundStyle(.palette(.inkSecondary))
-                            .keepsIconColor()
-                            .accessibilityIdentifier("newItem.unavailable")
-                    }
-                }
-                if let error = model.failure {
-                    Section {
-                        ErrorLabel(error.text, area: "SourceCreationView", error: error.descriptor)
-                            .accessibilityIdentifier("newItem.error")
-                    }
-                }
-                if let notice = model.notice {
-                    noticeSection(notice)
-                } else {
-                    submitSection
+                switch phase {
+                case .loading: NewItemSkeletonSection()
+                case .failed: failedSections
+                case .ready: formSections
                 }
             }
             .listRow()
@@ -183,7 +142,11 @@ struct SourceCreationView: View {
         .onChange(of: source) { _, source in
             let wasUnavailable = model.unavailableReason != nil
             model.update(source)
-            if wasUnavailable, model.unavailableReason == nil { Task { await model.load() } }
+            if wasUnavailable, model.unavailableReason == nil { Task { await model.reread() } }
+        }
+        // 主機從不能用變回能用:還沒讀到過的那一份自己重讀。
+        .onChange(of: model.hostAllowsSubmit) { _, allowed in
+            if allowed, !model.hasLoaded { Task { await model.load() } }
         }
         .toolbar {
             if interceptsBack {
@@ -203,6 +166,80 @@ struct SourceCreationView: View {
                         }
                 }
             }
+        }
+    }
+
+    private var phase: NewItemFormPhase {
+        .of(
+            hasLoaded: model.hasLoaded, hasAttempted: model.hasAttemptedLoad, isLoading: model.isLoading,
+            hasFailure: model.loadFailure != nil || model.unavailableReason != nil, host: hostChoice.selectionReason)
+    }
+
+    private var hostSection: some View {
+        NewItemHostSection(choice: hostChoice, isBusy: model.isSubmitting)
+    }
+
+    private func errorRow(_ failure: DisplayedError) -> some View {
+        ErrorLabel(failure.text, area: "SourceCreationView", error: failure.descriptor)
+            .accessibilityIdentifier("newItem.loadError")
+    }
+
+    private func unavailableRow(_ reason: String) -> some View {
+        Label(reason, systemImage: "wifi.slash")
+            .foregroundStyle(.palette(.inkSecondary))
+            .keepsIconColor()
+            .accessibilityIdentifier("newItem.unavailable")
+    }
+
+    @ViewBuilder
+    private var failedSections: some View {
+        hostSection
+        NewItemRetrySection {
+            if let failure = model.loadFailure { errorRow(failure) }
+            if let reason = model.unavailableReason { unavailableRow(reason) }
+        } retry: {
+            // 重讀各主機要等連不上的那幾台逾時,表單不陪著等。
+            Task { await hostChoice.retry() }
+            await model.retry()
+        }
+    }
+
+    @ViewBuilder
+    private var formSections: some View {
+        hostSection
+        if let failure = model.loadFailure {
+            NewItemRetrySection {
+                errorRow(failure)
+            } retry: {
+                await model.reread()
+            }
+        }
+        switch model.kind {
+        case .project: projectSections
+        case .bot: botSections
+        case .botGroup: groupSections
+        }
+        if let reason = model.readOnlyReason {
+            Section {
+                Label(reason, systemImage: "lock")
+                    .foregroundStyle(.palette(.inkSecondary))
+                    .keepsIconColor()
+                    .accessibilityIdentifier("newItem.readOnly")
+            }
+        }
+        if let reason = model.unavailableReason {
+            Section { unavailableRow(reason) }
+        }
+        if let error = model.failure {
+            Section {
+                ErrorLabel(error.text, area: "SourceCreationView", error: error.descriptor)
+                    .accessibilityIdentifier("newItem.error")
+            }
+        }
+        if let notice = model.notice {
+            noticeSection(notice)
+        } else {
+            submitSection
         }
     }
 

@@ -453,9 +453,14 @@ public final class NewChatModel {
         guard !startsShell, !(mode == .oldSession && selectedSession == nil) else { return }
         let agent = effectiveAgent
         guard launchOptionsCache[agent] == nil else { return }
-        guard let options = await launcher.launchOptions(for: agent) else { return }
-        launchOptionsCache[agent] = options
+        // `load()` 與畫面的重讀同時問同一個 Agent 時只送一次。
+        await launchRequests.run(agent) {
+            guard let options = await self.launcher.launchOptions(for: agent) else { return }
+            self.launchOptionsCache[agent] = options
+        }
     }
+
+    @ObservationIgnored private let launchRequests = SharedRequests<AgentID>()
 
     private var currentLaunchOptions: AgentLaunchOptions? {
         guard !startsShell, !(mode == .oldSession && selectedSession == nil) else { return nil }
@@ -497,6 +502,24 @@ public final class NewChatModel {
         case .unknown:
             canBrowseFolders = false
         }
+    }
+
+    /// 清單與選項讀到過了(#1749);讀完之前整張表單是骨架。
+    public private(set) var hasLoaded = false
+    private(set) var hasAttemptedLoad = false
+    public var isLoading: Bool { loadsInFlight > 0 }
+    private var loadsInFlight = 0
+
+    /// 畫面要的一次讀完;主機不能用時讀到的不算數,恢復後再讀。
+    public func load() async {
+        hasAttemptedLoad = true
+        loadsInFlight += 1
+        defer { loadsInFlight -= 1 }
+        async let access: Void = loadAccess()
+        async let open: Void = loadWorkspaces()
+        async let options: Void = loadLaunchOptions()
+        _ = await (access, open, options)
+        if hostAllowsSubmit, !Task.isCancelled { hasLoaded = true }
     }
 
     /// 資料夾瀏覽，從表單目前的資料夾開始(空白 = 家目錄)。

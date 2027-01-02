@@ -62,6 +62,12 @@ extension HostsModel {
         }
     }
 
+    /// 新增表單的「再試一次」:讀不到的主機重新連線,工具清單與能新增什麼重讀。
+    package func retryNewItemHosts() async {
+        for host in newItemHostOptions { agentList.list(for: host.id)?.retry() }
+        await loadNewItemHosts()
+    }
+
     /// 畫面開著時持續讀各主機的工具清單。
     package func watchNewItemTools() async {
         await forEachNewItemHost { await $0.adeStatusModel()?.run() }

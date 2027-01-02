@@ -2,6 +2,7 @@ import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
 @testable import PurrdrFeatures
+import PurrdrTestSupport
 import Testing
 
 /// 回指定的清單與選項,記下送出的建立請求、依序回指定的結果。
@@ -163,6 +164,53 @@ struct SourceCreationModelTests {
         model.newWorkspaceName = "beds"
         model.message = message
         return model
+    }
+
+    @Test("斷線重連後整張重讀:換回骨架,打好的名稱留著,讀完再換上")
+    func rereadKeepsInput() async {
+        let creator = FakeCreator()
+        let model = await model(.bot, creator)
+        #expect(model.hasLoaded)
+        model.name = "Keeper"
+        await creator.holdNextOptions()
+
+        let reread = Task.immediate { await model.reread() }
+        await creator.waitUntilOptionsAreHeld()
+        #expect(!model.hasLoaded && model.isLoading)
+        await creator.releaseOptions()
+        await reread.value
+
+        #expect(model.hasLoaded && model.name == "Keeper")
+    }
+
+    @Test("重讀時查權限還沒回來就已經是讀取中,不閃出重試")
+    func rereadIsLoadingFromTheStart() async throws {
+        let access = DebounceGate()
+        let model = SourceCreationModel(
+            kind: .bot, source: source(), creator: FakeCreator(), isReadOnlyDevice: { try? await access.sleep(.zero); return false })
+        await access.open()
+        await model.load()
+        await access.close()
+
+        let reread = Task.immediate { await model.reread() }
+        try await waitUntil { await access.requested.count == 2 }
+        #expect(!model.hasLoaded && model.isLoading)
+        await access.open()
+        await reread.value
+
+        #expect(model.hasLoaded)
+    }
+
+    @Test("第一次讀不到:不算讀到;重試讀到後才算")
+    func retryAfterFailure() async {
+        let creator = FakeCreator(listFailure: .unreachable)
+        let model = await model(.botGroup, creator)
+        #expect(!model.hasLoaded && model.hasAttemptedLoad && model.loadFailure != nil)
+
+        await creator.set(listFailure: .some(nil))
+        await model.retry()
+
+        #expect(model.hasLoaded && model.loadFailure == nil && !model.bots.isEmpty)
     }
 
     @Test("模型清單讀失敗後換 Agent 讀成功:錯誤收掉,可以送出")
