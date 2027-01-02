@@ -524,12 +524,18 @@ private struct NewItemPage: View {
     }
 
     private func hostChoice(_ kind: NewItemKind, _ list: NewItemHostList) -> NewItemHostChoice {
-        NewItemHostChoice(list: list, selection: page.selection, preferred: preferred) { host in
-            let previous = page.selection
-            // 這一台上沒送出的那份表單丟掉,打的字已經帶走;結果不明的留著。
-            if let released = page.select(host), let previous { hosts.creationForms(for: previous).discard(released) }
-            open(kind)
-        }
+        NewItemHostChoice(
+            list: list, selection: page.selection, preferred: preferred,
+            select: { host in
+                let previous = page.selection
+                // 這一台上沒送出的那份表單丟掉,打的字已經帶走;結果不明的留著。
+                if let released = page.select(host), let previous { hosts.creationForms(for: previous).discard(released) }
+                open(kind)
+            },
+            retry: {
+                await hosts.retryNewItemHosts()
+                open(kind)
+            })
     }
 
     @ViewBuilder
@@ -561,7 +567,7 @@ private struct NewItemPage: View {
                 NewChatView(model: form, hostChoice: choice, onLeave: onLeave) { _ = onStarted($0, host, $1, visit) }
                     .id(ObjectIdentifier(form))
             }
-        case .loadingRest: NewItemHostsOnlyView(title: "New Chat", choice: choice, isLoading: true)
+        case .loading: NewItemHostsOnlyView(title: "New Chat", choice: choice, isLoading: true)
         case .hostsOnly: NewItemHostsOnlyView(title: "New Chat", choice: choice)
         }
     }
@@ -587,7 +593,7 @@ private struct NewItemPage: View {
             .id(ObjectIdentifier(model))
         } else {
             NewItemHostsOnlyView(
-                title: SourceCreationView.title(of: kind), choice: choice, isLoading: content(choice, hasForm: false) == .loadingRest)
+                title: SourceCreationView.title(of: kind), choice: choice, isLoading: content(choice, hasForm: false) == .loading)
         }
     }
 

@@ -208,6 +208,11 @@ public struct NewItemHostList: Equatable, Sendable {
 
     public var isReading: Bool { entries.contains { $0.support == .reading } }
 
+    /// 這台主機還在讀。
+    func isReading(_ host: HostSelection) -> Bool {
+        entries.contains { $0.host.id == host && $0.support == .reading }
+    }
+
     public static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.entries.map(\.host) == rhs.entries.map(\.host) && lhs.entries.map(\.support) == rhs.entries.map(\.support)
     }
@@ -217,7 +222,7 @@ public struct NewItemHostList: Equatable, Sendable {
 
     /// 預設選哪一台:目前主機;它不能用就第一台能用的。目前主機還在讀就等它,不先跳到別台。
     public func pick(preferred: HostSelection) -> Pick {
-        if entries.contains(where: { $0.host.id == preferred && $0.support == .reading }) { return .reading }
+        if isReading(preferred) { return .reading }
         if usable.contains(preferred) { return .host(preferred) }
         if let first = usable.first { return .host(first) }
         return isReading ? .reading : .none
@@ -322,16 +327,34 @@ enum NewItemContent: Equatable {
     case form
     /// 聊天:不能新增時的說明與設定。
     case blocked
-    /// 主機欄位先出現,其餘還在讀。
-    case loadingRest
+    /// 還在讀:整頁只有骨架。
+    case loading
     case hostsOnly
 
     static func of(selection: HostSelection?, list: NewItemHostList, hasForm: Bool, formHasInput: Bool, isBlocked: Bool) -> NewItemContent {
-        if selection == nil, list.isReading { return .loadingRest }
+        if selection == nil, list.isReading { return .loading }
         // 不能新增時先說明,不讓使用者填完才失敗(#1716);打了字就留著表單,原因寫在主機那一列。
         if isBlocked, !formHasInput, selection != nil || list.usable.isEmpty { return .blocked }
         guard let selection else { return .hostsOnly }
         if hasForm { return .form }
-        return list.usable.contains(selection) ? .loadingRest : .hostsOnly
+        return list.usable.contains(selection) || list.isReading(selection) ? .loading : .hostsOnly
+    }
+}
+
+/// 開著的表單現在畫什麼(#1749):讀完之前整張只有骨架;讀不到或主機不能用時換成主機、原因與重試。
+/// 讀完過就一直是表單(中途斷線時輸入的內容要看得到)。
+enum NewItemFormPhase: Equatable {
+    case loading
+    case failed
+    case ready
+
+    /// - Parameter host: 選好的主機不能用的原因。
+    static func of(
+        hasLoaded: Bool, hasAttempted: Bool, isLoading: Bool, hasFailure: Bool, host: NewItemHostReason?
+    ) -> NewItemFormPhase {
+        if hasLoaded { return .ready }
+        if hasFailure || (host != nil && host != .connecting) { return .failed }
+        // 讀過卻沒有結果(被取消)也給重試,不停在骨架。
+        return host == .connecting || isLoading || !hasAttempted ? .loading : .failed
     }
 }

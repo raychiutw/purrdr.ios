@@ -131,7 +131,7 @@ struct NewItemHostListTests {
 
     nonisolated static let contents: [ContentCase] = [
         .init(name: "目前主機還在連線:主機欄位先出現,其餘骨架", selection: nil,
-              supports: [(mini, .reading), (station, .available)], expected: .loadingRest),
+              supports: [(mini, .reading), (station, .available)], expected: .loading),
         .init(name: "有表單:表單", selection: mini, supports: [(mini, .available)], hasForm: true, expected: .form),
         .init(name: "不能新增、沒打字:說明", selection: mini, supports: [(mini, .unavailable(.toolNotReady(name: "herdr")))],
               hasForm: true, isBlocked: true, expected: .blocked),
@@ -139,7 +139,8 @@ struct NewItemHostListTests {
               hasForm: true, formHasInput: true, isBlocked: true, expected: .form),
         .init(name: "沒有能用的主機、目前主機要設定:說明", selection: nil, supports: [(mini, .absent)], isBlocked: true,
               expected: .blocked),
-        .init(name: "選好了、表單還沒建好", selection: mini, supports: [(mini, .available)], expected: .loadingRest),
+        .init(name: "選好了、表單還沒建好", selection: mini, supports: [(mini, .available)], expected: .loading),
+        .init(name: "選好的主機正在重讀、還沒有表單:骨架", selection: mini, supports: [(mini, .reading)], expected: .loading),
         .init(name: "沒有能開表單的主機", selection: nil, supports: [(mini, .unavailable(.offline))], expected: .hostsOnly),
     ]
 

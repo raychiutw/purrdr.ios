@@ -47,45 +47,11 @@ struct NewChatView: View {
         Group {
             Form {
                 Group {
-                    if let hostChoice {
-                        NewItemHostSection(choice: hostChoice, isBusy: model.isStarting)
+                    switch phase {
+                    case .loading: NewItemSkeletonSection()
+                    case .failed: failedSections
+                    case .ready: formSections
                     }
-                    modeSection
-                    if model.mode == .newChat {
-                        newChatSections
-                    } else {
-                        oldSessionSections
-                    }
-
-                    if let readOnlyReason = model.readOnlyReason {
-                        Section {
-                            Label(readOnlyReason, systemImage: "lock")
-                                .foregroundStyle(.palette(.inkSecondary))
-                                .keepsIconColor()
-                                .accessibilityIdentifier("newChat.readOnly")
-                        }
-                    }
-
-                    if let error = model.failure {
-                        Section {
-                            ErrorLabel(error.text, area: "NewChatView", error: error.descriptor)
-                                .accessibilityIdentifier("newChat.error")
-                        }
-                    }
-
-                    // Agent 設定沒好時先擋住(#828、#1487):正在設定或失敗原因加「再試一次」;好了自動接著開始。
-                    if model.showsIntegrationNotice {
-                        Section {
-                            AgentIntegrationCard(
-                                agentName: AgentIntegrationCopy.name(of: model.effectiveAgent), status: model.integrationStatus ?? .needsInstall,
-                                canInstall: model.integration?.canInstall ?? false,
-                                install: { Task { await model.installIntegration() } }, idPrefix: "newChat.integration")
-                                .listRowInsets(EdgeInsets())
-                                .clearRow()
-                        }
-                    }
-
-                    startSection
                 }
                 .listRow()
             }
@@ -104,8 +70,11 @@ struct NewChatView: View {
             .navigationBarTitleDisplayMode(.large)
             .navigationBarBackButtonHidden(interceptsBack)
             #endif
-            .task(id: ObjectIdentifier(model)) { await model.loadAccess() }
-            .task(id: ObjectIdentifier(model)) { await model.loadWorkspaces() }
+            .task(id: ObjectIdentifier(model)) { await model.load() }
+            // 主機從不能用變回能用:還沒讀到過的那一份自己重讀。
+            .onChange(of: model.hostAllowsSubmit) { _, allowed in
+                if allowed, !model.hasLoaded { Task { await model.load() } }
+            }
             // 切到「舊的 session」才讀整台主機的清單。
             .task(id: model.mode) { if model.mode == .oldSession { await model.loadOldSessions() } }
             // Agent 或 session 變了就重讀模型與推理強度的清單。
@@ -127,6 +96,70 @@ struct NewChatView: View {
                 }
             }
         }
+    }
+
+    private var phase: NewItemFormPhase {
+        .of(
+            hasLoaded: model.hasLoaded, hasAttempted: model.hasAttemptedLoad, isLoading: model.isLoading, hasFailure: false,
+            host: hostChoice?.selectionReason)
+    }
+
+    @ViewBuilder
+    private var hostSection: some View {
+        if let hostChoice {
+            NewItemHostSection(choice: hostChoice, isBusy: model.isStarting)
+        }
+    }
+
+    @ViewBuilder
+    private var failedSections: some View {
+        hostSection
+        NewItemRetrySection(reason: { EmptyView() }) {
+            // 重讀各主機要等連不上的那幾台逾時,表單不陪著等。
+            Task { await hostChoice?.retry() }
+            await model.load()
+        }
+    }
+
+    @ViewBuilder
+    private var formSections: some View {
+        hostSection
+        modeSection
+        if model.mode == .newChat {
+            newChatSections
+        } else {
+            oldSessionSections
+        }
+
+        if let readOnlyReason = model.readOnlyReason {
+            Section {
+                Label(readOnlyReason, systemImage: "lock")
+                    .foregroundStyle(.palette(.inkSecondary))
+                    .keepsIconColor()
+                    .accessibilityIdentifier("newChat.readOnly")
+            }
+        }
+
+        if let error = model.failure {
+            Section {
+                ErrorLabel(error.text, area: "NewChatView", error: error.descriptor)
+                    .accessibilityIdentifier("newChat.error")
+            }
+        }
+
+        // Agent 設定沒好時先擋住(#828、#1487):正在設定或失敗原因加「再試一次」;好了自動接著開始。
+        if model.showsIntegrationNotice {
+            Section {
+                AgentIntegrationCard(
+                    agentName: AgentIntegrationCopy.name(of: model.effectiveAgent), status: model.integrationStatus ?? .needsInstall,
+                    canInstall: model.integration?.canInstall ?? false,
+                    install: { Task { await model.installIntegration() } }, idPrefix: "newChat.integration")
+                    .listRowInsets(EdgeInsets())
+                    .clearRow()
+            }
+        }
+
+        startSection
     }
 
     /// 第一步:新的聊天,或舊的 session。

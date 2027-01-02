@@ -83,6 +83,9 @@ public final class SourceCreationModel {
     public private(set) var members: [String] = []
 
     public var isLoading: Bool { loadsInFlight > 0 }
+    /// 清單與選項讀到過了:之後重讀不再換回骨架(`reread()` 除外)。
+    public private(set) var hasLoaded = false
+    private(set) var hasAttemptedLoad = false
     private var loadsInFlight = 0
     public private(set) var isSubmitting = false
     public private(set) var isAddingFolder = false
@@ -189,10 +192,12 @@ public final class SourceCreationModel {
     @ObservationIgnored private let choicesRequests = SharedRequests<ChoicesQuestion>()
 
     public func load() async {
-        await loadAccess()
-        guard unavailableReason == nil else { return }
+        // 查權限前就算讀取中:`reread()` 之後畫面不能先閃出重試。
         loadsInFlight += 1
         defer { loadsInFlight -= 1 }
+        await loadAccess()
+        guard unavailableReason == nil else { return }
+        hasAttemptedLoad = true
         listFailure = nil
         choicesFailure = nil
         let read = loadOrder.issue()
@@ -210,9 +215,26 @@ public final class SourceCreationModel {
             apply(options)
             loadedQuery = nil
             await loadChoices()
+            hasLoaded = true
         } catch {
             if loadOrder.accept(read), let failure = loadError(error) { listFailure = failure }
         }
+    }
+
+    /// 斷線重連後、或讀取失敗後整張重讀:換回骨架。輸入的內容留著。
+    public func reread() async {
+        hasLoaded = false
+        await load()
+    }
+
+    /// 讀不到或主機不能用時的重試:先重讀能新增什麼。
+    public func retry() async {
+        loadsInFlight += 1
+        defer { loadsInFlight -= 1 }
+        listFailure = nil
+        choicesFailure = nil
+        if let reload = connect().reload { update(await reload()) }
+        await load()
     }
 
     /// 要列模型與權限模式得問的那一題;換 Agent 或工作區就不一樣。
