@@ -13,6 +13,17 @@ public enum HostServiceRequirement {
         return installed >= minimumVersion
     }
 
+    /// 第一個有管理指令(`host_service.status`、`host_service.update`)的主機服務版本;兩個訊息的必要欄位到現在沒有變
+    /// (purrdr.host 的 host-service-v0.6.1 到 v0.30.0 逐版核對過)。
+    public static let firstUpdatableVersion = HostServiceVersion(0, 6, 1)
+
+    /// 能不能從 app 檢查更新與更新這台主機:低於最低版本也可以,否則太舊的主機永遠無法從 app 更新。
+    /// 只給這兩個指令用,其他功能一律看 `isSatisfied`。
+    public static func canUpdateFromApp(installedVersion: String?) -> Bool {
+        guard let installed = installedVersion.flatMap(HostServiceVersion.init) else { return false }
+        return installed >= firstUpdatableVersion
+    }
+
     /// 握手 `features` 一定要有的能力(版本號之外的保證:0.56.0 的主機版號未定,以能力旗標判斷)。
     public static let requiredCapabilities = ["conversation_channel"]
 
