@@ -289,7 +289,7 @@ extension HostServiceAccess {
     /// UI 測試：不連網路、權杖只在記憶體。配對碼 `K7QM-2XPA` 換得權杖、`R3AD-0NLY` 換得唯讀權杖、`OLD0-CODE` 過期、其他不對;
     /// HTTPS 主機與 SSH 主機經橋接的連線都是包住 `base`(Demo 主機的主機服務)的替身,畫面看到 Demo 的 Agent。
     /// - Parameters:
-    ///   - hostServiceVersion: 連線回報的主機服務版本(UI 測試旗標 `-demoOutdatedHostService` 給舊版，#198)。
+    ///   - hostServiceVersion: 連線回報的主機服務版本(UI 測試旗標 `-demoOutdatedHostService` 給低於最低版本、仍可從 app 更新的版本)。
     ///     預設與 `FixedHostServiceReleases.uiTesting` 的最新版相同(不提示更新)。
     ///   - pairedHosts: 啟動時已配對好的主機。
     ///   - direct: HTTPS 直連的主機改包住它(與 SSH 橋接的主機回報不同的能力);`nil` 同 `base`。
@@ -426,7 +426,8 @@ private struct UITestingHostServiceConnection: ForwardingHostConnection {
     /// 檔案頁與資料夾瀏覽的資料夾內容(Demo 的主機服務);沒給時這條連線不能列資料夾。
     let directory: (any DirectoryBrowsing)?
     let hostService: UITestingHostServiceState
-    /// SSH 橋接的替身:主機服務太舊時讀狀態與真橋接一樣丟「太舊」(主機頁出現安裝或更新入口,A1)。
+    /// SSH 橋接的替身:低於最低版本時當成連橋接指令都沒有的舊主機服務,讀狀態丟「太舊」(主機頁出現安裝或更新入口,A1)。
+    /// 真橋接對 0.6.1 起的主機讀得到狀態,那條路由 `OutdatedHostStatusModelTests` 驗證。
     var rejectsOutdatedStatus = false
 
     func hostServiceVersion() async throws -> String? { hostService.installedVersion }
@@ -587,6 +588,9 @@ extension UITestingHostServiceConnection: HostServiceManaging {
     func hostServiceUpdateStatus() async throws -> HostServiceUpdateStatus {
         if rejectsOutdatedStatus, !HostServiceRequirement.isSatisfied(by: hostService.installedVersion) {
             throw HostServiceBridgeError.updateRequired
+        }
+        guard HostServiceRequirement.canUpdateFromApp(installedVersion: hostService.installedVersion) else {
+            throw HostServiceError.hostServiceUpdateRequired(.hostServiceManagement, installedVersion: hostService.installedVersion)
         }
         return hostService.status
     }

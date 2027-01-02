@@ -781,7 +781,8 @@ final class HostStatusCache {
         let models = HostStatusModels(
             connection: connection, readOnly: hosts.readOnlyTracker(for: id), hostName: name, appEnvironment: hosts.appEnvironment,
             possibleOrphan: { [weak hosts] in hosts?.possibleOrphanDevices.contains(id) ?? false },
-            acknowledgeOrphan: { [weak hosts] in hosts?.acknowledgePossibleOrphan(on: id) })
+            acknowledgeOrphan: { [weak hosts] in hosts?.acknowledgePossibleOrphan(on: id) },
+            onHostServiceUpdated: { [weak hosts] version in await hosts?.hostServiceDidUpdate(id, to: version) })
         cache[id] = models
         return models
     }

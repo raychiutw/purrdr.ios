@@ -99,6 +99,7 @@ curl -fsSL https://github.com/raychiutw/purrdr.host/releases/latest/download/ins
     </ul>
     <p>0.6.0 起安裝後重開終端機就能直接打上面的指令。0.6.0 以前的安裝(或加了 <code>--no-path</code>)要用完整路徑：macOS／Linux 例如 <code>~/.purrdr/host-service/bin/purrdr-host-service update</code>,Windows PowerShell 例如 <code>&amp; &quot;$HOME\.purrdr\host-service\bin\purrdr-host-service.exe&quot; update</code>。</p>
     <p>0.4.x 以前的主機服務沒有更新功能：先重跑一次上面的安裝指令(會保留已配對的裝置),之後才會開始自動更新。Purrdr 發現主機服務比它知道的版本舊時，會在主機清單提示更新並依主機的版本附上指令。</p>
+    <p>0.61.25 之後的 App 需要主機服務 0.30.0 以上。比較舊的主機會請你先更新：0.6.1 以上的主機，不論是 HTTPS 或中繼連線，都可以在主機頁的「主機服務」按「更新到…」(唯讀裝置不行),你同意後才開始，看得到進度，失敗會退回原本的版本，完成後自動重新連線。更新前其他功能不能用。0.6.0 以前的版本，或 App 查不到最新版本時，請在那台主機上執行畫面列出的指令。這樣更新 0.29.1 以前的版本時，主機上的 herdr 要在執行;沒有執行就先啟動它，或直接在主機上執行 <code>purrdr update</code>。SSH 主機照舊由 App 安裝或更新。</p>
 
     <h2>查看狀態與解除安裝</h2>
     <ul>
@@ -112,7 +113,7 @@ curl -fsSL https://github.com/raychiutw/purrdr.host/releases/latest/download/ins
     <ol>
       <li>在手機把 Purrdr 更新到 0.56.0。</li>
       <li>打開 App，每台舊主機會各問你<strong>一次</strong>。畫面會寫明這台主機會改什麼:主機服務、自動啟動與 Claude Code hook。你同意後，App 會自動完成安裝，不用在電腦上照文件做。SSH 主機登入成功就完成配對，不必掃 QR code;不想設定 Tailscale 也可以安裝。</li>
-      <li>已經裝了主機服務的 HTTPS 主機，版本低於 0.19.0 時一樣會請你同意更新(0.19.0 是 0.56.0 要求的最低版本;0.61.0 起最低是 0.29.1,0.61.25 之後的版本最低是 0.30.0)。更新前會告知有沒有 Agent 正在工作;更新失敗會自動退回原本的版本。</li>
+      <li>已經裝了主機服務的 HTTPS 主機，版本低於 0.19.0 時一樣會請你同意更新(0.19.0 是 0.56.0 要求的最低版本;0.61.0 起最低是 0.29.1,0.61.25 之後的版本最低是 0.30.0，做法見上面「更新」)。更新前會告知有沒有 Agent 正在工作;更新失敗會自動退回原本的版本。</li>
       <li>同一台電腦若用兩種連線方式各加過一次，App 會問你要不要把它加成同一台主機的另一種連線方式。</li>
     </ol>
     <p>不能安裝主機服務的主機(沒有權限、公司規定禁止)在 0.56.0 不能再使用，App 會說明原因。所有修改都可以還原:<code>purrdr uninstall</code> 會把電腦恢復到安裝前的狀態。想先在電腦上自己裝，照上面「安裝」一節執行即可，之後 App 會直接認得。</p>
@@ -202,6 +203,7 @@ curl -fsSL https://github.com/raychiutw/purrdr.host/releases/latest/download/ins
     </ul>
     <p>From 0.6.0, open a new terminal after installing and these commands work as written. Installs older than 0.6.0 (or with <code>--no-path</code>) need the full path, for example <code>~/.purrdr/host-service/bin/purrdr-host-service update</code> on macOS and Linux, or <code>&amp; &quot;$HOME\.purrdr\host-service\bin\purrdr-host-service.exe&quot; update</code> in Windows PowerShell.</p>
     <p>Host service 0.4.x and earlier can’t update itself: run the install command above once more (paired devices are kept), and it starts updating itself from then on. When Purrdr sees a host service older than the version it knows about, it shows an update notice in the host list with the command for that host’s version.</p>
+    <p>App versions after 0.61.25 need host service 0.30.0 or later, and ask you to update older hosts first. A host on 0.6.1 or later, over HTTPS or through the relay, can be updated from its host page: open Host Service and tap “Update to …” (not available on read-only devices). It starts only after you agree, shows progress, goes back to the previous version if the new one doesn’t start, and reconnects when it’s done. Other features stay unavailable until then. For 0.6.0 and earlier, or when the latest version can’t be checked, run the command shown on that screen on the host. Updating 0.29.1 or earlier this way needs herdr running on the host; if it isn’t, start it first, or run <code>purrdr update</code> on the host. SSH hosts are still installed or updated by the app.</p>
 
     <h2>Status and uninstalling</h2>
     <ul>
@@ -215,7 +217,7 @@ curl -fsSL https://github.com/raychiutw/purrdr.host/releases/latest/download/ins
     <ol>
       <li>Update Purrdr to 0.56.0 on your phone.</li>
       <li>Open the app. Each existing host asks you <strong>once</strong>. The screen says what will change on that host: the host service, automatic start, and the Claude Code hook. After you agree, the app installs everything for you; you don’t follow instructions on the computer. SSH hosts are paired as soon as login succeeds, with no QR code, and you can install without setting up Tailscale.</li>
-      <li>A host that already has the host service but below 0.19.0 asks for your approval to update too (0.19.0 is the minimum 0.56.0 needs; from 0.61.0 the minimum is 0.29.1; versions after 0.61.25 need 0.30.0). You are told beforehand if an agent is working, and a failed update rolls back to the previous version.</li>
+      <li>A host that already has the host service but below 0.19.0 asks for your approval to update too (0.19.0 is the minimum 0.56.0 needs; from 0.61.0 the minimum is 0.29.1; versions after 0.61.25 need 0.30.0; see “Updating” above). You are told beforehand if an agent is working, and a failed update rolls back to the previous version.</li>
       <li>If you added the same computer once with each connection method, the app asks whether to add it to the same host as another connection method.</li>
     </ol>
     <p>A host that can’t run the host service (no permission, or company policy forbids it) can no longer be used with 0.56.0, and the app explains why. Everything can be undone: <code>purrdr uninstall</code> returns the computer to how it was before. To install it yourself first, follow “Installing” above; the app will recognize it.</p>

@@ -20,6 +20,8 @@ public struct FixedHostServiceReleases: HostServiceReleaseSource {
     public static let uiTestingLatestVersion = "1.0.0"
     /// UI 測試：最新版是 `uiTestingLatestVersion`。
     public static let uiTesting = FixedHostServiceReleases(uiTestingLatestVersion)
+    /// UI 測試的舊主機(`-demoOutdatedHostService`):比更新後的版本(1.0.1)還新,更新後仍有一個可以不再提醒的新版。
+    public static let uiTestingAfterUpdate = FixedHostServiceReleases("1.0.2")
 
     public let latest: String?
 

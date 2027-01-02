@@ -1,11 +1,12 @@
 import Foundation
 import PurrdrCore
 
-/// 從 app 管理主機服務(#290):`host_service.status`／`update`／`set_auto_update`。主機服務 0.7.0 起才有，
-/// 更舊的不送出、丟 `hostServiceUpdateRequired`。
+/// 從 app 管理主機服務(#290):`host_service.status`／`update`／`set_auto_update`／`set_channel`。
+/// 查狀態與更新在低於最低版本的主機也送(`HostServiceRequirement.canUpdateFromApp`),太舊的主機才更新得了;
+/// 其他管理指令與所有功能一樣要求最低版本。不能送的丟 `hostServiceUpdateRequired`。
 extension HTTPSHostConnection: HostServiceManaging {
     public func hostServiceUpdateStatus() async throws -> HostServiceUpdateStatus {
-        let reply = try await sendManagement { .hostServiceStatus(.init(requestId: $0)) }
+        let reply = try await sendManagement(belowMinimum: true) { .hostServiceStatus(.init(requestId: $0)) }
         guard case .hostServiceStatusResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
         return HostServiceUpdateStatus(
             installedVersion: result.installedVersion, latestVersion: result.latestVersion, latestError: result.latestError,
@@ -16,7 +17,7 @@ extension HTTPSHostConnection: HostServiceManaging {
     }
 
     public func updateHostService() async throws -> HostServiceUpdateStart {
-        let reply = try await sendManagement { .hostServiceUpdate(.init(requestId: $0)) }
+        let reply = try await sendManagement(belowMinimum: true) { .hostServiceUpdate(.init(requestId: $0)) }
         guard case .hostServiceUpdateResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
         switch result.outcome {
         case .started: return .started(from: result.fromVersion, to: result.toVersion)
@@ -56,10 +57,23 @@ extension HTTPSHostConnection: HostServiceManaging {
         try await hostServiceInfo().features
     }
 
+    /// 查狀態與更新的版本檢查:只要主機服務有這兩個指令就放行。
+    private func requireUpdatableHostService() async throws {
+        let installed = try await hostServiceVersion()
+        guard HostServiceRequirement.canUpdateFromApp(installedVersion: installed) else {
+            throw HostServiceError.hostServiceUpdateRequired(.hostServiceManagement, installedVersion: installed)
+        }
+    }
+
+    /// 送出管理指令。預設與其他功能一樣要求最低版本;`belowMinimum` 只給查狀態與更新用。
     private func sendManagement(
-        _ make: @escaping @Sendable (String) -> HostServiceProtocol.ClientMessage
+        belowMinimum: Bool = false, _ make: @escaping @Sendable (String) -> HostServiceProtocol.ClientMessage
     ) async throws -> HostServiceProtocol.ServerMessage {
-        try await requireHostService(.hostServiceManagement)
+        if belowMinimum {
+            try await requireUpdatableHostService()
+        } else {
+            try await requireHostService(.hostServiceManagement)
+        }
         return try await withDeadline(HostCommandDeadline.standard) { try await self.send(make) }
     }
 }

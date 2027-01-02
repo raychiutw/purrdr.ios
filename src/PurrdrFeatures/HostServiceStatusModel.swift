@@ -12,7 +12,9 @@ public final class HostServiceStatusModel {
     public enum Content: Equatable, Sendable {
         case loading
         case loaded(HostServiceUpdateStatus)
-        /// 主機服務太舊，還不能從 app 管理(`installedVersion` 是 `welcome` 回報的版本)。
+        /// 比 app 要求的最低版本舊、其他功能不能用,但可以從 app 更新(只有檢查與更新,不能改設定)。
+        case outdated(HostServiceUpdateStatus)
+        /// 主機服務太舊，還不能從 app 管理，要到主機上更新(`installedVersion` 是 `welcome` 回報的版本)。
         case needsNewerHostService(installedVersion: String?)
         /// 主機上沒有主機服務(SSH 主機:要代裝,A1)。
         case notInstalled
@@ -20,6 +22,14 @@ public final class HostServiceStatusModel {
         case notInstalledCopy
         /// 讀不到(說明文字)。
         case failed(DisplayedError)
+
+        /// 讀到的更新狀態:看得到版本、可以更新的兩種情形。
+        var updateStatus: HostServiceUpdateStatus? {
+            switch self {
+            case .loaded(let status), .outdated(let status): status
+            case .loading, .needsNewerHostService, .notInstalled, .notInstalledCopy, .failed: nil
+            }
+        }
     }
 
     /// 立即更新的進度與結果。
@@ -93,19 +103,23 @@ public final class HostServiceStatusModel {
     private let sleep: Sleep
     private let restartPollInterval: Duration
     private let restartLimit: Duration
+    private let onUpdated: @MainActor (String) async -> Void
 
     /// - Parameters:
     ///   - restartPollInterval: 立即更新後多久試一次重新連線。
     ///   - restartLimit: 最多等多久(下載、核對、重啟與退回都在這段時間內)。
+    ///   - onUpdated: 確認更新成功、已重新連線後呼叫(帶新版本),讓這台主機的其他畫面恢復使用。
     public init(
         connection: any HostConnection & HostServiceManaging, appEnvironment: AppEnvironment = .production, sleep: @escaping Sleep = Sleeping.task,
-        restartPollInterval: Duration = .seconds(3), restartLimit: Duration = .seconds(180)
+        restartPollInterval: Duration = .seconds(3), restartLimit: Duration = .seconds(180),
+        onUpdated: @escaping @MainActor (String) async -> Void = { _ in }
     ) {
         self.connection = connection
         self.appEnvironment = appEnvironment
         self.sleep = sleep
         self.restartPollInterval = restartPollInterval
         self.restartLimit = restartLimit
+        self.onUpdated = onUpdated
     }
 
     /// 頻道列:主機宣告 `update_channel` 且回報了頻道才有;舊版主機是 `nil`。
@@ -118,19 +132,31 @@ public final class HostServiceStatusModel {
 
     public var canChangeSettings: Bool {
         guard case .loaded = content else { return false }
-        return !isReadOnly && !update.isBusy && !isChangingAutoUpdate
+        return acceptsWrites
     }
 
+    private var acceptsWrites: Bool { !isReadOnly && !update.isBusy && !isChangingAutoUpdate }
+
+    /// 低於最低版本的主機也能更新(不能改設定)。
     public var canUpdate: Bool {
-        guard canChangeSettings, case .loaded(let status) = content else { return false }
+        guard acceptsWrites, let status = content.updateStatus else { return false }
         return status.updateAvailable
+    }
+
+    /// 太舊、又不能在這頁按更新(版本太舊、讀不到最新版或這支裝置唯讀):只能照手動步驟,頁面直接展開它。
+    public var needsManualUpdate: Bool {
+        switch content {
+        case .needsNewerHostService: true
+        case .outdated(let status): isReadOnly || !status.updateAvailable
+        case .loading, .loaded, .notInstalled, .notInstalledCopy, .failed: false
+        }
     }
 
     /// 讀狀態(畫面出現、下拉重新整理)。結束狀態的回饋(成功、已退回…)遇到比它更新的版本就退場,
     /// 換回更新按鈕(#1231);進行中的階段不動。
     public func refresh() async {
         await reload()
-        if case .loaded(let status) = content, status.updateAvailable, update.isStale(latest: status.latestVersion) {
+        if let status = content.updateStatus, status.updateAvailable, update.isStale(latest: status.latestVersion) {
             update = .idle
         }
     }
@@ -143,8 +169,12 @@ public final class HostServiceStatusModel {
             let status = try await connection.hostServiceUpdateStatus()
             let features = try? await connection.hostServiceFeatures()
             supportsChannel = features?.contains("update_channel") == true
+            // 看正在跑的版本(握手回報),與其他功能的檢查一致。
+            let running = (try? await connection.hostServiceVersion()) ?? status.installedVersion
+            if !HostServiceRequirement.isSatisfied(by: running) {
+                content = .outdated(status)
             // 版本夠新但握手沒有必要能力(聊天通道):與聊天一致,顯示需要更新主機服務。
-            if HostServiceRequirement.lacksRequiredCapability(features: features) {
+            } else if HostServiceRequirement.lacksRequiredCapability(features: features) {
                 content = .needsNewerHostService(installedVersion: status.installedVersion)
             } else {
                 content = .loaded(status)
@@ -154,14 +184,15 @@ public final class HostServiceStatusModel {
             needsRepairing = (error as? HostServiceError)?.requiresPairing ?? false
         }
         // 無法確認的更新：重讀時主機已是新版就算成功。
-        if case .unconfirmed(let target) = update, case .loaded(let status) = content, status.installedVersion == target {
+        if case .unconfirmed(let target) = update, content.updateStatus?.installedVersion == target {
             update = .succeeded(version: target)
+            await onUpdated(target)
         }
     }
 
     /// 立即更新：等主機服務重啟後重新連線，以 `welcome` 的版本確認;版本沒變且狀態出現這次的退回就是已退回。
     public func updateNow() async {
-        guard canUpdate, case .loaded(let before) = content else { return }
+        guard canUpdate, let before = content.updateStatus else { return }
         update = .starting
         let target: String
         do {
@@ -179,7 +210,9 @@ public final class HostServiceStatusModel {
         }
         update = .waitingForRestart(to: target)
         update = await waitForRestart(to: target, previousAttempt: before.lastUpdate)
+        let confirmed = update == .succeeded(version: target)
         await reload()
+        if confirmed { await onUpdated(target) }
     }
 
     /// 開關自動更新;畫面顯示主機回報的值。
