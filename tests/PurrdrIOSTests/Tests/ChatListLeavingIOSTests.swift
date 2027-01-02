@@ -63,6 +63,9 @@ struct ChatListLeavingIOSTests {
         let collection = try #require(ConversationLayoutTests.findCollectionView(mounted.window))
         let old = try #require(DiagnosticRecorderIOSTests.controller(of: collection))
         let model = mounted.model
+        // waitForFollow 只代表主機收到追蹤請求,model 可能還沒套用第一批內容:等到內容真的進了 model 才取基準。
+        let loaded = await pollUntil { model.cacheSnapshot() != nil }
+        try #require(loaded, "聊天內容沒有載入")
         let before = try #require(model.cacheSnapshot()).messages.count
 
         // 切到終端機:舊的列表 controller 離開後被拆掉(SwiftUI 的 dismantleUIViewController)。
