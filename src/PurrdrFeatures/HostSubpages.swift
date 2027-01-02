@@ -16,8 +16,7 @@ struct HostServiceRow: View {
     }
 
     private var versionText: Text? {
-        if case .loaded(let status) = model.content { return Text(verbatim: status.installedVersion) }
-        return nil
+        model.content.updateStatus.map { Text(verbatim: $0.installedVersion) }
     }
 }
 
@@ -32,7 +31,7 @@ struct HostServicePage: View {
     let isReadOnly: Bool
 
     @State private var removal: HostServiceRemovalModel?
-    /// 「怎麼更新」展開與否:預設收起;只有舊主機自動詢問帶來的那一次展開(`SettingsFlow.consumeUpdateInstructionsExpansion`)。
+    /// 「怎麼更新」展開與否:預設收起;只有手動更新是唯一辦法時(`HostServiceStatusModel.needsManualUpdate`),以及舊主機自動詢問帶來的那一次展開(`SettingsFlow.consumeUpdateInstructionsExpansion`)。
     @State private var showsUpdateInstructions = false
 
     var body: some View {
@@ -80,7 +79,16 @@ struct HostServicePage: View {
             guard old == hostID, new == nil else { return }
             Task { await models.hostService?.refresh() }
         }
-        // 舊主機自動詢問帶來的那一次才展開「怎麼更新」;使用者收合後離開再回來不重展開。
+        // 從 app 更新成功後,太舊時讀不到的已配對裝置重讀一次。
+        .onChange(of: models.hostService?.update) { _, update in
+            guard case .succeeded = update else { return }
+            Task { await models.pairedDevices?.load() }
+        }
+        // 不能從 app 更新的舊主機:每次進來都直接展開「怎麼更新」(SSH 主機沒有這一列,走安裝入口)。
+        .onChange(of: models.hostService?.needsManualUpdate == true, initial: true) { _, needsManualUpdate in
+            if needsManualUpdate { showsUpdateInstructions = true }
+        }
+        // 其他情況只有舊主機自動詢問帶來的那一次才展開;使用者收合後離開再回來不重展開。
         .onAppear { if flow.consumeUpdateInstructionsExpansion(for: hostID) { showsUpdateInstructions = true } }
         .accessibilityIdentifier("hosts.hostService.page")
     }
@@ -115,10 +123,12 @@ struct HostServicePage: View {
 
     @ViewBuilder
     private func extraRows(_ service: HostServiceStatusModel) -> some View {
-        // 有新版時:在頁內展開說明怎麼在主機上更新(#198)。
-        if let row = hosts.rows.first(where: { $0.id == hostID }), let version = row.hostServiceUpdate, let commands = row.hostServiceUpdateCommands {
+        // 有新版或低於最低版本時:在頁內展開說明怎麼在主機上更新(#198)。
+        if let row = hosts.rows.first(where: { $0.id == hostID }),
+            let instructions = hosts.hostServiceUpdateInstructions(for: hostID, content: service.content)
+        {
             DisclosureGroup(isExpanded: $showsUpdateInstructions) {
-                HostServiceUpdateView(hostName: row.title, version: version, commands: commands) {
+                HostServiceUpdateView(hostName: row.title, instructions: instructions) {
                     hosts.dismissHostServiceUpdate(for: hostID)
                     showsUpdateInstructions = false
                 }

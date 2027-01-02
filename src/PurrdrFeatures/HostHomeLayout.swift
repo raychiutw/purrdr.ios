@@ -48,17 +48,19 @@ enum HostHomeLayout {
     /// 確定主機服務太舊(不含讀不到):舊主機各問一次的自動詢問只在這時觸發(#779)。
     static func needsHostServiceUpgrade(content: HostServiceStatusModel.Content) -> Bool {
         switch content {
-        case .needsNewerHostService, .notInstalled: return true
+        case .needsNewerHostService, .outdated, .notInstalled: return true
         default: return false
         }
     }
 
-    /// 舊主機自動詢問要帶到哪裡(A3):有安裝器(SSH)就是安裝流程;HTTPS 主機的更新在主機上跑指令,帶到說明頁;
+    /// 舊主機自動詢問要帶到哪裡(A3):有安裝器(SSH)就是安裝流程;HTTPS 與中繼主機能從 app 更新(`updatesInApp`)
+    /// 就到主機服務頁按更新,不能的帶到同一頁的說明(在主機上跑指令);
     /// 兩者都沒有(還不知道新版、沒有指令)就不問,也不記成已問過。
-    enum UpgradePromptDestination: Equatable { case install, updateInstructions }
+    enum UpgradePromptDestination: Equatable { case install, updateInApp, updateInstructions }
 
-    static func upgradePromptDestination(hasInstaller: Bool, hasUpdateInstructions: Bool) -> UpgradePromptDestination? {
+    static func upgradePromptDestination(hasInstaller: Bool, updatesInApp: Bool, hasUpdateInstructions: Bool) -> UpgradePromptDestination? {
         if hasInstaller { return .install }
+        if updatesInApp { return .updateInApp }
         return hasUpdateInstructions ? .updateInstructions : nil
     }
 
@@ -66,7 +68,7 @@ enum HostHomeLayout {
     static func offersHostServiceInstall(content: HostServiceStatusModel.Content, hasInstaller: Bool) -> Bool {
         guard hasInstaller else { return false }
         switch content {
-        case .needsNewerHostService, .notInstalled, .failed: return true
+        case .needsNewerHostService, .outdated, .notInstalled, .failed: return true
         case .loading, .loaded, .notInstalledCopy: return false
         }
     }

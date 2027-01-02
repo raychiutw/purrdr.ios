@@ -94,8 +94,8 @@ final class HTTPSHostUITests: XCTestCase {
         }
 
         // 配對、測試、儲存後列表顯示這台主機的 Agent,HTTPS 主機沒有登入 Shell;
-        // 主機服務比最新版舊(#198;UI 測試的最新版固定，不連 GitHub,#362):主機 tab 標示可更新，點進去有兩種作業系統的更新指令;
-        // 選「這個版本不再提醒」後這台的標示消失。
+        // 主機服務低於最低版本(#198;UI 測試的最新版固定，不連 GitHub,#362):主機服務頁說明要先更新，有兩種作業系統的更新指令;
+        // 不更新就不能用,所以不能選「不再提醒」(更新後又有新版才可以,見下一步)。
         step("配對可寫主機後列表有 Agent，並提示更新主機服務") {
             pairManually(app, code: "K7QM-2XPA")
             let save = app.buttons["guide.save"]
@@ -108,21 +108,20 @@ final class HTTPSHostUITests: XCTestCase {
                 .matching(NSPredicate(format: "identifier BEGINSWITH %@ AND NOT (identifier BEGINSWITH %@)", "spaces.tab.", "spaces.tab.demo/"))
                 .firstMatch
             XCTAssertTrue(row.waitUntilExists(timeout: 10), "列表沒有 HTTPS 主機的 Agent")
-            app.openHostDetail()
-            XCTAssertTrue(app.element("hosts.status").waitUntilExists(timeout: 5), "主機詳細頁沒有連線狀態")
-            XCTAssertFalse(app.buttons["hosts.tool.loginShell"].exists, "HTTPS 主機沒有登入 Shell")
+            // 第一台是唯讀裝置。主機太舊,第一次開主機頁會自動帶到主機服務頁(只問一次)。
+            app.openSettingsTab()
+            let first = app.settingsHostRow()
+            XCTAssertTrue(app.scrollIntoView(first, timeout: 10), "設定根頁沒有主機")
+            first.tap()
+            XCTAssertTrue(app.element("hosts.hostService.page").waitUntilExists(timeout: 10), "舊主機沒有自動帶到主機服務頁")
 
-            let service = app.element("hosts.hostService")
-            XCTAssertTrue(app.scrollIntoView(service, timeout: 10), "主機頁沒有主機服務")
-            service.tap()
-            XCTAssertTrue(app.element("hosts.hostService.page").waitUntilExists(timeout: 5), "沒有開出主機服務頁")
+            XCTAssertTrue(app.element("hostStatus.hostService.outdated").waitUntilExists(timeout: 10), "沒有說明主機要先更新")
 
             let updates = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "hosts.update."))
             _ = updates.firstMatch.waitUntilExists(timeout: 10)
             XCTAssertTrue(app.scrollIntoView(updates.firstMatch, timeout: 5), "主機 tab 沒有更新提示")
-            let before = updates.count
             // 「怎麼更新」就地展開(P12):點開後指令出現在同一頁,不推新頁。
-            // 版本低於最低需求時自動詢問、預設已展開;沒展開才點。
+            // 這台是唯讀裝置,不能從 app 更新,所以預設已展開;沒展開才點。
             let posix = app.staticTexts["hostServiceUpdate.command.posix"]
             // 列表是 lazy,收起或在畫面外都不在 accessibility tree:先捲找,找不到才點開(不能直接點,已展開時會把它收起來)。
             if !app.scrollIntoView(posix, search: .down, limit: 6, timeout: 3) {
@@ -130,15 +129,50 @@ final class HTTPSHostUITests: XCTestCase {
                 updates.firstMatch.tap()
             }
             XCTAssertTrue(app.scrollIntoView(posix, search: .down, limit: 8, timeout: 5), "沒有 macOS／Linux 的更新指令")
-            XCTAssertTrue(posix.label.contains("install.sh | sh"), posix.label)
-            XCTAssertTrue(app.staticTexts["hostServiceUpdate.command.windows"].label.contains("install.ps1 | iex"))
+            XCTAssertTrue(posix.label.contains("purrdr-host-service update"), posix.label)
+            XCTAssertTrue(app.staticTexts["hostServiceUpdate.command.windows"].label.contains("purrdr-host-service.exe\" update"))
+            XCTAssertTrue(app.scrollIntoView(app.element("hostServiceUpdate.guide"), search: .down, limit: 8, timeout: 5), "沒有說明連結")
+            XCTAssertFalse(app.buttons["hostServiceUpdate.dismiss"].exists, "不更新就不能用,不該能關掉提醒")
+
+            // 已經問過,回主機頁不再自動帶走。
+            app.openHostDetail()
+            XCTAssertFalse(app.buttons["hosts.tool.loginShell"].exists, "HTTPS 主機沒有登入 Shell")
+        }
+
+        // 低於最低版本仍可從 app 更新:同意後才開始，成功後說明與更新提示都消失。最後配對的是可寫的那台。
+        step("低於最低版本的 HTTPS 主機可以從 app 更新") {
+            app.openSettingsTab()
+            let hosts = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "settings.host."))
+            let writable = hosts.element(boundBy: hosts.count - 1)
+            XCTAssertTrue(app.scrollIntoView(writable, search: .down, limit: 4, timeout: 5), "設定根頁沒有主機")
+            writable.tap()
+            XCTAssertTrue(app.element("hosts.hostService.page").waitUntilExists(timeout: 10), "舊主機沒有自動帶到主機服務頁")
+            let outdated = app.element("hostStatus.hostService.outdated")
+            XCTAssertTrue(outdated.waitUntilExists(timeout: 10), "沒有說明主機要先更新\n\(app.debugDescription)")
+            XCTAssertFalse(app.switches["hostStatus.hostService.autoUpdate"].exists, "太舊的主機只能更新,不能改設定")
+            let update = app.buttons["hostStatus.hostService.update"]
+            XCTAssertTrue(update.waitUntilExists(timeout: 5) && update.isEnabled, "太舊的主機不能從 app 更新\n\(app.debugDescription)")
+            update.tap()
+            app.buttons["hostStatus.hostService.update.confirm"].firstMatch.tapWhenReady()
+
+            let result = app.element("hostStatus.hostService.updateResult")
+            XCTAssertTrue(result.waitUntilExists(timeout: 15), "沒有更新結果")
+            XCTAssertTrue(result.label.contains("Updated to 1.0.1"), result.label)
+            XCTAssertTrue(outdated.waitUntilGone(timeout: 5), "更新後仍說主機太舊")
+            XCTAssertTrue(app.switches["hostStatus.hostService.autoUpdate"].waitUntilExists(timeout: 5), "更新後沒有恢復正常")
+
+            // 已達最低版本、又有更新的版本(1.0.2):可以選「這個版本不再提醒」,選了標示消失。
+            let offers = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "hosts.update."))
             let dismiss = app.buttons["hostServiceUpdate.dismiss"]
+            XCTAssertTrue(app.scrollIntoView(offers.firstMatch, search: .down, limit: 6, timeout: 5), "更新後又有新版時沒有更新提示")
+            if !app.scrollIntoView(dismiss, search: .down, limit: 8, timeout: 3) {
+                XCTAssertTrue(app.scrollIntoView(offers.firstMatch, search: .up, limit: 8, timeout: 5), "找不到怎麼更新")
+                offers.firstMatch.tap()
+            }
             XCTAssertTrue(app.scrollIntoView(dismiss, search: .down, limit: 8, timeout: 5), "沒有不再提醒鈕")
             dismiss.tap()
-
             XCTAssertTrue(app.element("hosts.hostService.page").waitUntilExists(timeout: 5), "沒有回到主機服務頁")
-            XCTAssertGreaterThan(before, 0, "展開前就沒有更新提示")
-            XCTAssertTrue(UITestWait.until(timeout: 5) { updates.count == 0 }, "關閉後那台仍有更新提示(\(before) → \(updates.count))")
+            XCTAssertTrue(UITestWait.until(timeout: 5) { offers.count == 0 }, "關閉後那台仍有更新提示(\(offers.count))")
         }
 
         step("連線方式掃碼:獨立頁直接看到驗證碼,取消回到表單,再掃一次接著完成") {

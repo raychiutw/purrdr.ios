@@ -18,7 +18,7 @@ enum HostServiceRemoval {
         guard hasInstaller else { return .hidden }
         switch content {
         case .loading, .notInstalled, .notInstalledCopy: return .hidden
-        case .loaded, .needsNewerHostService, .failed: return isReadOnly ? .readOnly : .available
+        case .loaded, .outdated, .needsNewerHostService, .failed: return isReadOnly ? .readOnly : .available
         }
     }
 

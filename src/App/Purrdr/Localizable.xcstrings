@@ -11421,28 +11421,6 @@
         }
       }
     },
-    "Managing the host service from Purrdr needs host service %@ or later (this host has %@). Update it on the host." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "從 Purrdr 管理主機服務需要主機服務 %1$@ 以上（這台主機是 %2$@）。請在主機上更新。"
-          }
-        }
-      }
-    },
-    "Managing the host service from Purrdr needs host service %@ or later. Update it on the host." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "從 Purrdr 管理主機服務需要主機服務 %@ 以上。請在主機上更新。"
-          }
-        }
-      }
-    },
     "Many home networks get a new number from time to time. If it changes, set this up again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -16210,6 +16188,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機還沒設定好 Purrdr。請到「設定 > 主機」開啟這台主機，點「安裝或更新主機服務」。"
+          }
+        }
+      }
+    },
+    "Purrdr needs host service %@ or later (this host has %@). It can’t be updated with one tap. Use the option below." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 需要主機服務 %1$@ 以上（這台主機是 %2$@）。這個版本不能一鍵更新，請用下面的方式更新。"
+          }
+        }
+      }
+    },
+    "Purrdr needs host service %@ or later (this host has %@). Update it to keep using this host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 需要主機服務 %1$@ 以上（這台主機是 %2$@）。更新後才能繼續使用這台主機。"
+          }
+        }
+      }
+    },
+    "Purrdr needs host service %@ or later. It can’t be updated with one tap. Use the option below." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 需要主機服務 %@ 以上。這個版本不能一鍵更新，請用下面的方式更新。"
           }
         }
       }

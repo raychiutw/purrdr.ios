@@ -103,7 +103,7 @@ struct HTTPSHostServiceManagementTests {
         _ = try await connection.hostServiceUpdateStatus()
     }
 
-    @Test("主機服務 0.7.0 以前沒有這些訊息：不送出，回「需要更新主機服務」")
+    @Test("主機服務 0.6.0 以前沒有這些訊息：不送出，回「需要更新主機服務」")
     func olderHostService() async throws {
         let service = try await FakeHostService.start(.init(hostServiceVersion: "0.6.0"))
         defer { Task { await service.stop() } }

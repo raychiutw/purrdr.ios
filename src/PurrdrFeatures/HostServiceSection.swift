@@ -17,7 +17,7 @@ struct HostServiceSection<Extra: View>: View {
     @State private var confirmsRemoval = false
     /// 等使用者確認的頻道切換(#883)。
     @State private var pendingChannel: HostChannelOffer.Action?
-    /// 「怎麼更新」連結(有新版時)與已配對裝置,放在自動更新之後。
+    /// 「怎麼更新」(有新版或低於最低版本時)與安裝入口,放在版本與更新之後。
     @ViewBuilder var extra: Extra
 
     var body: some View {
@@ -32,6 +32,12 @@ struct HostServiceSection<Extra: View>: View {
                 .skeleton(identifier: "hostStatus.hostService.loading")
             case .loaded(let status):
                 loaded(status)
+            case .outdated(let status):
+                Text(outdatedText(status.installedVersion))
+                    .foregroundStyle(.palette(.inkSecondary))
+                    .accessibilityIdentifier("hostStatus.hostService.outdated")
+                versionRows(status)
+                lastUpdateRow(status)
             case .needsNewerHostService(let installedVersion):
                 Text(needsNewerText(installedVersion))
                     .foregroundStyle(.palette(.inkSecondary))
@@ -64,7 +70,7 @@ struct HostServiceSection<Extra: View>: View {
             Text("Host Service")
                 .foregroundStyle(.palette(.inkSecondary))
         } footer: { // help:exempt 唯讀裝置的停用原因
-            if model.isReadOnly, case .loaded = model.content {
+            if model.isReadOnly, model.content.updateStatus != nil {
                 Text("This device is paired read-only, so it can’t update the host service or change automatic updates.")
                     .foregroundStyle(.palette(.inkSecondary))
                     .accessibilityIdentifier("hostStatus.hostService.readOnly")
@@ -104,8 +110,9 @@ struct HostServiceSection<Extra: View>: View {
         }
     }
 
+    /// 版本、最新版本與更新(低於最低版本的主機也有這幾列)。
     @ViewBuilder
-    private func loaded(_ status: HostServiceUpdateStatus) -> some View {
+    private func versionRows(_ status: HostServiceUpdateStatus) -> some View {
         LabeledContent("Version") { Text(verbatim: status.installedVersion) }
             .accessibilityIdentifier("hostStatus.hostService.version")
         LabeledContent("Latest Version") {
@@ -119,6 +126,11 @@ struct HostServiceSection<Extra: View>: View {
         if status.updateAvailable || model.update != .idle {
             updateRow(status)
         }
+    }
+
+    @ViewBuilder
+    private func loaded(_ status: HostServiceUpdateStatus) -> some View {
+        versionRows(status)
         Toggle("Automatic Updates", isOn: Binding(get: { status.autoUpdate }, set: { enabled in Task { await model.setAutoUpdate(enabled) } }))
             .disabled(!model.canChangeSettings)
             .accessibilityIdentifier("hostStatus.hostService.autoUpdate")
@@ -130,6 +142,11 @@ struct HostServiceSection<Extra: View>: View {
         if let row = model.channelRow {
             channelRows(row)
         }
+        lastUpdateRow(status)
+    }
+
+    @ViewBuilder
+    private func lastUpdateRow(_ status: HostServiceUpdateStatus) -> some View {
         if let last = status.lastUpdate {
             VStack(alignment: .leading, spacing: 2) {
                 LabeledContent("Last Update") {
@@ -263,12 +280,19 @@ struct HostServiceSection<Extra: View>: View {
         .accessibilityIdentifier("hostStatus.hostService.updateResult")
     }
 
+    /// 太舊,但看得到更新狀態。
+    private func outdatedText(_ installedVersion: String) -> String {
+        let required = HostServiceRequirement.minimumVersion.description
+        return String(localized: "Purrdr needs host service \(required) or later (this host has \(installedVersion)). Update it to keep using this host.")
+    }
+
+    /// 太舊、不能在這頁更新:下面接著是安裝入口(SSH)或主機上的更新指令(HTTPS、中繼)。
     private func needsNewerText(_ installedVersion: String?) -> String {
         let required = HostServiceRequirement.minimumVersion.description
         if let installedVersion {
-            return String(localized: "Managing the host service from Purrdr needs host service \(required) or later (this host has \(installedVersion)). Update it on the host.")
+            return String(localized: "Purrdr needs host service \(required) or later (this host has \(installedVersion)). It can’t be updated with one tap. Use the option below.")
         }
-        return String(localized: "Managing the host service from Purrdr needs host service \(required) or later. Update it on the host.")
+        return String(localized: "Purrdr needs host service \(required) or later. It can’t be updated with one tap. Use the option below.")
     }
 }
 

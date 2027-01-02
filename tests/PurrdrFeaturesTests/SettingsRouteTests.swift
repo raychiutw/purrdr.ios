@@ -126,6 +126,12 @@ struct SettingsRouteTests {
         #expect(https.path == [.host(.host(Self.hostID)), .hostService(Self.hostID)])
         #expect(https.consumeUpdateInstructionsExpansion(for: Self.hostID), "第一次進頁展開")
         #expect(!https.consumeUpdateInstructionsExpansion(for: Self.hostID), "再回來不重展開")
+
+        let inApp = SettingsFlow()
+        inApp.path = [.host(.host(Self.hostID))]
+        inApp.openUpgradePrompt(.updateInApp, hostID: Self.hostID)
+        #expect(inApp.path == [.host(.host(Self.hostID)), .hostService(Self.hostID)])
+        #expect(!inApp.consumeUpdateInstructionsExpansion(for: Self.hostID), "有更新鈕就不展開手動指令")
     }
 
     @MainActor

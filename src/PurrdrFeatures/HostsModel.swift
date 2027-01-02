@@ -770,6 +770,33 @@ public final class HostsModel {
         HostServiceUpgradeNotice.workingAgentCount(in: member(for: .host(id)).list.snapshot?.agents ?? [])
     }
 
+    /// 在主機上手動更新的說明:有新版,或主機低於最低版本時才有;SSH 主機走 app 內安裝流程,沒有。
+    func hostServiceUpdateInstructions(for id: UUID, content: HostServiceStatusModel.Content) -> HostServiceUpdateInstructions? {
+        guard let stored = hosts.first(where: { $0.id == id }), effectiveConfiguration(stored).ssh == nil else { return nil }
+        let row = rows.first { $0.id == id }
+        let installed: String?
+        switch content {
+        case .outdated(let status): installed = status.installedVersion
+        case .needsNewerHostService(let version): installed = version
+        case .loading, .loaded, .notInstalled, .notInstalledCopy, .failed:
+            guard let version = row?.hostServiceUpdate, let commands = row?.hostServiceUpdateCommands else { return nil }
+            return HostServiceUpdateInstructions(version: version, commands: commands, isRequired: false)
+        }
+        return HostServiceUpdateInstructions(
+            version: row?.hostServiceUpdate ?? HostServiceRequirement.minimumVersion.description,
+            commands: HostServiceUpdates.commands(installed: installed ?? row?.hostServiceVersion ?? "0.0.0"), isRequired: true)
+    }
+
+    /// 從 app 更新成功、已重新連線:記下新版本,讀不到的列表立刻重讀,這台主機恢復正常使用。
+    func hostServiceDidUpdate(_ id: UUID, to version: String) async {
+        // 重啟期間列表的重連已在退避,不等它到期。
+        agentList.list(for: .host(id))?.retryNow()
+        await refreshOverviewFacts(for: .host(id))
+        ensureState(for: id).setHostServiceVersion(version)
+        // 更新前算出的 beta 提示已經過時;下次檢查會重算。
+        betaHostServiceOffers[id] = nil
+    }
+
     /// 不再提示這台主機更新到目前提示的版本(有更新的 Release 時再提示)。
     public func dismissHostServiceUpdate(for id: UUID) {
         guard let offered = hostServiceUpdate(for: id) else { return }

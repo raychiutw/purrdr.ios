@@ -1,6 +1,7 @@
 import Foundation
 
-/// HTTPS 主機的功能名稱(#283),用來說明是哪個功能需要更新主機服務。版本門檻只有一個(`HostServiceRequirement`),不逐項登記;
+/// HTTPS 主機的功能名稱(#283),用來說明是哪個功能需要更新主機服務。版本門檻只有一個(`HostServiceRequirement`),不逐項登記
+/// (唯一例外:查狀態與更新主機服務本身,見 `HostServiceRequirement.canUpdateFromApp`);
 /// `HTTPSHostConnection` 送出前呼叫 `requireHostService(_:)`,版本不足丟 `HostServiceError.hostServiceUpdateRequired`。
 public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
     /// 主機取檔 `file.stat`／`file.read`(#227)。

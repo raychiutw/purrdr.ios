@@ -76,6 +76,15 @@ public struct HostServiceUpdateCommands: Equatable, Sendable {
     }
 }
 
+/// 主機服務頁「怎麼更新」的內容。
+struct HostServiceUpdateInstructions: Equatable {
+    /// 要更新到的版本:最新版,取不到時是最低版本。
+    var version: String
+    var commands: HostServiceUpdateCommands
+    /// 主機低於最低版本,不更新就不能用:不提供「不再提醒」。
+    var isRequired: Bool
+}
+
 /// 使用者關閉了哪台主機的哪個版本的更新提示(只存在這支裝置，不同步)。
 @MainActor
 public protocol HostServiceUpdateStore: AnyObject {

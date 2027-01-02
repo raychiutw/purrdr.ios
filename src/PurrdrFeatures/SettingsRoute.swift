@@ -205,11 +205,13 @@ final class SettingsFlow {
 
     var upgradePromptHost: UUID?
 
-    /// 舊主機自動詢問的分流:有安裝器(SSH)開安裝 sheet、path 不動;HTTPS 主機到主機服務頁並展開「怎麼更新」。
+    /// 舊主機自動詢問的分流:有安裝器(SSH)開安裝 sheet、path 不動;HTTPS 與中繼主機到主機服務頁,不能從 app 更新時才展開「怎麼更新」。
     func openUpgradePrompt(_ destination: HostHomeLayout.UpgradePromptDestination, hostID: UUID) {
         switch destination {
         case .install:
             upgradePromptHost = hostID
+        case .updateInApp:
+            path.append(.hostService(hostID))
         case .updateInstructions:
             updateInstructionsHost = hostID
             path.append(.hostService(hostID))

@@ -88,12 +88,13 @@ struct HostOverviewView: View {
         return HostHomeLayout.needsHostServiceUpgrade(content: content) && upgradePromptDestination(for: hostID) != nil
     }
 
-    /// 有地方可帶才問:SSH 主機到安裝流程,HTTPS 主機到「怎麼更新」說明頁(A3)。
+    /// 有地方可帶才問:SSH 主機到安裝流程,HTTPS 與中繼主機到主機服務頁(A3)。
     private func upgradePromptDestination(for hostID: UUID) -> HostHomeLayout.UpgradePromptDestination? {
-        let row = hosts.rows.first { $0.id == hostID }
+        let service = statusCache.models(for: hostID, hosts: hosts)?.hostService
         let hasInstaller = hosts.hosts.first { $0.id == hostID }.flatMap { hosts.hostServiceInstaller(for: $0) } != nil
         return HostHomeLayout.upgradePromptDestination(
-            hasInstaller: hasInstaller, hasUpdateInstructions: row?.hostServiceUpdate != nil && row?.hostServiceUpdateCommands != nil)
+            hasInstaller: hasInstaller, updatesInApp: service?.canUpdate == true,
+            hasUpdateInstructions: service.flatMap { hosts.hostServiceUpdateInstructions(for: hostID, content: $0.content) } != nil)
     }
 
     /// 既有使用者的舊主機:第一次看到太舊時自動開更新頁,之後只能從「安裝或更新主機服務」自己再開(#779)。
@@ -102,7 +103,7 @@ struct HostOverviewView: View {
             let destination = upgradePromptDestination(for: hostID)
         else { return }
         hosts.markHostServiceUpgradePrompted(hostID)
-        // 分流在 `SettingsFlow.openUpgradePrompt`:SSH 主機開安裝 sheet,HTTPS 主機到主機服務頁並展開「怎麼更新」(P12)。
+        // 分流在 `SettingsFlow.openUpgradePrompt`:SSH 主機開安裝 sheet,HTTPS 與中繼主機到主機服務頁(P12)。
         flow.openUpgradePrompt(destination, hostID: hostID)
     }
 

@@ -1,7 +1,7 @@
 import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
-import PurrdrFeatures
+@testable import PurrdrFeatures
 import PurrdrTestSupport
 import Testing
 
@@ -51,6 +51,16 @@ struct BetaHostServiceCheckModelTests {
     func betaAppOffersBeta() async {
         let model = await Self.model(app: .beta, installed: "0.23.0-beta.1", channel: .beta)
         #expect(model.rows.first?.hostServiceUpdate == "0.23.0-beta.2")
+    }
+
+    @Test("從 app 更新成功後,剛裝好的 beta 不再提示")
+    func offerClearsAfterUpdate() async throws {
+        let model = await Self.model(app: .beta, installed: "0.23.0-beta.1", channel: .beta)
+        let id = try #require(model.rows.first { $0.hostServiceUpdate == "0.23.0-beta.2" }).id
+
+        await model.hostServiceDidUpdate(id, to: "0.23.0-beta.2")
+
+        #expect(model.rows.first { $0.id == id }?.hostServiceUpdate == nil)
     }
 
     @Test("beta app:stable 頻道的主機不拿 beta 比較(已是最新正式版就不提示)")
