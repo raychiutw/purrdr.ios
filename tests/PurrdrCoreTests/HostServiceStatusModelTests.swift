@@ -9,29 +9,29 @@ import Testing
 @MainActor
 @Suite("主機頁：主機服務")
 struct HostServiceStatusModelTests {
-    /// 0.29.1、有新版 0.29.2;上次(較早)試過 0.29.2 已退回。
+    /// 0.30.0、有新版 0.30.1;上次(較早)試過 0.30.1 已退回。
     nonisolated static let outdated = #"""
-        {"type":"host_service.status.result","installed_version":"0.29.1","latest_version":"0.29.2","update_available":true,"auto_update":true,
-         "last_update":{"checked_at":"2026-11-19T09:00:00Z","result":"update failed: 0.29.1 was put back"},"rolled_back":"0.29.2"}
+        {"type":"host_service.status.result","installed_version":"0.30.0","latest_version":"0.30.1","update_available":true,"auto_update":true,
+         "last_update":{"checked_at":"2026-11-19T09:00:00Z","result":"update failed: 0.30.0 was put back"},"rolled_back":"0.30.1"}
         """#
-    /// 這次更新到 0.29.2 起不來、換回 0.29.1。
+    /// 這次更新到 0.30.1 起不來、換回 0.30.0。
     nonisolated static let rolledBack = #"""
-        {"type":"host_service.status.result","installed_version":"0.29.1","latest_version":"0.29.2","update_available":true,"auto_update":true,
-         "last_update":{"checked_at":"2026-11-20T09:00:00Z","result":"update failed: 0.29.1 was put back"},"rolled_back":"0.29.2"}
+        {"type":"host_service.status.result","installed_version":"0.30.0","latest_version":"0.30.1","update_available":true,"auto_update":true,
+         "last_update":{"checked_at":"2026-11-20T09:00:00Z","result":"update failed: 0.30.0 was put back"},"rolled_back":"0.30.1"}
         """#
     nonisolated static let current = #"""
-        {"type":"host_service.status.result","installed_version":"0.29.2","latest_version":"0.29.2","update_available":false,"auto_update":true,
-         "last_update":{"checked_at":"2026-11-20T09:00:00Z","result":"updated 0.29.1 -> 0.29.2"}}
+        {"type":"host_service.status.result","installed_version":"0.30.1","latest_version":"0.30.1","update_available":false,"auto_update":true,
+         "last_update":{"checked_at":"2026-11-20T09:00:00Z","result":"updated 0.30.0 -> 0.30.1"}}
         """#
-    /// `host_service.update` 回 0.29.1 → 0.29.2。
+    /// `host_service.update` 回 0.30.0 → 0.30.1。
     nonisolated static let started = #"""
-        {"type":"host_service.update.result","outcome":"started","from_version":"0.29.1","to_version":"0.29.2"}
+        {"type":"host_service.update.result","outcome":"started","from_version":"0.30.0","to_version":"0.30.1"}
         """#
 
     private static func start(
         token: String = "token-ok", _ change: @escaping @Sendable (inout FakeHostService.Settings) -> Void = { _ in }
     ) async throws -> FakeHostService {
-        let service = try await FakeHostService.start(.init(hostServiceVersion: "0.29.1"))
+        let service = try await FakeHostService.start(.init(hostServiceVersion: "0.30.0"))
         service.update {
             $0.hostServiceStatusReply = Self.outdated
             $0.hostServiceUpdateReply = Self.started
@@ -62,8 +62,8 @@ struct HostServiceStatusModelTests {
         await model.refresh()
 
         guard case .loaded(let status) = model.content else { Issue.record("沒有讀到狀態"); return }
-        #expect(status.installedVersion == "0.29.1")
-        #expect(status.latestVersion == "0.29.2")
+        #expect(status.installedVersion == "0.30.0")
+        #expect(status.latestVersion == "0.30.1")
         #expect(status.autoUpdate)
         #expect(model.canUpdate)
         #expect(!model.isReadOnly)
@@ -77,7 +77,7 @@ struct HostServiceStatusModelTests {
 
         await model.refresh()
 
-        #expect(model.content == .needsNewerHostService(installedVersion: "0.29.1"))
+        #expect(model.content == .needsNewerHostService(installedVersion: "0.30.0"))
         #expect(!model.canUpdate)
     }
 
@@ -100,7 +100,7 @@ struct HostServiceStatusModelTests {
             // 第一次重新連線時舊版還在跑(上次的退回紀錄不算這次);第二次前才換好新版。
             if attempt == 2 {
                 service.update {
-                    $0.hostServiceVersion = "0.29.2"
+                    $0.hostServiceVersion = "0.30.1"
                     $0.hostServiceStatusReply = Self.current
                 }
             }
@@ -110,16 +110,16 @@ struct HostServiceStatusModelTests {
         await model.updateNow()
 
         #expect(service.messages(ofType: "host_service.update").count == 1)
-        #expect(model.update == .succeeded(version: "0.29.2"))
+        #expect(model.update == .succeeded(version: "0.30.1"))
         guard case .loaded(let status) = model.content else { Issue.record("沒有重讀狀態"); return }
-        #expect(status.installedVersion == "0.29.2")
+        #expect(status.installedVersion == "0.30.1")
         #expect(!model.canUpdate)
     }
 
-    /// 安裝 0.29.2、又有新版 0.29.3。
+    /// 安裝 0.30.1、又有新版 0.30.2。
     nonisolated static let newerAvailable = #"""
-        {"type":"host_service.status.result","installed_version":"0.29.2","latest_version":"0.29.3","update_available":true,"auto_update":true,
-         "last_update":{"checked_at":"2026-11-20T09:00:00Z","result":"updated 0.29.1 -> 0.29.2"}}
+        {"type":"host_service.status.result","installed_version":"0.30.1","latest_version":"0.30.2","update_available":true,"auto_update":true,
+         "last_update":{"checked_at":"2026-11-20T09:00:00Z","result":"updated 0.30.0 -> 0.30.1"}}
         """#
 
     @Test("更新成功後重新整理讀到更新的版本:完成回饋退場、回到更新按鈕(#1231)")
@@ -129,18 +129,18 @@ struct HostServiceStatusModelTests {
         let model = Self.model(service) { attempt in
             if attempt == 2 {
                 service.update {
-                    $0.hostServiceVersion = "0.29.2"
+                    $0.hostServiceVersion = "0.30.1"
                     $0.hostServiceStatusReply = Self.current
                 }
             }
         }
         await model.refresh()
         await model.updateNow()
-        #expect(model.update == .succeeded(version: "0.29.2"))
+        #expect(model.update == .succeeded(version: "0.30.1"))
 
         // 成功後沒有更新的版本:重新整理仍保留回饋。
         await model.refresh()
-        #expect(model.update == .succeeded(version: "0.29.2"))
+        #expect(model.update == .succeeded(version: "0.30.1"))
 
         service.update { $0.hostServiceStatusReply = Self.newerAvailable }
         await model.refresh()
@@ -158,11 +158,11 @@ struct HostServiceStatusModelTests {
         }
         await model.refresh()
         await model.updateNow()
-        #expect(model.update == .rolledBack(version: "0.29.2", runningVersion: "0.29.1"))
+        #expect(model.update == .rolledBack(version: "0.30.1", runningVersion: "0.30.0"))
 
         await model.refresh()
 
-        #expect(model.update == .rolledBack(version: "0.29.2", runningVersion: "0.29.1"))
+        #expect(model.update == .rolledBack(version: "0.30.1", runningVersion: "0.30.0"))
         #expect(model.canUpdate)
     }
 
@@ -176,7 +176,7 @@ struct HostServiceStatusModelTests {
 
         await model.refresh()
 
-        #expect(model.update == .unconfirmed(to: "0.29.2"))
+        #expect(model.update == .unconfirmed(to: "0.30.1"))
         #expect(model.canUpdate)
     }
 
@@ -205,12 +205,12 @@ struct HostServiceStatusModelTests {
         let model = Self.model(service)
         await model.refresh()
         service.update {
-            $0.hostServiceUpdateReply = #"{"type":"host_service.update.result","outcome":"up_to_date","from_version":"0.29.1","to_version":"0.29.1"}"#
+            $0.hostServiceUpdateReply = #"{"type":"host_service.update.result","outcome":"up_to_date","from_version":"0.30.0","to_version":"0.30.0"}"#
         }
         await model.updateNow()
-        #expect(model.update == .upToDate(version: "0.29.1"))
+        #expect(model.update == .upToDate(version: "0.30.0"))
 
-        // 最新版仍是 0.29.2(≠ 0.29.1)有更新 → 清掉。
+        // 最新版仍是 0.30.1(≠ 0.30.0)有更新 → 清掉。
         await model.refresh()
         #expect(model.update == .idle)
     }
@@ -235,7 +235,7 @@ struct HostServiceStatusModelTests {
 
         await model.updateNow()
 
-        #expect(observed.values == [.waitingForRestart(to: "0.29.2")])
+        #expect(observed.values == [.waitingForRestart(to: "0.30.1")])
     }
 
     @Test("時間內沒等到新版也沒看到這次的退回：顯示無法確認")
@@ -247,7 +247,7 @@ struct HostServiceStatusModelTests {
 
         await model.updateNow()
 
-        #expect(model.update == .unconfirmed(to: "0.29.2"))
+        #expect(model.update == .unconfirmed(to: "0.30.1"))
     }
 
     @Test("無法確認後下拉重新整理：重讀狀態，主機已是新版就顯示成功")
@@ -258,15 +258,15 @@ struct HostServiceStatusModelTests {
         await model.refresh()
         await model.updateNow()
         service.update {
-            $0.hostServiceVersion = "0.29.2"
+            $0.hostServiceVersion = "0.30.1"
             $0.hostServiceStatusReply = Self.current
         }
 
         await model.refresh()
 
         guard case .loaded(let status) = model.content else { Issue.record("沒有重讀狀態"); return }
-        #expect(status.installedVersion == "0.29.2")
-        #expect(model.update == .succeeded(version: "0.29.2"))
+        #expect(status.installedVersion == "0.30.1")
+        #expect(model.update == .succeeded(version: "0.30.1"))
     }
 
     @Test("已有更新在進行：顯示進行中，不等待重新連線")

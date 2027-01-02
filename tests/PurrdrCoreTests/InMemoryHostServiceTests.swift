@@ -22,12 +22,12 @@ struct InMemoryHostServiceTests {
         #expect(service.openCount == 1)
     }
 
-    @Test("預設回報同步進來的主機服務版本,不低於 0.19.0")
+    @Test("預設回報同步進來的主機服務版本,不低於 app 要求的最低版本")
     func defaultVersionIsTheSyncedHostServiceVersion() async throws {
         let welcome = try await Self.connection(over: InMemoryHostService()).hostServiceInfo()
 
         let version = try #require(HostServiceVersion(welcome.hostServiceVersion))
-        #expect(version >= HostServiceVersion(0, 19, 0))
+        #expect(version >= HostServiceRequirement.minimumVersion)
     }
 
     @Test("handler 的回應依 request_id 回到呼叫端;requests 不含握手")

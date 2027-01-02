@@ -205,7 +205,7 @@ public actor HTTPSHostConnection: HostConnection {
         HostServiceRequirement.isSatisfied(by: (try? await hostServiceVersion()) ?? nil)
     }
 
-    /// 送出識別碼(purrdr.host#133)在最低需求的主機服務(0.19.0)就有;更舊的主機服務本來就不能用(會請使用者更新)。
+    /// 送出識別碼(purrdr.host#133)從主機服務 0.19.0 就有(低於最低版本);更舊的主機服務本來就不能用(會請使用者更新)。
     /// 不必先連上才知道:斷線時正是要靠它重送。
     public func supportsIdempotentSend() async -> Bool { true }
 

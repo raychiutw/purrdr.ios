@@ -228,7 +228,7 @@ struct HerdrSetupModelTests {
 
     @Test("主機回唯讀或主機服務太舊:改成只給指令", arguments: [
         (HostServiceError.readOnlyDevice, HerdrSetupManualReason.readOnly),
-        (.hostServiceUpdateRequired(.herdrSetup, installedVersion: "0.29.1"), .hostServiceOutdated),
+        (.hostServiceUpdateRequired(.herdrSetup, installedVersion: "0.30.0"), .hostServiceOutdated),
     ])
     func rejectionBecomesManual(error: HostServiceError, reason: HerdrSetupManualReason) async {
         let host = FakeHerdrSetupHost()
