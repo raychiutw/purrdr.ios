@@ -90,7 +90,9 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 60
     environment: testflight
+    # 與 ci.yml 的 mac job 同一版 Xcode(測試與上傳一致;scripts/tests/ci-workflow-test.rb 守門)。
     env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
       APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
       # 只給 archive 後的 stage 掃描用(#958);沒設時掃描退回名稱樣式。
       PURRDR_STAGE_BACKEND_URL: ${{ vars.PURRDR_STAGE_BACKEND_URL }}

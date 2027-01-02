@@ -37,6 +37,9 @@ jobs:
     if: github.event_name == 'workflow_dispatch'
     runs-on: xcode-27
     timeout-minutes: 40
+    # 與 ci.yml 的 mac job 同一版 Xcode(測試與上傳一致;scripts/tests/ci-workflow-test.rb 守門)。
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
 
@@ -78,6 +81,9 @@ jobs:
     if: ${{ !cancelled() && github.event_name != 'pull_request' && needs.fake-herdr.result == 'success' && (needs.pinned.result == 'success' || needs.pinned.result == 'skipped') }}
     runs-on: xcode-27
     timeout-minutes: 45
+    # 與 ci.yml 的 mac job 同一版 Xcode(測試與上傳一致;scripts/tests/ci-workflow-test.rb 守門)。
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
 
