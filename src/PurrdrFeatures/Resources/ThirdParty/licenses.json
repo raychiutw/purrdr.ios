@@ -91,7 +91,7 @@
     {
       "id": "swift-crypto",
       "name": "Swift Crypto",
-      "version": "4.5.2",
+      "version": "5.4.0",
       "license": "Apache-2.0",
       "sourceURL": "https://github.com/apple/swift-crypto",
       "licenseFile": "ThirdParty/swift-crypto.LICENSE",
