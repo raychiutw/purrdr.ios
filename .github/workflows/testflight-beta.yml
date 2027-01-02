@@ -94,7 +94,7 @@ jobs:
       PURRDR_STAGE_BACKEND_URL: ${{ vars.PURRDR_STAGE_BACKEND_URL }}
     steps:
       # beta 版本號要數「最近正式版 tag 之後的 commit 數」(scripts/beta-version.sh):要完整歷史與 tag。
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           fetch-tags: true
@@ -249,7 +249,7 @@ jobs:
       - name: 上傳 archive
         if: steps.archive.outcome == 'success'
         continue-on-error: true
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: PurrdrBeta-archive-${{ github.run_id }}
           path: ${{ runner.temp }}/PurrdrBeta-archive.tar
@@ -361,7 +361,7 @@ jobs:
           fi
       - name: 上傳 dSYM
         if: always() && steps.dsym.outputs.found == 'true'
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: PurrdrBeta-dSYMs-${{ github.run_id }}
           path: ${{ runner.temp }}/PurrdrBeta-dSYMs.zip

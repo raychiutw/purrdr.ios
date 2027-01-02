@@ -37,7 +37,7 @@ jobs:
       changelog: ${{ steps.changelog.outcome }}
     steps:
       # 完整歷史與 tag:plan 要比對合併 commit 的 parent,版本號比對要數 beta tag 之後的 commit。
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           fetch-tags: true
@@ -168,7 +168,7 @@ jobs:
       e2e: ${{ steps.e2e.outcome }}
       app-build: ${{ steps.app-build.outcome }}
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # SwiftUI 模組版本：同一版 Swift 編譯器分不出 SDK 27.0／27.1,`canImport(SwiftUI, _version:)` 以它判斷(PaneTerminalView)。
       - name: 工具鏈版本
@@ -277,7 +277,7 @@ jobs:
 
       - name: 上傳建置結果
         if: ${{ !cancelled() && steps.app-build.outcome == 'failure' }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Purrdr.xcresult
           path: .derivedData/app/Purrdr.xcresult
