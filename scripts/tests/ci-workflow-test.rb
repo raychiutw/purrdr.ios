@@ -210,19 +210,19 @@ XCODE = "/Applications/Xcode_27.2.app/Contents/Developer".freeze
 
 def xcode_problems(text)
   doc = YAML.safe_load(text)
-  macs = doc["jobs"].select { |_, j| j["runs-on"].to_s.match?(/xcode|macos/) }
-  problems = macs.empty? ? ["找不到 Mac job"] : []
+  # 明確寫 ubuntu-* 以外的主機(含運算式與自訂標籤)都當成 Mac;只呼叫別的 workflow 的 job 沒有 runs-on。
+  macs = doc["jobs"].select { |_, j| j.key?("runs-on") && !j["runs-on"].to_s.match?(/\Aubuntu-[\d.]+\z/) }
+  problems = []
   macs.each do |id, job|
     problems << "#{id} 的 DEVELOPER_DIR 要是 #{XCODE},得到 #{job.dig("env", "DEVELOPER_DIR").inspect}" unless job.dig("env", "DEVELOPER_DIR") == XCODE
     job["steps"].each do |s|
-      problems << "#{id} 的步驟「#{s["name"]}」另外選了 Xcode" if (s["env"] || {}).key?("DEVELOPER_DIR") || s["run"].to_s.match?(/DEVELOPER_DIR|xcode-select/)
+      problems << "#{id} 的步驟「#{s["name"]}」另外選了 Xcode" if (s["env"] || {}).key?("DEVELOPER_DIR") || s["run"].to_s.match?(%r{DEVELOPER_DIR|xcode-select|/Applications/Xcode}) || s["uses"].to_s.match?(/xcode/i)
     end
   end
   problems
 end
 
-failures = [["ci.yml", CI], ["e2e-host-service.yml", E2E], ["testflight-beta.yml", BETA], ["testflight-production.yml", PRODUCTION]]
-           .flat_map { |name, text| xcode_problems(text).map { |p| "#{name}:#{p}" } }
+failures = Dir[".github/workflows/*.{yml,yaml}"].flat_map { |f| xcode_problems(File.read(f)).map { |p| "#{File.basename(f)}:#{p}" } }
 failures += ci_problems(CI) + ticket_problems(TICKET) + e2e_problems(E2E)
 
 mutate = lambda do |title, text, from, to, problems|
@@ -253,6 +253,8 @@ if failures.empty?
     mutate.("#{name} 在步驟裡另外選 Xcode", text, "      - name: 安裝 Metal Toolchain\n", "      - name: 安裝 Metal Toolchain\n        env: { DEVELOPER_DIR: /Applications/Xcode.app }\n", :xcode_problems)
     mutate.("#{name} 在指令裡切換 Xcode", text, "xcodebuild -showComponent", "sudo xcode-select -s /Applications/Xcode.app; xcodebuild -showComponent", :xcode_problems)
   end
+  mutate.("Mac job 用運算式選主機又不指定 Xcode", TICKET, "jobs:\n", "jobs:\n  extra:\n    runs-on: ${{ vars.MAC }}\n    steps: []\n", :xcode_problems)
+  mutate.("用 action 切換 Xcode", BETA, /uses: actions\/upload-artifact@\h+/, "uses: maxim-lobanov/setup-xcode@v1", :xcode_problems)
   mutate.("主線與固定版本同時跑", E2E, "needs: [fake-herdr, pinned]", "needs: fake-herdr", :e2e_problems)
 end
 abort failures.uniq.map { |f| "FAIL: #{f}" }.join("\n") unless failures.empty?

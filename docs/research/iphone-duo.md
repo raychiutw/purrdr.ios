@@ -7,7 +7,7 @@
 ## 1. 結論
 
 1. 官方 API 是 **`ReservedRegion`**(SwiftUI:`GeometryProxy.reservedRegions(kind:options:layoutDirectionBehavior:)`;UIKit:`UIView.reservedRegions(kind:options:)`)與 **`ArrangementView`**(UIKit:`UIArrangementViewController`),**iOS 27.1 起才有**,隨 **Xcode 27.1** 的 iOS 27.1 SDK 提供。iPhone Duo 模擬器也是 Xcode 27.1 才有。
-2. 本機是 Xcode 27.0(27A266a,iOS Simulator SDK 27.0):**編譯不到這些 API,也沒有 iPhone Duo 模擬器**【本機驗證，見 §4】。本機無法驗證;但 CI 的 `xcode-27` 映像已是 Xcode 27.1(27A9275,iPhoneSimulator27.1.sdk),所以終端機按鍵列的折疊區處理已實作並由 CI 編譯把關(見 §6),模擬器與實機確認仍待辦。
+2. 本機是 Xcode 27.0(27A266a,iOS Simulator SDK 27.0):**編譯不到這些 API,也沒有 iPhone Duo 模擬器**【本機驗證，見 §4】。本機無法驗證;但 CI 已固定用 Xcode 27.2(2027-01-02;寫作時是映像預設的 27.1),所以終端機按鍵列的折疊區處理已實作並由 CI 編譯把關(見 §6),模擬器與實機確認仍待辦。
 3. 不用 SDK 裡的私有符號，也不寫死座標:iOS 27.0 SDK 的 SwiftUICore 二進位已經有 `ReservedRegion` 符號，但公開的 `.swiftinterface` 沒有，屬於非公開 API。
 4. 用 iOS 27 SDK(包含 27.0)建置的 app,系統在 iPhone Duo 上會**避開右側的狀態列**(外螢幕前鏡頭就在這一欄);27.1 SDK 起才會延伸到全螢幕、工具列改到側邊。所以目前的建置，外鏡頭由系統處理【官方，見 §2.4】。
 5. 現有畫面已經是 Apple 建議的做法：三欄 `NavigationSplitView`(系統會依折疊調整欄寬)、按 safe area 排版、主要畫面的互動元件沒有 `ignoresSafeArea`、沒有綁定裝置尺寸的固定寬度。真正需要 `ReservedRegion` 的是**自訂排版的元件**,Purrdr 裡最明顯的是終端機的按鍵列(橫向一整條)與終端機畫面(見 §3)。
@@ -95,7 +95,7 @@ Known Issues 有 "StandBy is unavailable in the iPhone Duo Simulator runtime." �
    - 終端機按鍵列以 `GeometryReader` + `reservedRegions(kind: .division, options: .includeInactive)` 讓按鍵避開折疊區;UI 測試在 Duo 模擬器的書本姿態斷言按鍵 frame 不與折疊區重疊。
    - 同時處理 HIG 的直式工具列(27.1 SDK 起才會出現):工具列項目同時有 title 與 symbol;`principal` 的自訂標題(終端機、對話的標題)不會進直式工具列(Preparing 頁:"If your item uses a custom view rather than a title or icon, the system doesn't present it vertically.")。
 2. 上架前準備 iPhone Duo 截圖(產品頁標示最佳化)。
-3. CI 的 `xcode-27` 映像若預設仍是 27.0,要確認升到 27.1 後才能合併使用 27.1 API 的程式。
+3. CI 以 `DEVELOPER_DIR` 固定 Xcode 27.2,可以合併使用 27.1 API 的程式(不看映像預設值)。
 
 ## 6. 實作(#69)
 
