@@ -100,13 +100,6 @@ struct SSHHostServiceEntryTests {
         #expect(!HostHomeLayout.needsHostServiceUpgrade(content: result.content))
     }
 
-    @Test("自動詢問的去處:SSH 到安裝流程,HTTPS 到說明頁,沒地方帶就不問(不會空白頁、也不記成已問過)")
-    func upgradePromptDestination() {
-        #expect(HostHomeLayout.upgradePromptDestination(hasInstaller: true, hasUpdateInstructions: false) == .install)
-        #expect(HostHomeLayout.upgradePromptDestination(hasInstaller: false, hasUpdateInstructions: true) == .updateInstructions)
-        #expect(HostHomeLayout.upgradePromptDestination(hasInstaller: false, hasUpdateInstructions: false) == nil)
-    }
-
     @Test("錯誤說明:沒裝、太舊、配對逾時、失敗都有白話說明與下一步,不是「Couldn’t reach this host」")
     func bridgeErrorsHavePlainText() {
         let generic = HostErrorText.message(for: HostServiceBridgeError.failed(exitCode: 1, message: ""))

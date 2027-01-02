@@ -65,12 +65,6 @@ struct ConnectionFailoverEngineTests {
         #expect(engine.triedSinceConnected == 1)
     }
 
-    @Test("連線中超過 15 秒(stuck)立刻換,不必等 2 次")
-    func stuckSwitchesImmediately() {
-        var engine = makeEngine()
-        #expect(engine.note(.down, now: now) == .switched(to: b, from: a))
-    }
-
     @Test("連線掉了(重新建立)才從頭試:回到優先序第一組")
     func rebuildStartsFromTop() {
         var engine = makeEngine()

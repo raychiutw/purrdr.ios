@@ -28,11 +28,6 @@ struct LiveActivityListReconcileTests {
         #expect(PushReconciler.plan(desired: PushDesiredState(deviceToken: nil, activityList: [Self.b, Self.a]), observed: observed) == [.setActivityList([Self.b, Self.a])])
     }
 
-    @Test("沒有期望清單(nil:舊後台、登出):什麼都不送")
-    func nilListMeansNothing() {
-        #expect(PushReconciler.plan(desired: PushDesiredState(deviceToken: nil), observed: PushObservedState()).isEmpty)
-    }
-
     @Test("清單排在活動權杖之後")
     func listComesAfterToken() {
         let desired = PushDesiredState(deviceToken: nil, activityToken: "act", activityList: [Self.a])

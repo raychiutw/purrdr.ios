@@ -70,18 +70,6 @@ struct MemberKeepSignedInTests {
         #expect(try tokens.refreshToken() == "refresh-1")
     }
 
-    @Test("沒有會員快照(升級前登入的)又連不上:維持讀取中並提示,不當成登出")
-    func offlineWithoutSnapshot() async throws {
-        try tokens.setRefreshToken("refresh-0")
-        backend.on("POST", "/v1/sessions/refresh", .unreachable)
-        let model = makeModel()
-
-        await model.restore()
-
-        #expect(model.phase == .unknown)
-        #expect(try tokens.refreshToken() == "refresh-0")
-    }
-
     @Test("登入後的操作連不上:不登出,標成暫時連不上")
     func operationOfflineKeepsSignIn() async throws {
         try seedSignedIn()

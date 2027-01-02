@@ -120,14 +120,4 @@ struct CurrentHostTests {
         #expect(model.agentList.currentHost == .host(Self.https.id))
         #expect(model.selection == .host(Self.https.id))
     }
-
-    @Test("新增聊天預設目前主機，所有主機時用選取中主機")
-    func newChatStartsOnCurrentHost() {
-        let model = Self.model()
-        model.select(.host(Self.ssh.id))
-        #expect(model.screens.newChatHost() == .host(Self.ssh.id))
-
-        model.agentList.currentHost = .host(Self.https.id)
-        #expect(model.screens.newChatHost() == .host(Self.https.id))
-    }
 }

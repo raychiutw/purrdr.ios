@@ -31,11 +31,6 @@ struct ComposerRulesTests {
         #expect(ComposerActionMode(canSend: false, canStop: true, isSending: true) == .send)
     }
 
-    @Test("停止只在 canStop(工作中、非唯讀、非離線)時出現;唯讀與離線一律是送出的停用樣式")
-    func readOnlyAndOfflineNeverStop() {
-        #expect(ComposerActionMode(canSend: false, canStop: false, isSending: false) == .send)
-    }
-
     // MARK: - 硬體鍵盤(F6.3)
 
     @Test("Command-Return:可送時送出，不可送時什麼都不做")

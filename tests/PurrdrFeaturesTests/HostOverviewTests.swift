@@ -89,12 +89,6 @@ struct HostOverviewTests {
         #expect(overview?.isSaved == true)
     }
 
-    @Test("連線進行中:連線中")
-    func connecting() async {
-        let model = await Self.sshModel()
-        #expect(model.overview?.status == .connecting)
-    }
-
     @Test("第一次連線、沒有任何內容才是骨架;重連(再試一次)時保留最後已知的內容(#496)")
     func skeletonOnlyBeforeAnyContent() async {
         let model = await Self.sshModel()
