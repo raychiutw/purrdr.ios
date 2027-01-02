@@ -136,10 +136,17 @@ struct HostHomeLayoutTests {
 
     @Test("舊主機自動詢問的去向:有安裝器開安裝,否則有更新指令到說明,都沒有就不問(P12)")
     func upgradePromptDestinations() {
-        #expect(HostHomeLayout.upgradePromptDestination(hasInstaller: true, hasUpdateInstructions: true) == .install)
-        #expect(HostHomeLayout.upgradePromptDestination(hasInstaller: true, hasUpdateInstructions: false) == .install)
-        #expect(HostHomeLayout.upgradePromptDestination(hasInstaller: false, hasUpdateInstructions: true) == .updateInstructions)
-        #expect(HostHomeLayout.upgradePromptDestination(hasInstaller: false, hasUpdateInstructions: false) == nil)
+        #expect(HostHomeLayout.upgradePromptDestination(hasInstaller: true, updatesInApp: false, hasUpdateInstructions: true) == .install)
+        #expect(HostHomeLayout.upgradePromptDestination(hasInstaller: true, updatesInApp: false, hasUpdateInstructions: false) == .install)
+        #expect(HostHomeLayout.upgradePromptDestination(hasInstaller: false, updatesInApp: false, hasUpdateInstructions: true) == .updateInstructions)
+        #expect(HostHomeLayout.upgradePromptDestination(hasInstaller: false, updatesInApp: false, hasUpdateInstructions: false) == nil)
+    }
+
+    @Test("舊主機可以從 app 更新:沒有安裝器時到主機服務頁直接更新,不必先有手動指令;SSH 照舊開安裝")
+    func upgradePromptPrefersUpdatingInApp() {
+        #expect(HostHomeLayout.upgradePromptDestination(hasInstaller: false, updatesInApp: true, hasUpdateInstructions: true) == .updateInApp)
+        #expect(HostHomeLayout.upgradePromptDestination(hasInstaller: false, updatesInApp: true, hasUpdateInstructions: false) == .updateInApp)
+        #expect(HostHomeLayout.upgradePromptDestination(hasInstaller: true, updatesInApp: true, hasUpdateInstructions: false) == .install)
     }
 
     @Test("還原筆記在主機服務頁的維護區,不在別處;主機服務頁就地列出已配對裝置、怎麼更新是頁內展開(P12)")

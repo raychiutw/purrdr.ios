@@ -18,6 +18,15 @@ struct HostServiceInstallEntryTests {
         #expect(HostHomeLayout.offersHostServiceInstall(content: failed, hasInstaller: true))
     }
 
+    @Test("SSH 主機低於最低版本但可從 app 更新:照舊有安裝入口,也照舊自動詢問;HTTPS 主機沒有安裝入口")
+    func offeredWhenOutdatedButUpdatable() {
+        let outdated = HostServiceStatusModel.Content.outdated(
+            HostServiceUpdateStatus(installedVersion: "0.29.1", latestVersion: "0.30.0", updateAvailable: true, autoUpdate: true))
+        #expect(HostHomeLayout.offersHostServiceInstall(content: outdated, hasInstaller: true))
+        #expect(!HostHomeLayout.offersHostServiceInstall(content: outdated, hasInstaller: false))
+        #expect(HostHomeLayout.needsHostServiceUpgrade(content: outdated))
+    }
+
     @Test("主機服務正常、讀取中或不是安裝版:沒有入口")
     func hiddenWhenHealthy() {
         for content in [Self.loaded, .loading, .notInstalledCopy] {

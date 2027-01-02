@@ -18,7 +18,7 @@ struct HostServiceRemovalTests {
 
     @Test("SSH 主機(有安裝器)已裝好或讀取失敗:可以移除;太舊也可以")
     func offeredWhenInstalledOrBroken() {
-        for content in [Self.loaded, Self.failed, .needsNewerHostService(installedVersion: "0.10.0")] {
+        for content in [Self.loaded, Self.failed, .needsNewerHostService(installedVersion: "0.10.0"), .outdated(HostServiceUpdateStatus(installedVersion: "0.29.1", updateAvailable: true, autoUpdate: true))] {
             #expect(HostServiceRemoval.offer(content: content, hasInstaller: true, isReadOnly: false) == .available)
         }
     }

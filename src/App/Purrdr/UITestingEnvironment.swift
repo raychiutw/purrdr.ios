@@ -168,7 +168,7 @@ enum UITestingEnvironment {
         }
         let baseHostService = HostServiceAccess.uiTesting(
             base: HTTPSHostConnection(transport: DemoHostServiceTransport(host: demo), deviceToken: { "demo-device-token" }),
-            hostServiceVersion: configuration.hostServiceIsOutdated ? "0.0.1" : FixedHostServiceReleases.uiTestingLatestVersion,
+            hostServiceVersion: configuration.hostServiceIsOutdated ? "0.29.1" : FixedHostServiceReleases.uiTestingLatestVersion,
             pairedHosts: seeded.contains(.pairedHTTPS) ? [pairedHTTPSHost.id] : [],
             // `-demoFailover`:第二組(HTTPS)已配對;第一組(SSH 橋接)一律連不上。
             pairedConnections: seeded.contains(.failoverBox) ? [(failoverHost.id, failoverBackupID)] : [],
@@ -209,7 +209,7 @@ enum UITestingEnvironment {
             connectivity: HostsConnectivity(
                 connection: connection,
                 // 最新的主機服務版本固定,不連 GitHub(#362)。
-                hostServiceUpdates: HostServiceUpdates(releases: FixedHostServiceReleases.uiTesting, store: InMemoryHostServiceUpdateStore()),
+                hostServiceUpdates: HostServiceUpdates(releases: configuration.hostServiceIsOutdated ? FixedHostServiceReleases.uiTestingAfterUpdate : .uiTesting, store: InMemoryHostServiceUpdateStore()),
                 tailscaleCheck: tailscaleCheck),
             services: HostsServices(
                 push: push,
