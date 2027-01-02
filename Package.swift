@@ -40,11 +40,11 @@ let package = Package(
         // 0.14.1 起修正 CVE-2026-43798(GHSA-998x-vgvp-xwpc)。
         .package(url: "https://github.com/apple/swift-nio-ssh.git", from: "0.15.5"),
         .package(url: "https://github.com/apple/swift-crypto.git", from: "5.4.0"),
-        // 終端機模擬器(MIT)。固定最新穩定版 1.19.0(1.20 是 prerelease;1.99.x 是 2.0 前的破壞性系列，暫不採用):
+        // 終端機模擬器(MIT)。固定 1.x 的最新穩定版 1.21.0(1.99.x 是 2.0 前的破壞性系列，暫不採用;升級時 tests/PurrdrIOSTests/Package.swift 一起改):
         // - 1.12 起帶 Metal shader:Xcode 27 要先裝 Metal Toolchain(`xcodebuild -downloadComponent MetalToolchain`);
         // - 1.19 起帶 build-tool plugin(SwiftTermBuildInfoPlugin):命令列 xcodebuild 要加 `-skipPackagePluginValidation`。
         // 本機步驟見 README.md「開發」,CI 步驟見 .github/workflows/ci.yml。
-        .package(url: "https://github.com/migueldeicaza/SwiftTerm.git", exact: "1.19.0"),
+        .package(url: "https://github.com/migueldeicaza/SwiftTerm.git", exact: "1.21.0"),
         // 聊天內的數學式排版(#770;MIT,Core Text 原生,附帶約 6 MB 數學字型,使用者 2026-12-01 同意)。固定 1.7.3:
         // 1.8.0～1.8.2 會把行內的分數、∑、∫ 排成區塊大小,三次方根的次數也壓到根號(2027-01-02 逐張比對),所以不升。
         .package(url: "https://github.com/mgriebling/SwiftMath.git", exact: "1.7.3"),

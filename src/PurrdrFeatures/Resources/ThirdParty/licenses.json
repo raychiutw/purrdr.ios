@@ -151,7 +151,7 @@
     {
       "id": "swiftterm",
       "name": "SwiftTerm",
-      "version": "1.19.0",
+      "version": "1.21.0",
       "license": "MIT",
       "sourceURL": "https://github.com/migueldeicaza/SwiftTerm",
       "licenseFile": "ThirdParty/swiftterm.LICENSE",

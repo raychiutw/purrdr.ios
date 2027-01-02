@@ -14,7 +14,7 @@ let package = Package(
     platforms: [.iOS(.v26)],
     dependencies: [
         .package(name: "Purrdr", path: "../.."),
-        .package(url: "https://github.com/migueldeicaza/SwiftTerm.git", exact: "1.19.0"),
+        .package(url: "https://github.com/migueldeicaza/SwiftTerm.git", exact: "1.21.0"),
     ],
     targets: [
         .testTarget(
