@@ -107,7 +107,7 @@ struct SubagentStopTests {
     // MARK: - wire
 
     private static func start(features: [String], replies: [String: String] = [:], readOnly: Set<String> = []) async throws -> FakeHostService {
-        var settings = FakeHostService.Settings(hostServiceVersion: "0.29.1")
+        var settings = FakeHostService.Settings(hostServiceVersion: "0.30.0")
         settings.features = features
         settings.readOnlyTokens = readOnly
         settings.validTokens.formUnion(readOnly)
@@ -183,10 +183,10 @@ struct SubagentStopTests {
         defer { Task { await service.stop() } }
         let connection = Self.connection(service)
 
-        await #expect(throws: HostServiceError.hostServiceUpdateRequired(.agentStopOne, installedVersion: "0.29.1")) {
+        await #expect(throws: HostServiceError.hostServiceUpdateRequired(.agentStopOne, installedVersion: "0.30.0")) {
             _ = try await connection.backgroundAgents(paneID: "w1:p1")
         }
-        await #expect(throws: HostServiceError.hostServiceUpdateRequired(.agentStopOne, installedVersion: "0.29.1")) {
+        await #expect(throws: HostServiceError.hostServiceUpdateRequired(.agentStopOne, installedVersion: "0.30.0")) {
             _ = try await connection.stopAgent(paneID: "w1:p1", target: .subagent(id: "a"), expecting: .none)
         }
         #expect(service.messages(ofType: "agent.stop").isEmpty)

@@ -65,6 +65,15 @@ jobs:
         timeout-minutes: 10
         run: scripts/sync-purrdr-relay.sh --check
 
+      # 副本比 purrdr.server master 舊時只提醒(註解與 job summary),不擋合併;連不到時說「無法確認」。
+      # 腳本自己 30 秒就放棄並以 0 結束;continue-on-error 是最後防線,提醒本身出錯也不能擋下 PR。
+      - name: 提醒中繼副本是否過期
+        id: relay-latest
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 2
+        run: scripts/sync-purrdr-relay.sh --check-latest
+
       # 升版本號(MARKETING_VERSION)時要同時寫版本說明:目前版本號在 CHANGELOG.md 要有對應的 "## <版本號>" 段落。
       # 發版時 GitHub Release 的「本版更新」就是取這一段(見 testflight-production.yml)。
       - name: 目前版本號有版本說明
@@ -137,6 +146,10 @@ jobs:
       - name: UI 測試卡住時擷取堆疊的測試(#1690)
         if: ${{ !cancelled() }}
         run: sh scripts/tests/ui-hang-sample-test.sh
+
+      - name: 中繼副本過期提醒的測試
+        if: ${{ !cancelled() }}
+        run: sh scripts/tests/sync-purrdr-relay-test.sh
 
       - name: 驗證指令的測試(#1679)
         if: ${{ !cancelled() }}

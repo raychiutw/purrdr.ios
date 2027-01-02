@@ -57,7 +57,7 @@ struct SourceChatUsageTests {
 
     @Test("主機太舊:說明更新後才看得到這個聊天的用量", arguments: [AgentID.claude, .codex])
     func hostTooOld(agent: AgentID) {
-        let error = HostServiceError.hostServiceUpdateRequired(.agentSourceUsage, installedVersion: "0.30.0")
+        let error = HostServiceError.hostServiceUpdateRequired(.agentSourceUsage, installedVersion: "0.31.0")
 
         #expect(PlanUsageFailure(error, agent: agent) == .sourceUsageHostServiceUpdateRequired)
     }

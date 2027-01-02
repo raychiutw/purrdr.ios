@@ -11,7 +11,7 @@ struct HTTPSAgentStopTests {
     }
 
     private static func start(features: [String], readOnly: Set<String> = []) async throws -> FakeHostService {
-        var settings = FakeHostService.Settings(hostServiceVersion: "0.29.1")
+        var settings = FakeHostService.Settings(hostServiceVersion: "0.30.0")
         settings.features = features
         settings.readOnlyTokens = readOnly
         settings.validTokens.formUnion(readOnly)
@@ -40,7 +40,7 @@ struct HTTPSAgentStopTests {
         let service = try await Self.start(features: [])
         defer { Task { await service.stop() } }
 
-        await #expect(throws: HostServiceError.hostServiceUpdateRequired(.agentStop, installedVersion: "0.29.1")) {
+        await #expect(throws: HostServiceError.hostServiceUpdateRequired(.agentStop, installedVersion: "0.30.0")) {
             _ = try await Self.connection(service).stopAgent(paneID: "w1:p1", target: .turn, expecting: .none)
         }
         #expect(service.messages(ofType: "agent.stop").isEmpty)
