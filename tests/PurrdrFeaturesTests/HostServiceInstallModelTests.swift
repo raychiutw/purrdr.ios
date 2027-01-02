@@ -67,13 +67,13 @@ struct HostServiceInstallModelTests {
 
     @Test("已經裝了:不問也不裝")
     func installedSkipsConsent() async {
-        let host = Host { _ in Answer(stdout: "installed: 0.29.1\n") }
+        let host = Host { _ in Answer(stdout: "installed: 0.30.0\n") }
         let model = Self.model(host)
 
         await model.check()
         await model.agree()
 
-        #expect(model.phase == .alreadyInstalled(version: "0.29.1"))
+        #expect(model.phase == .alreadyInstalled(version: "0.30.0"))
         #expect(host.commands == [HostServiceCommand.version])
     }
 
@@ -166,14 +166,14 @@ struct HostServiceInstallModelTests {
         #expect(!model.isUpdate)
     }
 
-    @Test("主機較新(0.30.0)仍可用,不問")
+    @Test("主機較新(0.31.0)仍可用,不問")
     func newerHostIsAlreadyInstalled() async {
-        let host = Host { _ in Answer(stdout: "installed: 0.30.0\n") }
+        let host = Host { _ in Answer(stdout: "installed: 0.31.0\n") }
         let model = Self.model(host)
 
         await model.check()
 
-        #expect(model.phase == .alreadyInstalled(version: "0.30.0"))
+        #expect(model.phase == .alreadyInstalled(version: "0.31.0"))
         #expect(!model.isUpdate)
     }
 
@@ -215,7 +215,7 @@ struct HostServiceInstallModelTests {
 
     @Test("已是夠新的主機服務不查 Agent")
     func upToDateDoesNotCountAgents() async {
-        let host = Host { _ in Answer(stdout: "installed: 0.29.1\n") }
+        let host = Host { _ in Answer(stdout: "installed: 0.30.0\n") }
         let model = HostServiceInstallModel(installer: HostServiceInstaller(execute: { host.execute($0) }), workingAgentCount: { 5 })
 
         await model.check()

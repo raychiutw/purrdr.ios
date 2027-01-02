@@ -4,7 +4,8 @@
 #   2. 一個 run 任何時候最多占一台 runner:所有 job 依 needs 排成一條線,不用 matrix。
 #   3. ubuntu 先跑,沒通過就不排 Mac;Mac 檢查只在 ci-plan 明確說 false 時才略過。
 #   4. 會略過建置的 run 不屬於 ci.yml:發版與必要檢查只認得往 master 的完整 run。
-#   5. 每個 Mac job(測試與上傳)都明確指定同一個正式版 Xcode:不吃映像預設值,也不用 RC。
+#   5. 只有「中繼副本過期」的提醒不擋合併,其他步驟都不能用 continue-on-error。
+#   6. 每個 Mac job(測試與上傳)都明確指定同一個正式版 Xcode:不吃映像預設值,也不用 RC。
 require "yaml"
 Dir.chdir(File.expand_path("../..", __dir__))
 
@@ -24,6 +25,8 @@ REQUIRED = {
   "版本說明(CHANGELOG.md)" => "changelog",
 }.freeze
 E2E_NAME = "端到端(固定版本主機服務)"
+# 只提醒、不擋合併的步驟。
+ADVISORY = "relay-latest"
 MAC_STEPS = %w[package-ios swift-test e2e app-build].freeze
 ALL = { "swift-test" => "true", "package-ios" => "true", "app-build" => "true" }.freeze
 
@@ -77,7 +80,7 @@ def simulate(doc, event:, base: "", fail: [], plan: ALL, lost: [])
       key = step["id"] || step["name"] || step["uses"]
       failed = fail.include?(key) || (step["run"].to_s.match?(/^exit 1$/))
       outcomes[key] = run ? (failed ? "failure" : "success") : "skipped"
-      step_ok = false if outcomes[key] == "failure"
+      step_ok = false if outcomes[key] == "failure" && step["continue-on-error"] != true
       context["steps.#{step["id"]}.outcome"] = outcomes[key] if step["id"]
       plan.each { |k, v| context["steps.plan.outputs.#{k}"] = v } if step["id"] == "plan" && outcomes[key] == "success"
     end
@@ -141,12 +144,21 @@ def ci_problems(text)
 
   # ubuntu 的每一步失敗都擋下 Mac,而且 Mac 的必要檢查是紅的,不是略過。
   steps = jobs["checks"]["steps"].map { |s| s["id"] || s["name"] || s["uses"] }
-  steps.each do |s|
+  (steps - [ADVISORY]).each do |s|
     run = simulate(doc, **master, fail: [s])
     problems << "ubuntu 的「#{s}」失敗仍排了 Mac" unless run["mac"][:result] == "skipped"
     missing = names.(*MAC_STEPS).reject { |n| red.(run, n) }
     problems << "ubuntu 的「#{s}」失敗時 #{missing} 沒有變紅" unless missing.empty?
   end
+  # 中繼副本過期只提醒:緊接在比對之後、有短時限,出錯也不影響任何檢查;比對本身(副本被手改)照樣擋。
+  check.("中繼副本的提醒出錯", simulate(doc, **master, fail: [ADVISORY]), [])
+  index = steps.index(ADVISORY)
+  advisory = index ? jobs["checks"]["steps"][index] : {}
+  problems << "提醒沒有執行 --check-latest" unless advisory["run"] == "scripts/sync-purrdr-relay.sh --check-latest"
+  problems << "提醒的時限要在 2 分鐘內" unless (1..2).cover?(advisory["timeout-minutes"])
+  problems << "提醒要緊接在中繼副本的比對之後" unless index && jobs["checks"]["steps"][index - 1]["run"] == "scripts/sync-purrdr-relay.sh --check"
+  lenient = jobs.values.flat_map { |j| [j, *j["steps"]] }.select { |x| x.key?("continue-on-error") }
+  problems << "只有中繼副本的提醒可以用 continue-on-error" unless lenient == [advisory]
   %w[host-sync changelog].each do |s|
     got = names.("host-sync", "changelog").select { |n| red.(simulate(doc, **master, fail: [s]), n) }
     problems << "#{s} 失敗時應只有 #{names.(s)} 變紅,得到 #{got}" unless got == names.(s)
@@ -246,6 +258,10 @@ if failures.empty?
   mutate.("略過的 run 屬於 ci.yml", CI, "branches: [master]", "branches: [master, 'integration/**']", :ci_problems)
   mutate.("往 master 的 PR 依路徑觸發", CI, "branches: [master]", "branches: [master]\n    paths-ignore: ['docs/**']", :ci_problems)
   mutate.("發版不能呼叫", CI, "  workflow_call:\n", "", :ci_problems)
+  mutate.("中繼副本的提醒會擋合併", CI, "        continue-on-error: true\n", "", :ci_problems)
+  mutate.("中繼副本的比對不擋合併", CI, "        run: scripts/sync-purrdr-relay.sh --check\n", "        continue-on-error: true\n        run: scripts/sync-purrdr-relay.sh --check\n", :ci_problems)
+  mutate.("沒有提醒中繼副本過期", CI, "--check-latest", "--check", :ci_problems)
+  mutate.("中繼副本的提醒沒有短時限", CI, /(continue-on-error: true\n        timeout-minutes: )2/, '\115', :ci_problems)
   mutate.("整合分支的 CI 也收 master", TICKET, "branches: ['integration/**']", "branches: [master, 'integration/**']", :ticket_problems)
   { "CI" => CI, "端到端" => E2E, "beta" => BETA, "正式版" => PRODUCTION }.each do |name, text|
     mutate.("#{name} 改用 RC", text, "Xcode_27.2.app", "Xcode_27.3.app", :xcode_problems)
